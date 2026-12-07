@@ -1,0 +1,17 @@
+import { Engine, Scene, ArcRotateCamera, HemisphericLight, Vector3, MeshBuilder, StandardMaterial, Color3 } from "@babylonjs/core";
+const canvas = document.getElementById("game") as HTMLCanvasElement;
+const engine = new Engine(canvas, true);
+const scene = new Scene(engine);
+scene.clearColor.set(0.65,0.82,0.95,1);
+const camera = new ArcRotateCamera("thirdPerson", -Math.PI/2, 1.15, 14, new Vector3(0,2,0), scene);
+camera.attachControl(canvas,true); camera.lowerRadiusLimit=5; camera.upperRadiusLimit=22;
+new HemisphericLight("sun",new Vector3(0.4,1,0.3),scene);
+const ground=MeshBuilder.CreateGround("plaza",{width:250,height:250},scene);
+const grass=new StandardMaterial("grass",scene);grass.diffuseColor=new Color3(0.3,0.49,0.26);ground.material=grass;
+const player=MeshBuilder.CreateCapsule("player",{height:2,radius:0.45},scene);player.position.y=1;
+const avatar=new StandardMaterial("avatar",scene);avatar.diffuseColor=new Color3(0.14,0.32,0.67);player.material=avatar;
+const fountain=MeshBuilder.CreateCylinder("fountain",{diameter:7,height:0.5},scene);fountain.position.set(0,0.25,-13);
+const stone=new StandardMaterial("stone",scene);stone.diffuseColor=new Color3(0.65,0.65,0.61);fountain.material=stone;
+const keys=new Set<string>();window.addEventListener("keydown",e=>keys.add(e.code));window.addEventListener("keyup",e=>keys.delete(e.code));
+engine.runRenderLoop(()=>{const dt=Math.min(engine.getDeltaTime()/1000,0.05);const x=Number(keys.has("KeyD"))-Number(keys.has("KeyA"));const z=Number(keys.has("KeyS"))-Number(keys.has("KeyW"));const dir=new Vector3(x,0,z);if(dir.lengthSquared()>0){dir.normalize().scaleInPlace((keys.has("ShiftLeft")?7:4)*dt);player.position.addInPlace(dir)}camera.target.copyFrom(player.position);scene.render()});
+window.addEventListener("resize",()=>engine.resize());
