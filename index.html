@@ -1,1 +1,6 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/><title>Isla Familia</title></head><body style="margin:0;overflow:hidden"><canvas id="game" style="width:100vw;height:100dvh;display:block;touch-action:none"></canvas><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/><title>Isla Familia</title><style>
+#touchpad{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:max(20px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px;touch-action:none}
+#touchpad button{background:#153b4bc7;color:#fff;border:1px solid #cce;border-radius:12px;font-size:24px;touch-action:none;user-select:none}
+#touchpad button:nth-child(1){grid-column:2;grid-row:1}#touchpad button:nth-child(2){grid-column:1;grid-row:2}#touchpad button:nth-child(3){grid-column:2;grid-row:2}#touchpad button:nth-child(4){grid-column:3;grid-row:2}
+@media(hover:hover) and (pointer:fine){#touchpad{display:none}}
+</style></head><body style="margin:0;overflow:hidden"><canvas id="game" style="width:100vw;height:100dvh;display:block;touch-action:none"></canvas><script type="module" src="/src/main.ts"></script></body></html>
