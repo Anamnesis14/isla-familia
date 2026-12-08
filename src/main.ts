@@ -1,8 +1,11 @@
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode } from '@babylonjs/core';
+import { MobileControls } from './mobile-controls';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
-const engine = new Engine(canvas, true, { adaptToDeviceRatio: true });
+const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
+// Limit internal pixel density to protect phone GPUs and battery life.
+engine.setHardwareScalingLevel(Math.max(1, window.devicePixelRatio / 1.6));
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
@@ -109,59 +112,85 @@ overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.1';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'WASD / arrows: move  •  Shift: run  •  Drag: rotate camera  •  Scroll: zoom';
+help.textContent = 'Move: joystick  •  Look: swipe  •  Run: hold RUN';
 document.body.appendChild(help);
 
-const player = MeshBuilder.CreateCapsule('player', { height: 2.1, radius: 0.46 }, scene);
+// Invisible collision capsule plus a simple original, animated family character.
+const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 player.position.set(0, 1.12, 18);
-player.material = playerMat;
+player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-const keys = new Set<string>();
-window.addEventListener('keydown', e => { keys.add(e.code); if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault(); });
-window.addEventListener('keyup', e => keys.delete(e.code));
-const touches = new Map<number, string>();
-window.addEventListener('blur', () => { keys.clear(); touches.clear(); });
-const isDown = (key: string) => keys.has(key) || Array.from(touches.values()).includes(key);
-const pad = document.createElement('div');
-pad.id = 'touchpad';
-pad.setAttribute('aria-label', 'Movement controls');
-for (const [key, label, icon] of [
-  ['KeyW', 'Forward', '▲'], ['KeyA', 'Left', '◀'],
-  ['KeyS', 'Backward', '▼'], ['KeyD', 'Right', '▶']
-]) {
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.setAttribute('aria-label', label);
-  button.textContent = icon;
-  button.addEventListener('pointerdown', e => {
-    e.preventDefault();
-    button.setPointerCapture(e.pointerId);
-    touches.set(e.pointerId, key);
-  });
-  const release = (e: PointerEvent) => touches.delete(e.pointerId);
-  button.addEventListener('pointerup', release);
-  button.addEventListener('pointercancel', release);
-  button.addEventListener('lostpointercapture', release);
-  pad.appendChild(button);
+const skin = material('skin', '#f5bf96');
+const shirt = material('shirt', '#3986c6');
+const pants = material('pants', '#314b76');
+const shoes = material('shoes', '#28364e');
+const hair = material('hair', '#423129');
+const eyes = material('eyes', '#1b2933');
+function characterPart(name: string, shape: 'sphere' | 'box', x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial) {
+  const mesh = shape === 'sphere'
+    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 12 }, scene)
+    : MeshBuilder.CreateBox(name, { size: 1 }, scene);
+  mesh.parent = player;
+  mesh.position.set(x, y, z);
+  mesh.scaling.set(sx, sy, sz);
+  mesh.material = mat;
+  return mesh;
 }
-document.body.appendChild(pad);
-if (matchMedia('(pointer: coarse)').matches) help.textContent = 'Hold arrows to move • Drag to rotate camera';
+characterPart('torso', 'sphere', 0, -0.08, 0, 0.8, 0.92, 0.54, shirt);
+characterPart('head', 'sphere', 0, 0.8, 0, 0.75, 0.78, 0.74, skin);
+characterPart('hair', 'sphere', 0, 1.08, -0.035, 0.77, 0.32, 0.76, hair);
+characterPart('left eye', 'sphere', -0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
+characterPart('right eye', 'sphere', 0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
+const leftArm = characterPart('left arm', 'sphere', -0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
+const rightArm = characterPart('right arm', 'sphere', 0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
+const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
+const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
+characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
+characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
+const controls = new MobileControls();
+const keys = new Set<string>();
+window.addEventListener('keydown', event => {
+  keys.add(event.code);
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
+});
+window.addEventListener('keyup', event => keys.delete(event.code));
+window.addEventListener('blur', () => keys.clear());
+const isDown = (code: string) => keys.has(code);
+let walkCycle = 0;
+if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-85, Math.min(85, n));
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  const horizontal = Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'));
-  const vertical = Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'));
-  const direction = new Vector3(horizontal, 0, vertical);
-  if (direction.lengthSquared() > 0) {
-    direction.normalize().scaleInPlace((keys.has('ShiftLeft') || keys.has('ShiftRight') ? 8 : 4.5) * dt);
-    player.moveWithCollisions(direction);
+  const joystick = controls.getMovement();
+  const horizontal = Math.max(-1, Math.min(1, joystick.x + Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'))));
+  const vertical = Math.max(-1, Math.min(1, joystick.y + Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'))));
+  // Forward follows the visible camera, not the world axes.
+  const forward = camera.target.subtract(camera.position);
+  forward.y = 0;
+  forward.normalize();
+  const right = Vector3.Cross(forward, Vector3.Up()).normalize();
+  const direction = right.scale(horizontal).add(forward.scale(-vertical));
+  const moving = direction.lengthSquared() > 0.012;
+  if (moving) {
+    const speed = (controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 7.5 : 4.2;
+    direction.normalize();
+    player.moveWithCollisions(direction.scale(speed * dt));
     player.position.x = clamp(player.position.x);
     player.position.z = clamp(player.position.z);
-    const delta = Math.atan2(direction.x, direction.z) - player.rotation.y;
+    const targetAngle = Math.atan2(direction.x, direction.z);
+    const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
+    walkCycle += dt * (speed > 5 ? 12 : 8);
   }
-  camera.target.copyFrom(player.position).addInPlaceFromFloats(0, 1.1, 0);
+  const swing = moving ? Math.sin(walkCycle) * 0.5 : 0;
+  leftLeg.rotation.x = swing;
+  rightLeg.rotation.x = -swing;
+  leftArm.rotation.x = -swing * 0.7;
+  rightArm.rotation.x = swing * 0.7;
+  // Smoothly follow the avatar without fighting touch camera rotation.
+  const follow = player.position.add(new Vector3(0, 0.95, 0));
+  camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
   scene.render();
 });
-window.addEventListener('resize', () => engine.resize());
+window.addEventListener('resize', () => { engine.setHardwareScalingLevel(Math.max(1, window.devicePixelRatio / 1.6)); engine.resize(); });

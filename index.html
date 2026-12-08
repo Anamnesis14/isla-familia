@@ -1,6 +1,28 @@
-<!doctype html><html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover"/><title>Isla Familia</title><style>
-#touchpad{position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:max(20px,env(safe-area-inset-right));display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(2,48px);gap:6px;touch-action:none}
-#touchpad button{background:#153b4bc7;color:#fff;border:1px solid #cce;border-radius:12px;font-size:24px;touch-action:none;user-select:none}
-#touchpad button:nth-child(1){grid-column:2;grid-row:1}#touchpad button:nth-child(2){grid-column:1;grid-row:2}#touchpad button:nth-child(3){grid-column:2;grid-row:2}#touchpad button:nth-child(4){grid-column:3;grid-row:2}
-@media(hover:hover) and (pointer:fine){#touchpad{display:none}}
-</style></head><body style="margin:0;overflow:hidden"><canvas id="game" style="width:100vw;height:100dvh;display:block;touch-action:none"></canvas><script type="module" src="/src/main.ts"></script></body></html>
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover,user-scalable=no"/>
+<meta name="theme-color" content="#163b53"/>
+<title>Isla Familia — Family Day 2027</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; overscroll-behavior: none; background: #91c8df; }
+  #game { width: 100vw; height: 100dvh; display: block; touch-action: none; }
+  .mobile-ui { position: fixed; inset: 0; pointer-events: none; z-index: 10; user-select: none; -webkit-user-select: none; }
+  .stick-base { position: absolute; left: max(24px, env(safe-area-inset-left)); bottom: max(22px, env(safe-area-inset-bottom)); width: 118px; height: 118px; border-radius: 50%; border: 3px solid #ffffffa8; background: #173a5888; box-shadow: inset 0 2px 12px #071b284d, 0 4px 12px #071b284d; display: grid; place-items: center; pointer-events: auto; touch-action: none; }
+  .stick-knob { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(#f2fbff,#9fcde4); border: 2px solid #fff; box-shadow: 0 3px 8px #1236; pointer-events: none; }
+  .run-button { position: absolute; right: max(30px, env(safe-area-inset-right)); bottom: max(37px, env(safe-area-inset-bottom)); width: 86px; height: 86px; color: white; background: #087b9dcf; border: 3px solid #d5f7ff; border-radius: 50%; font: 800 17px system-ui; letter-spacing: .08em; pointer-events: auto; touch-action: none; box-shadow: 0 4px 12px #071b2850; }
+  .run-button.pressed { background: #e4a74b; transform: scale(.94); }
+  #rotate-warning { display: none; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; padding: 30px; background: #102d45; color: white; text-align: center; font: 700 22px/1.4 system-ui; }
+  @media (orientation: portrait) and (pointer: coarse) { #rotate-warning { display: flex; } }
+  @media (pointer: fine) { .mobile-ui { display: none; } }
+  @media (max-height: 380px) { .stick-base { width: 94px; height: 94px; } .run-button { width: 72px; height: 72px; font-size: 14px; } }
+</style>
+</head>
+<body>
+<canvas id="game" aria-label="Isla Familia 3D game world"></canvas>
+<div id="rotate-warning">↻ Rotate your phone to landscape to play Isla Familia</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>
