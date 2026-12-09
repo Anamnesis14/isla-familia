@@ -126,7 +126,8 @@ overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
+help.textContent = 'Left: move / run  •  Swipe: look';
+help.style.display = 'none';
 document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.

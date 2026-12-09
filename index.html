@@ -71,15 +71,15 @@
   .avatar-load-status { margin-top: 5px; min-height: 17px; font: 12px/1.35 system-ui; color: #c9ebf3; white-space: normal; }
   #avatar-choice { touch-action: manipulation; }
 
-  /* Landscape-phone two-zone joystick. Default to RIGHT; selectable in Settings. */
+  /* Landscape-phone two-zone joystick. Default to LEFT; selectable in Settings. */
   .stick-base {
-    left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(16px, env(safe-area-inset-left)); right: auto; bottom: max(14px, env(safe-area-inset-bottom));
     width: 150px; height: 150px; border-radius: 50%; border: 2px solid #ffffffc9;
     background: #143f5e8c; box-shadow: inset 0 2px 12px #071b284d, 0 5px 18px #071b285e;
     display: grid; place-items: center; pointer-events: auto; touch-action: none;
   }
-  html[data-joystick-side="left"] .stick-base {
-    left: max(16px, env(safe-area-inset-left)); right: auto;
+  html[data-joystick-side="right"] .stick-base {
+    left: auto; right: max(16px, env(safe-area-inset-right));
   }
   .stick-run-ring {
     position: absolute; inset: 4px; border-radius: 50%;
@@ -118,7 +118,7 @@
   .garden-hint { font-size: 11px; color: #e0f2d5; }
   .garden-action {
     position: fixed; z-index: 25; bottom: max(38px, env(safe-area-inset-bottom));
-    left: max(38px, env(safe-area-inset-left)); right: auto;
+    left: auto; right: max(38px, env(safe-area-inset-right));
     min-width: 104px; max-width: 150px; padding: 13px 15px;
     background: linear-gradient(#fff7bf,#edc465); color: #315044;
     border: 2px solid white; border-radius: 20px;
@@ -127,8 +127,8 @@
   }
   .garden-action[hidden], .garden-toast[hidden] { display: none; }
   .garden-action:disabled { opacity: .72; }
-  html[data-joystick-side="left"] .garden-action {
-    left: auto; right: max(38px, env(safe-area-inset-right));
+  html[data-joystick-side="right"] .garden-action {
+    left: max(38px, env(safe-area-inset-left)); right: auto;
   }
   .garden-toast {
     position: fixed; z-index: 30; top: 31%; left: 50%; transform: translateX(-50%);
@@ -235,6 +235,16 @@
     .stick-base { width: 94px; height: 94px; }
     .jeepney-mini { width: 65px; height: 65px; }
     .garden-hud { top: 85px; }
+  }
+  /* Keep the landscape view clear; quest details remain available on tap. */
+  .exploration-hud, .garden-hud { max-width: min(210px, 31vw); padding: 6px 9px; background: #143e47c7; font-size: 11px; }
+  .exploration-hud { top: max(52px, env(safe-area-inset-top)); }
+  .garden-hud { top: max(107px, calc(env(safe-area-inset-top) + 55px)); }
+  .exploration-hud:not(.expanded) .exploration-hint,
+  .garden-hud:not(.expanded) .garden-hint { display: none; }
+  .exploration-hud, .garden-hud { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  @media (orientation: landscape) and (pointer: coarse) {
+    .stick-base { width: clamp(100px, 25vh, 128px); height: clamp(100px, 25vh, 128px); }
   }
 </style>
 </head>

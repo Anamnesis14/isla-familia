@@ -2,8 +2,8 @@ import { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonj
 
 type Quality = 'battery' | 'balanced' | 'sharp';
 type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean; joystickSide: 'right' | 'left' };
-const STORAGE_KEY = 'isla-familia:graphics-v1';
-const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'right' };
+const STORAGE_KEY = 'isla-familia:graphics-v2';
+const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'left' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
 const MAX_RENDER_PIXELS: Record<Quality, number> = { battery: 650_000, balanced: 1_000_000, sharp: 1_750_000 };
 const MIN_RENDER_SCALE = 0.65;
@@ -17,7 +17,7 @@ function readOptions(): Options {
       invertY: stored.invertY === true,
       invertMoveX: stored.invertMoveX === true,
       invertMoveY: stored.invertMoveY === true,
-      joystickSide: stored.joystickSide === 'left' ? 'left' : 'right'
+      joystickSide: stored.joystickSide === 'right' ? 'right' : 'left'
     };
   } catch { return { ...defaults }; }
 }
@@ -90,7 +90,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
       <label class="settings-check"><input type="checkbox" id="invert-vertical"> Invert vertical camera</label>
       <div class="settings-heading">Movement Joystick</div>
       <label for="joystick-side">Joystick side</label>
-      <select id="joystick-side"><option value="right">Right (default)</option><option value="left">Left</option></select>
+      <select id="joystick-side"><option value="left">Left (default)</option><option value="right">Right</option></select>
       <label class="settings-check"><input type="checkbox" id="invert-move-horizontal"> Reverse joystick left/right</label>
       <label class="settings-check"><input type="checkbox" id="invert-move-vertical"> Reverse joystick forward/back</label>
       <p>Swipe outside the joystick to look around. Use the joystick to move.</p>
