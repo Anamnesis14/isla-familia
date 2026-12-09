@@ -37,7 +37,12 @@ camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
 new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene).intensity = 1.05;
 const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.95;
+sun.intensity = 1.18;
+sun.diffuse = Color3.FromHexString('#fff0cf');
+scene.ambientColor = Color3.FromHexString('#a4c9d0').scale(.28);
+scene.fogMode = Scene.FOGMODE_EXP2;
+scene.fogDensity = .0024;
+scene.fogColor = Color3.FromHexString('#b4d6d5');
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#76b86c');
@@ -131,7 +136,7 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));color:#fff9e7;font:800 12px system-ui;letter-spacing:.06em;text-shadow:0 2px 6px #234;pointer-events:none;z-index:11';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027';
+overlay.textContent = 'ISLA FAMILIA';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
