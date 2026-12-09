@@ -74,6 +74,8 @@ export function createVillageArtRebuild(scene: Scene): void {
     ['Home E',-38,-5,11,9,5.5,0],['Home F',38,-5,11,9,5.5,3]
   ];
   for (const [name,x,z,w,d,h,i] of houses) {
+    // Residential homes use the modeled GLB house asset instead of primitive facades.
+    if (name.startsWith('Home ')) continue;
     const front=z+d/2+.12;
     // Complete colorwashed volumes replace the original hidden collision walls.
     box(name+' colorwashed house volume',x,h/2,z,w,h,d,plaster[i]);

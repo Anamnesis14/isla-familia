@@ -182,8 +182,30 @@ export function enhanceWorld(scene: Scene): void {
   }
   void populateGrove();
 
+  // The six family homes share a modeled source asset. The existing hidden
+  // building shells retain collision, while visible procedural houses are skipped.
+  async function populateFamilyHomes() {
+    const locations: [number, number][] = [[-38,28],[-20,39],[20,39],[39,28],[-38,-5],[38,-5]];
+    try {
+      const imported = await SceneLoader.ImportMeshAsync('', '/models/', 'family-house.glb', scene);
+      const root = imported.meshes[0];
+      if (!root) return;
+      const bounds = root.getHierarchyBoundingVectors();
+      const height = Math.max(.05, bounds.max.y - bounds.min.y);
+      const scale = 5.5 / height;
+      root.scaling.scaleInPlace(scale);
+      root.position.set(locations[0][0], -bounds.min.y * scale, locations[0][1]);
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
+      for (let i=1; i<locations.length; i++) {
+        const copy = root.clone('family home modeled ' + i, null, false);
+        if (!copy) continue;
+        copy.position.set(locations[i][0], -bounds.min.y * scale, locations[i][1]);
+      }
+    } catch (error) { console.warn('Modeled family homes unavailable', error); }
+  }
+  void populateFamilyHomes();
+
   const models: [string, number, number, number, number][] = [
-    ['family-house.glb', -28, 63, 7.7, .12],
     ['market-stall.glb', -37, -13, 3.3, .35],
     ['oak.glb', -30, 17, 8, 0],
     ['oak.glb', -13, 45, 7.2, 0],
