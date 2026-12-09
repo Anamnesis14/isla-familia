@@ -18,6 +18,19 @@
   @media (orientation: portrait) and (pointer: coarse) { #rotate-warning { display: flex; } }
   @media (pointer: fine) { .mobile-ui { display: none; } }
   @media (max-height: 380px) { .stick-base { width: 94px; height: 94px; } .run-button { width: 72px; height: 72px; font-size: 14px; } }
+
+  .game-settings { position: fixed; top: max(12px, env(safe-area-inset-top)); right: max(14px, env(safe-area-inset-right)); z-index: 35; color: #fff; font: 14px system-ui; }
+  .settings-toggle { width: 45px; height: 45px; border-radius: 50%; border: 2px solid #ffffffc4; background: #17465aca; color: white; font: 27px system-ui; cursor: pointer; touch-action: manipulation; }
+  .settings-panel { width: min(300px, 80vw); max-height: calc(100dvh - 72px); overflow: auto; background: #103247ed; border: 1px solid #c2f1ff78; border-radius: 15px; padding: 13px; box-shadow: 0 6px 22px #03111b88; backdrop-filter: blur(7px); }
+  .settings-panel[hidden] { display: none; }
+  .settings-heading { font-size: 16px; font-weight: 800; margin-bottom: 9px; }
+  .settings-panel label { display: block; margin: 8px 0 5px; }
+  .settings-panel select { display: block; width: 100%; color: #112e3d; background: #e9f7ff; padding: 8px; border-radius: 9px; font: 14px system-ui; }
+  .settings-panel .settings-check { display: flex; gap: 8px; align-items: center; padding: 5px 0; }
+  .settings-panel input[type=checkbox] { width: 19px; height: 19px; flex: none; }
+  .settings-panel p { color: #d5eaf3; margin: 9px 0; font-size: 12px; line-height: 1.4; }
+  .settings-close { width: 100%; border: 1px solid #def7ff; border-radius: 9px; background: #3d85a2; color: white; padding: 8px; font: 600 14px system-ui; }
+
 </style>
 </head>
 <body>

@@ -1,17 +1,19 @@
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
+import { createGameSettings } from './game-settings';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 // Limit internal pixel density to protect phone GPUs and battery life.
-engine.setHardwareScalingLevel(Math.max(1, window.devicePixelRatio / 1.6));
+// Player graphics preferences set rendering resolution after camera setup.
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
 const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.12, 16, new Vector3(0, 2, 0), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
+const updateGraphicsResolution = createGameSettings(engine, camera);
 camera.lowerRadiusLimit = 7;
 camera.upperRadiusLimit = 27;
 camera.lowerBetaLimit = 0.35;
@@ -193,4 +195,4 @@ engine.runRenderLoop(() => {
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
   scene.render();
 });
-window.addEventListener('resize', () => { engine.setHardwareScalingLevel(Math.max(1, window.devicePixelRatio / 1.6)); engine.resize(); });
+window.addEventListener('resize', updateGraphicsResolution);
