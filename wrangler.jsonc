@@ -3,6 +3,27 @@
   "compatibility_date": "2026-12-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
-  }
+    "not_found_handling": "single-page-application",
+    "binding": "ASSETS",
+    "run_worker_first": [
+      "/api/*"
+    ]
+  },
+  "main": "./worker/index.js",
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "WORLD_ROOM",
+        "class_name": "WorldRoom"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "isla-world-v1",
+      "new_sqlite_classes": [
+        "WorldRoom"
+      ]
+    }
+  ]
 }

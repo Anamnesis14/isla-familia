@@ -2,6 +2,7 @@ import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vec
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { enhanceWorld } from './scenery';
+import { MultiplayerWorld } from './multiplayer';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
@@ -152,6 +153,7 @@ characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 const worldVisuals = enhanceWorld(scene, player);
 const controls = new MobileControls();
+const multiplayer = new MultiplayerWorld(scene, player);
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
   keys.add(event.code);
@@ -195,6 +197,7 @@ engine.runRenderLoop(() => {
   // Smoothly follow the avatar without fighting touch camera rotation.
   const follow = player.position.add(new Vector3(0, 0.95, 0));
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
+  multiplayer.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);
