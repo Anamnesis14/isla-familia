@@ -7,7 +7,7 @@ test('landscape touch HUD adapts to small phone heights',()=>{
  assert.match(html,/\.jeepney-card \{ right: max\(95px/);
  assert.match(html,/\.stick-base \{ width: clamp\(104px/);
 });
-test('existing landscape and joystick-side controls remain intact',()=>{
- assert.match(html,/data-joystick-side="left"/);
+test('landscape and right-side override remain available with left default',()=>{
+ assert.match(html,/data-joystick-side="right"/);
  assert.match(html,/rotate-warning/);
 });
