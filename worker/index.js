@@ -92,14 +92,11 @@ export class WorldRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/world") {
-      if (request.method !== "GET") return new Response("Method Not Allowed", { status: 405 });
-      const origin = request.headers.get("Origin");
-      if (!origin || origin !== url.origin) return new Response("Same-origin required", { status: 403 });
-      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
-        return new Response("WebSocket upgrade required", { status: 426 });
-      return env.WORLD_ROOM.getByName(ROOM_NAME).fetch(request);
-    }
+    // Multiplayer service is intentionally dormant while the solo world is built.
+    if (url.pathname === "/api/world")
+      return new Response("Multiplayer preview paused for single-player development", {
+        status: 503, headers: { "Cache-Control": "no-store" }
+      });
     if (url.pathname.startsWith("/api/")) return new Response("Not Found", { status: 404 });
     return env.ASSETS.fetch(request);
   }

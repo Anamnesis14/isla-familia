@@ -32,6 +32,34 @@
   .settings-close { width: 100%; border: 1px solid #def7ff; border-radius: 9px; background: #3d85a2; color: white; padding: 8px; font: 600 14px system-ui; }
 
   .online-hud { position: fixed; top: max(55px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 20; color: #fff; font: 700 11px system-ui; letter-spacing: .025em; text-shadow: 0 2px 4px #16344f; background: #103d52b9; border: 1px solid #a6e3f97a; border-radius: 20px; padding: 6px 10px; pointer-events: none; }
+
+  .exploration-hud {
+    position: fixed; top: max(49px, calc(env(safe-area-inset-top) + 42px));
+    left: max(14px, env(safe-area-inset-left)); z-index: 16;
+    min-width: 176px; max-width: min(245px, 40vw);
+    padding: 9px 12px; border-radius: 13px;
+    border: 1px solid #fff7; color: #fefcf4;
+    background: linear-gradient(115deg,#1f5d6edc,#31676acd);
+    box-shadow: 0 4px 15px #08283144;
+    font: 12px/1.4 system-ui; pointer-events: none;
+  }
+  .exploration-hud strong { display: block; letter-spacing: .065em; margin-bottom: 3px; color: #ffeb9b; font-size: 11px; }
+  .exploration-progress { font-weight: 700; }
+  .exploration-hint { color: #dff7f4; margin-top: 3px; }
+  .exploration-toast {
+    position: fixed; top: 17%; left: 50%; transform: translateX(-50%);
+    z-index: 32; max-width: min(440px,80vw); border-radius: 18px;
+    color: #174052; text-align: center; background: #fff0b9f5;
+    border: 2px solid #fff7dd; padding: 12px 22px;
+    box-shadow: 0 7px 20px #102c4066; font: 800 16px/1.3 system-ui;
+    pointer-events: none;
+  }
+  .exploration-toast[hidden] { display:none; }
+  @media (max-height: 380px) {
+    .exploration-hud { padding: 6px 9px; font-size: 11px; }
+    .exploration-toast { padding: 8px 14px; font-size: 13px; }
+  }
+
 </style>
 </head>
 <body>

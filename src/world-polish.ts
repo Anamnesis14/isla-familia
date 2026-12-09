@@ -1,0 +1,177 @@
+import {
+  Color3, Color4, Mesh, MeshBuilder, Scene, StandardMaterial,
+  Vector3, VertexData
+} from '@babylonjs/core';
+
+/**
+ * The first art-direction pass for Isla Familia. Lightweight geometry, shared
+ * materials and no external runtime downloads. Everything is original art.
+ * Landscape mobile browsers are the primary target.
+ */
+export function createWorldPolish(scene: Scene): void {
+  scene.clearColor = Color4.FromHexString('#9cdcf6ff');
+  scene.fogMode = Scene.FOGMODE_LINEAR;
+  scene.fogColor = Color3.FromHexString('#bcdef0');
+  scene.fogStart = 92;
+  scene.fogEnd = 177;
+  scene.imageProcessingConfiguration.toneMappingEnabled = true;
+  scene.imageProcessingConfiguration.exposure = 1.16;
+  scene.imageProcessingConfiguration.contrast = 1.12;
+
+  const paint = (name: string, hex: string, glow = false) => {
+    const m = new StandardMaterial(name, scene);
+    m.diffuseColor = Color3.FromHexString(hex);
+    m.specularColor = Color3.FromHexString('#383c40').scale(.18);
+    if (glow) m.emissiveColor = m.diffuseColor.scale(.45);
+    return m;
+  };
+  const warmStone = paint('sun-warmed paving', '#e9d9bb');
+  const darkStone = paint('carved plaza stone', '#b0a492');
+  const coral = paint('village coral', '#e97072');
+  const aqua = paint('village seafoam', '#4dbdb2');
+  const yellow = paint('village sunny yellow', '#fbd26c');
+  const tileBlue = paint('glazed tile blue', '#4eafbb');
+  const leaf = paint('garden foliage', '#44865f');
+  const bloomPink = paint('bougainvillea pink', '#f582a7');
+  const bloomGold = paint('marigold petals', '#efb750');
+  const white = paint('cream facade', '#f5ecd8');
+  const roof = paint('terracotta gables', '#c85f46');
+  const civicRoof = paint('town hall gold roof', '#be9a57');
+  const wood = paint('village timber accents', '#a16b43');
+  const water = paint('creek reflecting pool', '#4ca7bf', true);
+  water.alpha = .8;
+  const lamp = paint('glowing lantern', '#ffe3a2', true);
+  const glass = paint('arabesque turquoise glass', '#85bfc6');
+  const sand = paint('desert stone', '#dcb98a');
+
+  function block(name: string, x: number, y: number, z: number, w: number, h: number, d: number, material: StandardMaterial, solid = false) {
+    const mesh = MeshBuilder.CreateBox(name, { width: w, height: h, depth: d }, scene);
+    mesh.position.set(x, y, z);
+    mesh.material = material;
+    mesh.checkCollisions = solid;
+    return mesh;
+  }
+  function ball(name: string, x: number, y: number, z: number, diameter: number, material: StandardMaterial, segments = 8) {
+    const sphere = MeshBuilder.CreateSphere(name, { diameter, segments }, scene);
+    sphere.position.set(x, y, z);
+    sphere.material = material;
+    return sphere;
+  }
+  function post(name: string, x: number, y: number, z: number, radius: number, height: number, material: StandardMaterial) {
+    const column = MeshBuilder.CreateCylinder(name, { diameter: radius * 2, height, tessellation: 8 }, scene);
+    column.position.set(x, y, z);
+    column.material = material;
+    return column;
+  }
+
+  // Pitched roofs with proper triangular front and back faces, above the old
+  // collision-safe roof caps. One new mesh per house, not an expensive prefab.
+  function gable(name: string, x: number, z: number, w: number, d: number, height: number, rise: number, material: StandardMaterial) {
+    const a = -(w + 1.7) / 2, b = (w + 1.7) / 2;
+    const front = -(d + 1.7) / 2, back = (d + 1.7) / 2;
+    const positions = [
+      a, 0, front,  b, 0, front,  0, rise, front,
+      a, 0, back,   b, 0, back,   0, rise, back
+    ];
+    const indices = [
+      0, 2, 1, 3, 4, 5,
+      0, 3, 5, 0, 5, 2,
+      2, 5, 4, 2, 4, 1,
+      0, 1, 4, 0, 4, 3
+    ];
+    const normals: number[] = [];
+    VertexData.ComputeNormals(positions, indices, normals);
+    const mesh = new Mesh(name + ' peaked roof', scene);
+    const data = new VertexData();
+    data.positions = positions;
+    data.indices = indices;
+    data.normals = normals;
+    data.applyToMesh(mesh);
+    mesh.position.set(x, height + .55, z);
+    mesh.material = material;
+    material.backFaceCulling = false;
+    const ridge = post(name + ' roof ridge', x, height + .55 + rise, z, .11, d + 1.75, wood);
+    ridge.rotation.x = Math.PI / 2;
+  }
+  gable('Town Hall', 0, -37, 20, 12, 9, 3.2, civicRoof);
+  gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
+  gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
+  for (const [x, z] of [[-38, 28], [-20, 39], [20, 39], [39, 28], [-38, -5], [38, -5]])
+    gable('Family Home', x, z, 11, 9, 5.5, 2.5, roof);
+
+  // Circular patterned public square, designed around the fountain collider.
+  for (let n = 0; n < 32; n++) {
+    const a = (n / 32) * Math.PI * 2;
+    const r = 8.2;
+    const p = block('fountain ring paving', Math.sin(a) * r, .17,
+      Math.cos(a) * r, 2.0, .1, 1.18, n % 4 === 0 ? tileBlue : warmStone);
+    p.rotation.y = -a;
+  }
+  for (const [x, z] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
+    block('plaza planter plinth', x, .38, z, 3.6, .7, 3.6, darkStone);
+    block('plaza raised soil', x, .77, z, 3.1, .12, 3.1, leaf);
+    for (let k = 0; k < 4; k++) {
+      const dx = (k % 2 ? 1 : -1) * .7;
+      const dz = (k < 2 ? -1 : 1) * .7;
+      ball('plaza flowers', x + dx, 1.12, z + dz, .65, k % 2 ? bloomGold : bloomPink);
+    }
+  }
+  for (const [x, z] of [[-11, 0], [11, 0], [0, -11], [0, 11]]) {
+    post('plaza lantern posts', x, 1.6, z, .12, 3.1, wood);
+    ball('plaza lantern lights', x, 3.18, z, .6, lamp);
+  }
+
+  // Filipino village: flower-lined paths, a sari-sari stall, colored street
+  // banners and shaded benches. Keep walking lanes open.
+  for (const z of [8, 19, 30, 41]) {
+    for (const x of [-73, -69, -36, -32]) {
+      block('barangay garden edging', x, .25, z, 1.4, .28, 1.7, wood);
+      ball('barangay bougainvillea', x, .58, z, 1.13, z % 2 ? coral : bloomPink);
+      ball('barangay leaves', x + .4, .44, z - .4, .75, leaf);
+    }
+  }
+  for (let i = 0; i < 8; i++) {
+    const x = -71 + i * 5.5;
+    const flag = MeshBuilder.CreateCylinder('fiesta pennant', {
+      diameterTop: 0, diameterBottom: 1.1, height: 1.35, tessellation: 3
+    }, scene);
+    flag.position.set(x, 5, -19);
+    flag.rotation.z = Math.PI;
+    flag.material = [coral, aqua, yellow][i % 3];
+  }
+  for (const [x, z] of [[-72, -11], [-37, 15], [-69, 47]]) {
+    block('barangay bench seat', x, .78, z, 3.1, .22, .75, wood);
+    block('barangay bench back', x, 1.35, z - .36, 3.2, 1.0, .2, wood);
+    for (const dx of [-1.25, 1.25])
+      post('barangay bench legs', x + dx, .4, z, .12, .8, darkStone);
+  }
+
+  // Distinct Dubai promenade; the low water and shade structures add a
+  // recognizable waterfront without recreating a copyrighted landmark.
+  block('Dubai reflecting pool edge', 56, .15, -8, 12, .28, 17, sand);
+  block('Dubai reflecting water', 56, .29, -8, 10.8, .06, 15.8, water);
+  for (const [x, z] of [[48, -24], [64, -24], [48, 6], [64, 6]]) {
+    post('Creek lamp post', x, 2.4, z, .18, 4.7, sand);
+    ball('Creek pearl lantern', x, 4.86, z, .88, lamp);
+  }
+  for (const [x, z] of [[51, -46], [65, 24], [67, 39]]) {
+    block('Dubai shade bench', x, .69, z, 3.8, .29, 1.25, white);
+    block('Dubai shade bench back', x, 1.1, z - .5, 3.8, .8, .23, glass);
+  }
+
+  // A little height and color to outline the distant world, without costly
+  // realtime shadows or extra textures.
+  for (const [x, z, sx, sy, sz] of [
+    [-79, -76, 20, 8, 17], [-38, -80, 27, 5, 12],
+    [36, 79, 24, 6, 11], [83, -73, 18, 8, 17]
+  ] as const) {
+    const hill = MeshBuilder.CreateSphere('soft island horizon', { diameter: 1, segments: 12 }, scene);
+    hill.position.set(x, -2.8, z);
+    hill.scaling.set(sx, sy, sz);
+    hill.material = x < 0 ? leaf : sand;
+    hill.isPickable = false;
+  }
+
+  // Not a replacement for mobile device testing. Keep all new structures
+  // non-interactive until the building and interactions milestones.
+}

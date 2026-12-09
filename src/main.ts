@@ -2,7 +2,8 @@ import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vec
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { enhanceWorld } from './scenery';
-import { MultiplayerWorld } from './multiplayer';
+import { createWorldPolish } from './world-polish';
+import { createWelcomeWalk } from './welcome-walk';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
@@ -21,9 +22,9 @@ camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
-new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene).intensity = 0.9;
+new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene).intensity = 1.05;
 const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.75;
+sun.intensity = 0.95;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#6eaa60');
@@ -111,7 +112,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.1';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.3 • Solo World';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -153,7 +154,8 @@ characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 const worldVisuals = enhanceWorld(scene, player);
 const controls = new MobileControls();
-const multiplayer = new MultiplayerWorld(scene, player);
+createWorldPolish(scene);
+const welcomeWalk = createWelcomeWalk(scene, player);
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
   keys.add(event.code);
@@ -197,7 +199,7 @@ engine.runRenderLoop(() => {
   // Smoothly follow the avatar without fighting touch camera rotation.
   const follow = player.position.add(new Vector3(0, 0.95, 0));
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
-  multiplayer.update(dt);
+  welcomeWalk.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);
