@@ -11,6 +11,7 @@ import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
+import { addVillageLandmarks } from './village-landmarks';
 enableLandscapeOnStart();
 
 
@@ -121,7 +122,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.0 • Mobile Performance';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.1 • Village Landmarks';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -168,6 +169,7 @@ const controls = new MobileControls();
 createWorldPolish(scene);
 improveWorldGraphics(scene);
 addCozyDetails(scene);
+addVillageLandmarks(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {

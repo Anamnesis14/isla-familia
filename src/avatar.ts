@@ -116,9 +116,12 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
         return;
       }
       groups.forEach(g => g.stop());
+      // Calculate the imported model's original bounds before parenting to the moving collider.
+      // Avoid zero-height and malformed model data from producing giant or invisible avatars.
       const bounds = root.getHierarchyBoundingVectors();
-      const height = Math.max(.05, bounds.max.y - bounds.min.y);
-      const factor = 2.15 / height;
+      const height = bounds.max.y - bounds.min.y;
+      if (!Number.isFinite(height) || height < .05) throw new Error('Invalid avatar bounds');
+      const factor = Math.min(20, 2.15 / height);
       root.scaling.scaleInPlace(factor);
       root.position.y = -1.07 - bounds.min.y * factor;
       root.parent = player;
