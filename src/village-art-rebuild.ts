@@ -109,6 +109,27 @@ export function createVillageArtRebuild(scene: Scene): void {
     for (const side of [-1,1]) {
       tube(name+' wall corner trim',new Vector3(x+side*(w/2-.2),.15,front+.05),new Vector3(x+side*(w/2-.2),h,front+.05),.12,trim);
     }
+    // Sculpted rounded arcade columns and entry stairs make civic buildings
+    // read as architecture rather than unbroken rectangular volumes.
+    if (name === 'Town Hall' || name === 'Community Hall') {
+      for (const side of [-1,1]) {
+        const px=x+side*Math.min(w*.37,6.8);
+        const col=MeshBuilder.CreateCylinder(name+' stone arcade column',{diameter:.75,height:3.3,tessellation:16},scene);
+        col.position.set(px,1.9,front+2.2);col.material=trim;col.isPickable=false;
+        const base=MeshBuilder.CreateCylinder(name+' arcade plinth',{diameter:1.12,height:.42,tessellation:16},scene);
+        base.position.set(px,.36,front+2.2);base.material=stone;base.isPickable=false;
+        const capital=MeshBuilder.CreateCylinder(name+' carved capital',{diameterTop:1.1,diameterBottom:.8,height:.36,tessellation:16},scene);
+        capital.position.set(px,3.68,front+2.2);capital.material=stone;capital.isPickable=false;
+      }
+      for(let step=0;step<3;step++){
+        box(name+' entrance step '+step,x,.1+step*.12,front+4.05-step*.48,4.7-step*.32,.2,1.05,stone);
+      }
+      for(let k=0;k<5;k++){
+        const px=x+(k-2)*w*.14;
+        const ornament=MeshBuilder.CreateCylinder(name+' roof finial '+k,{diameterTop:.12,diameterBottom:.55,height:.8,tessellation:12},scene);
+        ornament.position.set(px,h+1.15,front-1);ornament.material=ochre;ornament.isPickable=false;
+      }
+    }
     box(name+' front fascia',x,h*.92,front+.12,w-.45,.18,.16,trim);
     // Timber battens make the upper storey read as crafted rather than flat geometry.
     for (let k=-Math.floor(w/2)+1;k<w/2;k+=1.5) {
