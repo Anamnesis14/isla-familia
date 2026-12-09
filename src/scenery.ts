@@ -21,7 +21,6 @@ export function enhanceWorld(scene: Scene): void {
   const fiestaBlue = mat('fiesta turquoise', '#42bdc1');
   const glass = mat('glass towers', '#5c9fb0');
   const sand = mat('Dubai sandstone', '#e8d3a2');
-  const palmGreen = mat('palm green', '#368d65');
   const dark = mat('dark windows', '#245569');
   const black = mat('jeepney wheels', '#28323c');
   const silver = mat('silver', '#d9e5e8');
@@ -118,13 +117,31 @@ export function enhanceWorld(scene: Scene): void {
   // Dubai-inspired quarter: modern glass skyline, palms, promenade, and warm sandstone.
   block('Dubai Creek promenade', 57, .07, -12, 24, .14, 68, sand);
   sign('DUBAI CREEK QUARTER', 55, -53, 22);
-  for (const [x, z] of [[65, -48], [76, -31], [66, -14], [74, 8], [62, 47]]) {
-    pole('Dubai boulevard palm', x, 3.2, z, .65, 6.4, bamboo);
-    const crown = MeshBuilder.CreateSphere('Dubai palm crown', { diameter: 5.8, segments: 8 }, scene);
-    crown.position.set(x, 6.8, z);
-    crown.scaling.y = .4;
-    crown.material = palmGreen;
+  // The old cylinders and flattened spheres are no longer used for palms.
+  // A shared GLB source supplies recognizable leaves and trunks along the boulevard.
+  const palmLocations: [number, number][] = [[65, -48], [76, -31], [66, -14], [74, 8], [62, 47]];
+  async function populateBoulevardPalms() {
+    try {
+      const result = await SceneLoader.ImportMeshAsync('', '/models/', 'palm.glb', scene);
+      const root = result.meshes[0];
+      if (!root) return;
+      const bounds = root.getHierarchyBoundingVectors();
+      const height = Math.max(.05, bounds.max.y - bounds.min.y);
+      const scale = 8.5 / height;
+      root.scaling.scaleInPlace(scale);
+      root.position.set(palmLocations[0][0], -bounds.min.y * scale, palmLocations[0][1]);
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
+      for (let i = 1; i < palmLocations.length; i++) {
+        const copy = root.clone('boulevard palm ' + i, null, false);
+        if (!copy) continue;
+        const variation = .9 + i * .04;
+        copy.scaling.scaleInPlace(variation);
+        copy.position.set(palmLocations[i][0], -bounds.min.y * scale * variation, palmLocations[i][1]);
+        copy.rotation.y = i * 1.8;
+      }
+    } catch (error) { console.warn('Boulevard palms unavailable', error); }
   }
+  void populateBoulevardPalms();
   // An original slender skyline sculpture, not a replica of a real landmark.
   for (const [height, diameter, y] of [[8, 6, 4], [7, 4.6, 11.5], [7, 3.2, 18.5], [7, 1.6, 25.5]] as const)
     pole('Creek skyline needle', 78, y, 48, diameter, height, glass);
