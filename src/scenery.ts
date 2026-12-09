@@ -130,6 +130,41 @@ export function enhanceWorld(scene: Scene): void {
     pole('Creek skyline needle', 78, y, 48, diameter, height, glass);
   pole('Creek needle spire', 78, 31.4, 48, .28, 5.8, silver);
 
+  // Replace the original primitive tree grid with shared, modeled GLB trees.
+  // One source asset is loaded per species and cloned for the remaining trees.
+  const grovePositions: [number, number][] = [];
+  for (const x of [-73, -65, -49, -25, 25, 49, 65, 73]) {
+    for (const z of [-73, -65, 65, 73]) grovePositions.push([x, z]);
+  }
+  for (const z of [-46, -20, 20, 46]) {
+    grovePositions.push([-70, z], [70, z]);
+  }
+  async function populateGrove() {
+    try {
+      const source = await SceneLoader.ImportMeshAsync('', '/models/', 'oak.glb', scene);
+      const root = source.meshes[0];
+      if (!root) return;
+      const bounds = root.getHierarchyBoundingVectors();
+      const actualHeight = Math.max(.05, bounds.max.y - bounds.min.y);
+      const height = 7.5;
+      const factor = height / actualHeight;
+      root.scaling.scaleInPlace(factor);
+      root.position.set(grovePositions[0][0], -bounds.min.y * factor, grovePositions[0][1]);
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
+      for (let i = 1; i < grovePositions.length; i++) {
+        const [x, z] = grovePositions[i];
+        const copy = root.clone('grove oak ' + i, null, false);
+        if (!copy) continue;
+        copy.position.set(x, -bounds.min.y * factor, z);
+        copy.rotation.y = (i * 2.399963229728653) % (Math.PI * 2);
+        const variation = .86 + (i % 7) * .045;
+        copy.scaling.scaleInPlace(variation);
+        copy.position.y *= variation;
+      }
+    } catch (error) { console.warn('Grove asset unavailable', error); }
+  }
+  void populateGrove();
+
   const models: [string, number, number, number, number][] = [
     ['family-house.glb', -28, 63, 7.7, .12],
     ['market-stall.glb', -37, -13, 3.3, .35],

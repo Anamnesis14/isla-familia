@@ -107,18 +107,8 @@ building('Community Hall', -36, -31, 17, 13, 7);
 for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const) {
   building(`Family Home ${i}`, x, z, 11, 9, 5.5);
 }
-function tree(x: number, z: number) {
-  cylinder('tree trunk', 0.75, 4, x, 2, z, trunk, true);
-  const crown = MeshBuilder.CreateSphere('tree canopy', { diameter: 5.4, segments: 8 }, scene);
-  crown.position.set(x, 5.3, z);
-  crown.material = leaves;
-}
-for (const x of [-73,-65,-49,-25,25,49,65,73]) {
-  for (const z of [-73,-65,65,73]) tree(x,z);
-}
-for (const z of [-46,-20,20,46]) {
-  tree(-70,z); tree(70,z);
-}
+// The original sphere-on-cylinder placeholder trees have been removed.
+// Detailed GLB foliage is instantiated in scenery.ts instead.
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
