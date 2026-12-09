@@ -93,11 +93,8 @@ export function createWorldPolish(scene: Scene): void {
     const ridge = post(name + ' roof ridge', x, height + .55 + rise, z, .11, d + 1.75, wood);
     ridge.rotation.x = Math.PI / 2;
   }
-  gable('Town Hall', 0, -37, 20, 12, 9, 3.2, civicRoof);
-  gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
-  gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
-  for (const [x, z] of [[-38, 28], [-20, 39], [20, 39], [39, 28], [-38, -5], [38, -5]])
-    gable('Family Home', x, z, 11, 9, 5.5, 2.5, roof);
+  // Architectural roofs are now created only by village-art-rebuild.ts.
+  // Avoid layering duplicate pitched roofs over one another.
 
   // Circular patterned public square, designed around the fountain collider.
   for (let n = 0; n < 32; n++) {

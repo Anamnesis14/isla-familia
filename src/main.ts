@@ -92,6 +92,8 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   const group = new TransformNode(name, scene);
   const walls = box(`${name} walls`, w, h, d, x, h / 2, z, cream, true);
   walls.parent = group;
+  // The rebuilt art facades replace the featureless original wall surface.
+  walls.isVisible = false;
   // Preserve the old collision cap without rendering a flat rectangular roof.
   const cap = box(`${name} roof collision`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
@@ -99,9 +101,11 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   cap.isPickable = false;
   const door = box(`${name} door`, 1.6, 2.5, 0.13, x, 1.25, z + d / 2 + 0.08, timber);
   door.parent = group;
+  door.isVisible = false;
   for (const dx of [-w * 0.3, w * 0.3]) {
     const window = box(`${name} window`, 1.3, 1.3, 0.13, x + dx, h * 0.58, z + d / 2 + 0.09, water);
     window.parent = group;
+    window.isVisible = false;
   }
   return group;
 }

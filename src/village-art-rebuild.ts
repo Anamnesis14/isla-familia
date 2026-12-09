@@ -75,14 +75,19 @@ export function createVillageArtRebuild(scene: Scene): void {
   ];
   for (const [name,x,z,w,d,h,i] of houses) {
     const front=z+d/2+.12;
-    // Add a different upper facade, balcony, shaped roof and porch to every building.
-    box(name+' colorwashed upper facade',x,h*.78,front-.2,w-.5,h*.36,.2,plaster[i]);
+    // Complete colorwashed volumes replace the original hidden collision walls.
+    box(name+' colorwashed house volume',x,h/2,z,w,h,d,plaster[i]);
+    box(name+' facade lower trim',x,.35,front+.03,w,.34,.18,trim);
+    box(name+' colorwashed upper facade',x,h*.78,front+.08,w-.5,h*.36,.2,plaster[i]);
     roofSlope(name+' ceramic pitched roof',x,z,w+2,d+2,h+.85,Math.min(3.3,h*.38),[terracotta,teal,ochre][i%3]);
     box(name+' porch platform',x,.23,front+1.3,Math.min(w*.65,8),.36,3,stone);
+    box(name+' front doorway inset',x,1.35,front+.16,1.9,2.7,.16,shadow);
+    box(name+' front timber door',x,1.3,front+.28,1.55,2.55,.12,timber);
+    box(name+' door handle',x+.58,1.28,front+.37,.12,.12,.12,warm);
     for (const sx of [-1,1]) {
       const px=x+sx*Math.min(w*.28,3);
       tube(name+' porch post',new Vector3(px,.4,front+2.3),new Vector3(px,h*.47,front+2.3),.17,timber);
-      tube(name+' porch bracket',new Vector3(px,h*.47,front+2.3),new Vector3(px*.0+x*.0+px,h*.47+.55,front+1.8),.1,trim);
+      tube(name+' porch bracket',new Vector3(px,h*.47,front+2.3),new Vector3(px,h*.47+.55,front+1.8),.1,trim);
     }
     box(name+' porch canopy',x,h*.47+.55,front+1.35,Math.min(w*.75,9),.26,3.2,[terracotta,teal,ochre][i%3]);
     arch(name+' front entry',x,2.2,front+.06,2.1,1.1);
@@ -103,6 +108,10 @@ export function createVillageArtRebuild(scene: Scene): void {
       tube(name+' wall corner trim',new Vector3(x+side*(w/2-.2),.15,front+.05),new Vector3(x+side*(w/2-.2),h,front+.05),.12,trim);
     }
     box(name+' front fascia',x,h*.92,front+.12,w-.45,.18,.16,trim);
+    // Timber battens make the upper storey read as crafted rather than flat geometry.
+    for (let k=-Math.floor(w/2)+1;k<w/2;k+=1.5) {
+      box(name+' vertical facade batten',x+k,h*.83,front+.2,.075,h*.19,.1,trim);
+    }
   }
   // Small planted islands soften the rigid cross-road grid, away from player routes.
   for (let i=0;i<54;i++) {
