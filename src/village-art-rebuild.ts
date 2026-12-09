@@ -115,19 +115,35 @@ export function createVillageArtRebuild(scene: Scene): void {
       box(name+' vertical facade batten',x+k,h*.83,front+.2,.075,h*.19,.1,trim);
     }
   }
-  // Small planted islands soften the rigid cross-road grid, away from player routes.
+  // Modeled leaf clusters and individual petal flowers, rather than colored balls.
+  const flowerStem = material('flower stems', '#4c8754');
+  const petalColors = [blossom, material('marigold petals','#f4c66d'), material('lavender petals','#b8a4d8')];
   for (let i=0;i<54;i++) {
     const angle=i*2.399963229728653, radius=20+(i%9)*6;
     const x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
     if (Math.abs(x)<9 || Math.abs(z)<9 || Math.abs(x)>82 || Math.abs(z)>82) continue;
-    // Avoid building footprints and garden / travel stations.
     if (houses.some(([,hx,hz,w,d])=>Math.abs(x-hx)<w/2+5&&Math.abs(z-hz)<d/2+5)) continue;
-    const base=MeshBuilder.CreateSphere('art flower shrub', {diameter:1,segments:8},scene);
-    base.position.set(x,.5,z);base.scaling.set(1.1,.7,.95);base.material=i%3?leafDark:leafLight;base.isPickable=false;
-    for(let j=0;j<3;j++){
-      const flower=MeshBuilder.CreateSphere('art shrub blossoms',{diameter:.27,segments:6},scene);
-      flower.position.set(x+Math.cos(j*2.1+i)*.56,.9,z+Math.sin(j*2.1+i)*.46);
-      flower.material=i%2?blossom:warm;flower.isPickable=false;
+    for (let j=0;j<5;j++) {
+      const a=j*2.399963+i, r=.15+.25*Math.sqrt(j+1);
+      const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
+      const leaf=MeshBuilder.CreateSphere('art sculpted foliage',{diameter:1,segments:7},scene);
+      leaf.position.set(px,.32+(j%2)*.12,pz);
+      leaf.scaling.set(.32,.18,.55);leaf.rotation.y=a;
+      leaf.material=j%2?leafDark:leafLight;leaf.isPickable=false;
+    }
+    for (let j=0;j<3;j++) {
+      const a=j*2.094+i*.6, fx=x+Math.cos(a)*.48,fz=z+Math.sin(a)*.48;
+      const height=.65+(j%2)*.14;
+      tube('art flower stem',new Vector3(fx,.28,fz),new Vector3(fx,height,fz),.035,flowerStem);
+      for(let k=0;k<5;k++){
+        const p=k*Math.PI*2/5;
+        const petal=MeshBuilder.CreateSphere('art individual flower petal',{diameter:1,segments:6},scene);
+        petal.position.set(fx+Math.cos(p)*.13,height+Math.sin(p)*.13,fz);
+        petal.scaling.set(.17,.12,.065);petal.rotation.z=p;
+        petal.material=petalColors[(i+j)%3];petal.isPickable=false;
+      }
+      const center=MeshBuilder.CreateSphere('art flower center',{diameter:.13,segments:6},scene);
+      center.position.set(fx,height,fz+.07);center.material=ochre;center.isPickable=false;
     }
   }
   // Warm hanging lights in the plaza, suspended above the traversable surface.
