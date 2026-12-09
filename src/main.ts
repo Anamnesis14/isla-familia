@@ -14,6 +14,7 @@ import { createCozyCamera } from './cozy-camera';
 import { addVillageLandmarks } from './village-landmarks';
 import { addIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtRebuild } from './village-art-rebuild';
+import { createSkyAtmosphere } from './sky-atmosphere';
 enableLandscapeOnStart();
 
 
@@ -121,7 +122,7 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V2.0 • Village Art Rebuild';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -166,6 +167,7 @@ const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 const controls = new MobileControls();
 createWorldPolish(scene);
+createSkyAtmosphere(scene);
 improveWorldGraphics(scene);
 addCozyDetails(scene);
 addVillageLandmarks(scene);
