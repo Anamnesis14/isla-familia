@@ -1,19 +1,19 @@
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
+import { enhanceWorld } from './scenery';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
-// Limit internal pixel density to protect phone GPUs and battery life.
-// Player graphics preferences set rendering resolution after camera setup.
+// Graphics rendering scale is controlled by player preferences.
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
 const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.12, 16, new Vector3(0, 2, 0), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
-const updateGraphicsResolution = createGameSettings(engine, camera);
+const gameSettings = createGameSettings(engine, camera);
 camera.lowerRadiusLimit = 7;
 camera.upperRadiusLimit = 27;
 camera.lowerBetaLimit = 0.35;
@@ -150,6 +150,7 @@ const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.
 const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
 characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
+const worldVisuals = enhanceWorld(scene, player);
 const controls = new MobileControls();
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
@@ -164,7 +165,7 @@ if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Sh
 const clamp = (n: number) => Math.max(-85, Math.min(85, n));
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  const joystick = controls.getMovement();
+  const joystick = gameSettings.mapMovement(controls.getMovement());
   const horizontal = Math.max(-1, Math.min(1, joystick.x + Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'))));
   const vertical = Math.max(-1, Math.min(1, joystick.y + Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'))));
   // Forward follows the visible camera, not the world axes.
@@ -185,6 +186,7 @@ engine.runRenderLoop(() => {
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
     walkCycle += dt * (speed > 5 ? 12 : 8);
   }
+  worldVisuals.animate(moving, walkCycle);
   const swing = moving ? Math.sin(walkCycle) * 0.5 : 0;
   leftLeg.rotation.x = swing;
   rightLeg.rotation.x = -swing;
@@ -195,4 +197,4 @@ engine.runRenderLoop(() => {
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
   scene.render();
 });
-window.addEventListener('resize', updateGraphicsResolution);
+window.addEventListener('resize', gameSettings.updateResolution);
