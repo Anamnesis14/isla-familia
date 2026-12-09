@@ -102,6 +102,22 @@ cylinder('fountain column', 1.3, 3.2, 0, 2.1, 0, stone, true);
 cylinder('fountain lower bowl', 4.5, 0.32, 0, 3.45, 0, stone);
 cylinder('fountain upper bowl', 2.4, 0.3, 0, 4.5, 0, stone);
 cylinder('fountain spout', 0.25, 1, 0, 5.1, 0, water);
+// Rounded carved basin rims and thin water streams give the fountain a finished silhouette.
+for (const [diameter, y, thickness] of [[9.15,.78,.34],[7.75,.79,.18],[4.5,3.64,.23],[2.4,4.7,.17]] as const) {
+  const rim = MeshBuilder.CreateTorus('sculpted fountain rim', { diameter, thickness, tessellation: 48 }, scene);
+  rim.position.y=y; rim.material=stone; rim.isPickable=false;
+}
+const spray = material('fountain spray', '#b8edf4');
+spray.alpha=.72; spray.emissiveColor=Color3.FromHexString('#1d7185').scale(.16);
+for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  const x=Math.cos(a)*1.72,z=Math.sin(a)*1.72;
+  const jet=MeshBuilder.CreateTube('fountain falling water '+i,{
+    path:[new Vector3(x*.45,3.48,z*.45),new Vector3(x*.78,2.65,z*.78),new Vector3(x,1.45,z),new Vector3(x*1.2,.9,z*1.2)],
+    radius:.055,tessellation:6
+  },scene);
+  jet.material=spray;jet.isPickable=false;
+}
 
 function building(name: string, x: number, z: number, w: number, d: number, h: number, civic = false) {
   const group = new TransformNode(name, scene);
