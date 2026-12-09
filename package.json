@@ -5,8 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "tsc && vite build",
-    "preview": "vite preview"
+    "build": "npm run test:assets && tsc && vite build",
+    "preview": "vite preview",
+    "test:assets": "node --test tests/avatar-assets.test.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^7.0.0",

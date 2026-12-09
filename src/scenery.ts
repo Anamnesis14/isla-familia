@@ -1,11 +1,11 @@
 import {
-  AbstractMesh, Color3, DynamicTexture, MeshBuilder, Scene, SceneLoader,
+  Color3, DynamicTexture, MeshBuilder, Scene, SceneLoader,
   StandardMaterial, TransformNode, Vector3
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
 /** Original Barangay Bayanihan + Dubai Creek Quarter, with CC0 Kenney GLB assets. */
-export function enhanceWorld(scene: Scene, player: AbstractMesh): { animate: (walking: boolean, cycle: number) => void } {
+export function enhanceWorld(scene: Scene): void {
   const mat = (name: string, hex: string) => {
     const m = new StandardMaterial(name, scene);
     m.diffuseColor = Color3.FromHexString(hex);
@@ -162,30 +162,4 @@ export function enhanceWorld(scene: Scene, player: AbstractMesh): { animate: (wa
   // Invisible geometry holds boundaries even while GLBs stream in.
   for (const [x, z, w, h] of [[53, -35, 9, 21], [57, 19, 10, 25]] as const)
     block('Dubai skyscraper collision', x, h / 2, z, w, h, w, dark, true).isVisible = false;
-
-  let avatarVisual: AbstractMesh | null = null;
-  let avatarRestY = 0;
-  void (async () => {
-    try {
-      const fallback = player.getChildMeshes().slice();
-      const root = await load('avatar-male.glb');
-      const bounds = root.getHierarchyBoundingVectors();
-      const factor = 2.18 / Math.max(.05, bounds.max.y - bounds.min.y);
-      root.scaling.scaleInPlace(factor);
-      avatarRestY = -1.06 - bounds.min.y * factor;
-      root.position.set(0, avatarRestY, 0);
-      root.parent = player;
-      // Preserve animated procedural character as fallback if import fails.
-      fallback.forEach(mesh => mesh.setEnabled(false));
-      avatarVisual = root;
-    } catch (error) { console.warn('Using built-in character fallback', error); }
-  })();
-
-  return {
-    animate(walking: boolean, cycle: number) {
-      if (!avatarVisual) return;
-      avatarVisual.position.y = avatarRestY + (walking ? .045 * Math.abs(Math.sin(cycle)) : 0);
-      avatarVisual.rotation.z = walking ? .035 * Math.sin(cycle) : 0;
-    }
-  };
 }

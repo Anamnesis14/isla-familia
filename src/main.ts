@@ -4,6 +4,7 @@ import { createGameSettings } from './game-settings';
 import { enhanceWorld } from './scenery';
 import { createWorldPolish } from './world-polish';
 import { createWelcomeWalk } from './welcome-walk';
+import { createAnimatedAvatar } from './avatar';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
@@ -112,7 +113,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.3 • Solo World';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.4 • Animated Characters';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -152,7 +153,8 @@ const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.
 const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
 characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
-const worldVisuals = enhanceWorld(scene, player);
+enhanceWorld(scene);
+const animatedAvatar = createAnimatedAvatar(scene, player);
 const controls = new MobileControls();
 createWorldPolish(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
@@ -179,8 +181,9 @@ engine.runRenderLoop(() => {
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
   const moving = direction.lengthSquared() > 0.012;
+  const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
-    const speed = (controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight')) ? 7.5 : 4.2;
+    const speed = running ? 7.5 : 4.2;
     direction.normalize();
     player.moveWithCollisions(direction.scale(speed * dt));
     player.position.x = clamp(player.position.x);
@@ -190,7 +193,7 @@ engine.runRenderLoop(() => {
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
     walkCycle += dt * (speed > 5 ? 12 : 8);
   }
-  worldVisuals.animate(moving, walkCycle);
+  animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   const swing = moving ? Math.sin(walkCycle) * 0.5 : 0;
   leftLeg.rotation.x = swing;
   rightLeg.rotation.x = -swing;
