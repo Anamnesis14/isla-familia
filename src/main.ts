@@ -25,12 +25,12 @@ const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.12, 16, new Vector3(0, 2, 0), scene);
+const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.18, 10.5, new Vector3(0, 2, 0), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
-camera.lowerRadiusLimit = 7;
-camera.upperRadiusLimit = 27;
+camera.lowerRadiusLimit = 5.8;
+camera.upperRadiusLimit = 19;
 camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
@@ -40,9 +40,9 @@ const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
 sun.intensity = 0.95;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
-const grass = material('lush grass', '#6eaa60');
-const road = material('warm stone road', '#b7a88f');
-const path = material('paving', '#d8c8aa');
+const grass = material('lush grass', '#76b86c');
+const road = material('warm stone road', '#d6b99a');
+const path = material('paving', '#efddbb');
 const stone = material('fountain stone', '#d9d4c8');
 const water = material('fountain water', '#48b8d4');
 water.alpha = 0.82;
@@ -74,7 +74,16 @@ terrain.checkCollisions = true;
 // Roads form a cross around the central square, with a smaller perimeter lane.
 box('east west road', 160, 0.06, 9, 0, 0.035, 0, road);
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
-box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
+// A softened circular village heart replaces the severe square slab.
+const plaza = MeshBuilder.CreateCylinder('round village plaza', { diameter: 34, height: .11, tessellation: 64 }, scene);
+plaza.position.set(0,.086,0); plaza.material = path;
+const plazaEdge = MeshBuilder.CreateTorus('plaza sandstone edging', { diameter: 34, thickness: .24, tessellation: 64 }, scene);
+plazaEdge.position.y=.17; plazaEdge.material=road;
+for(let i=0;i<12;i++){
+ const angle=i*Math.PI/6, radius=12.6;
+ const paving=MeshBuilder.CreateCylinder('plaza radial stepping stone '+i,{diameter:2.7,height:.13,tessellation:12},scene);
+ paving.position.set(Math.cos(angle)*radius,.16,Math.sin(angle)*radius);paving.material=path;
+}
 for (const z of [-58, 58]) box('outer road', 122, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-58, 58]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
 
@@ -121,7 +130,7 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
-overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
+overlay.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));color:#fff9e7;font:800 12px system-ui;letter-spacing:.06em;text-shadow:0 2px 6px #234;pointer-events:none;z-index:11';
 overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027';
 document.body.appendChild(overlay);
 const help = document.createElement('div');

@@ -153,9 +153,12 @@ export function enhanceWorld(scene: Scene): void {
   for (const x of [-73, -65, -49, -25, 25, 49, 65, 73]) {
     for (const z of [-73, -65, 65, 73]) grovePositions.push([x, z]);
   }
-  for (const z of [-46, -20, 20, 46]) {
+  // Lush central approach: keep paths and player sightlines open.\n  for (const z of [-46, -20, 20, 46]) {
     grovePositions.push([-70, z], [70, z]);
   }
+  // Smaller flowering trees give the arrival square a lived-in silhouette.
+  const courtyardTrees: [number,number][] = [[-19,-19],[19,-19],[-19,19],[19,19],[-29,10],[29,10],[-28,-44],[27,-46]];
+  grovePositions.push(...courtyardTrees);
   async function populateGrove() {
     try {
       const source = await SceneLoader.ImportMeshAsync('', '/models/', 'oak.glb', scene);
@@ -163,7 +166,7 @@ export function enhanceWorld(scene: Scene): void {
       if (!root) return;
       const bounds = root.getHierarchyBoundingVectors();
       const actualHeight = Math.max(.05, bounds.max.y - bounds.min.y);
-      const height = 7.5;
+      const height = 8.8;
       const factor = height / actualHeight;
       root.scaling.scaleInPlace(factor);
       root.position.set(grovePositions[0][0], -bounds.min.y * factor, grovePositions[0][1]);

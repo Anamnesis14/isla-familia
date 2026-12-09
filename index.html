@@ -242,7 +242,7 @@
   .garden-hud { top: max(107px, calc(env(safe-area-inset-top) + 55px)); }
   .exploration-hud:not(.expanded) .exploration-hint,
   .garden-hud:not(.expanded) .garden-hint { display: none; }
-  .exploration-hud, .garden-hud { pointer-events: auto; cursor: pointer; touch-action: manipulation; }
+  .exploration-hud, .garden-hud { pointer-events: none; }
   @media (orientation: landscape) and (pointer: coarse) {
     .stick-base { width: clamp(100px, 25vh, 128px); height: clamp(100px, 25vh, 128px); }
   }
