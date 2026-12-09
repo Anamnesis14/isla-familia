@@ -33,7 +33,7 @@ export function createVillageArtRebuild(scene: Scene): void {
     const delta = b.subtract(a);
     const mesh = MeshBuilder.CreateCylinder(name, { height: delta.length(), diameter: radius * 2, tessellation: 8 }, scene);
     mesh.position = a.add(b).scale(.5);
-    mesh.rotationQuaternion = undefined;
+    mesh.rotationQuaternion = null;
     mesh.rotation = Vector3.Zero();
     mesh.setDirection(delta.normalize());
     mesh.material = mat; mesh.isPickable = false;
