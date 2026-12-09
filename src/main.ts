@@ -12,6 +12,7 @@ import { improveWorldGraphics } from './graphics-pass';
 import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
 import { addVillageLandmarks } from './village-landmarks';
+import { addIslandAtmosphere } from './island-atmosphere';
 enableLandscapeOnStart();
 
 
@@ -170,6 +171,7 @@ createWorldPolish(scene);
 improveWorldGraphics(scene);
 addCozyDetails(scene);
 addVillageLandmarks(scene);
+addIslandAtmosphere(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
