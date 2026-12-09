@@ -10,6 +10,7 @@ import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { addCozyDetails } from './cozy-details';
+import { createCozyCamera } from './cozy-camera';
 enableLandscapeOnStart();
 
 
@@ -120,7 +121,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.8 • Cozy Plaza & Village';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.9 • Smooth Camera';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -162,6 +163,7 @@ characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 enhanceWorld(scene);
 const animatedAvatar = createAnimatedAvatar(scene, player);
+const cozyCamera = createCozyCamera(camera, player);
 const controls = new MobileControls();
 createWorldPolish(scene);
 improveWorldGraphics(scene);
@@ -171,7 +173,7 @@ const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // Arrival points are outside building colliders; snap the camera immediately.
   player.position.set(x, 1.12, z);
-  camera.target.copyFrom(player.position.add(new Vector3(0, .95, 0)));
+  cozyCamera.snap();
 });
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
@@ -215,8 +217,7 @@ engine.runRenderLoop(() => {
   leftArm.rotation.x = -swing * 0.7;
   rightArm.rotation.x = swing * 0.7;
   // Smoothly follow the avatar without fighting touch camera rotation.
-  const follow = player.position.add(new Vector3(0, 0.95, 0));
-  camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
+  cozyCamera.update(dt);
   welcomeWalk.update(dt);
   familyGarden.update(dt);
   jeepneyMap.update(dt);

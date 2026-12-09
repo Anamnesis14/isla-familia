@@ -63,7 +63,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
       <select id="joystick-side"><option value="right">Right (default)</option><option value="left">Left</option></select>
       <label class="settings-check"><input type="checkbox" id="invert-move-horizontal"> Reverse joystick left/right</label>
       <label class="settings-check"><input type="checkbox" id="invert-move-vertical"> Reverse joystick forward/back</label>
-      <p>Swipe the right side of the screen to look around. Use the left joystick to move.</p>
+      <p>Swipe outside the joystick to look around. Use the joystick to move.</p>
       <button type="button" class="settings-close">Close</button>
     </div>
   `;
