@@ -2,7 +2,7 @@
  * Screen orientation is browser-controlled, not guaranteed by web apps.
  * Request fullscreen and landscape inside a real tap to satisfy browser policy.
  */
-type LockableOrientation = ScreenOrientation & { lock?: (orientation: OrientationLockType) => Promise<void> };
+type LockableOrientation = ScreenOrientation & { lock?: (orientation: 'landscape' | 'landscape-primary') => Promise<void> };
 export async function tryLandscape(): Promise<'locked' | 'unsupported' | 'denied'> {
   const orientation = screen.orientation as LockableOrientation | undefined;
   // Keep fullscreen and orientation requests in the same user-gesture call stack.
