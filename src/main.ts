@@ -7,6 +7,9 @@ import { createWelcomeWalk } from './welcome-walk';
 import { createAnimatedAvatar } from './avatar';
 import { createFamilyGarden } from './garden-gameplay';
 import { createJeepneyMap } from './jeepney-map';
+import { enableLandscapeOnStart } from './orientation';
+enableLandscapeOnStart();
+
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
