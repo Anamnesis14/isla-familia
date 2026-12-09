@@ -6,6 +6,7 @@ import { createWorldPolish } from './world-polish';
 import { createWelcomeWalk } from './welcome-walk';
 import { createAnimatedAvatar } from './avatar';
 import { createFamilyGarden } from './garden-gameplay';
+import { createJeepneyMap } from './jeepney-map';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
@@ -114,7 +115,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.5 • Garden & Smart Joystick';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.6 • Jeepney Station Map';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -160,6 +161,11 @@ const controls = new MobileControls();
 createWorldPolish(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
+const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
+  // Arrival points are outside building colliders; snap the camera immediately.
+  player.position.set(x, 1.12, z);
+  camera.target.copyFrom(player.position.add(new Vector3(0, .95, 0)));
+});
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
   keys.add(event.code);
@@ -182,7 +188,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = direction.lengthSquared() > 0.012;
+  const moving = !jeepneyMap.isTraveling() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 7.5 : 4.2;
@@ -206,6 +212,7 @@ engine.runRenderLoop(() => {
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
   welcomeWalk.update(dt);
   familyGarden.update(dt);
+  jeepneyMap.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);

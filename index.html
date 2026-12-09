@@ -139,6 +139,78 @@
     .garden-action { bottom: 25px; padding: 10px 12px; font-size: 12px; }
   }
 
+
+/* Pocket minimap and pop-out compact jeepney card. Never a full-screen map. */
+.jeepney-ui { position: fixed; inset: 0; z-index: 32; pointer-events: none; font-family: system-ui,-apple-system,sans-serif; }
+.jeepney-mini {
+  position: fixed; right: max(13px,env(safe-area-inset-right));
+  top: max(68px,calc(env(safe-area-inset-top) + 62px));
+  width: 100px; height: 100px; border-radius: 50%;
+  background: linear-gradient(135deg,#f8e7b3,#c4dfb5);
+  border: 3px solid #fff8d5; box-shadow: 0 3px 13px #173e4b9b;
+  padding: 3px; cursor: pointer; pointer-events: auto;
+  -webkit-tap-highlight-color: transparent; touch-action: manipulation;
+}
+.jeepney-mini svg { width: 100%; height: 100%; display: block; border-radius: 50%; }
+.jeepney-mini span {
+  position: absolute; bottom: -6px; left: 50%; transform: translateX(-50%);
+  padding: 1px 9px; border-radius: 10px; background: #154e62;
+  color: #fff6d7; font: 800 10px system-ui; letter-spacing: .08em;
+  border: 1px solid #fff8d5;
+}
+.jeepney-mini.opened { border-color: #ffcc6a; box-shadow: 0 0 0 3px #d3b36791,0 4px 15px #193f5ca8; }
+.jeepney-card {
+  position: fixed; top: max(10px,env(safe-area-inset-top));
+  right: max(123px,calc(env(safe-area-inset-right) + 115px));
+  width: min(395px,calc(100vw - 146px));
+  max-height: calc(100dvh - 21px); overflow: auto; overscroll-behavior: contain;
+  border-radius: 17px; border: 2px solid #e7d6a6;
+  background: linear-gradient(145deg,#fef7df,#e8f1db);
+  color: #294e4b; box-shadow: 0 8px 26px #0626309c;
+  padding: 10px; pointer-events: auto; touch-action: pan-y;
+}
+.jeepney-card[hidden], .jeepney-arrival[hidden] { display: none!important; }
+.jeepney-header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.jeepney-header small { color:#638580; letter-spacing:.1em; font-size:9px; font-weight:800; display:block; }
+.jeepney-header strong { display:block; font-size:16px; line-height:1.15; }
+.jeepney-close {
+  width:31px; height:31px; border-radius:50%; background:#366f75; color:white;
+  border:1px solid #fff5cc; font-size:22px; cursor:pointer; flex:none; touch-action:manipulation;
+}
+.jeepney-instructions { margin:6px 0 7px; color:#5a7970; font-size:11px; line-height:1.3; }
+.jeepney-route-map { display:block; width:100%; height:123px; background:#86d4d9; border-radius:11px; }
+.jeepney-route-map [role="button"] { cursor:pointer; outline:none; }
+.jeepney-route-map [role="button"]:focus circle { stroke:#fbea92; stroke-width:3.5; }
+#jeepney-route-line[hidden],#jeepney-route-bus[hidden] { display:none; }
+.jeepney-message { margin:7px 0; font-size:11px; font-weight:700; color:#2d736e; min-height:15px; }
+.jeepney-stop-list {
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+  max-height:120px; overflow-y:auto; padding-right:2px;
+}
+.jeepney-stop {
+  display:flex; text-align:left; align-items:center; gap:5px; min-width:0;
+  padding:6px; border:1px solid #a3c8b7; border-radius:9px;
+  background:#fffdf2; color:#1a555b; cursor:pointer;
+  touch-action:manipulation;
+}
+.jeepney-stop.locked { opacity:.58; background:#e5e6d9; }
+.jeepney-stop:disabled { cursor:default; }
+.jeepney-stop-icon { background:#b8e4d4; border-radius:8px; display:grid; place-items:center; width:26px; height:26px; flex:none; font-size:17px; }
+.jeepney-stop-label { min-width:0; flex:1; overflow:hidden; }
+.jeepney-stop-label strong { display:block; font:800 10px/1.2 system-ui; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.jeepney-stop-label small { display:block; font:9px/1.2 system-ui; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:#567c78; }
+.jeepney-stop-action { color:#158482; font:800 8px system-ui; flex:none; }
+.jeepney-arrival { margin:7px 0; display:grid; gap:4px; padding:8px; background:#d0edcf; border:1px solid #8aba91; border-radius:10px; text-align:center; font-size:11px; }
+.jeepney-arrival-title { font-size:13px; color:#24654a; }
+.jeepney-continue { padding:7px 12px; background:#277e70; color:white; border:0; border-radius:9px; font-weight:800; cursor:pointer; touch-action:manipulation; }
+.jeepney-card footer { margin-top:7px; color:#7b8c7f; font-size:9px; line-height:1.25; }
+@media (max-height:380px) {
+  .jeepney-mini { width:85px; height:85px; top:59px; }
+  .jeepney-route-map { height:106px; }
+  .jeepney-stop-list { max-height:99px; }
+  .jeepney-card { padding:8px; }
+}
+
 </style>
 </head>
 <body>
