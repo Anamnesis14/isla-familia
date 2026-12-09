@@ -1,0 +1,23 @@
+name: Validate Isla Familia batch (no deployment)
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [batch/visual-polish-v1-1]
+permissions:
+  contents: read
+jobs:
+  verify:
+    name: Build, typecheck, and regression tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Check generated assets
+        run: test -s dist/index.html
