@@ -230,8 +230,8 @@ export function createJeepneyMap(
     journey = { start, destination: stop, elapsed: 0 };
     const a = toMapPoint(start.x, start.z), b = toMapPoint(stop.x, stop.z);
     route.setAttribute('d', 'M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y);
-    route.hidden = false;
-    bus.hidden = false;
+    route.removeAttribute('hidden');
+    bus.removeAttribute('hidden');
     arrival.hidden = true;
     open(true);
     setMessage('🚌 Jeepney traveling to ' + stop.name + '…');
@@ -255,8 +255,8 @@ export function createJeepneyMap(
           const destination = riding.destination;
           journey = null;
           onArrival(destination.x, destination.z);
-          route.hidden = true;
-          bus.hidden = true;
+          route.setAttribute('hidden', '');
+          bus.setAttribute('hidden', '');
           arrival.hidden = false;
           arrivalName.textContent = '📍 Arrived at ' + destination.name;
           renderStops();
