@@ -63,6 +63,82 @@
 
   .avatar-load-status { margin-top: 5px; min-height: 17px; font: 12px/1.35 system-ui; color: #c9ebf3; white-space: normal; }
   #avatar-choice { touch-action: manipulation; }
+
+  /* Landscape-phone two-zone joystick. Default to RIGHT; selectable in Settings. */
+  .stick-base {
+    left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    width: 150px; height: 150px; border-radius: 50%; border: 2px solid #ffffffc9;
+    background: #143f5e8c; box-shadow: inset 0 2px 12px #071b284d, 0 5px 18px #071b285e;
+    display: grid; place-items: center; pointer-events: auto; touch-action: none;
+  }
+  html[data-joystick-side="left"] .stick-base {
+    left: max(16px, env(safe-area-inset-left)); right: auto;
+  }
+  .stick-run-ring {
+    position: absolute; inset: 4px; border-radius: 50%;
+    border: 5px solid #ffdb78ba; background: #52aeb420; pointer-events: none;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  .stick-run-ring span {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    font: 800 10px system-ui; color: #fff0a9; letter-spacing: .09em;
+    text-shadow: 0 1px 3px #113; pointer-events: none;
+  }
+  .stick-move-zone {
+    position: absolute; inset: 27px; border: 2px dashed #deefffa3;
+    border-radius: 50%; background: #173a585c; pointer-events: none;
+  }
+  .stick-knob {
+    width: 44px; height: 44px; position: absolute; left: 50%; top: 50%;
+    margin: -22px 0 0 -22px; z-index: 2; border-radius: 50%;
+    background: linear-gradient(#f5fbff,#91cfdf);
+    border: 2px solid #fff; box-shadow: 0 3px 9px #1238;
+    pointer-events: none;
+  }
+  .stick-base.running .stick-run-ring {
+    border-color: #ffd35d; box-shadow: 0 0 14px #ffd35dba, inset 0 0 9px #ffd35d70;
+  }
+  .stick-base.running .stick-knob { background: linear-gradient(#ffebad,#e7a347); }
+  .garden-hud {
+    position: fixed; top: max(116px, calc(env(safe-area-inset-top) + 100px));
+    left: max(14px, env(safe-area-inset-left)); z-index: 16;
+    background: #144e42d6; color: #f7fff0; border: 1px solid #d5edb378;
+    border-radius: 12px; padding: 7px 10px; max-width: min(280px, 42vw);
+    font: 12px/1.45 system-ui; pointer-events: none;
+  }
+  .garden-hud strong { color: #f9e39e; font-size: 11px; letter-spacing: .03em; }
+  .garden-inventory { font-weight: 650; margin-top: 3px; }
+  .garden-hint { font-size: 11px; color: #e0f2d5; }
+  .garden-action {
+    position: fixed; z-index: 25; bottom: max(38px, env(safe-area-inset-bottom));
+    left: max(38px, env(safe-area-inset-left)); right: auto;
+    min-width: 104px; max-width: 150px; padding: 13px 15px;
+    background: linear-gradient(#fff7bf,#edc465); color: #315044;
+    border: 2px solid white; border-radius: 20px;
+    box-shadow: 0 4px 14px #052b366c; font: 800 13px system-ui;
+    touch-action: manipulation; cursor: pointer;
+  }
+  .garden-action[hidden], .garden-toast[hidden] { display: none; }
+  .garden-action:disabled { opacity: .72; }
+  html[data-joystick-side="left"] .garden-action {
+    left: auto; right: max(38px, env(safe-area-inset-right));
+  }
+  .garden-toast {
+    position: fixed; z-index: 30; top: 31%; left: 50%; transform: translateX(-50%);
+    max-width: 78vw; padding: 9px 18px;
+    border-radius: 15px; border: 2px solid #fffbd8;
+    color: #21473a; background: #fdf3c7f5; box-shadow: 0 4px 18px #071c3c70;
+    text-align: center; font: 750 13px/1.3 system-ui;
+    pointer-events: none;
+  }
+  @media (max-height: 380px) {
+    .stick-base { width: 126px; height: 126px; }
+    .stick-move-zone { inset: 23px; }
+    .stick-knob { width: 40px; height: 40px; margin: -20px 0 0 -20px; }
+    .garden-hud { top: 105px; font-size: 11px; padding: 5px 8px; }
+    .garden-action { bottom: 25px; padding: 10px 12px; font-size: 12px; }
+  }
+
 </style>
 </head>
 <body>

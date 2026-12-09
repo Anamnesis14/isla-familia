@@ -5,6 +5,7 @@ import { enhanceWorld } from './scenery';
 import { createWorldPolish } from './world-polish';
 import { createWelcomeWalk } from './welcome-walk';
 import { createAnimatedAvatar } from './avatar';
+import { createFamilyGarden } from './garden-gameplay';
 
 const canvas = document.querySelector<HTMLCanvasElement>('#game');
 if (!canvas) throw new Error('Game canvas missing');
@@ -113,11 +114,11 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.4 • Animated Characters';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.5 • Garden & Smart Joystick';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'Move: joystick  •  Look: swipe  •  Run: hold RUN';
+help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
 document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.
@@ -158,6 +159,7 @@ const animatedAvatar = createAnimatedAvatar(scene, player);
 const controls = new MobileControls();
 createWorldPolish(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
+const familyGarden = createFamilyGarden(scene, player);
 const keys = new Set<string>();
 window.addEventListener('keydown', event => {
   keys.add(event.code);
@@ -203,6 +205,7 @@ engine.runRenderLoop(() => {
   const follow = player.position.add(new Vector3(0, 0.95, 0));
   camera.target.copyFrom(Vector3.Lerp(camera.target, follow, Math.min(1, dt * 8)));
   welcomeWalk.update(dt);
+  familyGarden.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);

@@ -1,9 +1,9 @@
 import { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
 
 type Quality = 'battery' | 'balanced' | 'sharp';
-type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean };
+type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean; joystickSide: 'right' | 'left' };
 const STORAGE_KEY = 'isla-familia:graphics-v1';
-const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false };
+const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
 
 function readOptions(): Options {
@@ -14,7 +14,8 @@ function readOptions(): Options {
       invertX: stored.invertX === true,
       invertY: stored.invertY === true,
       invertMoveX: stored.invertMoveX === true,
-      invertMoveY: stored.invertMoveY === true
+      invertMoveY: stored.invertMoveY === true,
+      joystickSide: stored.joystickSide === 'left' ? 'left' : 'right'
     };
   } catch { return { ...defaults }; }
 }
@@ -34,6 +35,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
     engine.resize();
   };
   const apply = () => {
+    document.documentElement.dataset.joystickSide = options.joystickSide;
     if (pointers) {
       pointers.angularSensibilityX = (options.invertX ? -1 : 1) * baseX;
       pointers.angularSensibilityY = (options.invertY ? -1 : 1) * baseY;
@@ -57,6 +59,8 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
       <label class="settings-check"><input type="checkbox" id="invert-horizontal"> Invert horizontal camera</label>
       <label class="settings-check"><input type="checkbox" id="invert-vertical"> Invert vertical camera</label>
       <div class="settings-heading">Movement Joystick</div>
+      <label for="joystick-side">Joystick side</label>
+      <select id="joystick-side"><option value="right">Right (default)</option><option value="left">Left</option></select>
       <label class="settings-check"><input type="checkbox" id="invert-move-horizontal"> Reverse joystick left/right</label>
       <label class="settings-check"><input type="checkbox" id="invert-move-vertical"> Reverse joystick forward/back</label>
       <p>Swipe the right side of the screen to look around. Use the left joystick to move.</p>
@@ -71,13 +75,15 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   const y = root.querySelector<HTMLInputElement>('#invert-vertical');
   const mx = root.querySelector<HTMLInputElement>('#invert-move-horizontal');
   const my = root.querySelector<HTMLInputElement>('#invert-move-vertical');
+  const side = root.querySelector<HTMLSelectElement>('#joystick-side');
   const close = root.querySelector<HTMLButtonElement>('.settings-close');
-  if (!toggle || !panel || !quality || !x || !y || !mx || !my || !close) throw new Error('Settings UI missing');
+  if (!toggle || !panel || !quality || !x || !y || !mx || !my || !side || !close) throw new Error('Settings UI missing');
   quality.value = options.quality;
   x.checked = options.invertX;
   y.checked = options.invertY;
   mx.checked = options.invertMoveX;
   my.checked = options.invertMoveY;
+  side.value = options.joystickSide;
   quality.addEventListener('change', () => {
     options.quality = quality.value as Quality;
     apply();
@@ -86,6 +92,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   y.addEventListener('change', () => { options.invertY = y.checked; apply(); });
   mx.addEventListener('change', () => { options.invertMoveX = mx.checked; apply(); });
   my.addEventListener('change', () => { options.invertMoveY = my.checked; apply(); });
+  side.addEventListener('change', () => { options.joystickSide = side.value === 'left' ? 'left' : 'right'; apply(); });
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
