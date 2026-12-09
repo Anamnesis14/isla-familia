@@ -218,6 +218,24 @@
   .jeepney-card { padding:8px; }
 }
 
+
+  /* V1.1 landscape-phone layout: preserve usable center view and touch targets. */
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 460px) {
+    .game-settings { top: max(8px,env(safe-area-inset-top)); }
+    .settings-toggle { width: 40px; height: 40px; font-size: 23px; }
+    .settings-panel { max-height: calc(100dvh - 54px); }
+    .stick-base { width: clamp(104px,26vh,138px); height: clamp(104px,26vh,138px); bottom: max(9px,env(safe-area-inset-bottom)); }
+    .garden-action { min-width: 90px; padding: 10px 12px; bottom: max(16px,env(safe-area-inset-bottom)); }
+    .jeepney-mini { width: 76px; height: 76px; top: max(55px,calc(env(safe-area-inset-top) + 50px)); }
+    .jeepney-card { right: max(95px,calc(env(safe-area-inset-right) + 89px)); width: min(360px,calc(100vw - 114px)); }
+    .exploration-hud { max-width: min(230px,35vw); }
+    .garden-hud { max-width: min(235px,35vw); }
+  }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 310px) {
+    .stick-base { width: 94px; height: 94px; }
+    .jeepney-mini { width: 65px; height: 65px; }
+    .garden-hud { top: 85px; }
+  }
 </style>
 </head>
 <body>
