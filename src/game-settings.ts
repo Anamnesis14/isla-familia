@@ -5,6 +5,8 @@ type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMov
 const STORAGE_KEY = 'isla-familia:graphics-v1';
 const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
+const MAX_RENDER_PIXELS: Record<Quality, number> = { battery: 650_000, balanced: 1_000_000, sharp: 1_750_000 };
+const MIN_RENDER_SCALE = 0.65;
 
 function readOptions(): Options {
   try {
@@ -21,7 +23,7 @@ function readOptions(): Options {
 }
 
 /** Phone-first graphics and touch-camera preferences, without third-party UI dependencies. */
-export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { updateResolution: () => void; mapMovement: (axis: {x: number; y: number}) => {x: number; y: number} } {
+export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { updateResolution: () => void; adaptiveResolution: () => void; mapMovement: (axis: {x: number; y: number}) => {x: number; y: number} } {
   const options = readOptions();
   const pointers = camera.inputs.attached.pointers as ArcRotateCameraPointersInput | undefined;
   const baseX = Math.abs(pointers?.angularSensibilityX || 1000);
@@ -30,9 +32,36 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
     // Babylon's hardwareScalingLevel is inverse pixel density.
     // Previous value exceeded 1 on high-DPI phones, producing fuzzy output.
     const density = Math.max(1, window.devicePixelRatio || 1);
-    const scale = Math.min(density, multipliers[options.quality]);
+    const desiredScale = Math.min(density, multipliers[options.quality]);
+    // Bound framebuffer pixels: very high-DPI phones can otherwise exhaust GPU memory.
+    const width = Math.max(1, window.innerWidth);
+    const height = Math.max(1, window.innerHeight);
+    const pixelCapScale = Math.sqrt(MAX_RENDER_PIXELS[options.quality] / (width * height));
+    const scale = Math.max(MIN_RENDER_SCALE, Math.min(desiredScale, pixelCapScale));
     engine.setHardwareScalingLevel(1 / scale);
     engine.resize();
+  };
+  let lastFrameTime = performance.now();
+  let frames = 0;
+  let slowIntervals = 0;
+  const adaptiveResolution = () => {
+    // Adjust only after sustained low FPS, never oscillate quality every frame.
+    frames++;
+    const now = performance.now();
+    if (now - lastFrameTime < 4000) return;
+    const fps = frames * 1000 / (now - lastFrameTime);
+    frames = 0;
+    lastFrameTime = now;
+    if (fps < 24) slowIntervals++;
+    else slowIntervals = 0;
+    if (slowIntervals >= 2 && options.quality === 'sharp') {
+      options.quality = 'balanced';
+    } else if (slowIntervals >= 2 && options.quality === 'balanced') {
+      options.quality = 'battery';
+    } else return;
+    slowIntervals = 0;
+    quality.value = options.quality;
+    apply();
   };
   const apply = () => {
     document.documentElement.dataset.joystickSide = options.joystickSide;
@@ -103,6 +132,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   apply();
   return {
     updateResolution,
+    adaptiveResolution,
     mapMovement: axis => ({
       x: axis.x * (options.invertMoveX ? -1 : 1),
       y: axis.y * (options.invertMoveY ? -1 : 1)

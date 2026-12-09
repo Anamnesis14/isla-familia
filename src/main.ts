@@ -121,7 +121,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V0.9 • Smooth Camera';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.0 • Mobile Performance';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -188,6 +188,7 @@ if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Sh
 const clamp = (n: number) => Math.max(-85, Math.min(85, n));
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
+  gameSettings.adaptiveResolution();
   const joystick = gameSettings.mapMovement(controls.getMovement());
   const horizontal = Math.max(-1, Math.min(1, joystick.x + Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'))));
   const vertical = Math.max(-1, Math.min(1, joystick.y + Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'))));

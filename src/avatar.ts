@@ -32,6 +32,8 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
   let fadeProgress = 1;
   let loadId = 0;
   let choice: AvatarChoice = 'explorer';
+  let previousMotion: Motion = 'idle';
+  let lastLoadFailure = false;
   try {
     const stored = localStorage.getItem(STORAGE);
     if (stored && Object.prototype.hasOwnProperty.call(CHARACTERS, stored))
@@ -120,6 +122,8 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
       root.scaling.scaleInPlace(factor);
       root.position.y = -1.07 - bounds.min.y * factor;
       root.parent = player;
+      // Preserve avatar identity and animation while avoiding accidental interaction hits.
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
 
       stopAnimations(model);
       model = { root, groups, actions: { idle, walk, run } };
@@ -132,10 +136,12 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
       choice = selected;
       try { localStorage.setItem(STORAGE, choice); } catch { /* no persistence */ }
       status.textContent = 'Character ready · Animated';
+      lastLoadFailure = false;
     } catch (error) {
       console.warn('Animated character unavailable; keeping current avatar', error);
       selector.value = choice;
       status.textContent = 'Character download failed · Try again';
+      lastLoadFailure = true;
       if (!model) fallbackMeshes.forEach(mesh => mesh.setEnabled(true));
     } finally {
       if (ticket === loadId) selector.disabled = false;
@@ -150,7 +156,10 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
 
   return {
     update(motion: Motion, dt: number) {
-      changeMotion(motion);
+      // Avoid needless animation state changes when walking or running steadily.
+      if (motion !== previousMotion || !active) changeMotion(motion);
+      previousMotion = motion;
+      if (lastLoadFailure && model) lastLoadFailure = false;
       if (fadingFrom && active && fadeProgress < 1) {
         fadeProgress = Math.min(1, fadeProgress + dt / .22);
         const eased = fadeProgress * fadeProgress * (3 - 2 * fadeProgress);
