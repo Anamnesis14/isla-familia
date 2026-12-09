@@ -13,6 +13,7 @@ import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
 import { addVillageLandmarks } from './village-landmarks';
 import { addIslandAtmosphere } from './island-atmosphere';
+import { createVillageArtRebuild } from './village-art-rebuild';
 enableLandscapeOnStart();
 
 
@@ -91,8 +92,11 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   const group = new TransformNode(name, scene);
   const walls = box(`${name} walls`, w, h, d, x, h / 2, z, cream, true);
   walls.parent = group;
-  const cap = box(`${name} roof`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
+  // Preserve the old collision cap without rendering a flat rectangular roof.
+  const cap = box(`${name} roof collision`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
+  cap.isVisible = false;
+  cap.isPickable = false;
   const door = box(`${name} door`, 1.6, 2.5, 0.13, x, 1.25, z + d / 2 + 0.08, timber);
   door.parent = group;
   for (const dx of [-w * 0.3, w * 0.3]) {
@@ -113,7 +117,7 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.1 • Village Landmarks';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V2.0 • Village Art Rebuild';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -162,6 +166,7 @@ improveWorldGraphics(scene);
 addCozyDetails(scene);
 addVillageLandmarks(scene);
 addIslandAtmosphere(scene);
+createVillageArtRebuild(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
