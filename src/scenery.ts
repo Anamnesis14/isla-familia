@@ -153,7 +153,8 @@ export function enhanceWorld(scene: Scene): void {
   for (const x of [-73, -65, -49, -25, 25, 49, 65, 73]) {
     for (const z of [-73, -65, 65, 73]) grovePositions.push([x, z]);
   }
-  // Lush central approach: keep paths and player sightlines open.\n  for (const z of [-46, -20, 20, 46]) {
+  // Lush central approach: keep paths and player sightlines open.
+  for (const z of [-46, -20, 20, 46]) {
     grovePositions.push([-70, z], [70, z]);
   }
   // Smaller flowering trees give the arrival square a lived-in silhouette.
