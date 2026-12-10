@@ -99,13 +99,15 @@ function landMesh(scene: Scene, village: VillagePlan, overview: boolean): Mesh {
   data.normals = normals;
   data.colors = colors;
   data.applyToMesh(terrain);
-  const colorMaterial = material(scene, 'painted earth: ' + village.id, '#ffffff');
+  const colorMaterial = material(scene, 'painted earth: ' + village.id, village.color);
   colorMaterial.backFaceCulling = false;
   // The generated coast normals vary along the rim; keep vertex-painted land
   // bright and visible instead of letting back-facing triangles render black.
   colorMaterial.disableLighting = true;
   terrain.material = colorMaterial;
-  terrain.useVertexColors = true;
+  // Some mobile WebGL drivers treated generated COLOR_0 data as black;
+  // biome-specific materials are reliable across devices.
+  terrain.useVertexColors = false;
   terrain.isPickable = overview;
   terrain.metadata = { villageId: village.id };
   return terrain;
