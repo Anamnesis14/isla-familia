@@ -51,6 +51,14 @@ treeShadow.disableLighting = true;
 treeShadow.backFaceCulling = false;
 const trunk = material('tree trunks', '#70513b');
 const cream = material('cream walls', '#f4e1ba');
+const homePaints = [
+  material('home peach plaster', '#f3bba4'),
+  material('home buttercream plaster', '#f5dc9d'),
+  material('home mint plaster', '#b2d6bc'),
+  material('home lavender plaster', '#cbbde3'),
+  material('home sky plaster', '#b3d7e5'),
+  material('home rose plaster', '#e8b5c6')
+];
 const gold = material('golden trim', '#dfae5d');
 const playerMat = material('player blue', '#2873c7');
 
@@ -89,9 +97,9 @@ cylinder('fountain lower bowl', 4.5, 0.32, 0, 3.45, 0, stone);
 cylinder('fountain upper bowl', 2.4, 0.3, 0, 4.5, 0, stone);
 cylinder('fountain spout', 0.25, 1, 0, 5.1, 0, water);
 
-function building(name: string, x: number, z: number, w: number, d: number, h: number, civic = false) {
+function building(name: string, x: number, z: number, w: number, d: number, h: number, civic = false, wallPaint = cream) {
   const group = new TransformNode(name, scene);
-  const walls = box(`${name} walls`, w, h, d, x, h / 2, z, cream, true);
+  const walls = box(`${name} walls`, w, h, d, x, h / 2, z, wallPaint, true);
   walls.parent = group;
   const cap = box(`${name} roof`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
@@ -107,7 +115,7 @@ building('Town Hall', 0, -37, 20, 12, 9, true);
 building('Marketplace', 36, -31, 18, 13, 6);
 building('Community Hall', -36, -31, 17, 13, 7);
 for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const) {
-  building(`Family Home ${i}`, x, z, 11, 9, 5.5);
+  building(`Family Home ${i}`, x, z, 11, 9, 5.5, false, homePaints[i - 1]);
 }
 function tree(x: number, z: number) {
   // Soft ground-contact shading anchors the tree in the world without
