@@ -1,5 +1,5 @@
 import {
-  Color3, DynamicTexture, MeshBuilder, Scene, SceneLoader,
+  Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader,
   StandardMaterial, TransformNode, Vector3
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
@@ -140,7 +140,7 @@ export function enhanceWorld(scene: Scene): void {
             new Vector3(tipX, 5.85, tipZ)
           ]
         ],
-        sideOrientation: MeshBuilder.DOUBLESIDE
+        sideOrientation: Mesh.DOUBLESIDE
       }, scene);
       crown.material = palmGreen;
       crown.isPickable = false;
