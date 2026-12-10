@@ -120,18 +120,34 @@ function tree(x: number, z: number) {
   // Layered asymmetric crowns read as trees rather than identical green balls.
   // Shared materials and low segment counts keep the mobile draw cost modest.
   cylinder('tree trunk', 0.78, 4.8, x, 2.4, z, trunk, true);
-  const branches = [
-    [-1.1, 4.7, 0.15, 3.8, 3.2, 3.6],
-    [1.0, 5.25, -0.35, 4.1, 3.6, 3.7],
-    [0.05, 6.35, 0.5, 4.5, 3.7, 4.2],
-    [-0.45, 7.35, -0.15, 3.1, 2.8, 3.0]
-  ] as const;
-  for (const [dx, y, dz, sx, sy, sz] of branches) {
-    const crown = MeshBuilder.CreateSphere('tree canopy', { diameter: 1, segments: 8 }, scene);
-    crown.position.set(x + dx, y, z + dz);
-    crown.scaling.set(sx, sy, sz);
-    crown.material = leaves;
-    crown.isPickable = false;
+  // Tapered layered canopies replace the former cluster of four spheres.
+  // Individual trees rotate and scale deterministically for a natural silhouette.
+  const variation = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
+  const crownHeight = 5.5 + variation * 1.2;
+  const crownWidth = 4.3 + variation * 1.4;
+  for (let tier = 0; tier < 3; tier++) {
+    const canopy = MeshBuilder.CreateCylinder('tree canopy', {
+      diameterTop: .45 + tier * .12,
+      diameterBottom: crownWidth * (1 - tier * .19),
+      height: 3.5 - tier * .3,
+      tessellation: 9
+    }, scene);
+    canopy.position.set(x + Math.sin(variation * 7 + tier) * .28,
+      crownHeight + tier * 1.65,
+      z + Math.cos(variation * 6 + tier) * .28);
+    canopy.rotation.y = variation * Math.PI * 2 + tier * .27;
+    canopy.material = leaves;
+    canopy.isPickable = false;
+  }
+  // A few small branching limbs break the straight trunk silhouette.
+  for (const side of [-1, 1]) {
+    const branch = MeshBuilder.CreateCylinder('tree side branch', {
+      diameterTop: .12, diameterBottom: .33, height: 2.5, tessellation: 6
+    }, scene);
+    branch.position.set(x + side * .75, 4.4, z);
+    branch.rotation.z = side * .7;
+    branch.material = trunk;
+    branch.isPickable = false;
   }
 }
 for (const x of [-73,-65,-49,-25,25,49,65,73]) {
