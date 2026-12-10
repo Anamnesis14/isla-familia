@@ -73,6 +73,8 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
   hud.className = 'garden-hud';
   hud.innerHTML = '<strong>🌱 BAYANIHAN GARDEN</strong><div class="garden-inventory"></div><div class="garden-hint"></div>';
   document.body.appendChild(hud);
+  // Garden details are contextual. A permanent panel obscured the town view.
+  hud.hidden = true;
   const inventory = hud.querySelector<HTMLElement>('.garden-inventory')!;
   const hint = hud.querySelector<HTMLElement>('.garden-hint')!;
 
@@ -166,7 +168,9 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
         persist();
         redraw();
       }
-      refreshButton(nearest(), now);
+      const closestPlot = nearest();
+      hud.hidden = closestPlot < 0;
+      refreshButton(closestPlot, now);
       if (toastTimeout > 0 && now >= toastTimeout) {
         toastTimeout = 0;
         toast.hidden = true;
