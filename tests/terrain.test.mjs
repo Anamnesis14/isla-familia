@@ -160,3 +160,21 @@ test('outdoor art is render-only and keeps residential parcels and navigation in
  assert.match(art,/overlapsHome/);assert.match(art,/bladeMesh.checkCollisions=false/);assert.match(art,/VertexBuffer.UVKind/);assert.match(art,/player moving soft shadow/);
  assert.match(main,/enhanceBayanihanOutdoors\(scene,player\)/);assert.match(main,/outdoorArt.update\(dt\)/);
 });
+
+test('KayKit village props have embedded textures, verified source paths and no external decoders', () => {
+ const credits=read('public/models/VILLAGE-CREDITS.md');let total=0;
+ for(const name of ['building_market_green','crate_open','barrel','sack','cloud_big']){
+  const b=readFileSync(new URL('../public/models/kaykit-'+name+'.glb',import.meta.url));total+=b.length;
+  assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(8),b.length);
+  const j=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+  assert.ok(j.images.every(i=>Number.isInteger(i.bufferView)&&!i.uri));assert.ok(j.buffers.every(i=>!i.uri));assert.ok(!j.extensionsRequired);
+  assert.ok(credits.includes(name+'.gltf'));
+ }
+ assert.ok(total<350000);assert.match(credits,/CC0 1.0 Universal/);
+ const art=read('src/bayanihan-scene-art.ts');assert.match(art,/instantiateModelsToScene/);assert.match(art,/shop-side stall collision/);assert.match(art,/handcrafted Filipino parol/);
+});
+test('local shadows are quality-gated and preserve the original contact-shadow fallback',()=>{
+ const art=read('src/bayanihan-scene-art.ts'),main=read('src/main.ts');
+ assert.match(art,/new ShadowGenerator\(1024,sun\)/);assert.match(art,/quality\(\)!=='battery'/);assert.match(art,/shadowFrustumSize=56/);assert.match(art,/Math.hypot\(dx,dz\)>33/);
+ assert.match(main,/addLandmarkContactShadows\(scene\)/);assert.match(main,/shadows.update\(dt\)/);
+});

@@ -23,7 +23,7 @@ function readOptions(): Options {
 }
 
 /** Phone-first graphics and touch-camera preferences, without third-party UI dependencies. */
-export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { updateResolution: () => void; adaptiveResolution: () => void; mapMovement: (axis: {x: number; y: number}) => {x: number; y: number} } {
+export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { updateResolution: () => void; adaptiveResolution: () => void; getQuality: () => Quality; mapMovement: (axis: {x: number; y: number}) => {x: number; y: number} } {
   const options = readOptions();
   const pointers = camera.inputs.attached.pointers as ArcRotateCameraPointersInput | undefined;
   const baseX = Math.abs(pointers?.angularSensibilityX || 1000);
@@ -133,9 +133,11 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   return {
     updateResolution,
     adaptiveResolution,
+    getQuality: () => options.quality,
     mapMovement: axis => ({
       x: axis.x * (options.invertMoveX ? -1 : 1),
       y: axis.y * (options.invertMoveY ? -1 : 1)
     })
   };
 }
+

@@ -4,6 +4,7 @@ import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
+import { createVillageShadows, dressBayanihanScene } from './bayanihan-scene-art';
 import { enhanceBayanihanOutdoors } from './bayanihan-visual-upgrade';
 import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
@@ -295,6 +296,8 @@ const residences = createResidentialDirectory(scene,camera,()=>controls.reset())
 
 improveWorldGraphics(scene);
 const outdoorArt = enhanceBayanihanOutdoors(scene,player);
+const sceneArt = dressBayanihanScene(scene);
+const shadows = createVillageShadows(scene,sun,player,gameSettings.getQuality);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
 buildBayanihanJeepney(scene);
@@ -356,6 +359,8 @@ engine.runRenderLoop(() => {
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
   outdoorArt.update(dt);
+  sceneArt.update(dt);
+  shadows.update(dt);
   jeepneyMap.update(dt);
   guide.update(dt);
   scene.render();
