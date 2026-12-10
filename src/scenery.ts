@@ -162,21 +162,40 @@ export function enhanceWorld(scene: Scene): void {
     ['dubai-tower-b.glb', 57, 19, 25, .3]
   ];
 
-  const load = async (filename: string) => {
-    const result = await SceneLoader.ImportMeshAsync('', '/models/', filename, scene);
-    const root = result.meshes[0];
-    if (!root) throw new Error('Asset has no root: ' + filename);
-    return root;
+  // Share a single download/parse per GLB, then clone static scenery meshes.
+  // Previously each oak and palm downloaded and parsed the same file twice.
+  const cache = new Map<string, Promise<import('@babylonjs/core').AbstractMesh>>();
+  const load = (filename: string) => {
+    let pending = cache.get(filename);
+    if (!pending) {
+      pending = SceneLoader.ImportMeshAsync('', '/models/', filename, scene).then(result => {
+        const root = result.meshes[0];
+        if (!root) throw new Error('Asset has no root: ' + filename);
+        // Keep the original as an invisible prototype; only clones render.
+        root.setEnabled(false);
+        return root;
+      });
+      cache.set(filename, pending);
+    }
+    return pending;
   };
   async function model(filename: string, x: number, z: number, height: number, yaw: number) {
     try {
-      const root = await load(filename);
+      const prototype = await load(filename);
+      if (scene.isDisposed) return;
+      const root = prototype.clone(filename + ' scenery instance', null, false);
+      if (!root) throw new Error('Could not instantiate scenery: ' + filename);
+      root.setEnabled(true);
       const bounds = root.getHierarchyBoundingVectors();
       const actualHeight = Math.max(.05, bounds.max.y - bounds.min.y);
       const factor = height / actualHeight;
       root.scaling.scaleInPlace(factor);
       root.position.set(x, -bounds.min.y * factor, z);
       root.rotation.y = yaw;
+      root.getChildMeshes().forEach(mesh => {
+        mesh.isPickable = false;
+        mesh.checkCollisions = false;
+      });
     } catch (error) { console.warn('Optional scenery asset not loaded', filename, error); }
   }
   void Promise.all(models.map(([f, x, z, h, a]) => model(f, x, z, h, a)));
