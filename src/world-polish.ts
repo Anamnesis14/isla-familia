@@ -15,8 +15,8 @@ export function createWorldPolish(scene: Scene): void {
   scene.fogStart = 92;
   scene.fogEnd = 177;
   scene.imageProcessingConfiguration.toneMappingEnabled = true;
-  scene.imageProcessingConfiguration.exposure = 1.16;
-  scene.imageProcessingConfiguration.contrast = 1.12;
+  scene.imageProcessingConfiguration.exposure = 1.08;
+  scene.imageProcessingConfiguration.contrast = 1.07;
 
   const paint = (name: string, hex: string, glow = false) => {
     const m = new StandardMaterial(name, scene);
@@ -174,7 +174,7 @@ export function createWorldPolish(scene: Scene): void {
 
   // Plaza redesign: continuous circular paving instead of disconnected floating
   // rectangular stepping stones. The fountain and its collider stay untouched.
-  const plazaPaving = paint('plaza sandstone', '#e7d7b9');
+  const plazaPaving = paint('plaza sandstone', '#d9c7a9');
   const mosaic = paint('plaza sea glass', '#69b8b5');
   const outerPlaza = MeshBuilder.CreateCylinder('round town square paving', {
     diameter: 31.5, height: .12, tessellation: 64
@@ -189,7 +189,7 @@ export function createWorldPolish(scene: Scene): void {
     const ring = MeshBuilder.CreateTorus('plaza continuous stone border', {
       diameter: radius * 2, thickness: .22, tessellation: 64
     }, scene);
-    ring.position.y = .275;
+    ring.position.y = .255;
     ring.material = radius < 10 ? mosaic : darkStone;
     ring.isPickable = false;
   }
