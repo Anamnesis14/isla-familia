@@ -108,6 +108,70 @@ export function createWorldPolish(scene: Scene): void {
   for (const [x, z] of [[-38, 28], [-20, 39], [20, 39], [39, 28], [-38, -5], [38, -5]])
     gable('Family Home', x, z, 11, 9, 5.5, 2.5, roof);
 
+  // Architectural facade pass: retain solid building colliders while giving
+  // each structure an articulated frontage and a more human-scale entrance.
+  const facadeTrim = paint('architectural ivory trim', '#fff0d7');
+  const deepWindow = paint('deep teal window glass', '#397b86');
+  const windowFrame = paint('painted window frames', '#f7e9d0');
+  const canopy = paint('shop striped canopy', '#db8273');
+  const porchStone = paint('porch limestone', '#c9b69c');
+  function frontage(name: string, x: number, z: number, width: number, depth: number,
+    height: number, kind: 'civic' | 'shop' | 'home') {
+    const face = z + depth / 2;
+    const sill = kind === 'home' ? 2.8 : 3.1;
+    // Slim horizontal courses and corner pilasters break up blank wall planes.
+    for (const dx of [-width / 2 + .35, width / 2 - .35]) {
+      block(name + ' facade pilaster', x + dx, height * .5, face + .13,
+        .46, height - .55, .35, facadeTrim);
+    }
+    block(name + ' facade cornice', x, height - .42, face + .18,
+      width - .7, .32, .52, facadeTrim);
+    block(name + ' facade plinth', x, .32, face + .2,
+      width - .6, .55, .48, porchStone);
+    const windows = kind === 'home' ? [-width * .29, width * .29]
+      : [-width * .34, -width * .17, width * .17, width * .34];
+    for (const dx of windows) {
+      if (Math.abs(dx) < 1.25) continue;
+      block(name + ' inset window', x + dx, sill, face + .19,
+        1.18, 1.6, .11, deepWindow);
+      for (const edge of [-.65, .65]) {
+        block(name + ' window vertical frame', x + dx + edge, sill,
+          face + .27, .13, 1.83, .16, windowFrame);
+      }
+      block(name + ' window top lintel', x + dx, sill + .86,
+        face + .27, 1.43, .16, .2, windowFrame);
+      block(name + ' window sill', x + dx, sill - .86,
+        face + .3, 1.52, .17, .34, porchStone);
+      block(name + ' window mullion', x + dx, sill,
+        face + .29, .10, 1.62, .12, windowFrame);
+    }
+    // A small raised stoop and welcoming canopy provide a readable entrance.
+    block(name + ' front stoop', x, .16, face + 1.0,
+      kind === 'civic' ? 4.2 : 3.2, .28, 2.2, porchStone);
+    const shade = block(name + ' front entrance awning', x, 3.45, face + 1.12,
+      kind === 'civic' ? 5.5 : 4.3, .2, 2.6, kind === 'shop' ? canopy : roof);
+    shade.rotation.x = -.12;
+    for (const dx of [-1.8, 1.8]) {
+      post(name + ' porch timber column', x + dx, 1.7,
+        face + 2.1, .13, 3.25, wood);
+    }
+  }
+  frontage('Town Hall', 0, -37, 20, 12, 9, 'civic');
+  frontage('Marketplace', 36, -31, 18, 13, 6, 'shop');
+  frontage('Community Hall', -36, -31, 17, 13, 7, 'civic');
+  for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],
+    [4,39,28],[5,-38,-5],[6,38,-5]] as const)
+    frontage('Family Home ' + i, x, z, 11, 9, 5.5, 'home');
+
+  // Old rectangular plaza was visible beneath the round design.
+  // Hide its surface; the new circular paving remains the walkable visual.
+  for (const mesh of scene.meshes) {
+    if (mesh.name === 'town square') {
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+    }
+  }
+
   // Plaza redesign: continuous circular paving instead of disconnected floating
   // rectangular stepping stones. The fountain and its collider stay untouched.
   const plazaPaving = paint('plaza sandstone', '#e7d7b9');
