@@ -110,7 +110,7 @@ export function createWorldPolish(scene: Scene): void {
     for (let k = 0; k < 4; k++) {
       const dx = (k % 2 ? 1 : -1) * .7;
       const dz = (k < 2 ? -1 : 1) * .7;
-      ball('plaza flowers', x + dx, 1.12, z + dz, .65, k % 2 ? bloomGold : bloomPink);
+      // Quaternius flower clusters now sit on the four planters.
     }
   }
   for (const [x, z] of [[-11, 0], [11, 0], [0, -11], [0, 11]]) {
@@ -123,8 +123,8 @@ export function createWorldPolish(scene: Scene): void {
   for (const z of [8, 19, 30, 41]) {
     for (const x of [-73, -69, -36, -32]) {
       block('barangay garden edging', x, .25, z, 1.4, .28, 1.7, wood);
-      ball('barangay bougainvillea', x, .58, z, 1.13, z % 2 ? coral : bloomPink);
-      ball('barangay leaves', x + .4, .44, z - .4, .75, leaf);
+      // CC0 flowering shrubs now line the barangay approach.
+
     }
   }
   for (let i = 0; i < 8; i++) {

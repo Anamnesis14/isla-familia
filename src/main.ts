@@ -15,6 +15,7 @@ import { addVillageLandmarks } from './village-landmarks';
 import { addIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtRebuild } from './village-art-rebuild';
 import { createSkyAtmosphere } from './sky-atmosphere';
+import { createSourcedLandscape } from './sourced-landscape';
 enableLandscapeOnStart();
 
 
@@ -204,6 +205,7 @@ addCozyDetails(scene);
 addVillageLandmarks(scene);
 addIslandAtmosphere(scene);
 createVillageArtRebuild(scene);
+createSourcedLandscape(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {

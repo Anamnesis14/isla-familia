@@ -136,38 +136,7 @@ export function createVillageArtRebuild(scene: Scene): void {
       box(name+' vertical facade batten',x+k,h*.83,front+.2,.075,h*.19,.1,trim);
     }
   }
-  // Modeled leaf clusters and individual petal flowers, rather than colored balls.
-  const flowerStem = material('flower stems', '#4c8754');
-  const petalColors = [blossom, material('marigold petals','#f4c66d'), material('lavender petals','#b8a4d8')];
-  for (let i=0;i<54;i++) {
-    const angle=i*2.399963229728653, radius=20+(i%9)*6;
-    const x=Math.cos(angle)*radius, z=Math.sin(angle)*radius;
-    if (Math.abs(x)<9 || Math.abs(z)<9 || Math.abs(x)>82 || Math.abs(z)>82) continue;
-    if (houses.some(([,hx,hz,w,d])=>Math.abs(x-hx)<w/2+5&&Math.abs(z-hz)<d/2+5)) continue;
-    for (let j=0;j<5;j++) {
-      const a=j*2.399963+i, r=.15+.25*Math.sqrt(j+1);
-      const px=x+Math.cos(a)*r,pz=z+Math.sin(a)*r;
-      const leaf=MeshBuilder.CreateSphere('art sculpted foliage',{diameter:1,segments:7},scene);
-      leaf.position.set(px,.32+(j%2)*.12,pz);
-      leaf.scaling.set(.32,.18,.55);leaf.rotation.y=a;
-      leaf.material=j%2?leafDark:leafLight;leaf.isPickable=false;
-    }
-    for (let j=0;j<3;j++) {
-      const a=j*2.094+i*.6, fx=x+Math.cos(a)*.48,fz=z+Math.sin(a)*.48;
-      const height=.65+(j%2)*.14;
-      tube('art flower stem',new Vector3(fx,.28,fz),new Vector3(fx,height,fz),.035,flowerStem);
-      for(let k=0;k<5;k++){
-        const p=k*Math.PI*2/5;
-        const petal=MeshBuilder.CreateSphere('art individual flower petal',{diameter:1,segments:6},scene);
-        petal.position.set(fx+Math.cos(p)*.13,height+Math.sin(p)*.13,fz);
-        petal.scaling.set(.17,.12,.065);petal.rotation.z=p;
-        petal.material=petalColors[(i+j)%3];petal.isPickable=false;
-      }
-      const center=MeshBuilder.CreateSphere('art flower center',{diameter:.13,segments:6},scene);
-      center.position.set(fx,height,fz+.07);center.material=ochre;center.isPickable=false;
-    }
-  }
-  // Warm hanging lights in the plaza, suspended above the traversable surface.
+  // Flower and leaf clumps now use Quaternius CC0 meshes instead of\n  // hundreds of hand-built spheres. See sourced-landscape.ts.\n  // Warm hanging lights in the plaza, suspended above the traversable surface.
   for (const z of [-13,13]) for(const x of [-13,13]) {
     const lantern=MeshBuilder.CreateSphere('art warm hanging lantern',{diameter:.48,segments:10},scene);
     lantern.position.set(x,3.65,z);lantern.material=warm;lantern.isPickable=false;

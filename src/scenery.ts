@@ -141,7 +141,7 @@ export function enhanceWorld(scene: Scene): void {
       }
     } catch (error) { console.warn('Boulevard palms unavailable', error); }
   }
-  void populateBoulevardPalms();
+  // Replaced by varied Quaternius palm models in sourced-landscape.ts.
   // An original slender skyline sculpture, not a replica of a real landmark.
   for (const [height, diameter, y] of [[8, 6, 4], [7, 4.6, 11.5], [7, 3.2, 18.5], [7, 1.6, 25.5]] as const)
     pole('Creek skyline needle', 78, y, 48, diameter, height, glass);
@@ -184,28 +184,38 @@ export function enhanceWorld(scene: Scene): void {
       }
     } catch (error) { console.warn('Grove asset unavailable', error); }
   }
-  void populateGrove();
+  // Replaced by varied Quaternius tree models in sourced-landscape.ts.
 
   // The six family homes share a modeled source asset. The existing hidden
   // building shells retain collision, while visible procedural houses are skipped.
+
   async function populateFamilyHomes() {
     const locations: [number, number][] = [[-38,28],[-20,39],[20,39],[39,28],[-38,-5],[38,-5]];
-    try {
-      const imported = await SceneLoader.ImportMeshAsync('', '/models/', 'family-house.glb', scene);
-      const root = imported.meshes[0];
-      if (!root) return;
-      const bounds = root.getHierarchyBoundingVectors();
-      const height = Math.max(.05, bounds.max.y - bounds.min.y);
-      const scale = 5.5 / height;
-      root.scaling.scaleInPlace(scale);
-      root.position.set(locations[0][0], -bounds.min.y * scale, locations[0][1]);
-      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
-      for (let i=1; i<locations.length; i++) {
-        const copy = root.clone('family home modeled ' + i, null, false);
-        if (!copy) continue;
-        copy.position.set(locations[i][0], -bounds.min.y * scale, locations[i][1]);
+    const styles = ['a','b','c','d','e','f'];
+    await Promise.all(locations.map(async ([x,z],i) => {
+      let source;
+      try {
+        source = await SceneLoader.ImportMeshAsync('', '/models/sourced/', 'kenney-home-'+styles[i]+'.glb',scene);
+      } catch (error) {
+        console.warn('Unique house unavailable; using legacy CC0 home', styles[i], error);
+        try { source = await SceneLoader.ImportMeshAsync('', '/models/', 'family-house.glb',scene); }
+        catch (fallbackError) {
+          console.warn('Fallback family home unavailable', i, fallbackError); return;
+        }
       }
-    } catch (error) { console.warn('Modeled family homes unavailable', error); }
+      const root=source.meshes[0];
+      if (!root) return;
+      const bounds=root.getHierarchyBoundingVectors();
+      const width=bounds.max.x-bounds.min.x;
+      const height=bounds.max.y-bounds.min.y;
+      const depth=bounds.max.z-bounds.min.z;
+      if(Math.min(width,height,depth)<.001) { root.dispose(false,true); return; }
+      const scale=Math.min(5.5/height,10.6/width,8.5/depth);
+      root.scaling.scaleInPlace(scale);
+      root.position.set(x,-bounds.min.y*scale,z);
+      root.name='sourced family home '+styles[i];
+      root.getChildMeshes().forEach(mesh=>{ mesh.checkCollisions=false;mesh.isPickable=false; });
+    }));
   }
   void populateFamilyHomes();
 
@@ -213,8 +223,6 @@ export function enhanceWorld(scene: Scene): void {
     ['market-stall.glb', -37, -13, 3.3, .35],
     ['oak.glb', -30, 17, 8, 0],
     ['oak.glb', -13, 45, 7.2, 0],
-    ['palm.glb', 70, -12, 8.5, .3],
-    ['palm.glb', 69, 34, 9, -.2],
     ['dubai-tower-a.glb', 53, -35, 21, 0],
     ['dubai-tower-b.glb', 57, 19, 25, .3]
   ];
