@@ -128,26 +128,29 @@ function tree(x: number, z: number) {
   // Layered asymmetric crowns read as trees rather than identical green balls.
   // Shared materials and low segment counts keep the mobile draw cost modest.
   cylinder('tree trunk', 0.78, 4.8, x, 2.4, z, trunk, true);
-  // Tapered layered canopies replace the former cluster of four spheres.
-  // Individual trees rotate and scale deterministically for a natural silhouette.
+  // Overlapping, asymmetric foliage volumes create an organic crown rather
+  // than the former stack of rigid cones. Low segment counts suit mobile.
   const variation = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
-  const crownHeight = 5.5 + variation * 1.2;
-  const crownWidth = 4.3 + variation * 1.4;
-  for (let tier = 0; tier < 3; tier++) {
-    const canopy = MeshBuilder.CreateCylinder('tree canopy', {
-      diameterTop: .45 + tier * .12,
-      diameterBottom: crownWidth * (1 - tier * .19),
-      height: 3.5 - tier * .3,
-      tessellation: 9
+  const crown = [
+    [-1.3, 5.7, -.3, 3.9, 3.4, 3.6],
+    [1.15, 5.95, .35, 4.1, 3.6, 3.8],
+    [-.15, 6.85, -.6, 4.5, 3.8, 4.0],
+    [.35, 7.3, .75, 3.8, 3.2, 3.7],
+    [-.65, 5.45, 1.1, 3.3, 2.9, 3.4]
+  ] as const;
+  for (const [cx, cy, cz, sx, sy, sz] of crown) {
+    const foliage = MeshBuilder.CreateSphere('tree canopy', {
+      diameter: 1, segments: 9
     }, scene);
-    canopy.position.set(x + Math.sin(variation * 7 + tier) * .28,
-      crownHeight + tier * 1.65,
-      z + Math.cos(variation * 6 + tier) * .28);
-    canopy.rotation.y = variation * Math.PI * 2 + tier * .27;
-    canopy.material = leaves;
-    canopy.isPickable = false;
+    foliage.position.set(
+      x + cx * (.9 + variation * .18),
+      cy + variation * .35,
+      z + cz * (.9 + variation * .18)
+    );
+    foliage.scaling.set(sx, sy, sz);
+    foliage.material = leaves;
+    foliage.isPickable = false;
   }
-  // A few small branching limbs break the straight trunk silhouette.
   for (const side of [-1, 1]) {
     const branch = MeshBuilder.CreateCylinder('tree side branch', {
       diameterTop: .12, diameterBottom: .33, height: 2.5, tessellation: 6
