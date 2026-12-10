@@ -60,7 +60,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
       options.quality = 'battery';
     } else return;
     slowIntervals = 0;
-    quality.value = options.quality;
+    if (quality) quality.value = options.quality;
     apply();
   };
   const apply = () => {
