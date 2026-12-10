@@ -61,3 +61,12 @@ test('save validation ignores corrupted local storage and retains valid crops', 
   assert.equal(safe.coins, 0);
   assert.equal(safe.plots[0].stage, 'empty');
 });
+
+test('garden inventory only appears when a planter is nearby', async () => {
+ const {readFileSync} = await import('node:fs');
+ const code = readFileSync(new URL('../src/garden-gameplay.ts', import.meta.url), 'utf8');
+ const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+ assert.match(code, /hud\.hidden = true/);
+ assert.match(code, /hud\.hidden = index < 0/);
+ assert.match(html, /\.garden-hud\[hidden\] \{ display: none; \}/);
+});

@@ -9,13 +9,14 @@ This checklist is for the separate Cloudflare preview, not the public Worker.
 
 ## Manual device acceptance
 1. Open the preview on a real Android phone and iPhone. Verify landscape prompt and manual-rotation fallback.
-2. Confirm joystick remains on the **right**, action controls on the opposite side, and multitouch does not interrupt movement.
-3. Walk/run, swipe camera, change avatars, and ensure collisions and animations behave correctly.
-4. Open/close the minimap, discover stations, travel, and check the camera snaps to the arrival position.
-5. Plant, water, and harvest in Family Garden; verify coins/seeds persist after reload.
-6. Test graphics settings and sustained frame rate, especially on mid-range phones.
-7. Test portrait fallback and compact-height landscape displays for clipping/overlap.
-8. Verify preview is isolated from the public deployment before merging to main.
+2. Confirm joystick remains on the **left** by default, garden actions on the right, and multitouch does not interrupt movement.
+3. Verify first spawn faces **toward the town** through the welcome arch; garden HUD stays hidden until near a plot.
+4. Walk/run, swipe camera, change avatars, and ensure collisions and animations behave correctly.
+5. Open/close the minimap, discover stations, travel, and check the camera snaps to the arrival position.
+6. Plant, water, and harvest in Family Garden; verify coins/seeds persist after reload.
+7. Test graphics settings and sustained frame rate, especially on mid-range phones.
+8. Test portrait fallback and compact-height landscape displays for clipping/overlap.
+9. Verify preview is isolated from the public deployment before merging to main.
 
 ## Release rule
 Do not merge or deploy production until preview testing passes and any issues are fixed.

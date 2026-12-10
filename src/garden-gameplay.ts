@@ -73,6 +73,8 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
   hud.className = 'garden-hud';
   hud.innerHTML = '<strong>🌱 BAYANIHAN GARDEN</strong><div class="garden-inventory"></div><div class="garden-hint"></div>';
   document.body.appendChild(hud);
+  // Show garden inventory only in gardening range, keeping the town view clear.
+  hud.hidden = true;
   const inventory = hud.querySelector<HTMLElement>('.garden-inventory')!;
   const hint = hud.querySelector<HTMLElement>('.garden-hint')!;
 
@@ -122,6 +124,7 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
     return best;
   }
   function refreshButton(index: number, now: number) {
+    hud.hidden = index < 0;
     if (index < 0) { actionButton.hidden = true; return; }
     const p = state.plots[index];
     actionButton.hidden = false;

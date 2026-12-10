@@ -31,7 +31,7 @@ if (new URLSearchParams(location.search).has('islaDiagnostics')) {
 }
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.18, 10.5, new Vector3(0, 2, 0), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.18, 10.5, new Vector3(0, 2.15, 27), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -168,7 +168,9 @@ document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
-player.position.set(0, 1.12, 18);
+player.position.set(0, 1.12, 27);
+// Start facing the plaza; the camera begins behind the player, not inside scenery.
+player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
