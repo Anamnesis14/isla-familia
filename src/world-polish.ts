@@ -175,7 +175,7 @@ export function createWorldPolish(scene: Scene): void {
   // Plaza redesign: continuous circular paving instead of disconnected floating
   // rectangular stepping stones. The fountain and its collider stay untouched.
   const plazaPaving = paint('plaza sandstone', '#d9c7a9');
-  const mosaic = paint('plaza sea glass', '#69b8b5');
+  const mosaic = paint('plaza inset sandstone', '#a8a08f');
   const outerPlaza = MeshBuilder.CreateCylinder('round town square paving', {
     diameter: 31.5, height: .12, tessellation: 64
   }, scene);
@@ -187,7 +187,7 @@ export function createWorldPolish(scene: Scene): void {
   // Use two narrow, flush decorative rings instead of scattered slabs.
   for (const radius of [7.3, 13.65]) {
     const ring = MeshBuilder.CreateTorus('plaza continuous stone border', {
-      diameter: radius * 2, thickness: .22, tessellation: 64
+      diameter: radius * 2, thickness: .10, tessellation: 64
     }, scene);
     ring.position.y = .255;
     ring.material = radius < 10 ? mosaic : darkStone;
@@ -216,7 +216,9 @@ export function createWorldPolish(scene: Scene): void {
         .4, k % 3 === 0 ? bloomGold : bloomPink, 8);
     }
   }
-  for (const [x, z] of [[-11, 0], [11, 0], [0, -11], [0, 11]]) {
+  // Keep lamps beyond the plaza edge: cardinal lamp posts used to block
+  // the third-person camera and the main sightline to the fountain.
+  for (const [x, z] of [[-17, -8], [17, -8], [-17, 8], [17, 8]]) {
     post('plaza lantern posts', x, 1.6, z, .12, 3.1, wood);
     ball('plaza lantern lights', x, 3.18, z, .6, lamp);
   }
