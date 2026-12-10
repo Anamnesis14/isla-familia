@@ -187,12 +187,41 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   }
   return group;
 }
-building('Town Hall', 0, -37, 20, 12, 9, true);
-building('Marketplace', 36, -31, 18, 13, 6);
-building('Community Hall', -36, -31, 17, 13, 7);
-for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const) {
-  building(`Family Home ${i}`, x, z, 11, 9, 5.5, false, homePaints[i - 1]);
+
+const plotGrass=material('vacant residential lawn','#a8c78a');
+const plotEdge=material('plot boundary sandstone','#e1c9a0');
+for(let side=0;side<2;side++){
+ for(let row=0;row<5;row++){
+  for(let col=0;col<3;col++){
+   const id=side*15+row*3+col+1;
+   const x=(side===0?-1:1)*(14+col*15),z=-40+row*20;
+   const lot=box('Vacant residential plot '+id,12,.08,14,x,.065,z,plotGrass);
+   lot.metadata={plotId:id,available:true};
+   for(const edge of [-1,1]){
+    box('plot border',12,.12,.22,x,.12,z+edge*7,plotEdge);
+    box('plot border',.22,.12,14,x+edge*6,.12,z,plotEdge);
+   }
+   box('plot access path',2.4,.07,3,x,.08,z+8.5,path);
+  }
+ }
 }
+for(const z of [-50,-30,-10,10,30,50]) box('residential lane',106,.08,3,0,.07,z,path);
+function villageSign(label:string,x:number,y:number,z:number,w:number){
+ const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);
+ texture.drawText(label,null,125,'bold 85px Arial','#fff5db','#765035',true);
+ const mat=new StandardMaterial(label+' sign material',scene);mat.diffuseTexture=texture;mat.emissiveColor=new Color3(.4,.4,.4);mat.backFaceCulling=false;
+ const sign=MeshBuilder.CreatePlane(label,{width:w,height:1.1},scene);sign.position.set(x,y,z);sign.rotation.y=Math.PI;sign.material=mat;
+}
+building('Sari-sari Store',-12,67,9,6,4,false,homePaints[1]);
+villageSign('SARI-SARI STORE',-12,4.6,70.9,8);
+for(let i=0;i<6;i++)box('striped store awning',1.6,.18,2.3,-16+i*1.6,3.4,71.3,i%2?cream:roof);
+box('store service counter',7,1.05,.85,-12,.53,71.2,timber,true);
+box('jeepney shelter platform',10,.18,6,13,.09,67,path);
+for(const dx of [-4,4])for(const dz of [-2,2])box('shelter timber post',.35,3.6,.35,13+dx,1.8,67+dz,timber,true);
+box('jeepney shelter roof',10,.45,6,13,3.8,67,roof);
+box('waiting bench',6,.35,.9,13,.7,65,timber,true);
+villageSign('JEEPNEY STOP',13,4.25,70.1,8);
+
 function tree(x: number, z: number) {
   // Soft ground-contact shading anchors the tree in the world without
   // allocating expensive real-time shadow maps on mobile GPUs.
