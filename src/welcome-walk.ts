@@ -66,7 +66,9 @@ export function createWelcomeWalk(scene: Scene, player: AbstractMesh): { update:
   });
 
   const renderHud = () => {
-    progress.textContent = visited.size + ' / ' + LANDMARKS.length + ' places discovered';
+    hud.classList.toggle('is-complete', visited.size === LANDMARKS.length);
+    progress.textContent = visited.size === LANDMARKS.length
+      ? '★ Island Explorer · 4/4' : visited.size + ' / ' + LANDMARKS.length + ' places discovered';
     if (visited.size === LANDMARKS.length) {
       hint.textContent = '✓ Explorer badge unlocked! Explore freely.';
     } else {
