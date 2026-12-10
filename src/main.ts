@@ -1,4 +1,4 @@
-import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { enhanceWorld } from './scenery';
@@ -89,6 +89,34 @@ box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
 box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
 for (const z of [-58, 58]) box('outer road', 122, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-58, 58]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
+
+
+const gateZ=49;
+const gateWood=material('gateway timber','#a66b40');
+for(const side of [-1,1]){
+ cylinder('gateway footing',2.8,.65,side*5.5,.325,gateZ,stone,true);
+ box('gateway post',1.25,5.6,1.25,side*5.5,3.15,gateZ,gateWood,true);
+ box('gateway cap',1.65,.35,1.65,side*5.5,5.9,gateZ,cream);
+ const lamp=MeshBuilder.CreateSphere('gateway lantern',{diameter:.85,segments:12},scene);
+ lamp.position.set(side*5.5,4.5,gateZ+1);lamp.material=gold;
+ for(let i=0;i<6;i++){
+ const x=side*(8+i*1.65),z=gateZ+Math.sin(i*.65)*2;
+ const bed=MeshBuilder.CreateSphere('garden mound',{diameter:1,segments:10},scene);
+ bed.scaling.set(2.2,.65,2);bed.position.set(x,.2,z);bed.material=leaves;
+ const bloom=MeshBuilder.CreateSphere('garden bloom',{diameter:.52,segments:8},scene);
+ bloom.position.set(x,.65,z);bloom.material=homePaints[i%homePaints.length];
+ }
+}
+const archPoints=Array.from({length:33},(_,i)=>{const a=Math.PI*i/32;return new Vector3(5.5*Math.cos(a),5.9+2.8*Math.sin(a),gateZ);});
+const arch=MeshBuilder.CreateTube('Bayanihan curved arch',{path:archPoints,radius:.48,tessellation:12},scene);arch.material=gateWood;
+box('gateway name board',8.8,1.45,.38,0,6.45,gateZ,gateWood);
+const gateText=new DynamicTexture('gateway lettering',{width:1024,height:192},scene,false);
+gateText.drawText('BAYANIHAN VILLAGE',null,124,'bold 76px Arial','#fff3d3','#855331',true);
+const gateLabel=new StandardMaterial('gateway sign',scene);gateLabel.diffuseTexture=gateText;gateLabel.emissiveColor=new Color3(.35,.35,.35);
+for(const side of [-1,1]){
+ const sign=MeshBuilder.CreatePlane('Bayanihan sign',{width:8.5,height:1.4},scene);
+ sign.position.set(0,6.45,gateZ+side*.21);sign.rotation.y=side===1?Math.PI:0;sign.material=gateLabel;
+}
 
 // Central fountain: stone basin, translucent pool, pedestal, and sculpted tiers.
 cylinder('fountain base', 9.2, 0.65, 0, 0.4, 0, stone);
@@ -199,7 +227,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  World Preview';
+overlay.textContent = 'ISLA FAMILIA  •  Bayanihan Village';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
