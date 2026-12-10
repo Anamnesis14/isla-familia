@@ -18,11 +18,17 @@ try {
     const assets = await page.evaluate(() => ({
       natureModels: window.__islaScene.metadata.cc0NatureModelsLoaded,
       natureInstances: window.__islaScene.metadata.cc0NatureInstances,
-      houseRoots: window.__islaScene.meshes.filter(m => m.name.startsWith('sourced family home')).length
+      houseRoots: window.__islaScene.meshes.filter(m => m.name.startsWith('sourced family home')).length,
+      plazaPatches: window.__islaScene.metadata.cozyBloomPatches,
+      spawn: (() => {const p = window.__islaScene.getMeshByName('player collider'); return { x:p.position.x,z:p.position.z };})(),
+      gardenHudHidden: document.querySelector('.garden-hud')?.hidden
     }));
     assert.equal(assets.natureModels, 9, 'The nine curated nature GLBs should load');
     assert.ok(assets.natureInstances >= 100, 'The source environment should be populated');
     assert.equal(assets.houseRoots, 6, 'All six different house GLBs should load');
+    assert.equal(assets.plazaPatches, 8, 'Approach flowerbeds should render');
+    assert.deepEqual(assets.spawn, {x:-7,z:15}, 'Village-first camera and spawn should match');
+    assert.equal(assets.gardenHudHidden, true, 'Distant garden inventory must stay hidden');
     await page.locator('.jeepney-mini').waitFor({ timeout: 30000 });
     await page.locator('.jeepney-mini').click();
     await page.locator('.jeepney-card').waitFor({ state: 'visible' });

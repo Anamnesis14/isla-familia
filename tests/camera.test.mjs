@@ -13,8 +13,8 @@ test('left joystick default preserved with corrected camera guidance',()=>{
  assert.match(settings,/Swipe outside the joystick/);
 });
 
-test('the first frame faces the village instead of looking back at the arrival arch',()=>{
- assert.ok(main.includes("Math.PI / 2, 1.18, 10.5, new Vector3(0, 2.15, 27)"));
- assert.ok(main.includes('player.position.set(0, 1.12, 27)'));
+test('first-frame camera keeps the arch outside the view and shows the fountain',()=>{
+ assert.ok(main.includes("1.7, 1.15, 9, new Vector3(-7, 2.15, 15)"));
+ assert.ok(main.includes('player.position.set(-7, 1.12, 15)'));
  assert.ok(main.includes('player.rotation.y = Math.PI'));
 });
