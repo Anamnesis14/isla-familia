@@ -21,7 +21,7 @@ const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.12, 16, new Vector3(0, 2, 0), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.2, 14, new Vector3(0, 2.15, 18), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -199,7 +199,7 @@ for (const z of [-46,-20,20,46]) {
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.0 • Mobile Performance';
+overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  World Preview';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
@@ -209,6 +209,8 @@ document.body.appendChild(help);
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 player.position.set(0, 1.12, 18);
+// Face the town square and fountain on first entry, not the empty outer road.
+player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
@@ -242,6 +244,8 @@ characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 enhanceWorld(scene);
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
+// Align the follow target immediately to prevent camera drift during first seconds.
+cozyCamera.snap();
 const controls = new MobileControls();
 createWorldPolish(scene);
 improveWorldGraphics(scene);
