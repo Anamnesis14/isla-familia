@@ -93,6 +93,15 @@ export function createWorldPolish(scene: Scene): void {
     const ridge = post(name + ' roof ridge', x, height + .55 + rise, z, .11, d + 1.75, wood);
     ridge.rotation.x = Math.PI / 2;
   }
+  // The original flat roof caps remain as hidden collision geometry.
+  // Rendering them beneath the gables made the buildings look boxy and caused
+  // overlapping roof surfaces. Keep collision behavior, hide only their visuals.
+  for (const mesh of scene.meshes) {
+    if (/^(Town Hall|Marketplace|Community Hall|Family Home [1-6]) roof$/.test(mesh.name)) {
+      mesh.isVisible = false;
+      mesh.isPickable = false;
+    }
+  }
   gable('Town Hall', 0, -37, 20, 12, 9, 3.2, civicRoof);
   gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
   gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
