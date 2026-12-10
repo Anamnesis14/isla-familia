@@ -201,10 +201,7 @@ overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
 overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  World Preview';
 document.body.appendChild(overlay);
-const help = document.createElement('div');
-help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
-document.body.appendChild(help);
+// Movement instructions live in Settings instead of covering gameplay.
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
@@ -274,7 +271,6 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let walkCycle = 0;
-if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-85, Math.min(85, n));
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
