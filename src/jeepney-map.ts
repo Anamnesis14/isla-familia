@@ -14,7 +14,7 @@ type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: nu
 /** In-game circular map and guest-friendly discovered-station jeepney rides. */
 export function createJeepneyMap(
   scene: Scene, player: AbstractMesh, onArrival: (x: number, z: number) => void
-): { update: (dt: number) => void; isTraveling: () => boolean } {
+): { update: (dt: number) => void; isTraveling: () => boolean; isOpen: () => boolean } {
   let unlocked = safeUnlocks(null);
   try {
     unlocked = safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
