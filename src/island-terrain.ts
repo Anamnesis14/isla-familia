@@ -104,7 +104,7 @@ function landMesh(scene: Scene, village: VillagePlan, overview: boolean): Mesh {
   // The generated coast normals vary along the rim; keep vertex-painted land
   // bright and visible instead of letting back-facing triangles render black.
   colorMaterial.disableLighting = true;
-  colorMaterial.emissiveColor = Color3.FromHexString(village.color).scale(.25);
+  colorMaterial.emissiveColor = Color3.FromHexString(village.color).scale(1.0);
   terrain.material = colorMaterial;
   // Some mobile WebGL drivers treated generated COLOR_0 data as black;
   // biome-specific materials are reliable across devices.
@@ -133,7 +133,7 @@ function shoreBridge(scene: Scene, destination: VillagePlan): void {
   const bridge = MeshBuilder.CreateRibbon('connecting terrain: ' + destination.name, {
     pathArray: paths, sideOrientation: Mesh.DOUBLESIDE, updatable: false
   }, scene);
-  bridge.material = material(scene, 'sandstone connection ' + destination.id, '#e0cc9e');
+  bridge.material = material(scene, 'sandstone connection ' + destination.id, '#c8b48b');
   bridge.isPickable = false;
 }
 
@@ -214,9 +214,9 @@ function createTerrainScene(engine: Engine, villageId: VillageId | null,
   const scene = new Scene(engine);
   scene.clearColor = Color4.FromHexString('#9dd8e5ff');
   const sky = new HemisphericLight('soft island daylight', new Vector3(.2, 1, -.3), scene);
-  sky.intensity = 1.03;
+  sky.intensity = .72;
   const sun = new DirectionalLight('afternoon sun', new Vector3(-.4, -1, .25), scene);
-  sun.intensity = .68;
+  sun.intensity = .48;
   const ocean = MeshBuilder.CreateGround('surrounding ocean', {
     width: villageId ? 640 : 880, height: villageId ? 640 : 880,
     subdivisions: 1
