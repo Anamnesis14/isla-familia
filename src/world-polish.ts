@@ -105,8 +105,8 @@ export function createWorldPolish(scene: Scene): void {
   gable('Town Hall', 0, -37, 20, 12, 9, 3.2, civicRoof);
   gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
   gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
-  for (const [x, z] of [[-38, 28], [-20, 39], [20, 39], [39, 28], [-38, -5], [38, -5]])
-    gable('Family Home', x, z, 11, 9, 5.5, 2.5, roof);
+  for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const)
+    gable('Family Home ' + i, x, z, 11, 9, 5.5, 2.5, roof);
 
   // Architectural facade pass: retain solid building colliders while giving
   // each structure an articulated frontage and a more human-scale entrance.
