@@ -24,6 +24,11 @@ if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 // Graphics rendering scale is controlled by player preferences.
 const scene = new Scene(engine);
+// Test-only world diagnostics are enabled by an explicit query parameter.
+// Real player sessions don't expose the Babylon scene on window.
+if (new URLSearchParams(location.search).has('islaDiagnostics')) {
+  (window as Window & { __islaScene?: Scene }).__islaScene = scene;
+}
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
 const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.18, 10.5, new Vector3(0, 2, 0), scene);

@@ -30,3 +30,11 @@ jobs:
           npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/isla-preview.log 2>&1 &
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:4173/ > /dev/null && break; sleep 1; done
           node tests/mobile-browser-smoke.mjs
+      - name: Upload landscape preview screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isla-familia-mobile-art-preview
+          path: artifacts/*.png
+          if-no-files-found: ignore
+          retention-days: 14

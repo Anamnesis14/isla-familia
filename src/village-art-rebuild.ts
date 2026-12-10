@@ -136,7 +136,9 @@ export function createVillageArtRebuild(scene: Scene): void {
       box(name+' vertical facade batten',x+k,h*.83,front+.2,.075,h*.19,.1,trim);
     }
   }
-  // Flower and leaf clumps now use Quaternius CC0 meshes instead of\n  // hundreds of hand-built spheres. See sourced-landscape.ts.\n  // Warm hanging lights in the plaza, suspended above the traversable surface.
+  // Flower and leaf clumps now use Quaternius CC0 meshes instead of
+  // hundreds of hand-built spheres. See sourced-landscape.ts.
+  // Warm hanging lights in the plaza, suspended above the traversable surface.
   for (const z of [-13,13]) for(const x of [-13,13]) {
     const lantern=MeshBuilder.CreateSphere('art warm hanging lantern',{diameter:.48,segments:10},scene);
     lantern.position.set(x,3.65,z);lantern.material=warm;lantern.isPickable=false;
