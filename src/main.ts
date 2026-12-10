@@ -211,6 +211,14 @@ const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radi
 player.position.set(0, 1.12, 18);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
+ // Isolated Cloudflare branch-preview camera fixture for automated visual QA.
+ // This never activates on the production workers.dev hostname.
+ if (window.location.hostname.startsWith('batch-') &&
+     new URLSearchParams(window.location.search).get('qa') === 'home') {
+   player.position.set(38, 1.12, 8);
+   camera.alpha = Math.PI / 2;
+   camera.radius = 12;
+ }
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);

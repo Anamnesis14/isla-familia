@@ -18,6 +18,16 @@
       }
     ]
   },
+  "previews": {
+    "durable_objects": {
+      "bindings": [
+        {
+          "name": "WORLD_ROOM",
+          "class_name": "WorldRoom"
+        }
+      ]
+    }
+  },
   "migrations": [
     {
       "tag": "isla-world-v1",

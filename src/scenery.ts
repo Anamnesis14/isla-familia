@@ -165,8 +165,16 @@ export function enhanceWorld(scene: Scene): void {
     block('Creek pavilion bench', pavilionX + dx, .75, pavilionZ, 1.7, .35, 5, wood);
   }
 
-  const models: [string, number, number, number, number][] = [
-    ['family-house.glb', -28, 63, 7.7, .12],
+  // Kenney-licensed GLB architecture replaces the six placeholder box houses.
+  // Keep primitive walls as invisible colliders; hide them only when a model
+  // successfully loads, so an unavailable asset falls back to playable art.
+  const models: [string, number, number, number, number, number?][] = [
+    ['family-house.glb', -38, 28, 7.7, 0, 1],
+    ['family-house.glb', -20, 39, 7.7, -.12, 2],
+    ['family-house.glb', 20, 39, 7.7, .11, 3],
+    ['family-house.glb', 39, 28, 7.7, .16, 4],
+    ['family-house.glb', -38, -5, 7.7, -.08, 5],
+    ['family-house.glb', 38, -5, 7.7, .10, 6],
     ['market-stall.glb', -37, -13, 3.3, .35],
     ['oak.glb', -30, 17, 8, 0],
     ['oak.glb', -13, 45, 7.2, 0],
@@ -192,7 +200,7 @@ export function enhanceWorld(scene: Scene): void {
     }
     return pending;
   };
-  async function model(filename: string, x: number, z: number, height: number, yaw: number) {
+  async function model(filename: string, x: number, z: number, height: number, yaw: number, homeNumber?: number) {
     try {
       const prototype = await load(filename);
       if (scene.isDisposed) return;
@@ -209,7 +217,16 @@ export function enhanceWorld(scene: Scene): void {
         mesh.isPickable = false;
         mesh.checkCollisions = false;
       });
+      if (homeNumber) {
+        const prefix = 'Family Home ' + homeNumber + ' ';
+        for (const mesh of scene.meshes) {
+          if (!mesh.name.startsWith(prefix)) continue;
+          mesh.isVisible = false;
+          mesh.isPickable = false;
+          // Existing walls and hidden roof caps remain collision surfaces.
+        }
+      }
     } catch (error) { console.warn('Optional scenery asset not loaded', filename, error); }
   }
-  void Promise.all(models.map(([f, x, z, h, a]) => model(f, x, z, h, a)));
+  void Promise.all(models.map(([f, x, z, h, a, home]) => model(f, x, z, h, a, home)));
 }
