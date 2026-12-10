@@ -175,7 +175,6 @@ export function createWorldPolish(scene: Scene): void {
   // Plaza redesign: continuous circular paving instead of disconnected floating
   // rectangular stepping stones. The fountain and its collider stay untouched.
   const plazaPaving = paint('plaza sandstone', '#e7d7b9');
-  const insetPaving = paint('plaza warm ivory', '#f5ead5');
   const mosaic = paint('plaza sea glass', '#69b8b5');
   const outerPlaza = MeshBuilder.CreateCylinder('round town square paving', {
     diameter: 31.5, height: .12, tessellation: 64
@@ -183,22 +182,14 @@ export function createWorldPolish(scene: Scene): void {
   outerPlaza.position.y = .19;
   outerPlaza.material = plazaPaving;
   outerPlaza.isPickable = false;
-  // Recessed radial inlays create a deliberate plaza pattern, not random slabs.
-  for (let n = 0; n < 24; n++) {
-    const angle = n * Math.PI * 2 / 24;
-    const radius = 10.25;
-    const inset = block('plaza radial mosaic inlay',
-      Math.sin(angle) * radius, .27, Math.cos(angle) * radius,
-      n % 3 === 0 ? 1.0 : .55, .025, 4.2,
-      n % 3 === 0 ? mosaic : insetPaving);
-    inset.rotation.y = angle;
-    inset.isPickable = false;
-  }
+  // The old 24 raised rectangular inlays looked like disconnected white
+  // stepping stones from a low third-person camera. Keep the paving continuous.
+  // Use two narrow, flush decorative rings instead of scattered slabs.
   for (const radius of [7.3, 13.65]) {
     const ring = MeshBuilder.CreateTorus('plaza continuous stone border', {
       diameter: radius * 2, thickness: .22, tessellation: 64
     }, scene);
-    ring.position.y = .30;
+    ring.position.y = .275;
     ring.material = radius < 10 ? mosaic : darkStone;
     ring.isPickable = false;
   }
