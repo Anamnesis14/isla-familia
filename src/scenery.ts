@@ -120,10 +120,31 @@ export function enhanceWorld(scene: Scene): void {
   sign('DUBAI CREEK QUARTER', 55, -53, 22);
   for (const [x, z] of [[65, -48], [76, -31], [66, -14], [74, 8], [62, 47]]) {
     pole('Dubai boulevard palm', x, 3.2, z, .65, 6.4, bamboo);
-    const crown = MeshBuilder.CreateSphere('Dubai palm crown', { diameter: 5.8, segments: 8 }, scene);
-    crown.position.set(x, 6.8, z);
-    crown.scaling.y = .4;
-    crown.material = palmGreen;
+    // Distinct arching palm fronds instead of a flattened green sphere.
+    // Each frond is a lightweight tapered mesh, with no additional textures.
+    for (let i = 0; i < 7; i++) {
+      const angle = i * Math.PI * 2 / 7;
+      const length = 3.6 + (i % 3) * .3;
+      const tipX = x + Math.cos(angle) * length;
+      const tipZ = z + Math.sin(angle) * length;
+      const crown = MeshBuilder.CreateRibbon('Dubai palm frond', {
+        pathArray: [
+          [
+            new Vector3(x, 7.25, z),
+            new Vector3(x + Math.cos(angle) * length * .45, 7.75, z + Math.sin(angle) * length * .45),
+            new Vector3(tipX, 5.85, tipZ)
+          ],
+          [
+            new Vector3(x, 7.25, z),
+            new Vector3(x + Math.cos(angle) * length * .45 - Math.sin(angle) * .55, 7.62, z + Math.sin(angle) * length * .45 + Math.cos(angle) * .55),
+            new Vector3(tipX, 5.85, tipZ)
+          ]
+        ],
+        sideOrientation: MeshBuilder.DOUBLESIDE
+      }, scene);
+      crown.material = palmGreen;
+      crown.isPickable = false;
+    }
   }
   // An original slender skyline sculpture, not a replica of a real landmark.
   for (const [height, diameter, y] of [[8, 6, 4], [7, 4.6, 11.5], [7, 3.2, 18.5], [7, 1.6, 25.5]] as const)
