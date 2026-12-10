@@ -296,7 +296,18 @@ const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
 const keys = new Set<string>();
-const church = createBayanihanChurch(scene,player,camera,()=>{controls.reset();keys.clear();},()=>residences.isOpen());
+// Keep the village playable even if an optional landmark fails on a mobile GPU.
+let church: ReturnType<typeof createBayanihanChurch> = { isPraying: () => false, update: (_dt: number) => {} };
+try {
+  church = createBayanihanChurch(scene,player,camera,()=>{controls.reset();keys.clear();},()=>residences.isOpen());
+} catch (error) {
+  console.error('Bayanihan basilica initialization failed:', error);
+  const notice = document.createElement('div');
+  notice.setAttribute('role','status');
+  notice.style.cssText = 'position:fixed;top:210px;left:12px;z-index:9999;background:#532b26;color:white;padding:10px;border-radius:10px;max-width:290px;font:13px system-ui';
+  notice.textContent = 'The church could not load on this device. The village is still available.';
+  document.body.appendChild(notice);
+}
 
 improveWorldGraphics(scene);
 const outdoorArt = enhanceBayanihanOutdoors(scene,player);
