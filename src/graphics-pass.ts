@@ -108,7 +108,8 @@ export function improveWorldGraphics(scene: Scene): void {
     if(name==='island terrain')mesh.material=grass;
     else if(name.includes('road') && !name.includes('collision'))mesh.material=cobbles;
     else if(name==='town square'||name.includes('plaza')&&name.includes('paving'))mesh.material=paving;
-    else if(name.endsWith(' walls')||name.includes('plaster')||name.includes('kubo walls'))mesh.material=plaster;
+    else if(name.endsWith(' walls') && !name.startsWith('family home'))mesh.material=plaster;
+    else if(name.includes('plaster')||name.includes('kubo walls'))mesh.material=plaster;
     else if(name.endsWith(' roof')||name.includes('peaked roof'))mesh.material=roof;
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
     else if(name.includes('wooden')||name.includes('bamboo staircase'))mesh.material=wood;
