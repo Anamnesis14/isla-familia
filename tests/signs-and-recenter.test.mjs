@@ -8,8 +8,8 @@ const html = readFileSync(new URL('../index.html', import.meta.url),'utf8');
 test('village and jeepney boards render independent front and back labels',()=>{
   assert.match(scenery,/front text/);
   assert.match(scenery,/rear text/);
-  assert.match(scenery,/face.rotation.y = side === 1 \? 0 : Math.PI/);
-  assert.match(jeepney,/sign.rotation.y = side === 1 \? 0 : Math.PI/);
+  assert.match(scenery,/face.rotation.y = side === 1 \? Math.PI : 0/);
+  assert.match(jeepney,/sign.rotation.y = side === 1 \? Math.PI : 0/);
   assert.match(jeepney,/Station board/);
 });
 test('camera recenter stays reachable in landscape on either joystick side',()=>{

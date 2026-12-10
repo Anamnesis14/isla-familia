@@ -57,7 +57,7 @@ export function createJeepneyMap(
         width: 2.65, height: .55
       }, scene);
       sign.position.set(x, 2.12, z + side * .1);
-      sign.rotation.y = side === 1 ? 0 : Math.PI;
+      sign.rotation.y = side === 1 ? Math.PI : 0; // Local plane normal points -Z.
       sign.material = material;
       sign.isPickable = false;
     }

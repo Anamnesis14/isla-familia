@@ -56,7 +56,7 @@ export function enhanceWorld(scene: Scene): void {
       }, scene);
       face.material = font;
       face.position.set(x, backing.position.y, z + side * .17);
-      face.rotation.y = side === 1 ? 0 : Math.PI;
+      face.rotation.y = side === 1 ? Math.PI : 0; // Babylon planes face -Z by default.
       face.isPickable = false;
     }
   }
