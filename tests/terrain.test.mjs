@@ -188,7 +188,7 @@ test('Little Vatican occupies the north avenue without consuming home plots or o
  assert.ok(TREE_PLAN.filter(t=>t.z<-58).every(t=>Math.abs(t.x)-t.r>19));
  assert.equal(isInsideChurch(0,-62),false);
  assert.equal(isInsideChurch(0,-66),true);
- assert.equal(isInsideChurch(11,-70),false);
+ assert.equal(isInsideChurch(15.1,-70),false);
  assert.equal(canPrayAtChurch(0,-77),true);
  assert.equal(canPrayAtChurch(5,-77),false);
  assert.equal(canPrayAtChurch(0,-60),false);
@@ -200,5 +200,19 @@ test('Little Vatican occupies the north avenue without consuming home plots or o
  assert.match(church,/Mesh\.MergeMeshes/);
  assert.match(main,/createBayanihanChurch\(scene,player,camera/);
  assert.match(main,/!church\.isPraying\(\)/);
- assert.match(main,/church\.update\(\)/);
+ assert.match(main,/church\.update\(dt\)/);
+});
+
+test('expanded nave provides unobstructed multiple portals and optional votive prayer',async()=>{
+ const {CHURCH,SIDE_DOORS,SIDE_DOOR_WIDTH,FRONT_SIDE_DOORS,FRONT_SIDE_DOOR_WIDTH,wallSpans,isInsideChurch,canLightCandle}=await import('../src/bayanihan-church-state.ts');
+ assert.equal(CHURCH.halfWidth,15);assert.ok(isInsideChurch(13,-70));assert.equal(SIDE_DOORS.length,2);assert.equal(FRONT_SIDE_DOORS.length,2);
+ const spans=wallSpans(CHURCH.back,CHURCH.front,SIDE_DOORS,SIDE_DOOR_WIDTH);
+ assert.equal(spans.length,3);
+ for(const z of SIDE_DOORS) assert.ok(spans.every(s=>Math.abs(z-s.center)>=s.length/2+SIDE_DOOR_WIDTH/2-.001));
+ assert.equal(canLightCandle(8.15,-77),true);assert.equal(canLightCandle(0,-77),false);
+ const church=read('src/bayanihan-church.ts'),art=read('src/bayanihan-sanctuary.ts');
+ assert.match(church,/open front door leaf/);assert.match(church,/open side door leaf/);assert.match(church,/wallSpans/);
+ for(const name of ['Mary','Joseph','Francis','Therese'])assert.ok(art.includes(name));
+ assert.match(art,/Christ sculpted chest/);assert.match(art,/altar white linen/);assert.match(art,/liveFlame/);assert.match(art,/PointLight/);
+ assert.match(church,/sanctuary.lightVotive/);assert.match(church,/sanctuary.update\(dt,/);
 });

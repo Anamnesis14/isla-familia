@@ -366,7 +366,7 @@ engine.runRenderLoop(() => {
   shadows.update(dt);
   jeepneyMap.update(dt);
   guide.update(dt);
-  church.update();
+  church.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);
