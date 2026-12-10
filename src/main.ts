@@ -91,21 +91,6 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   walls.parent = group;
   const cap = box(`${name} roof`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
-  // A proper pitched roof silhouette replaces the toy-like flat-box appearance.
-  // Two lightweight sloping panels share the existing roof material.
-  const roofRise = Math.min(3.4, w * 0.24);
-  const halfSpan = (w + 1.5) / 2;
-  const roofAngle = Math.atan2(roofRise, halfSpan);
-  const panelWidth = Math.hypot(halfSpan, roofRise) + 0.35;
-  for (const side of [-1, 1]) {
-    const panel = box(`${name} pitched roof ${side}`, panelWidth, 0.32, d + 2.0,
-      x + side * halfSpan / 2, h + 0.75 + roofRise / 2, z, civic ? gold : roof);
-    panel.rotation.z = -side * roofAngle;
-    panel.parent = group;
-  }
-  const ridge = box(`${name} roof ridge`, 0.5, 0.45, d + 2.2,
-    x, h + 0.85 + roofRise, z, civic ? gold : roof);
-  ridge.parent = group;
   const door = box(`${name} door`, 1.6, 2.5, 0.13, x, 1.25, z + d / 2 + 0.08, timber);
   door.parent = group;
   for (const dx of [-w * 0.3, w * 0.3]) {
@@ -121,10 +106,22 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
   building(`Family Home ${i}`, x, z, 11, 9, 5.5);
 }
 function tree(x: number, z: number) {
-  cylinder('tree trunk', 0.75, 4, x, 2, z, trunk, true);
-  const crown = MeshBuilder.CreateSphere('tree canopy', { diameter: 5.4, segments: 8 }, scene);
-  crown.position.set(x, 5.3, z);
-  crown.material = leaves;
+  // Layered asymmetric crowns read as trees rather than identical green balls.
+  // Shared materials and low segment counts keep the mobile draw cost modest.
+  cylinder('tree trunk', 0.78, 4.8, x, 2.4, z, trunk, true);
+  const branches = [
+    [-1.1, 4.7, 0.15, 3.8, 3.2, 3.6],
+    [1.0, 5.25, -0.35, 4.1, 3.6, 3.7],
+    [0.05, 6.35, 0.5, 4.5, 3.7, 4.2],
+    [-0.45, 7.35, -0.15, 3.1, 2.8, 3.0]
+  ] as const;
+  for (const [dx, y, dz, sx, sy, sz] of branches) {
+    const crown = MeshBuilder.CreateSphere('tree canopy', { diameter: 1, segments: 8 }, scene);
+    crown.position.set(x + dx, y, z + dz);
+    crown.scaling.set(sx, sy, sz);
+    crown.material = leaves;
+    crown.isPickable = false;
+  }
 }
 for (const x of [-73,-65,-49,-25,25,49,65,73]) {
   for (const z of [-73,-65,65,73]) tree(x,z);
