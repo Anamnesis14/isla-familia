@@ -14,6 +14,7 @@ import { buildResidentialPlots } from './bayanihan-residences';
 import { buildBayanihanJeepney } from './bayanihan-jeepney';
 import { createBayanihanGuide } from './bayanihan-guide';
 import { createResidentialDirectory } from './residential-directory';
+import { createBayanihanChurch } from './bayanihan-church';
 enableLandscapeOnStart();
 
 
@@ -294,6 +295,9 @@ cozyCamera.snap();
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
+const keys = new Set<string>();
+const church = createBayanihanChurch(scene,player,camera,()=>{controls.reset();keys.clear();},()=>residences.isOpen());
+
 improveWorldGraphics(scene);
 const outdoorArt = enhanceBayanihanOutdoors(scene,player);
 const sceneArt = dressBayanihanScene(scene);
@@ -309,8 +313,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   player.position.set(x, 1.12, z);
   cozyCamera.snap();
 });
-const keys = new Set<string>();
-const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen());
+const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -333,7 +336,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && direction.lengthSquared() > 0.012;
+  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 7.5 : 4.2;
@@ -363,6 +366,7 @@ engine.runRenderLoop(() => {
   shadows.update(dt);
   jeepneyMap.update(dt);
   guide.update(dt);
+  church.update();
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);

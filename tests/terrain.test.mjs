@@ -178,3 +178,27 @@ test('local shadows are quality-gated and preserve the original contact-shadow f
  assert.match(art,/new ShadowGenerator\(1024,sun\)/);assert.match(art,/quality\(\)!=='battery'/);assert.match(art,/shadowFrustumSize=56/);assert.match(art,/Math.hypot\(dx,dz\)>33/);
  assert.match(main,/addLandmarkContactShadows\(scene\)/);assert.match(main,/shadows.update\(dt\)/);
 });
+
+test('Little Vatican occupies the north avenue without consuming home plots or obstructing the crossroad', async () => {
+ const {CHURCH,isInsideChurch,canPrayAtChurch,CHURCH_PRAYER}=await import('../src/bayanihan-church-state.ts');
+ const {HOME_PLOTS,TREE_PLAN}=await import('../src/bayanihan-landscape-layout.ts');
+ assert.equal(HOME_PLOTS.length,30);
+ assert.ok(CHURCH.back>=-85&&CHURCH.front<-60.5&&CHURCH.doorHalfWidth>1);
+ assert.ok(HOME_PLOTS.every(p=>p.z-p.d/2>CHURCH.front));
+ assert.ok(TREE_PLAN.filter(t=>t.z<-58).every(t=>Math.abs(t.x)-t.r>19));
+ assert.equal(isInsideChurch(0,-62),false);
+ assert.equal(isInsideChurch(0,-66),true);
+ assert.equal(isInsideChurch(11,-70),false);
+ assert.equal(canPrayAtChurch(0,-77),true);
+ assert.equal(canPrayAtChurch(5,-77),false);
+ assert.equal(canPrayAtChurch(0,-60),false);
+ assert.equal(canPrayAtChurch(NaN,-77),false);
+ assert.match(CHURCH_PRAYER,/Amen\.$/);
+ const church=read('src/bayanihan-church.ts'),main=read('src/main.ts');
+ assert.match(church,/collider\('facade pier'/);
+ assert.match(church,/show\('roof',!inside\)/);
+ assert.match(church,/Mesh\.MergeMeshes/);
+ assert.match(main,/createBayanihanChurch\(scene,player,camera/);
+ assert.match(main,/!church\.isPraying\(\)/);
+ assert.match(main,/church\.update\(\)/);
+});
