@@ -26,7 +26,7 @@ try {
     assert.equal(assets.natureModels, 9, 'The nine curated nature GLBs should load');
     assert.ok(assets.natureInstances >= 100, 'The source environment should be populated');
     assert.equal(assets.houseRoots, 6, 'All six different house GLBs should load');
-    assert.equal(assets.plazaPatches, 8, 'Approach flowerbeds should render');
+    assert.equal(assets.plazaPatches, 12, 'Approach beds and all four raised planters should bloom');
     assert.deepEqual(assets.spawn, {x:-7,z:15}, 'Village-first camera and spawn should match');
     assert.equal(assets.gardenHudHidden, true, 'Distant garden inventory must stay hidden');
     await page.locator('.jeepney-mini').waitFor({ timeout: 30000 });

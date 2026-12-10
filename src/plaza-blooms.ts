@@ -1,7 +1,7 @@
 import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial } from '@babylonjs/core';
 
 /**
- * V1.1 cozy approach: eight sculpted flowerbeds made with shared mesh instances.
+ * V1.1 cozy approach: twelve flower areas (eight approach beds plus four existing fountain planters) made with shared mesh instances.
  * Everything stays decorative, collision-free and local to avoid network, physics
  * and per-plant draw-call costs on landscape mobile browsers.
  */
@@ -47,23 +47,25 @@ export function addPlazaBlooms(scene: Scene): void {
 
   // Keep a clear walking lane from the entry arch to the fountain, and avoid
   // existing garden plots and the houses' invisible collision boundaries.
-  const patches: readonly [number,number][] = [
-    [-12,25],[12,25],[-18,20],[18,20],
-    [-16,31],[16,31],[-24,7],[24,7]
+  const patches: readonly [number,number,number][] = [
+    [-12,25,0],[12,25,0],[-18,20,0],[18,20,0],
+    [-16,31,0],[16,31,0],[-24,7,0],[24,7,0],
+    [-12,-12,.84],[12,-12,.84],[-12,12,.84],[12,12,.84]
   ];
-  patches.forEach(([x,z], index) => {
-    stamp(soilMaster,x,.12,z,4.1,.18,2.8);
+  patches.forEach(([x,z,baseY], index) => {
+    // The fountain's four raised planters already contain soil; only add flowers.
+    if (baseY === 0) stamp(soilMaster,x,.12,z,4.1,.18,2.8);
     for (let i=0;i<3;i++) {
       const dx=(i-1)*.97;
       const offset=(index+i)%2 ? .28:-.25;
-      stamp(leaves[(index+i)%2],x+dx,.53,z+offset,1.34,.8,1.17);
+      stamp(leaves[(index+i)%2],x+dx,.53+baseY,z+offset,1.34,.8,1.17);
       const tone=petals[(index+i)%petals.length];
       const cx=x+dx, cz=z+offset;
       for(let p=0;p<5;p++) {
         const a=p*Math.PI*2/5;
-        stamp(tone,cx+Math.cos(a)*.3,1.06,cz+Math.sin(a)*.3,.38,.2,.47);
+        stamp(tone,cx+Math.cos(a)*.3,1.06+baseY,cz+Math.sin(a)*.3,.38,.2,.47);
       }
-      stamp(centers,cx,1.16,cz,.22,.19,.22);
+      stamp(centers,cx,1.16+baseY,cz,.22,.19,.22);
     }
   });
   scene.metadata={...(scene.metadata||{}),cozyBloomPatches:patches.length,cozyBloomInstances:instanceId};

@@ -18,7 +18,7 @@ function ring(xs: readonly number[], zs: readonly number[]): Spot[] {
 }
 
 const FLOWERS: Spot[] = [
-  [-12,-12,.84],[12,-12,.84],[-12,12,.84],[12,12,.84],
+  // Raised plaza planters are decorated by plaza-blooms.ts instead of tiny GLB stems.
   [-61,7],[-60,17],[-61,28],[-60,47],[-34,13],[-33,22],
   [-21,-54],[21,-54],[-35,-63],[35,-63],[48,60],[-48,60],
   [27,57],[-27,57],[48,10],[-49,11],[52,-15],[-51,-12],

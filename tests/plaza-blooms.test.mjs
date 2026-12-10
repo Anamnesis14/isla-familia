@@ -13,7 +13,8 @@ test('flowerbeds are original instanced geometry with no runtime third-party dow
 test('garden beds remain decorative and stay away from the central walkway',()=>{
   assert.ok(art.includes('mesh.checkCollisions = false'));
   assert.ok(art.includes('mesh.isPickable = false'));
-  assert.match(art,/\[-12,25\],\[12,25\]/);
+  assert.match(art,/\[-12,25,0\],\[12,25,0\]/);
+  for (const location of ['[-12,-12,.84]','[12,-12,.84]','[-12,12,.84]','[12,12,.84]']) assert.ok(art.includes(location), location);
 });
 test('sourced models and flowers are both built before gameplay starts',()=>{
   assert.ok(main.indexOf('createSourcedLandscape(scene);')<main.indexOf('addPlazaBlooms(scene);'));
