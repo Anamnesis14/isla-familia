@@ -29,5 +29,5 @@ test('overview uses low-poly sculpted terrain and village scenes unload on trave
   assert.match(terrain, /shoreBridge\(scene, village\)/);
   assert.match(terrain, /activeScene.dispose\(\)/);
   assert.match(terrain, /createTerrainScene\(engine, id/);
-  assert.match(terrain, /terrain.useVertexColors = true/);
+  assert.match(terrain, /terrain.useVertexColors = false/);
 });
