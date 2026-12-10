@@ -31,3 +31,11 @@ test('overview uses low-poly sculpted terrain and village scenes unload on trave
   assert.match(terrain, /createTerrainScene\(engine, id/);
   assert.match(terrain, /terrain.useVertexColors = false/);
 });
+
+test('central village opens playable scene rather than twelve-lot placeholder', () => {
+ assert.match(terrain, /if \(id === BIRTHPLACE\) \{ window.location.assign\('\?view=bayanihan'\)/);
+ const main=read('src/main.ts');
+ assert.match(main, /side<2/);assert.match(main,/row<5/);assert.match(main,/col<3/);
+ assert.match(main, /available:true/);assert.match(main,/Sari-sari Store/);assert.match(main,/JEEPNEY STOP/);
+ assert.match(main,/BAYANIHAN VILLAGE/);assert.match(main,/islandLink.href = '\?view=terrain'/);
+});

@@ -6,6 +6,6 @@ test('world art pass uses deterministic procedural painted textures',()=>{
  assert.match(src,/DynamicTexture/);assert.match(src,/rand\(8317\)/);assert.match(src,/paintedMeshes/);
 });
 test('painted pass is applied after building original world geometry',()=>{
- assert.ok(main.indexOf('createWorldPolish(scene);')<main.indexOf('improveWorldGraphics(scene);'));
+ assert.ok(main.indexOf('pitchedRoof(\'store\'')<main.indexOf('improveWorldGraphics(scene);'));
  assert.match(main,/import \{ improveWorldGraphics \}/);
 });

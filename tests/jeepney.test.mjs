@@ -5,9 +5,9 @@ import {
   routePosition, toMapPoint, TRAVEL_DURATION_MS
 } from '../src/travel-routes.ts';
 
-test('seven stops map to already built places and all safe landing points', () => {
-  assert.equal(STOPS.length, 7);
-  assert.equal(new Set(STOPS.map(stop => stop.id)).size, 7);
+test('four stops map to already built places and all safe landing points', () => {
+  assert.equal(STOPS.length, 4);
+  assert.equal(new Set(STOPS.map(stop => stop.id)).size, 4);
   for (const stop of STOPS) {
     assert.ok(Math.abs(stop.x) <= 85 && Math.abs(stop.z) <= 85);
     assert.ok(stop.radius > 0 && stop.radius < 15);
@@ -18,14 +18,14 @@ test('seven stops map to already built places and all safe landing points', () =
 });
 test('home is unlocked at first launch; invalid stored values are ignored', () => {
   assert.deepEqual([...safeUnlocks(null)], ['residences']);
-  const unlocked = safeUnlocks(['marketplace','malicious',null,'marketplace','dubai-creek']);
-  assert.deepEqual([...unlocked], ['residences','marketplace','dubai-creek']);
+  const unlocked = safeUnlocks(['town-plaza','malicious',null,'town-plaza','dubai-creek']);
+  assert.deepEqual([...unlocked], ['residences','town-plaza']);
 });
 test('nearby walking discovers stations once without unlocking other places', () => {
   const known = safeUnlocks(null);
-  assert.deepEqual(discoverStops(-50, -12, known), ['barangay']);
+  assert.deepEqual(discoverStops(-12, 76, known), ['barangay']);
   known.add('barangay');
-  assert.deepEqual(discoverStops(-50, -12, known), []);
+  assert.deepEqual(discoverStops(-12, 76, known), []);
   assert.deepEqual(discoverStops(Infinity, NaN, known), []);
 });
 test('cannot travel to locked stations or to same station', () => {
@@ -43,7 +43,7 @@ test('route jeepney starts at boarding point and ends at station', () => {
   assert.ok(Math.abs(mid.y-(a.y+b.y)/2)<.000001);
 });
 test('closest stop identifies current nearby location', () => {
-  assert.equal(closestStop(-50,-12).id,'barangay');
-  assert.equal(closestStop(0,19).id,'residences');
-  assert.equal(closestStop(46,-18).id,'dubai-creek');
+  assert.equal(closestStop(-12,76).id,'barangay');
+  assert.equal(closestStop(0,25).id,'residences');
+  assert.equal(closestStop(13,74).id,'jeepney-stop');
 });

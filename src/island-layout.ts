@@ -16,7 +16,7 @@ export type VillagePlan = Readonly<{
 }>;
 
 export const VILLAGES: readonly VillagePlan[] = [
-  { id: 'bayanihan', name: 'Bayanihan Village', x: 0, z: 0, radius: 43, biome: 'village', color: '#93c987', description: 'Central residential land and future house lots.' },
+  { id: 'bayanihan', name: 'Bayanihan Village', x: 0, z: 0, radius: 43, biome: 'village', color: '#93c987', description: 'Explore the entrance, fountain, sari-sari store, jeepney stop and 30 vacant home plots.' },
   { id: 'farm', name: 'Farm Village', x: 0, z: -76, radius: 33, biome: 'fields', color: '#a6c47b', description: 'Open fields and gentle farming terraces.' },
   { id: 'fishing', name: 'Fishing Village', x: 73, z: -47, radius: 33, biome: 'coast', color: '#9cc8ad', description: 'Coastal land and space for fishing docks.' },
   { id: 'market', name: 'Market Village', x: 75, z: 46, radius: 33, biome: 'trading', color: '#c2c790', description: 'Level commercial terraces and market spaces.' },

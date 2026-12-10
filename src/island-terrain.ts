@@ -276,15 +276,15 @@ export function startTerrainPreview(): void {
   root.innerHTML = `
     <header class="terrain-heading">
       <div><strong>ISLA FAMILIA</strong><small>Family Day 2027 · Land foundation</small></div>
-      <a href="/" class="terrain-existing">Old game prototype</a>
+      <a href="?view=bayanihan" class="terrain-existing">Enter Bayanihan</a>
     </header>
     <div class="terrain-context">
       <button class="terrain-back" type="button" hidden>← Island Map</button>
       <strong class="terrain-selected">7 Village Land Areas</strong>
-      <small class="terrain-description">Bayanihan is the center. Tap any village land to inspect its terrain.</small>
+      <small class="terrain-description">Enter Bayanihan to explore the village. Other villages remain land previews.</small>
     </div>
     <nav class="terrain-nav" aria-label="View village land terrain"></nav>
-    <div class="terrain-note">Terrain first · Buildings and gameplay come later</div>
+    <div class="terrain-note">Bayanihan is playable · Other villages are land-only</div>
   `;
   document.body.appendChild(root);
   const nav = root.querySelector<HTMLElement>('.terrain-nav')!;
@@ -294,6 +294,7 @@ export function startTerrainPreview(): void {
   let activeScene: Scene | null = null;
 
   const show = (id: VillageId | null) => {
+    if (id === BIRTHPLACE) { window.location.assign('?view=bayanihan'); return; }
     if (activeScene) activeScene.dispose();
     const plan = id ? villageById(id) : undefined;
     activeScene = createTerrainScene(engine, id, next => show(next));

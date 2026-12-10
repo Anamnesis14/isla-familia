@@ -79,11 +79,11 @@ const terrain = MeshBuilder.CreateGround('island terrain', { width: 180, height:
 terrain.material = grass;
 terrain.checkCollisions = true;
 // Roads form a cross around the central square, with a smaller perimeter lane.
-box('east west road', 160, 0.06, 9, 0, 0.035, 0, road);
+// The central avenue and residential lanes keep all home parcels unobstructed.
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
 box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
-for (const z of [-58, 58]) box('outer road', 122, 0.06, 5, 0, 0.04, z, road);
-for (const x of [-58, 58]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
+for (const z of [-58, 58]) box('outer road', 138, 0.06, 5, 0, 0.04, z, road);
+for (const x of [-68, 68]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
 
 
 const gateZ=49;
@@ -123,15 +123,8 @@ for(const side of [-1,1]){
    hill.scaling.set(19+5*Math.sin(i*2.1),7+3*Math.cos(i*1.7),17+4*Math.cos(i));
    hill.material=hillMats[i%3];hill.isPickable=false;
  }
- // Curved garden walks join the residential plots to the central road.
- for(const side of [-1,1]){
-   const points=Array.from({length:41},(_,i)=>{
-     const t=i/40;return new Vector3(side*(5+32*t),.14,17+19*t+4*Math.sin(t*Math.PI));
-   });
-   const left=points.map((p,i)=>{const d=points[Math.min(i+1,40)].subtract(points[Math.max(i-1,0)]).normalize();return p.add(new Vector3(-d.z*1.45,0,d.x*1.45));});
-   const right=points.map((p,i)=>{const d=points[Math.min(i+1,40)].subtract(points[Math.max(i-1,0)]).normalize();return p.add(new Vector3(d.z*1.45,0,-d.x*1.45));});
-   const walk=MeshBuilder.CreateRibbon('curved residential walk',{pathArray:[left,right],sideOrientation:2},scene);walk.material=path;
- }
+ // Residential sidewalks follow the space between lots.
+ for(const side of [-1,1]) box('residential sidewalk',2.8,.08,106,side*14,.07,0,path);
 
 // Central fountain: stone basin, translucent pool, pedestal, and sculpted tiers.
 cylinder('fountain base', 9.2, 0.65, 0, 0.4, 0, stone);
@@ -189,7 +182,7 @@ for(let side=0;side<2;side++){
  for(let row=0;row<5;row++){
   for(let col=0;col<3;col++){
    const id=side*15+row*3+col+1;
-   const x=(side===0?-1:1)*(14+col*15),z=-40+row*20;
+   const x=(side===0?-1:1)*(23+col*16),z=-40+row*20;
    const lot=box('Vacant residential plot '+id,12,.08,14,x,.065,z,plotGrass);
    lot.metadata={plotId:id,available:true};
    for(const edge of [-1,1]){
@@ -200,7 +193,7 @@ for(let side=0;side<2;side++){
   }
  }
 }
-for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',48,.08,3,side*29,.07,z,path);
+for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',54,.08,3,side*42,.07,z,path);
 function villageSign(label:string,x:number,y:number,z:number,w:number){
  const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);
  texture.drawText(label,null,125,'bold 85px Arial','#fff5db','#765035',true);
@@ -304,6 +297,11 @@ overlay.setAttribute('aria-label','Isla Familia world information');
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
 overlay.textContent = 'ISLA FAMILIA  •  Bayanihan Village';
 document.body.appendChild(overlay);
+const islandLink = document.createElement('a');
+islandLink.href = '?view=terrain';
+islandLink.textContent = '‹ Island map';
+islandLink.style.cssText = 'position:fixed;left:max(14px,env(safe-area-inset-left));top:43px;z-index:24;padding:7px 12px;border-radius:18px;background:#17465ae8;color:white;text-decoration:none;font:700 12px system-ui;touch-action:manipulation';
+document.body.appendChild(islandLink);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
 help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
