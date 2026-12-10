@@ -54,3 +54,19 @@ test('original village landmarks are bounded, reusable GLB meshes and preserve c
  assert.match(art,/for \(const mesh of fallback\) mesh.isVisible = false/);
  assert.match(art,/buildBayanihanCoast/);assert.match(art,/createRadialGradient/);
 });
+
+test('landscape leaves every residential parcel and jeepney arrival point clear', async () => {
+ const { HOME_PLOTS,TREE_PLAN,GARDEN_PLAN,BENCH_PLAN,overlapsHome,landscapeRand }=await import('../src/bayanihan-landscape-layout.ts');
+ const {STOPS}=await import('../src/travel-routes.ts');
+ assert.equal(HOME_PLOTS.length,30);assert.equal(new Set(HOME_PLOTS.map(p=>p.id)).size,30);
+ for (const p of [...TREE_PLAN,...GARDEN_PLAN,...BENCH_PLAN]){
+   assert.ok(!overlapsHome(p), 'decoration overlaps reserved lot: '+JSON.stringify(p));
+   for(const stop of STOPS)assert.ok(Math.hypot(p.x-stop.x,p.z-stop.z)>p.r+1,'decoration blocks arrival');
+ }
+ assert.equal(new Set(TREE_PLAN.map(p=>p.kind)).size,3);
+ const a=landscapeRand(2027),b=landscapeRand(2027);for(let i=0;i<20;i++)assert.equal(a(),b());
+ const landscape=read('src/bayanihan-landscape.ts'),main=read('src/main.ts');
+ assert.match(landscape,/Mesh.MergeMeshes/);assert.match(landscape,/freezeWorldMatrix/);
+ assert.match(landscape,/fountain sculpted basin/);assert.match(landscape,/animated fountain water bead/);
+ assert.match(main,/landscape.update\(dt\)/);assert.match(main,/fountain collision boundary/);
+});

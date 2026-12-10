@@ -7,6 +7,7 @@ import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
 import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
+import { createBayanihanLandscape } from './bayanihan-landscape';
 enableLandscapeOnStart();
 
 
@@ -84,7 +85,7 @@ buildBayanihanCoast(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
-box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
+// The circular plaza is sculpted in the new landscape module.
 for (const z of [-58, 58]) box('outer road', 138, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-68, 68]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
 
@@ -123,16 +124,10 @@ const gateFallback = scene.meshes.slice(gateFirst);
  // Residential sidewalks follow the space between lots.
  for(const side of [-1,1]) box('residential sidewalk',2.8,.08,106,side*14,.07,0,path);
 
-// Central fountain: stone basin, translucent pool, pedestal, and sculpted tiers.
-cylinder('fountain base', 9.2, 0.65, 0, 0.4, 0, stone);
+// The sculpted visual fountain is in the landscape module; keep the physical blocker.
 const fountainBoundary = cylinder('fountain collision boundary', 9.2, 4, 0, 1.5, 0, stone, true);
 fountainBoundary.isVisible = false;
 fountainBoundary.isPickable = false;
-cylinder('fountain pool', 7.6, 0.08, 0, 0.76, 0, water);
-cylinder('fountain column', 1.3, 3.2, 0, 2.1, 0, stone, true);
-cylinder('fountain lower bowl', 4.5, 0.32, 0, 3.45, 0, stone);
-cylinder('fountain upper bowl', 2.4, 0.3, 0, 4.5, 0, stone);
-cylinder('fountain spout', 0.25, 1, 0, 5.1, 0, water);
 
 function building(name: string, x: number, z: number, w: number, d: number, h: number, civic = false, wallPaint = cream) {
   const group = new TransformNode(name, scene);
@@ -241,56 +236,7 @@ for(const x of [-17.5,-6.5,7.5,18.5]){
 
 const landmarkFallback = [...gateFallback, ...scene.meshes.slice(shopFirst)];
 
-function tree(x: number, z: number) {
-  // Soft ground-contact shading anchors the tree in the world without
-  // allocating expensive real-time shadow maps on mobile GPUs.
-  const shade = MeshBuilder.CreateDisc('tree ground shadow', { radius: 3.2, tessellation: 20 }, scene);
-  shade.rotation.x = Math.PI / 2;
-  shade.position.set(x + 0.35, 0.115, z + 0.45);
-  shade.material = treeShadow;
-  shade.isPickable = false;
-  // Layered asymmetric crowns read as trees rather than identical green balls.
-  // Shared materials and low segment counts keep the mobile draw cost modest.
-  cylinder('tree trunk', 0.78, 4.8, x, 2.4, z, trunk, true);
-  // Overlapping, asymmetric foliage volumes create an organic crown rather
-  // than the former stack of rigid cones. Low segment counts suit mobile.
-  const variation = Math.abs(Math.sin(x * 12.9898 + z * 78.233));
-  const crown = [
-    [-1.3, 5.7, -.3, 3.9, 3.4, 3.6],
-    [1.15, 5.95, .35, 4.1, 3.6, 3.8],
-    [-.15, 6.85, -.6, 4.5, 3.8, 4.0],
-    [.35, 7.3, .75, 3.8, 3.2, 3.7],
-    [-.65, 5.45, 1.1, 3.3, 2.9, 3.4]
-  ] as const;
-  for (const [cx, cy, cz, sx, sy, sz] of crown) {
-    const foliage = MeshBuilder.CreateSphere('tree canopy', {
-      diameter: 1, segments: 9
-    }, scene);
-    foliage.position.set(
-      x + cx * (.9 + variation * .18),
-      cy + variation * .35,
-      z + cz * (.9 + variation * .18)
-    );
-    foliage.scaling.set(sx, sy, sz);
-    foliage.material = leaves;
-    foliage.isPickable = false;
-  }
-  for (const side of [-1, 1]) {
-    const branch = MeshBuilder.CreateCylinder('tree side branch', {
-      diameterTop: .12, diameterBottom: .33, height: 2.5, tessellation: 6
-    }, scene);
-    branch.position.set(x + side * .75, 4.4, z);
-    branch.rotation.z = side * .7;
-    branch.material = trunk;
-    branch.isPickable = false;
-  }
-}
-for (const x of [-73,-65,-49,-25,25,49,65,73]) {
-  for (const z of [-73,-65,65,73]) tree(x,z);
-}
-for (const z of [-46,-20,20,46]) {
-  tree(-70,z); tree(70,z);
-}
+const landscape = createBayanihanLandscape(scene);
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
@@ -414,6 +360,7 @@ engine.runRenderLoop(() => {
   cozyCamera.update(dt);
 
 
+  landscape.update(dt);
   jeepneyMap.update(dt);
   scene.render();
 });
