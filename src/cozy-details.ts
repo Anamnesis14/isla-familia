@@ -42,6 +42,17 @@ export function addCozyDetails(scene: Scene): void {
     makeBox(name+' porch step',x,.18,front+.8,3.5,.25,1.3,stone);
     makeBox(name+' porch canopy',x,2.83,front+.7,4.4,.16,1.7,bronze);
     makeBox(name+' door frame top',x,2.55,front,.2,.13,.22,cream).rotation.z=Math.PI/2;
+    // Layered timber porch: slim posts, a pitched entry canopy and a visible threshold.
+    // All decorative meshes are non-colliding, so paths and entrances remain usable.
+    for(const dx of [-1.75,1.75]){
+      makeBox(name+' porch timber post',x+dx,1.55,front+1.15,.18,2.75,.18,bronze);
+      makeBox(name+' porch post footing',x+dx,.24,front+1.15,.42,.32,.42,stone);
+    }
+    const porchLeft=makeBox(name+' porch sloping canopy left',x-.98,3.18,front+.75,2.3,.18,2.15,bronze);
+    porchLeft.rotation.z=-.24;
+    const porchRight=makeBox(name+' porch sloping canopy right',x+.98,3.18,front+.75,2.3,.18,2.15,bronze);
+    porchRight.rotation.z=.24;
+    makeBox(name+' doorway threshold',x,.12,front+.24,1.9,.14,.55,cream);
     for(const dx of [-w*.3,w*.3]){
       const wx=x+dx;
       makeBox(name+' window upper trim',wx,h*.58+.71,front,1.55,.13,.22,cream);
