@@ -10,6 +10,7 @@
     ]
   },
   "main": "./worker/index.js",
+  "previews": {},
   "durable_objects": {
     "bindings": [
       {

@@ -38,6 +38,25 @@
   .settings-panel p { color: #d5eaf3; margin: 9px 0; font-size: 12px; line-height: 1.4; }
   .settings-close { width: 100%; border: 1px solid #def7ff; border-radius: 9px; background: #3d85a2; color: white; padding: 8px; font: 600 14px system-ui; }
 
+  .camera-recenter {
+    position: fixed;
+    z-index: 30;
+    bottom: max(111px, calc(env(safe-area-inset-bottom) + 100px));
+    right: max(21px, env(safe-area-inset-right));
+    width: 51px; height: 51px;
+    display: grid; place-items: center;
+    border-radius: 50%; border: 2px solid #fff9d5;
+    color: #fff8e3; background: #285c68df;
+    box-shadow: 0 3px 12px #092d3988;
+    font: 800 33px/1 system-ui;
+    touch-action: manipulation; cursor: pointer;
+  }
+  html[data-joystick-side="right"] .camera-recenter {
+    left: max(21px, env(safe-area-inset-left)); right: auto;
+  }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 380px) {
+    .camera-recenter { width: 42px; height: 42px; font-size: 28px; bottom: max(100px, calc(env(safe-area-inset-bottom) + 92px)); }
+  }
   .online-hud { position: fixed; top: max(55px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 20; color: #fff; font: 700 11px system-ui; letter-spacing: .025em; text-shadow: 0 2px 4px #16344f; background: #103d52b9; border: 1px solid #a6e3f97a; border-radius: 20px; padding: 6px 10px; pointer-events: none; }
 
   .exploration-hud {
@@ -71,15 +90,15 @@
   .avatar-load-status { margin-top: 5px; min-height: 17px; font: 12px/1.35 system-ui; color: #c9ebf3; white-space: normal; }
   #avatar-choice { touch-action: manipulation; }
 
-  /* Landscape-phone two-zone joystick. Default to RIGHT; selectable in Settings. */
+  /* Landscape-phone two-zone joystick. Default to LEFT; selectable in Settings. */
   .stick-base {
-    left: auto; right: max(16px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom));
+    left: max(16px, env(safe-area-inset-left)); right: auto; bottom: max(14px, env(safe-area-inset-bottom));
     width: 150px; height: 150px; border-radius: 50%; border: 2px solid #ffffffc9;
     background: #143f5e8c; box-shadow: inset 0 2px 12px #071b284d, 0 5px 18px #071b285e;
     display: grid; place-items: center; pointer-events: auto; touch-action: none;
   }
-  html[data-joystick-side="left"] .stick-base {
-    left: max(16px, env(safe-area-inset-left)); right: auto;
+  html[data-joystick-side="right"] .stick-base {
+    left: auto; right: max(16px, env(safe-area-inset-right));
   }
   .stick-run-ring {
     position: absolute; inset: 4px; border-radius: 50%;
@@ -113,12 +132,13 @@
     border-radius: 12px; padding: 7px 10px; max-width: min(280px, 42vw);
     font: 12px/1.45 system-ui; pointer-events: none;
   }
+  .garden-hud[hidden] { display: none; }
   .garden-hud strong { color: #f9e39e; font-size: 11px; letter-spacing: .03em; }
   .garden-inventory { font-weight: 650; margin-top: 3px; }
   .garden-hint { font-size: 11px; color: #e0f2d5; }
   .garden-action {
     position: fixed; z-index: 25; bottom: max(38px, env(safe-area-inset-bottom));
-    left: max(38px, env(safe-area-inset-left)); right: auto;
+    left: auto; right: max(38px, env(safe-area-inset-right));
     min-width: 104px; max-width: 150px; padding: 13px 15px;
     background: linear-gradient(#fff7bf,#edc465); color: #315044;
     border: 2px solid white; border-radius: 20px;
@@ -127,8 +147,8 @@
   }
   .garden-action[hidden], .garden-toast[hidden] { display: none; }
   .garden-action:disabled { opacity: .72; }
-  html[data-joystick-side="left"] .garden-action {
-    left: auto; right: max(38px, env(safe-area-inset-right));
+  html[data-joystick-side="right"] .garden-action {
+    left: max(38px, env(safe-area-inset-left)); right: auto;
   }
   .garden-toast {
     position: fixed; z-index: 30; top: 31%; left: 50%; transform: translateX(-50%);
@@ -218,6 +238,36 @@
   .jeepney-card { padding:8px; }
 }
 
+
+  /* V1.1 landscape-phone layout: preserve usable center view and touch targets. */
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 460px) {
+    .game-settings { top: max(8px,env(safe-area-inset-top)); }
+    .settings-toggle { width: 40px; height: 40px; font-size: 23px; }
+    .settings-panel { max-height: calc(100dvh - 54px); }
+    .stick-base { width: clamp(104px,26vh,138px); height: clamp(104px,26vh,138px); bottom: max(9px,env(safe-area-inset-bottom)); }
+    .garden-action { min-width: 90px; padding: 10px 12px; bottom: max(16px,env(safe-area-inset-bottom)); }
+    .jeepney-mini { width: 76px; height: 76px; top: max(55px,calc(env(safe-area-inset-top) + 50px)); }
+    .jeepney-card { right: max(95px,calc(env(safe-area-inset-right) + 89px)); width: min(360px,calc(100vw - 114px)); }
+    .exploration-hud { max-width: min(230px,35vw); }
+    .garden-hud { max-width: min(235px,35vw); }
+  }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 310px) {
+    .stick-base { width: 94px; height: 94px; }
+    .jeepney-mini { width: 65px; height: 65px; }
+    .garden-hud { top: 85px; }
+  }
+  /* Keep the landscape view clear; quest details remain available on tap. */
+  .exploration-hud, .garden-hud { max-width: min(210px, 31vw); padding: 6px 9px; background: #143e47c7; font-size: 11px; }
+  .exploration-hud { top: max(52px, env(safe-area-inset-top)); }
+  .garden-hud { top: max(107px, calc(env(safe-area-inset-top) + 55px)); }
+  .exploration-hud:not(.expanded) .exploration-hint,
+  .garden-hud:not(.expanded) .garden-hint { display: none; }
+  .exploration-hud, .garden-hud { pointer-events: none; }
+  .exploration-hud strong, .garden-hud strong { font-size: 10px; }
+  .jeepney-mini { box-shadow: 0 4px 14px #193d4b66; }
+  @media (orientation: landscape) and (pointer: coarse) {
+    .stick-base { width: clamp(100px, 25vh, 128px); height: clamp(100px, 25vh, 128px); }
+  }
 </style>
 </head>
 <body>

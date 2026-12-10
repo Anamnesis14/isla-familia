@@ -21,7 +21,6 @@ export function enhanceWorld(scene: Scene): void {
   const fiestaBlue = mat('fiesta turquoise', '#42bdc1');
   const glass = mat('glass towers', '#5c9fb0');
   const sand = mat('Dubai sandstone', '#e8d3a2');
-  const palmGreen = mat('palm green', '#368d65');
   const dark = mat('dark windows', '#245569');
   const black = mat('jeepney wheels', '#28323c');
   const silver = mat('silver', '#d9e5e8');
@@ -49,10 +48,17 @@ export function enhanceWorld(scene: Scene): void {
     const font = new StandardMaterial(title + ' material', scene);
     font.diffuseTexture = textCanvas;
     font.emissiveColor = new Color3(.3, .3, .3);
-    font.backFaceCulling = false;
-    const front = MeshBuilder.CreatePlane(title + ' text', { width: width - .5, height: 1.45 }, scene);
-    front.material = font;
-    front.position.set(x, backing.position.y, z + .17);
+    // One-sided readable text on BOTH faces; a single double-sided plane mirrors its back.
+    font.backFaceCulling = true;
+    for (const side of [1, -1]) {
+      const face = MeshBuilder.CreatePlane(title + (side === 1 ? ' front text' : ' rear text'), {
+        width: width - .5, height: 1.45
+      }, scene);
+      face.material = font;
+      face.position.set(x, backing.position.y, z + side * .17);
+      face.rotation.y = side === 1 ? Math.PI : 0; // Babylon planes face -Z by default.
+      face.isPickable = false;
+    }
   }
 
   // Philippine village. Elevated nipa-roof houses, bamboo railings, sari-sari market, parol ornaments.
@@ -118,25 +124,112 @@ export function enhanceWorld(scene: Scene): void {
   // Dubai-inspired quarter: modern glass skyline, palms, promenade, and warm sandstone.
   block('Dubai Creek promenade', 57, .07, -12, 24, .14, 68, sand);
   sign('DUBAI CREEK QUARTER', 55, -53, 22);
-  for (const [x, z] of [[65, -48], [76, -31], [66, -14], [74, 8], [62, 47]]) {
-    pole('Dubai boulevard palm', x, 3.2, z, .65, 6.4, bamboo);
-    const crown = MeshBuilder.CreateSphere('Dubai palm crown', { diameter: 5.8, segments: 8 }, scene);
-    crown.position.set(x, 6.8, z);
-    crown.scaling.y = .4;
-    crown.material = palmGreen;
+  // The old cylinders and flattened spheres are no longer used for palms.
+  // A shared GLB source supplies recognizable leaves and trunks along the boulevard.
+  const palmLocations: [number, number][] = [[65, -48], [76, -31], [66, -14], [74, 8], [62, 47]];
+  async function populateBoulevardPalms() {
+    try {
+      const result = await SceneLoader.ImportMeshAsync('', '/models/', 'palm.glb', scene);
+      const root = result.meshes[0];
+      if (!root) return;
+      const bounds = root.getHierarchyBoundingVectors();
+      const height = Math.max(.05, bounds.max.y - bounds.min.y);
+      const scale = 8.5 / height;
+      root.scaling.scaleInPlace(scale);
+      root.position.set(palmLocations[0][0], -bounds.min.y * scale, palmLocations[0][1]);
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
+      for (let i = 1; i < palmLocations.length; i++) {
+        const copy = root.clone('boulevard palm ' + i, null, false);
+        if (!copy) continue;
+        const variation = .9 + i * .04;
+        copy.scaling.scaleInPlace(variation);
+        copy.position.set(palmLocations[i][0], -bounds.min.y * scale * variation, palmLocations[i][1]);
+        copy.rotation.y = i * 1.8;
+      }
+    } catch (error) { console.warn('Boulevard palms unavailable', error); }
   }
+  // Replaced by varied Quaternius palm models in sourced-landscape.ts.
   // An original slender skyline sculpture, not a replica of a real landmark.
   for (const [height, diameter, y] of [[8, 6, 4], [7, 4.6, 11.5], [7, 3.2, 18.5], [7, 1.6, 25.5]] as const)
     pole('Creek skyline needle', 78, y, 48, diameter, height, glass);
   pole('Creek needle spire', 78, 31.4, 48, .28, 5.8, silver);
 
+  // Replace the original primitive tree grid with shared, modeled GLB trees.
+  // One source asset is loaded per species and cloned for the remaining trees.
+  const grovePositions: [number, number][] = [];
+  for (const x of [-73, -65, -49, -25, 25, 49, 65, 73]) {
+    for (const z of [-73, -65, 65, 73]) grovePositions.push([x, z]);
+  }
+  // Lush central approach: keep paths and player sightlines open.
+  for (const z of [-46, -20, 20, 46]) {
+    grovePositions.push([-70, z], [70, z]);
+  }
+  // Smaller flowering trees give the arrival square a lived-in silhouette.
+  const courtyardTrees: [number,number][] = [[-19,-19],[19,-19],[-19,19],[19,19],[-29,10],[29,10],[-28,-44],[27,-46]];
+  grovePositions.push(...courtyardTrees);
+  async function populateGrove() {
+    try {
+      const source = await SceneLoader.ImportMeshAsync('', '/models/', 'oak.glb', scene);
+      const root = source.meshes[0];
+      if (!root) return;
+      const bounds = root.getHierarchyBoundingVectors();
+      const actualHeight = Math.max(.05, bounds.max.y - bounds.min.y);
+      const height = 8.8;
+      const factor = height / actualHeight;
+      root.scaling.scaleInPlace(factor);
+      root.position.set(grovePositions[0][0], -bounds.min.y * factor, grovePositions[0][1]);
+      root.getChildMeshes().forEach(mesh => { mesh.isPickable = false; mesh.checkCollisions = false; });
+      for (let i = 1; i < grovePositions.length; i++) {
+        const [x, z] = grovePositions[i];
+        const copy = root.clone('grove oak ' + i, null, false);
+        if (!copy) continue;
+        copy.position.set(x, -bounds.min.y * factor, z);
+        copy.rotation.y = (i * 2.399963229728653) % (Math.PI * 2);
+        const variation = .86 + (i % 7) * .045;
+        copy.scaling.scaleInPlace(variation);
+        copy.position.y *= variation;
+      }
+    } catch (error) { console.warn('Grove asset unavailable', error); }
+  }
+  // Replaced by varied Quaternius tree models in sourced-landscape.ts.
+
+  // The six family homes share a modeled source asset. The existing hidden
+  // building shells retain collision, while visible procedural houses are skipped.
+
+  async function populateFamilyHomes() {
+    const locations: [number, number][] = [[-38,28],[-20,39],[20,39],[39,28],[-38,-5],[38,-5]];
+    const styles = ['a','b','c','d','e','f'];
+    await Promise.all(locations.map(async ([x,z],i) => {
+      let source;
+      try {
+        source = await SceneLoader.ImportMeshAsync('', '/models/sourced/', 'kenney-home-'+styles[i]+'.glb',scene);
+      } catch (error) {
+        console.warn('Unique house unavailable; using legacy CC0 home', styles[i], error);
+        try { source = await SceneLoader.ImportMeshAsync('', '/models/', 'family-house.glb',scene); }
+        catch (fallbackError) {
+          console.warn('Fallback family home unavailable', i, fallbackError); return;
+        }
+      }
+      const root=source.meshes[0];
+      if (!root) return;
+      const bounds=root.getHierarchyBoundingVectors();
+      const width=bounds.max.x-bounds.min.x;
+      const height=bounds.max.y-bounds.min.y;
+      const depth=bounds.max.z-bounds.min.z;
+      if(Math.min(width,height,depth)<.001) { root.dispose(false,true); return; }
+      const scale=Math.min(5.5/height,10.6/width,8.5/depth);
+      root.scaling.scaleInPlace(scale);
+      root.position.set(x,-bounds.min.y*scale,z);
+      root.name='sourced family home '+styles[i];
+      root.getChildMeshes().forEach(mesh=>{ mesh.checkCollisions=false;mesh.isPickable=false; });
+    }));
+  }
+  void populateFamilyHomes();
+
   const models: [string, number, number, number, number][] = [
-    ['family-house.glb', -28, 63, 7.7, .12],
     ['market-stall.glb', -37, -13, 3.3, .35],
     ['oak.glb', -30, 17, 8, 0],
     ['oak.glb', -13, 45, 7.2, 0],
-    ['palm.glb', 70, -12, 8.5, .3],
-    ['palm.glb', 69, 34, 9, -.2],
     ['dubai-tower-a.glb', 53, -35, 21, 0],
     ['dubai-tower-b.glb', 57, 19, 25, .3]
   ];

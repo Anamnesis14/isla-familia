@@ -11,6 +11,12 @@ import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
+import { addVillageLandmarks } from './village-landmarks';
+import { addIslandAtmosphere } from './island-atmosphere';
+import { createVillageArtRebuild } from './village-art-rebuild';
+import { createSkyAtmosphere } from './sky-atmosphere';
+import { createSourcedLandscape } from './sourced-landscape';
+import { addPlazaBlooms } from './plaza-blooms';
 enableLandscapeOnStart();
 
 
@@ -19,26 +25,36 @@ if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 // Graphics rendering scale is controlled by player preferences.
 const scene = new Scene(engine);
+// Test-only world diagnostics are enabled by an explicit query parameter.
+// Real player sessions don't expose the Babylon scene on window.
+if (new URLSearchParams(location.search).has('islaDiagnostics')) {
+  (window as Window & { __islaScene?: Scene }).__islaScene = scene;
+}
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', -Math.PI / 2, 1.12, 16, new Vector3(0, 2, 0), scene);
+const camera = new ArcRotateCamera('follow-camera', 1.7, 1.15, 9, new Vector3(-7, 2.15, 15), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
-camera.lowerRadiusLimit = 7;
-camera.upperRadiusLimit = 27;
+camera.lowerRadiusLimit = 5.8;
+camera.upperRadiusLimit = 19;
 camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
 new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene).intensity = 1.05;
 const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.95;
+sun.intensity = 1.18;
+sun.diffuse = Color3.FromHexString('#fff0cf');
+scene.ambientColor = Color3.FromHexString('#a4c9d0').scale(.28);
+scene.fogMode = Scene.FOGMODE_EXP2;
+scene.fogDensity = .0024;
+scene.fogColor = Color3.FromHexString('#b4d6d5');
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
-const grass = material('lush grass', '#6eaa60');
-const road = material('warm stone road', '#b7a88f');
-const path = material('paving', '#d8c8aa');
+const grass = material('lush grass', '#76b86c');
+const road = material('warm stone road', '#d6b99a');
+const path = material('paving', '#efddbb');
 const stone = material('fountain stone', '#d9d4c8');
 const water = material('fountain water', '#48b8d4');
 water.alpha = 0.82;
@@ -70,7 +86,16 @@ terrain.checkCollisions = true;
 // Roads form a cross around the central square, with a smaller perimeter lane.
 box('east west road', 160, 0.06, 9, 0, 0.035, 0, road);
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
-box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
+// A softened circular village heart replaces the severe square slab.
+const plaza = MeshBuilder.CreateCylinder('round village plaza', { diameter: 34, height: .11, tessellation: 64 }, scene);
+plaza.position.set(0,.086,0); plaza.material = path;
+const plazaEdge = MeshBuilder.CreateTorus('plaza sandstone edging', { diameter: 34, thickness: .24, tessellation: 64 }, scene);
+plazaEdge.position.y=.17; plazaEdge.material=road;
+for(let i=0;i<12;i++){
+ const angle=i*Math.PI/6, radius=12.6;
+ const paving=MeshBuilder.CreateCylinder('plaza radial stepping stone '+i,{diameter:2.7,height:.13,tessellation:12},scene);
+ paving.position.set(Math.cos(angle)*radius,.16,Math.sin(angle)*radius);paving.material=path;
+}
 for (const z of [-58, 58]) box('outer road', 122, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-58, 58]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
 
@@ -84,18 +109,41 @@ cylinder('fountain column', 1.3, 3.2, 0, 2.1, 0, stone, true);
 cylinder('fountain lower bowl', 4.5, 0.32, 0, 3.45, 0, stone);
 cylinder('fountain upper bowl', 2.4, 0.3, 0, 4.5, 0, stone);
 cylinder('fountain spout', 0.25, 1, 0, 5.1, 0, water);
+// Rounded carved basin rims and thin water streams give the fountain a finished silhouette.
+for (const [diameter, y, thickness] of [[9.15,.78,.34],[7.75,.79,.18],[4.5,3.64,.23],[2.4,4.7,.17]] as const) {
+  const rim = MeshBuilder.CreateTorus('sculpted fountain rim', { diameter, thickness, tessellation: 48 }, scene);
+  rim.position.y=y; rim.material=stone; rim.isPickable=false;
+}
+const spray = material('fountain spray', '#b8edf4');
+spray.alpha=.72; spray.emissiveColor=Color3.FromHexString('#1d7185').scale(.16);
+for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  const x=Math.cos(a)*1.72,z=Math.sin(a)*1.72;
+  const jet=MeshBuilder.CreateTube('fountain falling water '+i,{
+    path:[new Vector3(x*.45,3.48,z*.45),new Vector3(x*.78,2.65,z*.78),new Vector3(x,1.45,z),new Vector3(x*1.2,.9,z*1.2)],
+    radius:.055,tessellation:6
+  },scene);
+  jet.material=spray;jet.isPickable=false;
+}
 
 function building(name: string, x: number, z: number, w: number, d: number, h: number, civic = false) {
   const group = new TransformNode(name, scene);
   const walls = box(`${name} walls`, w, h, d, x, h / 2, z, cream, true);
   walls.parent = group;
-  const cap = box(`${name} roof`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
+  // The rebuilt art facades replace the featureless original wall surface.
+  walls.isVisible = false;
+  // Preserve the old collision cap without rendering a flat rectangular roof.
+  const cap = box(`${name} roof collision`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
+  cap.isVisible = false;
+  cap.isPickable = false;
   const door = box(`${name} door`, 1.6, 2.5, 0.13, x, 1.25, z + d / 2 + 0.08, timber);
   door.parent = group;
+  door.isVisible = false;
   for (const dx of [-w * 0.3, w * 0.3]) {
     const window = box(`${name} window`, 1.3, 1.3, 0.13, x + dx, h * 0.58, z + d / 2 + 0.09, water);
     window.parent = group;
+    window.isVisible = false;
   }
   return group;
 }
@@ -105,32 +153,25 @@ building('Community Hall', -36, -31, 17, 13, 7);
 for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const) {
   building(`Family Home ${i}`, x, z, 11, 9, 5.5);
 }
-function tree(x: number, z: number) {
-  cylinder('tree trunk', 0.75, 4, x, 2, z, trunk, true);
-  const crown = MeshBuilder.CreateSphere('tree canopy', { diameter: 5.4, segments: 8 }, scene);
-  crown.position.set(x, 5.3, z);
-  crown.material = leaves;
-}
-for (const x of [-73,-65,-49,-25,25,49,65,73]) {
-  for (const z of [-73,-65,65,73]) tree(x,z);
-}
-for (const z of [-46,-20,20,46]) {
-  tree(-70,z); tree(70,z);
-}
+// The original sphere-on-cylinder placeholder trees have been removed.
+// Detailed GLB foliage is instantiated in scenery.ts instead.
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
-overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
-overlay.textContent = 'ISLA FAMILIA  •  Family Day 2027  •  V1.0 • Mobile Performance';
+overlay.style.cssText = 'position:fixed;left:max(12px,env(safe-area-inset-left));top:max(9px,env(safe-area-inset-top));color:#fff9e7;font:800 12px system-ui;letter-spacing:.06em;text-shadow:0 2px 6px #234;pointer-events:none;z-index:11';
+overlay.textContent = 'ISLA FAMILIA';
 document.body.appendChild(overlay);
 const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
+help.textContent = 'Left: move / run  •  Swipe: look';
+help.style.display = 'none';
 document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
-player.position.set(0, 1.12, 18);
+player.position.set(-7, 1.12, 15);
+// Start beside the plaza, looking toward the fountain and Town Hall without the arch blocking the camera.
+player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
@@ -164,10 +205,30 @@ characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 enhanceWorld(scene);
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
+// Players can orbit freely, then return to a clear behind-the-character view.
+const recenterButton = document.createElement('button');
+recenterButton.className = 'camera-recenter';
+recenterButton.type = 'button';
+recenterButton.textContent = '↻';
+recenterButton.title = 'Camera behind player';
+recenterButton.setAttribute('aria-label', 'Camera behind player');
+recenterButton.addEventListener('click', () => {
+  camera.alpha = Math.atan2(-Math.cos(player.rotation.y), -Math.sin(player.rotation.y));
+  camera.beta = 1.15;
+  camera.radius = 9;
+  cozyCamera.snap();
+});
+document.body.appendChild(recenterButton);
 const controls = new MobileControls();
 createWorldPolish(scene);
+createSkyAtmosphere(scene);
 improveWorldGraphics(scene);
 addCozyDetails(scene);
+addVillageLandmarks(scene);
+addIslandAtmosphere(scene);
+createVillageArtRebuild(scene);
+createSourcedLandscape(scene);
+addPlazaBlooms(scene);
 const welcomeWalk = createWelcomeWalk(scene, player);
 const familyGarden = createFamilyGarden(scene, player);
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
