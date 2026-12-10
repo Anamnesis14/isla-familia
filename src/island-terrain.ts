@@ -101,6 +101,9 @@ function landMesh(scene: Scene, village: VillagePlan, overview: boolean): Mesh {
   data.applyToMesh(terrain);
   const colorMaterial = material(scene, 'painted earth: ' + village.id, '#ffffff');
   colorMaterial.backFaceCulling = false;
+  // The generated coast normals vary along the rim; keep vertex-painted land
+  // bright and visible instead of letting back-facing triangles render black.
+  colorMaterial.disableLighting = true;
   terrain.material = colorMaterial;
   terrain.useVertexColors = true;
   terrain.isPickable = overview;
@@ -212,7 +215,7 @@ function createTerrainScene(engine: Engine, villageId: VillageId | null,
   const sun = new DirectionalLight('afternoon sun', new Vector3(-.4, -1, .25), scene);
   sun.intensity = .68;
   const ocean = MeshBuilder.CreateGround('surrounding ocean', {
-    width: villageId ? 210 : 315, height: villageId ? 210 : 315,
+    width: villageId ? 640 : 880, height: villageId ? 640 : 880,
     subdivisions: 1
   }, scene);
   ocean.position.y = -1.35;
