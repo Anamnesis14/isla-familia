@@ -1,0 +1,24 @@
+.residential-ui{font:600 13px system-ui,sans-serif;color:#284d46}
+.residential-ui [hidden]{display:none!important}
+.residential-open{position:fixed;left:max(14px,env(safe-area-inset-left));top:77px;z-index:25;padding:7px 11px;border:1px solid #eaf5d1;border-radius:17px;background:#315d58ee;color:#fffce6;font:700 12px system-ui;box-shadow:0 3px 8px #143d3d45;touch-action:manipulation}
+.residential-shade{position:fixed;inset:0;z-index:44;background:#123f4d78;display:grid;place-items:center;padding:10px;touch-action:none}
+.residential-dialog{width:min(480px,96vw);max-height:calc(100dvh - 20px);overflow:auto;touch-action:pan-y;background:#fff6dd;border:2px solid #dbbe8e;border-radius:23px;padding:13px 17px;box-shadow:0 14px 45px #17393f7a}
+.residential-dialog header{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.residential-dialog h2{font-size:21px;line-height:1.15;margin:0;color:#284d46}
+.residential-dialog header small{font-size:9px;letter-spacing:.15em;color:#65847b;font-weight:800}
+.residential-close,.residential-cancel{border:0;background:#d8e7ca;color:#325c50;border-radius:50%;width:32px;height:32px;font:700 23px system-ui;line-height:1;flex:none;touch-action:manipulation}
+.residential-description{margin:5px 0 8px;font-size:11px;color:#607e6e;line-height:1.25}
+.residential-map{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)) 24px repeat(3,minmax(0,1fr));gap:4px;background:#e0e8c8;padding:8px;border:1px solid #c5d3af;border-radius:13px}
+.residential-plot{min-height:36px;border:1px solid #a8be90;background:#f5f0cc;color:#41604d;font:800 13px system-ui;border-radius:8px;touch-action:manipulation;cursor:pointer}
+.residential-plot[aria-pressed=true]{background:#edbd65;border-color:#ab8145;color:#3a493b;box-shadow:0 0 0 2px #fff0b6 inset}
+.residential-lane{color:#8d8768;align-self:center;text-align:center;font-size:17px}
+.residential-entrance{text-align:center;color:#718577;font-size:10px;margin:3px 0}
+.residential-detail{font-size:12px;min-height:18px;padding:6px 8px;background:#e2e8cb;border-radius:8px}
+.residential-dialog footer{display:flex;justify-content:space-between;gap:8px;margin-top:8px}
+.residential-dialog footer button{border-radius:10px;padding:9px 13px;font:700 12px system-ui;border:1px solid #aac0a1;touch-action:manipulation}
+.residential-guide{background:#367b69;color:white;flex:1}.residential-guide:disabled,.residential-clear:disabled{opacity:.48}.residential-clear{background:#f5e8c9;color:#516e5a}
+.residential-navigation{position:fixed;left:50%;top:max(11px,env(safe-area-inset-top));transform:translateX(-50%);z-index:29;display:flex;align-items:center;gap:9px;background:#fff2d8ee;border:1px solid #d3b984;border-radius:16px;padding:6px 9px;color:#355b51;box-shadow:0 4px 16px #17383f45}
+.residential-arrow{font:800 25px system-ui;color:#c58d35;display:block;line-height:1}
+.residential-navigation strong{display:block;font-size:12px;white-space:nowrap}.residential-distance{display:block;font:500 10px system-ui;white-space:nowrap}.residential-cancel{width:25px;height:25px;font-size:18px}
+.residential-nearby{position:fixed;left:50%;bottom:12%;transform:translateX(-50%);z-index:23;background:#fff2d8ec;color:#355b51;border:1px solid #dfc18e;padding:7px 13px;border-radius:15px;font-size:12px;pointer-events:none;white-space:nowrap}
+@media(max-height:380px){.residential-dialog{padding:9px 12px;border-radius:16px}.residential-dialog h2{font-size:17px}.residential-map{gap:3px;padding:5px}.residential-plot{min-height:30px;font-size:11px}.residential-description{font-size:10px;margin:3px 0 5px}.residential-dialog footer button{padding:6px 10px}.residential-detail{padding:4px 6px;font-size:11px}.residential-open{top:75px}}

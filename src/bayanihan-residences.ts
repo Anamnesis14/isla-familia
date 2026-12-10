@@ -1,0 +1,67 @@
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
+import { HOME_PLOTS, plotNumber } from './bayanihan-landscape-layout';
+
+/** The physical home parcels use the shared reservation plan; all are empty. */
+export function buildResidentialPlots(scene:Scene):void {
+  function material(name:string,color:string) {const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(.05,.05,.04);return m;}
+  const lawn=material('residential soft lawn','#a8c98b'),edge=material('residential curved stone curb','#e3cfaa');
+  const oak=material('lot carved wood','#986445'),trim=material('lot sea-green trim','#51827a'),walk=material('lot entrance stone','#ddc7a5');
+  const tex=new DynamicTexture('all thirty plot signs',{width:1024,height:1024},scene,false);
+  const ctx=tex.getContext() as CanvasRenderingContext2D;
+  const tile=170,cols=6,rows=5;
+  ctx.fillStyle='#5d8478';ctx.fillRect(0,0,1024,1024);
+  for(const p of HOME_PLOTS) {
+    const i=p.id-1,x=i%cols*tile,y=Math.floor(i/cols)*tile;
+    ctx.fillStyle='#375d58';ctx.fillRect(x+3,y+3,tile-6,tile-6);
+    ctx.fillStyle='#f2d9a1';ctx.fillRect(x+9,y+9,tile-18,tile-18);
+    ctx.fillStyle='#fff2cd';ctx.fillRect(x+14,y+14,tile-28,tile-28);
+    ctx.fillStyle='#52736a';ctx.textAlign='center';ctx.font='700 23px Arial';ctx.fillText('PLOT',x+tile/2,y+44);
+    ctx.font='bold 73px Arial';ctx.fillText(plotNumber(p.id),x+tile/2,y+113);
+    ctx.font='700 19px Arial';ctx.fillText('VACANT',x+tile/2,y+145);
+  }
+  tex.update();
+  const signs=new StandardMaterial('single plot number atlas',scene);signs.diffuseTexture=tex;signs.emissiveColor=new Color3(.19,.19,.17);signs.specularColor=Color3.Black();
+  const batches=new Map<StandardMaterial,Mesh[]>();
+  function add(m:Mesh,mat:StandardMaterial){m.material=mat;m.isPickable=false;m.checkCollisions=false;const list=batches.get(mat)??[];list.push(m);batches.set(mat,list);return m;}
+  function box(name:string,mat:StandardMaterial,x:number,y:number,z:number,w:number,h:number,d:number){
+    const m=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);m.position.set(x,y,z);return add(m,mat);
+  }
+  function outline(w:number,d:number,r:number):[number,number][] {
+    const points:[number,number][]=[];for(let corner=0;corner<4;corner++){
+      const a=corner*Math.PI/2,cx=(corner===0||corner===3?1:-1)*(w/2-r),cz=(corner<2?1:-1)*(d/2-r);
+      // Corner centers follow the same counterclockwise order.
+      for(let k=0;k<=5;k++){const t=a+k*Math.PI/10;points.push([cx+Math.cos(t)*r,cz+Math.sin(t)*r]);}
+    }return points;
+  }
+  function flatPlot(p:(typeof HOME_PLOTS)[number]) {
+    const points=outline(p.w,p.d,.65),v=[p.x,.055,p.z],ix:number[]=[],uv=[.5,.5];
+    for(const [x,z] of points){v.push(p.x+x,.055,p.z+z);uv.push(x/p.w+.5,z/p.d+.5);}
+    for(let j=0;j<points.length;j++)ix.push(0,(j+1)%points.length+1,j+1);
+    const norm:number[]=[];VertexData.ComputeNormals(v,ix,norm);const m=new Mesh('Vacant residential plot '+p.id,scene),data=new VertexData();data.positions=v;data.indices=ix;data.normals=norm;data.uvs=uv;data.applyToMesh(m);m.material=lawn;m.isPickable=false;m.checkCollisions=false;m.metadata={plotId:p.id,available:true};m.freezeWorldMatrix();
+    const inner=outline(p.w-.38,p.d-.38,.46),outer=points;const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+    for(let j=0;j<outer.length;j++) {
+      for(const [ring,y] of [[outer,.055],[outer,.13],[inner,.13],[inner,.055]] as const){positions.push(p.x+ring[j][0],y,p.z+ring[j][1]);uvs.push(j/outer.length,y);}
+    }
+    for(let j=0;j<outer.length;j++)for(let k=0;k<3;k++){const a=j*4+k,b=((j+1)%outer.length)*4+k;indices.push(a,b,a+1,b,b+1,a+1);}
+    const n:number[]=[];VertexData.ComputeNormals(positions,indices,n);const curb=new Mesh('rounded residential curb',scene);const d=new VertexData();d.positions=positions;d.indices=indices;d.normals=n;d.uvs=uvs;d.applyToMesh(curb);edge.backFaceCulling=false;add(curb,edge);
+  }
+  // A tiny two-sided wooden marker stands beside each access path, never across it.
+  function marker(p:(typeof HOME_PLOTS)[number]){
+    const x=p.x+3.9,z=p.z+p.d/2+.95;
+    box('plot marker post',oak,x,.75,z,.17,1.5,.17);
+    box('plot marker base',edge,x,.13,z,.5,.26,.5);
+    box('plot marker framed wood',trim,x,1.52,z,1.32,1.1,.15);
+    box('plot marker carved cap',oak,x,2.12,z,1.49,.15,.25);
+    const i=p.id-1,tx=(i%cols*tile+4)/1024,ty=(Math.floor(i/cols)*tile+4)/1024,w=(tile-8)/1024,h=(tile-8)/1024;
+    for(const side of [-1,1]){
+      const face=MeshBuilder.CreatePlane('plot number face',{width:1.2,height:1.03},scene);
+      face.position.set(x,1.52,z+side*.086);face.rotation.y=side===1?Math.PI:0;
+      const uv=face.getVerticesData(VertexBuffer.UVKind);
+      if(uv){for(let j=0;j<uv.length;j+=2){uv[j]=tx+uv[j]*w;uv[j+1]=1-ty-h+uv[j+1]*h;}face.setVerticesData(VertexBuffer.UVKind,uv);}
+      add(face,signs);
+    }
+  }
+  for(const p of HOME_PLOTS){flatPlot(p);marker(p);box('plot access stone',walk,p.x,.075,p.z+p.d/2+1.5,2.4,.07,3);}
+  lawn.backFaceCulling=false;
+  for(const [mat,meshes] of batches){try {const m=Mesh.MergeMeshes(meshes,true,true);if(m){m.name='residential details '+mat.name;m.material=mat;m.isPickable=false;m.checkCollisions=false;m.freezeWorldMatrix();}}catch(e){console.warn('Residential batch left unmerged',e);}}
+}

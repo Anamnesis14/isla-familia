@@ -22,3 +22,23 @@ export function landscapeRand(seed:number) {
   let n=seed>>>0;
   return () => ((n=(Math.imul(n,1664525)+1013904223)>>>0)/4294967296);
 }
+
+export type HomePlot = (typeof HOME_PLOTS)[number];
+export const PLOT_ARRIVAL_RADIUS=2.8;
+export function plotNumber(id:number):string { return String(id).padStart(2,'0'); }
+export function findPlot(id:number):HomePlot|undefined { return HOME_PLOTS.find(p=>p.id===id); }
+export function plotEntrance(p:HomePlot) { return {x:p.x,z:p.z+p.d/2+3}; }
+export function plotDistance(p:HomePlot,x:number,z:number):number {const e=plotEntrance(p);return Math.hypot(e.x-x,e.z-z);}
+export function nearestPlot(x:number,z:number,maxDistance=3.5):HomePlot|undefined {
+  if(!Number.isFinite(x)||!Number.isFinite(z)||maxDistance<0)return undefined;
+  return HOME_PLOTS.reduce<HomePlot|undefined>((best,p)=>plotDistance(p,x,z)<=maxDistance&&(!best||plotDistance(p,x,z)<plotDistance(best,x,z))?p:best,undefined);
+}
+/** Angle relative to the same camera-forward/right axes used by player movement. */
+export function guideAngle(dx:number,dz:number,forwardX:number,forwardZ:number):number {
+  if(![dx,dz,forwardX,forwardZ].every(Number.isFinite))return 0;
+  return Math.atan2(dx*(-forwardZ)+dz*forwardX,dx*forwardX+dz*forwardZ);
+}
+/** Rows are naturally north-to-south and columns are ordered by world X. */
+export function directoryRows():HomePlot[][] {
+  return Array.from({length:5},(_,row)=>HOME_PLOTS.filter(p=>p.z===-40+row*20).sort((a,b)=>a.x-b.x));
+}

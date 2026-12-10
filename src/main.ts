@@ -8,6 +8,8 @@ import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
 import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
 import { createBayanihanLandscape } from './bayanihan-landscape';
+import { buildResidentialPlots } from './bayanihan-residences';
+import { createResidentialDirectory } from './residential-directory';
 enableLandscapeOnStart();
 
 
@@ -168,23 +170,7 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   return group;
 }
 
-const plotGrass=material('vacant residential lawn','#a8c78a');
-const plotEdge=material('plot boundary sandstone','#e1c9a0');
-for(let side=0;side<2;side++){
- for(let row=0;row<5;row++){
-  for(let col=0;col<3;col++){
-   const id=side*15+row*3+col+1;
-   const x=(side===0?-1:1)*(23+col*16),z=-40+row*20;
-   const lot=box('Vacant residential plot '+id,12,.08,14,x,.065,z,plotGrass);
-   lot.metadata={plotId:id,available:true};
-   for(const edge of [-1,1]){
-    box('plot border',12,.12,.22,x,.12,z+edge*7,plotEdge);
-    box('plot border',.22,.12,14,x+edge*6,.12,z,plotEdge);
-   }
-   box('plot access path',2.4,.07,3,x,.08,z+8.5,path);
-  }
- }
-}
+buildResidentialPlots(scene);
 for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',54,.08,3,side*42,.07,z,path);
 const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
@@ -302,6 +288,7 @@ const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
 const controls = new MobileControls();
+const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
 improveWorldGraphics(scene);
 addLandmarkContactShadows(scene);
@@ -337,7 +324,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !jeepneyMap.isTraveling() && direction.lengthSquared() > 0.012;
+  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 7.5 : 4.2;
@@ -360,6 +347,7 @@ engine.runRenderLoop(() => {
   cozyCamera.update(dt);
 
 
+  residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
   jeepneyMap.update(dt);
   scene.render();

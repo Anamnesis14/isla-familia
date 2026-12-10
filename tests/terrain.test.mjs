@@ -35,8 +35,8 @@ test('overview uses low-poly sculpted terrain and village scenes unload on trave
 test('central village opens playable scene rather than twelve-lot placeholder', () => {
  assert.match(terrain, /if \(id === BIRTHPLACE\) \{ window.location.assign\('\?view=bayanihan'\)/);
  const main=read('src/main.ts');
- assert.match(main, /side<2/);assert.match(main,/row<5/);assert.match(main,/col<3/);
- assert.match(main, /available:true/);assert.match(main,/Sari-sari Store/);assert.match(main,/JEEPNEY STOP/);
+ assert.match(main, /buildResidentialPlots\(scene\)/);
+ assert.match(read('src/bayanihan-residences.ts'), /available:true/);assert.match(main,/Sari-sari Store/);assert.match(main,/JEEPNEY STOP/);
  assert.match(main,/BAYANIHAN VILLAGE/);assert.match(main,/islandLink.href = '\?view=terrain'/);
 });
 
@@ -69,4 +69,25 @@ test('landscape leaves every residential parcel and jeepney arrival point clear'
  assert.match(landscape,/Mesh.MergeMeshes/);assert.match(landscape,/freezeWorldMatrix/);
  assert.match(landscape,/fountain sculpted basin/);assert.match(landscape,/animated fountain water bead/);
  assert.match(main,/landscape.update\(dt\)/);assert.match(main,/fountain collision boundary/);
+});
+
+test('residential directory has exactly 30 unique walkable plot entrances and accurate steering', async () => {
+ const {HOME_PLOTS,directoryRows,findPlot,plotNumber,plotEntrance,plotDistance,nearestPlot,guideAngle,PLOT_ARRIVAL_RADIUS}=await import('../src/bayanihan-landscape-layout.ts');
+ const rows=directoryRows();assert.equal(rows.length,5);assert.ok(rows.every(row=>row.length===6));
+ assert.deepEqual(rows[0].map(p=>p.id),[3,2,1,16,17,18]);
+ assert.deepEqual(rows[4].map(p=>p.id),[15,14,13,28,29,30]);
+ assert.equal(new Set(rows.flat().map(p=>p.id)).size,30);
+ for(const plot of HOME_PLOTS){
+   const e=plotEntrance(plot);assert.equal(findPlot(plot.id),plot);
+   assert.ok(e.z===plot.z+10 && [-30,-10,10,30,50].includes(e.z));
+   assert.equal(nearestPlot(e.x,e.z)?.id,plot.id);
+   assert.equal(plotDistance(plot,e.x,e.z),0);
+   assert.equal(plotDistance(plot,e.x+PLOT_ARRIVAL_RADIUS,e.z).toFixed(3),PLOT_ARRIVAL_RADIUS.toFixed(3));
+ }
+ assert.equal(plotNumber(1),'01');assert.equal(plotNumber(30),'30');
+ assert.equal(findPlot(31),undefined);assert.equal(nearestPlot(0,75),undefined);assert.equal(nearestPlot(NaN,0),undefined);
+ assert.equal(guideAngle(0,-1,0,-1),0);assert.equal(guideAngle(1,0,0,-1),Math.PI/2);assert.equal(guideAngle(-1,0,0,-1),-Math.PI/2);
+ const directory=read('src/residential-directory.ts'),residence=read('src/bayanihan-residences.ts'),main=read('src/main.ts');
+ assert.match(directory,/Walk to plot/);assert.match(directory,/PLOT_ARRIVAL_RADIUS/);assert.doesNotMatch(directory,/localStorage|player\.position|fetch\(/);
+ assert.match(residence,/all thirty plot signs/);assert.match(residence,/available:true/);assert.match(main,/!residences.isOpen\(\)/);
 });
