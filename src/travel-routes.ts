@@ -11,17 +11,14 @@ export type Stop = Readonly<{
   radius: number; icon: string;
 }>;
 export const STOPS: readonly Stop[] = [
-  { id: 'residences', name: 'Residences', subtitle: 'Home & welcome area', x: 0, z: 19, radius: 10, icon: '⌂' },
-  { id: 'town-plaza', name: 'Town Plaza', subtitle: 'Fountain & town center', x: 10, z: 6, radius: 9, icon: '★' },
-  { id: 'marketplace', name: 'Marketplace', subtitle: 'Village shops', x: 34, z: -19, radius: 9, icon: '▤' },
-  { id: 'barangay', name: 'Bayanihan Village', subtitle: 'Fiesta & sari-sari store', x: -50, z: -12, radius: 11, icon: '✿' },
-  { id: 'family-garden', name: 'Family Garden', subtitle: 'Planting & harvest', x: -27, z: 22, radius: 9, icon: '❀' },
-  { id: 'jeepney-stop', name: 'Jeepney Stop', subtitle: 'Colorful village transport', x: -18, z: 49, radius: 9, icon: '▰' },
-  { id: 'dubai-creek', name: 'Dubai Creek Quarter', subtitle: 'Promenade & skyline', x: 46, z: -18, radius: 10, icon: '◈' }
+ {id:'residences',name:'Residential District',subtitle:'30 vacant home plots',x:0,z:25,radius:9,icon:'⌂'},
+ {id:'town-plaza',name:'Central Fountain',subtitle:'Village gathering place',x:0,z:10,radius:8,icon:'★'},
+ {id:'barangay',name:'Sari-sari Store',subtitle:'Future tutorial guide',x:-12,z:76,radius:8,icon:'✿'},
+ {id:'jeepney-stop',name:'Jeepney Stop',subtitle:'Village entrance transport',x:13,z:74,radius:8,icon:'▰'}
 ] as const;
 
 export const TRAVEL_DURATION_MS = 2200;
-export const STORAGE_KEY = 'isla-familia:jeepney-stations-v1';
+export const STORAGE_KEY = 'isla-familia:jeepney-stations-v2';
 const WORLD_SIZE = 170;
 
 export function isStopId(value: unknown): value is StopId {
