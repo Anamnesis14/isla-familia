@@ -114,3 +114,30 @@ test('original jeepney asset stays within mobile budget and outside every home a
  assert.match(code,/parked jeepney collision/);assert.match(code,/bayanihan-jeepney\.glb/);assert.match(code,/mesh.setEnabled\(false\)/);
  assert.match(map,/nearbyBoard.addEventListener\('click'/);assert.match(map,/isNearJeepneyBoardingPoint/);
 });
+
+test('village NPC tutorial is sequential, resumable and reviewable without assigning homes', async () => {
+ const {GUIDE,GUIDE_STEPS,readGuideProgress,nextGuideStep,canTalkToGuide}=await import('../src/bayanihan-guide-state.ts');
+ const {STOPS}=await import('../src/travel-routes.ts');
+ const {HOME_PLOTS,TREE_PLAN,GARDEN_PLAN,BENCH_PLAN}=await import('../src/bayanihan-landscape-layout.ts');
+ assert.equal(GUIDE_STEPS.length,6);
+ for(const invalid of [null,{}, {version:2,step:3,completed:false},{version:1,step:99,completed:false},{version:1,step:2.5,completed:false}])assert.deepEqual(readGuideProgress(invalid),{version:1,step:0,completed:false});
+ let p=readGuideProgress(null);
+ for(let i=0;i<GUIDE_STEPS.length;i++){assert.equal(p.step,i);assert.equal(p.completed,false);assert.deepEqual(readGuideProgress(JSON.parse(JSON.stringify(p))),p);p=nextGuideStep(p);}
+ assert.equal(p.completed,true);assert.equal(p.step,5);
+ assert.deepEqual(nextGuideStep(p),p);
+ const shop=STOPS.find(s=>s.id==='barangay');
+ assert.ok(Math.hypot(GUIDE.x-shop.x,GUIDE.z-shop.z)>2);assert.ok(canTalkToGuide(shop.x,shop.z));
+ assert.ok(canTalkToGuide(GUIDE.x,GUIDE.z));assert.ok(!canTalkToGuide(GUIDE.x+GUIDE.radius+.01,GUIDE.z));assert.ok(!canTalkToGuide(NaN,0));
+ for(const plot of HOME_PLOTS)assert.ok(Math.abs(GUIDE.x-plot.x)>plot.w/2+1||Math.abs(GUIDE.z-plot.z)>plot.d/2+1);
+ for(const d of [...TREE_PLAN,...GARDEN_PLAN,...BENCH_PLAN])assert.ok(Math.hypot(GUIDE.x-d.x,GUIDE.z-d.z)>d.r+.7,JSON.stringify(d));
+ const model=readFileSync(new URL('../public/models/bayanihan-guide.glb',import.meta.url));
+ assert.equal(model.toString('ascii',0,4),'glTF');assert.equal(model.readUInt32LE(4),2);assert.equal(model.readUInt32LE(8),model.length);
+ assert.ok(model.length<500000,'mobile NPC budget');
+ const data=JSON.parse(model.toString('utf8',20,20+model.readUInt32LE(12)));
+ assert.ok(data.meshes.length<=16);
+ const bounds=data.meshes.flatMap(m=>m.primitives).map(p=>data.accessors[p.attributes.POSITION]);
+ assert.ok(bounds.every(a=>a.min[1]>=-.02&&a.max[1]<2.5));
+ const guide=read('src/bayanihan-guide.ts'),main=read('src/main.ts');
+ assert.match(guide,/bayanihan-guide\.glb/);assert.match(guide,/localStorage.setItem/);assert.match(guide,/progress.completed\?0:progress.step/);assert.match(guide,/mesh.setEnabled\(false\)/);
+ assert.match(main,/!guide.isOpen\(\)/);assert.match(main,/guide.update\(dt\)/);
+});

@@ -13,7 +13,7 @@ export type Stop = Readonly<{
 export const STOPS: readonly Stop[] = [
  {id:'residences',name:'Residential District',subtitle:'30 vacant home plots',x:0,z:25,radius:9,icon:'⌂'},
  {id:'town-plaza',name:'Central Fountain',subtitle:'Village gathering place',x:0,z:10,radius:8,icon:'★'},
- {id:'barangay',name:'Sari-sari Store',subtitle:'Future tutorial guide',x:-12,z:76,radius:8,icon:'✿'},
+ {id:'barangay',name:'Sari-sari Store',subtitle:'Meet Aling Nena',x:-12,z:76,radius:8,icon:'✿'},
  {id:'jeepney-stop',name:'Jeepney Stop',subtitle:'Village entrance transport',x:13,z:74,radius:8,icon:'▰'}
 ] as const;
 
@@ -60,3 +60,4 @@ export function routePosition(from: { x: number; z: number },
   const t = Math.max(0, Math.min(1, Number.isFinite(progress) ? progress : 0));
   return { x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t };
 }
+

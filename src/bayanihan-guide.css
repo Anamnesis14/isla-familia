@@ -1,0 +1,20 @@
+.guide-ui{font:600 13px system-ui,sans-serif;color:#355b51}
+.guide-ui [hidden]{display:none!important}
+.guide-objective{position:fixed;top:116px;left:max(14px,env(safe-area-inset-left));max-width:160px;padding:7px 10px;border-radius:11px;background:#fff5d9eb;color:#426653;border:1px solid #dcca99;z-index:24;font:700 11px/1.35 system-ui;pointer-events:none;box-shadow:0 3px 12px #214b3b30}
+.guide-talk{position:fixed;left:50%;bottom:24%;transform:translateX(-50%);z-index:32;border:2px solid #fff2ce;border-radius:24px;padding:10px 18px;background:#3b8172;color:#fff9e7;font:800 13px system-ui;box-shadow:0 5px 18px #193f3f66;touch-action:manipulation;white-space:nowrap}
+.guide-shade{position:fixed;inset:0;display:grid;place-items:center;background:#183f497f;z-index:80;padding:12px;touch-action:none}
+.guide-card{width:min(455px,90vw);max-height:calc(100dvh - 24px);overflow:auto;touch-action:pan-y;background:#fff6dd;border:2px solid #d6b986;border-radius:23px;padding:17px 21px;box-shadow:0 14px 48px #17393f80}
+.guide-card header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.guide-card header small{display:block;font-size:9px;letter-spacing:.12em;color:#71866d;font-weight:800}
+.guide-card header strong{display:block;font-size:19px;color:#35675e}
+.guide-close{border:0;background:#dbe8cb;color:#35675e;border-radius:50%;width:34px;height:34px;font:700 24px system-ui;line-height:1}
+.guide-progress{display:flex;gap:5px;margin:12px 0 5px}
+.guide-progress span{height:5px;background:#e2dbbd;border-radius:4px;flex:1}
+.guide-progress span.active{background:#d7a450}
+.guide-step{font-size:10px;color:#75846e}
+.guide-card h2{font-size:24px;line-height:1.2;margin:6px 0;color:#2e6359}
+.guide-body{font-size:15px;font-weight:500;line-height:1.5;min-height:70px;margin:7px 0 14px}
+.guide-card footer{display:flex;justify-content:space-between;gap:10px}
+.guide-card footer button{border:1px solid #a6bba1;border-radius:12px;padding:10px 17px;font:700 13px system-ui;touch-action:manipulation}
+.guide-back{background:#efe7cb;color:#54705c}.guide-back:disabled{opacity:.4}.guide-next{background:#397d6c;color:#fff7e7;flex:1}
+@media(max-height:380px){.guide-card{padding:10px 15px;border-radius:16px}.guide-card h2{font-size:20px}.guide-body{font-size:13px;min-height:50px;margin:5px 0 9px}.guide-progress{margin:7px 0 3px}.guide-card footer button{padding:7px 12px}.guide-objective{top:111px;max-width:130px;font-size:10px}}

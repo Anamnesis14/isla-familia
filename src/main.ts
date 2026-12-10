@@ -10,6 +10,7 @@ import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShado
 import { createBayanihanLandscape } from './bayanihan-landscape';
 import { buildResidentialPlots } from './bayanihan-residences';
 import { buildBayanihanJeepney } from './bayanihan-jeepney';
+import { createBayanihanGuide } from './bayanihan-guide';
 import { createResidentialDirectory } from './residential-directory';
 enableLandscapeOnStart();
 
@@ -304,6 +305,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   cozyCamera.snap();
 });
 const keys = new Set<string>();
+const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen());
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -326,7 +328,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && direction.lengthSquared() > 0.012;
+  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 7.5 : 4.2;
@@ -352,6 +354,7 @@ engine.runRenderLoop(() => {
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
   jeepneyMap.update(dt);
+  guide.update(dt);
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);

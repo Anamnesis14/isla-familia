@@ -250,6 +250,7 @@ export function createJeepneyMap(
   let elapsed = 0;
   return {
     isTraveling: () => journey !== null,
+    isOpen: () => !card.hidden || journey !== null,
     update(dt: number) {
       const riding = journey;
       if (riding) {
