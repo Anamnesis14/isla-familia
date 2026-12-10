@@ -108,21 +108,57 @@ export function createWorldPolish(scene: Scene): void {
   for (const [x, z] of [[-38, 28], [-20, 39], [20, 39], [39, 28], [-38, -5], [38, -5]])
     gable('Family Home', x, z, 11, 9, 5.5, 2.5, roof);
 
-  // Circular patterned public square, designed around the fountain collider.
-  for (let n = 0; n < 32; n++) {
-    const a = (n / 32) * Math.PI * 2;
-    const r = 8.2;
-    const p = block('fountain ring paving', Math.sin(a) * r, .17,
-      Math.cos(a) * r, 2.0, .1, 1.18, n % 4 === 0 ? tileBlue : warmStone);
-    p.rotation.y = -a;
+  // Plaza redesign: continuous circular paving instead of disconnected floating
+  // rectangular stepping stones. The fountain and its collider stay untouched.
+  const plazaPaving = paint('plaza sandstone', '#e7d7b9');
+  const insetPaving = paint('plaza warm ivory', '#f5ead5');
+  const mosaic = paint('plaza sea glass', '#69b8b5');
+  const outerPlaza = MeshBuilder.CreateCylinder('round town square paving', {
+    diameter: 31.5, height: .12, tessellation: 64
+  }, scene);
+  outerPlaza.position.y = .19;
+  outerPlaza.material = plazaPaving;
+  outerPlaza.isPickable = false;
+  // Recessed radial inlays create a deliberate plaza pattern, not random slabs.
+  for (let n = 0; n < 24; n++) {
+    const angle = n * Math.PI * 2 / 24;
+    const radius = 10.25;
+    const inset = block('plaza radial mosaic inlay',
+      Math.sin(angle) * radius, .27, Math.cos(angle) * radius,
+      n % 3 === 0 ? 1.0 : .55, .025, 4.2,
+      n % 3 === 0 ? mosaic : insetPaving);
+    inset.rotation.y = angle;
+    inset.isPickable = false;
   }
-  for (const [x, z] of [[-12, -12], [12, -12], [-12, 12], [12, 12]]) {
-    block('plaza planter plinth', x, .38, z, 3.6, .7, 3.6, darkStone);
-    block('plaza raised soil', x, .77, z, 3.1, .12, 3.1, leaf);
-    for (let k = 0; k < 4; k++) {
-      const dx = (k % 2 ? 1 : -1) * .7;
-      const dz = (k < 2 ? -1 : 1) * .7;
-      ball('plaza flowers', x + dx, 1.12, z + dz, .65, k % 2 ? bloomGold : bloomPink);
+  for (const radius of [7.3, 13.65]) {
+    const ring = MeshBuilder.CreateTorus('plaza continuous stone border', {
+      diameter: radius * 2, thickness: .22, tessellation: 64
+    }, scene);
+    ring.position.y = .30;
+    ring.material = radius < 10 ? mosaic : darkStone;
+    ring.isPickable = false;
+  }
+
+  // Low organic garden beds replace four bulky square concrete boxes.
+  for (const [x, z] of [[-11.5, -11.5], [11.5, -11.5], [-11.5, 11.5], [11.5, 11.5]]) {
+    const bed = MeshBuilder.CreateCylinder('plaza rounded flowerbed', {
+      diameter: 3.4, height: .34, tessellation: 16
+    }, scene);
+    bed.position.set(x, .38, z);
+    bed.material = warmStone;
+    const soil = MeshBuilder.CreateCylinder('plaza planted soil', {
+      diameter: 2.95, height: .06, tessellation: 16
+    }, scene);
+    soil.position.set(x, .58, z);
+    soil.material = leaf;
+    for (let k = 0; k < 7; k++) {
+      const a = k * Math.PI * 2 / 7;
+      const dx = Math.cos(a) * .85;
+      const dz = Math.sin(a) * .85;
+      const foliage = ball('plaza flowering bush', x + dx, .94, z + dz, .95, leaf, 8);
+      foliage.scaling.y = .75;
+      ball('plaza flower blossom', x + dx * 1.08, 1.22, z + dz * 1.08,
+        .4, k % 3 === 0 ? bloomGold : bloomPink, 8);
     }
   }
   for (const [x, z] of [[-11, 0], [11, 0], [0, -11], [0, 11]]) {
