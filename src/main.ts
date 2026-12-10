@@ -109,6 +109,30 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
     const window = box(`${name} window`, 1.3, 1.3, 0.13, x + dx, h * 0.58, z + d / 2 + 0.09, water);
     window.parent = group;
   }
+  // Layered exterior architecture: dimensional window reveals, shutters,
+  // door arch and a recessed porch. These are real meshes, not painted decals.
+  const trim = material(name + ' ivory trim', '#f9edda');
+  const shutter = material(name + ' painted shutters', civic ? '#376a78' : '#57958c');
+  const stepMat = material(name + ' entrance stone', '#d1bda0');
+  const facade = z + d / 2;
+  for (const dx of [-w * .3, w * .3]) {
+    const wx = x + dx;
+    for (const side of [-1, 1]) {
+      const panel = box(name + ' window shutter', .37, 1.53, .15,
+        wx + side * .89, h * .58, facade + .24, shutter);
+      panel.rotation.y = side * .13;
+    }
+    box(name + ' window lintel', 2.23, .18, .25, wx, h * .58 + .85, facade + .22, trim);
+    box(name + ' window sill', 2.3, .19, .38, wx, h * .58 - .85, facade + .25, trim);
+  }
+  for (const dx of [-1.12, 1.12]) {
+    box(name + ' door surround', .24, 2.95, .3, x + dx, 1.47, facade + .23, trim);
+  }
+  box(name + ' door lintel', 2.48, .27, .36, x, 2.94, facade + .25, trim);
+  for (let step = 0; step < 3; step++) {
+    box(name + ' entrance stair', 3.6 + step * .42, .15, .63,
+      x, .08 + step * .15, facade + 2.12 - step * .64, stepMat);
+  }
   return group;
 }
 building('Town Hall', 0, -37, 20, 12, 9, true);
