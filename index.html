@@ -218,6 +218,27 @@
   .jeepney-card { padding:8px; }
 }
 
+
+  /* Batch 8: unobstructed landscape gameplay and compact contextual HUD. */
+  .exploration-hud.is-complete {
+    min-width: 0; max-width: 200px; padding: 5px 9px;
+    background: #164c57cf; border-radius: 11px;
+    box-shadow: 0 2px 8px #09242e4a;
+  }
+  .exploration-hud.is-complete strong,
+  .exploration-hud.is-complete .exploration-hint { display: none; }
+  .exploration-hud.is-complete .exploration-progress { font: 700 11px/1.25 system-ui; }
+  .garden-hud[hidden] { display: none !important; }
+  @media (pointer: coarse) and (orientation: landscape) {
+    .stick-base { width: 112px; height: 112px; bottom: max(10px, env(safe-area-inset-bottom)); }
+    .stick-move-zone { inset: 21px; }
+    .stick-knob { width: 36px; height: 36px; margin: -18px 0 0 -18px; }
+    .stick-run-ring { border-width: 4px; }
+    .jeepney-mini { width: 79px; height: 79px; }
+    .exploration-hud { max-width: min(215px, 34vw); }
+    .garden-hud { max-width: min(215px, 34vw); }
+  }
+
 </style>
 </head>
 <body>
