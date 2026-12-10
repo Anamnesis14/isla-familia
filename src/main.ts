@@ -6,6 +6,7 @@ import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
+import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
 enableLandscapeOnStart();
 
 
@@ -14,9 +15,9 @@ if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 // Graphics rendering scale is controlled by player preferences.
 const scene = new Scene(engine);
-scene.clearColor.set(0.64, 0.83, 0.97, 1);
+scene.clearColor.set(0.67, 0.85, 0.93, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.2, 14, new Vector3(0, 2.15, 75), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.06, 21, new Vector3(0, 2.15, 75), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -26,9 +27,10 @@ camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
-new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene).intensity = 0.9;
+const daylight = new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene);
+daylight.intensity = 0.77; daylight.groundColor = new Color3(.55,.62,.52); daylight.diffuse = new Color3(1,.96,.86);
 const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.85;
+sun.intensity = 0.72; sun.diffuse = new Color3(1,.89,.72);
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#7cad72');
@@ -78,6 +80,7 @@ function cylinder(name: string, diameter: number, height: number, x: number, y: 
 const terrain = MeshBuilder.CreateGround('island terrain', { width: 180, height: 180, subdivisions: 2 }, scene);
 terrain.material = grass;
 terrain.checkCollisions = true;
+buildBayanihanCoast(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
@@ -86,6 +89,7 @@ for (const z of [-58, 58]) box('outer road', 138, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-68, 68]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
 
 
+const gateFirst = scene.meshes.length;
 const gateZ=49;
 const gateWood=material('gateway timber','#a66b40');
 for(const side of [-1,1]){
@@ -114,15 +118,8 @@ for(const side of [-1,1]){
 }
 
 
- // Rounded landscaped perimeter, kept outside existing walkable roads and homes.
- const hillMats=['#86b879','#91c582','#76a96d'].map((c,i)=>material('meadow hill '+i,c));
- for(let i=0;i<24;i++){
-   const a=i*Math.PI/12;
-   const hill=MeshBuilder.CreateSphere('rounded perimeter hill',{diameter:1,segments:16},scene);
-   hill.position.set(Math.cos(a)*86,-1.7,Math.sin(a)*86);
-   hill.scaling.set(19+5*Math.sin(i*2.1),7+3*Math.cos(i*1.7),17+4*Math.cos(i));
-   hill.material=hillMats[i%3];hill.isPickable=false;
- }
+const gateFallback = scene.meshes.slice(gateFirst);
+
  // Residential sidewalks follow the space between lots.
  for(const side of [-1,1]) box('residential sidewalk',2.8,.08,106,side*14,.07,0,path);
 
@@ -194,6 +191,7 @@ for(let side=0;side<2;side++){
  }
 }
 for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',54,.08,3,side*42,.07,z,path);
+const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
  const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);
  texture.drawText(label,null,125,'bold 85px Arial','#fff5db','#765035',true);
@@ -240,6 +238,8 @@ for(const x of [-17.5,-6.5,7.5,18.5]){
  flower.position.set(x+Math.cos(i*2.1)*.4,1.45,72+Math.sin(i*2.1)*.4);flower.material=homePaints[(i+2)%6];
  }
 }
+
+const landmarkFallback = [...gateFallback, ...scene.meshes.slice(shopFirst)];
 
 function tree(x: number, z: number) {
   // Soft ground-contact shading anchors the tree in the world without
@@ -358,6 +358,8 @@ cozyCamera.snap();
 const controls = new MobileControls();
 
 improveWorldGraphics(scene);
+addLandmarkContactShadows(scene);
+void installBayanihanLandmarks(scene, landmarkFallback);
 
 
 
@@ -416,3 +418,4 @@ engine.runRenderLoop(() => {
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);
+
