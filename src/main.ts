@@ -1,15 +1,10 @@
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
-import { enhanceWorld } from './scenery';
-import { createWorldPolish } from './world-polish';
-import { createWelcomeWalk } from './welcome-walk';
 import { createAnimatedAvatar } from './avatar';
-import { createFamilyGarden } from './garden-gameplay';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
-import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
 enableLandscapeOnStart();
 
@@ -21,7 +16,7 @@ const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 const scene = new Scene(engine);
 scene.clearColor.set(0.64, 0.83, 0.97, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.2, 14, new Vector3(0, 2.15, 18), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.2, 14, new Vector3(0, 2.15, 75), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -205,7 +200,7 @@ for(let side=0;side<2;side++){
   }
  }
 }
-for(const z of [-50,-30,-10,10,30,50]) box('residential lane',106,.08,3,0,.07,z,path);
+for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',48,.08,3,side*29,.07,z,path);
 function villageSign(label:string,x:number,y:number,z:number,w:number){
  const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);
  texture.drawText(label,null,125,'bold 85px Arial','#fff5db','#765035',true);
@@ -285,7 +280,7 @@ document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
-player.position.set(0, 1.12, 18);
+player.position.set(0, 1.12, 75);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
  // Isolated Cloudflare branch-preview camera fixture for automated visual QA.
@@ -326,17 +321,17 @@ const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.
 const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
 characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
-enhanceWorld(scene);
+
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
 const controls = new MobileControls();
-createWorldPolish(scene);
+
 improveWorldGraphics(scene);
-addCozyDetails(scene);
-const welcomeWalk = createWelcomeWalk(scene, player);
-const familyGarden = createFamilyGarden(scene, player);
+
+
+
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // Arrival points are outside building colliders; snap the camera immediately.
   player.position.set(x, 1.12, z);
@@ -386,8 +381,8 @@ engine.runRenderLoop(() => {
   rightArm.rotation.x = swing * 0.7;
   // Smoothly follow the avatar without fighting touch camera rotation.
   cozyCamera.update(dt);
-  welcomeWalk.update(dt);
-  familyGarden.update(dt);
+
+
   jeepneyMap.update(dt);
   scene.render();
 });
