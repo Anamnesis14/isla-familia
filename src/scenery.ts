@@ -146,10 +146,24 @@ export function enhanceWorld(scene: Scene): void {
       crown.isPickable = false;
     }
   }
-  // An original slender skyline sculpture, not a replica of a real landmark.
-  for (const [height, diameter, y] of [[8, 6, 4], [7, 4.6, 11.5], [7, 3.2, 18.5], [7, 1.6, 25.5]] as const)
-    pole('Creek skyline needle', 78, y, 48, diameter, height, glass);
-  pole('Creek needle spire', 78, 31.4, 48, .28, 5.8, silver);
+  // The old 34-metre stack of cylinders dominated the skyline and read as
+  // unfinished placeholder art. Use a small waterfront pavilion instead.
+  const pavilionX = 78, pavilionZ = 48;
+  const pavilionBase = block('Creek pavilion stone terrace', pavilionX, .2, pavilionZ, 11, .4, 9, sand);
+  pavilionBase.isPickable = false;
+  for (const dx of [-4, 4]) for (const dz of [-3, 3]) {
+    pole('Creek pavilion timber support', pavilionX + dx, 2.65, pavilionZ + dz, .42, 5.1, wood);
+  }
+  const pavilionRoof = MeshBuilder.CreateCylinder('Creek pavilion hipped roof', {
+    diameterTop: .2, diameterBottom: 14, height: 3, tessellation: 4
+  }, scene);
+  pavilionRoof.position.set(pavilionX, 6.35, pavilionZ);
+  pavilionRoof.rotation.y = Math.PI / 4;
+  pavilionRoof.material = straw;
+  pavilionRoof.isPickable = false;
+  for (const dx of [-2.6, 2.6]) {
+    block('Creek pavilion bench', pavilionX + dx, .75, pavilionZ, 1.7, .35, 5, wood);
+  }
 
   const models: [string, number, number, number, number][] = [
     ['family-house.glb', -28, 63, 7.7, .12],
@@ -158,8 +172,7 @@ export function enhanceWorld(scene: Scene): void {
     ['oak.glb', -13, 45, 7.2, 0],
     ['palm.glb', 70, -12, 8.5, .3],
     ['palm.glb', 69, 34, 9, -.2],
-    ['dubai-tower-a.glb', 53, -35, 21, 0],
-    ['dubai-tower-b.glb', 57, 19, 25, .3]
+    // Reserve skyline towers for a future authored architectural asset pass.
   ];
 
   // Share a single download/parse per GLB, then clone static scenery meshes.
@@ -199,7 +212,4 @@ export function enhanceWorld(scene: Scene): void {
     } catch (error) { console.warn('Optional scenery asset not loaded', filename, error); }
   }
   void Promise.all(models.map(([f, x, z, h, a]) => model(f, x, z, h, a)));
-  // Invisible geometry holds boundaries even while GLBs stream in.
-  for (const [x, z, w, h] of [[53, -35, 9, 21], [57, 19, 10, 25]] as const)
-    block('Dubai skyscraper collision', x, h / 2, z, w, h, w, dark, true).isVisible = false;
 }
