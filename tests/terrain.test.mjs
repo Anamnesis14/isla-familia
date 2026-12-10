@@ -141,3 +141,22 @@ test('village NPC tutorial is sequential, resumable and reviewable without assig
  assert.match(guide,/bayanihan-guide\.glb/);assert.match(guide,/localStorage.setItem/);assert.match(guide,/progress.completed\?0:progress.step/);assert.match(guide,/mesh.setEnabled\(false\)/);
  assert.match(main,/!guide.isOpen\(\)/);assert.match(main,/guide.update\(dt\)/);
 });
+
+test('CC0 textured nature assets have complete glTF headers, provenance and bounded sizes', () => {
+ const credits=read('public/models/NATURE-CREDITS.md');
+ let total=0;
+ for(const file of ['nature-tree1.glb','nature-tree2.glb','nature-tree3.glb','nature-bush.glb']){
+  const b=readFileSync(new URL('../public/models/'+file,import.meta.url));total+=b.length;
+  assert.equal(b.toString('ascii',0,4),'glTF');assert.equal(b.readUInt32LE(4),2);assert.equal(b.readUInt32LE(8),b.length);
+  const gltf=JSON.parse(b.toString('utf8',20,20+b.readUInt32LE(12)));
+  assert.ok(gltf.images.length>=1);assert.ok(gltf.meshes.length>=1);assert.ok(credits.includes(file));
+ }
+ assert.ok(total<1_500_000);assert.match(credits,/CC0 1.0/);assert.match(credits,/Quaternius/);
+ const nature=read('src/bayanihan-nature.ts');assert.match(nature,/LoadAssetContainerAsync/);assert.match(nature,/instantiateModelsToScene/);assert.match(nature,/m.setEnabled\(false\)/);
+ assert.match(nature,/m.checkCollisions=false/);assert.match(read('src/bayanihan-landscape.ts'),/installTexturedNature\(scene,natureFallbacks\)/);
+});
+test('outdoor art is render-only and keeps residential parcels and navigation intact', () => {
+ const art=read('src/bayanihan-visual-upgrade.ts'),main=read('src/main.ts');
+ assert.match(art,/overlapsHome/);assert.match(art,/bladeMesh.checkCollisions=false/);assert.match(art,/VertexBuffer.UVKind/);assert.match(art,/player moving soft shadow/);
+ assert.match(main,/enhanceBayanihanOutdoors\(scene,player\)/);assert.match(main,/outdoorArt.update\(dt\)/);
+});

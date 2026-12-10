@@ -4,6 +4,7 @@ import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
+import { enhanceBayanihanOutdoors } from './bayanihan-visual-upgrade';
 import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
 import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
@@ -33,9 +34,9 @@ camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
 const daylight = new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene);
-daylight.intensity = 0.77; daylight.groundColor = new Color3(.55,.62,.52); daylight.diffuse = new Color3(1,.96,.86);
+daylight.intensity = 0.82; daylight.groundColor = new Color3(.58,.69,.55); daylight.diffuse = new Color3(.95,1,.94);
 const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.72; sun.diffuse = new Color3(1,.89,.72);
+sun.intensity = 0.86; sun.diffuse = new Color3(1,.92,.78);
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#7cad72');
@@ -293,6 +294,7 @@ const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
 improveWorldGraphics(scene);
+const outdoorArt = enhanceBayanihanOutdoors(scene,player);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
 buildBayanihanJeepney(scene);
@@ -353,6 +355,7 @@ engine.runRenderLoop(() => {
 
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
+  outdoorArt.update(dt);
   jeepneyMap.update(dt);
   guide.update(dt);
   scene.render();

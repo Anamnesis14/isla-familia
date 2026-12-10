@@ -1,4 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { installTexturedNature, type NatureFallback } from './bayanihan-nature';
 import { TREE_PLAN, GARDEN_PLAN, BENCH_PLAN, landscapeRand, overlapsHome } from './bayanihan-landscape-layout';
 
 type Shape = [number,number,number];
@@ -8,11 +9,14 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
   const colors:Record<string,string>={bark:'#8b6244',darkBark:'#6a4939',leaf:'#559b68',lightLeaf:'#82bc72',goldLeaf:'#a8ca74',deepLeaf:'#428760',pink:'#ed9d9f',pinkDeep:'#d96e8c',cream:'#fff0c6',yellow:'#f9c865',purple:'#ae91cc',petal:'#ffe4bf',soil:'#9b7654',hedge:'#6eaa6c',rim:'#ceb994',paving:'#ead9b1',gravel:'#d4bf98',wood:'#aa754b',teal:'#538d8e',stone:'#e1d8bd',stoneShade:'#bcb5a4',water:'#6accd4',foam:'#e4ffff',fruit:'#f5be58',grass:'#7caf68'};
   const mats=new Map<string,StandardMaterial>();
   const batches=new Map<StandardMaterial,Mesh[]>();
+  const natureFallbacks:NatureFallback[]=[];
+  let activeFallback:Mesh[]|null=null;
   function mat(key:string) {
     let m=mats.get(key);if(!m){m=new StandardMaterial('garden '+key,scene);m.diffuseColor=Color3.FromHexString(colors[key]);m.specularColor=key==='water'?new Color3(.5,.76,.8):new Color3(.07,.07,.05);m.specularPower=key==='water'?64:20;mats.set(key,m);}return m;
   }
   function batch(mesh:Mesh,key:string) {
     mesh.material=mat(key);mesh.isPickable=false;mesh.checkCollisions=false;
+    if(activeFallback){activeFallback.push(mesh);return mesh;}
     const list=batches.get(mat(key))??[];list.push(mesh);batches.set(mat(key),list);return mesh;
   }
   function ball(key:string,p:Shape,s:Shape,turn=0) {
@@ -39,7 +43,9 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
   }
   // Sculpted tapered trunks, branching crowns, mango highlights and pink flowering trees.
   for(const tree of TREE_PLAN) {
+    activeFallback=null;
     if(overlapsHome(tree))continue;
+    if(tree.kind==='mango'){activeFallback=[];natureFallbacks.push({tree,visuals:activeFallback});}
     const {x,z,scale:s,kind}=tree;const lean=(rng()-.5)*.7;shadow(x,z,3.5*s);
     if(kind==='palm') {
       const h=6.3*s;const curve=[new Vector3(x,.03,z),new Vector3(x+lean*.4,h*.36,z),new Vector3(x+lean,h*.78,z),new Vector3(x+lean*1.5,h,z)];
@@ -71,6 +77,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
       if(kind==='mango')for(let i=0;i<4;i++){const a=i*1.62;ball('fruit',[x+lean+Math.cos(a)*1.83*s,h+.65*s,z+Math.sin(a)*1.83*s],[.16*s,.26*s,.16*s]);}
     }
   }
+    activeFallback=null;
   // A single curved petal mesh per blossom avoids six tiny draw objects.
   function bloom(key:string,x:number,y:number,z:number) {
     const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
@@ -137,6 +144,15 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
   }
   const ripples:Mesh[]=[];
   for(let i=0;i<3;i++){const ring=MeshBuilder.CreateTorus('animated fountain ripple',{diameter:2,thickness:.035,tessellation:32},scene);ring.material=aqua;ring.position.y=.51;ring.isPickable=false;ripples.push(ring);}
+  // Consolidate each mango fallback by material, but keep its own visibility
+  // so a successfully loaded model can replace just that tree.
+  for(const item of natureFallbacks){
+    const byMaterial=new Map<StandardMaterial,Mesh[]>();
+    for(const m of item.visuals){const key=m.material as StandardMaterial;const list=byMaterial.get(key)??[];list.push(m);byMaterial.set(key,list);}
+    item.visuals=[];
+    for(const [m,list] of byMaterial){try{const g=Mesh.MergeMeshes(list,true,true);if(g){g.material=m;g.isPickable=false;g.checkCollisions=false;g.freezeWorldMatrix();item.visuals.push(g);}else item.visuals.push(...list);}catch{item.visuals.push(...list);}}
+  }
+  void installTexturedNature(scene,natureFallbacks);
   let merged=0;
   for(const [m,meshes] of batches) {
     // A driver-specific merge problem must not stop village startup.
