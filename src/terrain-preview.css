@@ -1,0 +1,73 @@
+/* Independent seven-village land prototype: landscape phones first. */
+#terrain-ui {
+  position: fixed; inset: 0; z-index: 8; pointer-events: none;
+  color: #f9fcf4; font-family: system-ui,-apple-system,sans-serif;
+  font-size: 13px; -webkit-font-smoothing: antialiased;
+}
+.terrain-heading {
+  position: absolute; top: max(12px, env(safe-area-inset-top));
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  display: flex; align-items: flex-start; justify-content: space-between; gap: 14px;
+  filter: drop-shadow(0 2px 3px #1c4758aa);
+}
+.terrain-heading strong {
+  display: block; font-size: 21px; letter-spacing: .07em; font-weight: 900;
+}
+.terrain-heading small { display: block; font-size: 11px; color: #e0f2ee; font-weight: 650; }
+.terrain-existing {
+  pointer-events: auto; color: #194955; background: #f8e9c8ee;
+  text-decoration: none; border: 1px solid #fff9; border-radius: 12px;
+  padding: 8px 11px; font: 750 11px system-ui;
+}
+.terrain-context {
+  position: absolute; top: max(72px, calc(env(safe-area-inset-top) + 60px));
+  left: max(16px, env(safe-area-inset-left));
+  max-width: min(300px, 34vw);
+  padding: 10px 13px;
+  background: #20585dbd; border: 1px solid #fcffe196;
+  border-radius: 14px; box-shadow: 0 4px 20px #10364033;
+}
+.terrain-selected { display:block; color:#fff3c5; font: 850 15px system-ui; }
+.terrain-description { display:block; color:#f0fff9; font: 500 11px/1.35 system-ui; margin-top: 4px; }
+.terrain-back {
+  pointer-events: auto; padding: 5px 9px; margin-bottom: 6px;
+  border: 1px solid #fff9; border-radius: 9px; color: #254c57;
+  background: #fce6b6; font: 750 11px system-ui; cursor:pointer;
+}
+.terrain-back[hidden] { display:none; }
+.terrain-nav {
+  position: absolute; bottom: max(21px, env(safe-area-inset-bottom));
+  left: max(12px, env(safe-area-inset-left));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex; align-items:center; gap: 6px; overflow-x:auto;
+  scrollbar-width: none; padding: 6px 2px; pointer-events:auto;
+  overscroll-behavior: contain;
+}
+.terrain-nav::-webkit-scrollbar { display:none; }
+.terrain-village {
+  flex: 1 0 auto; min-width: 108px; max-width: 180px;
+  padding: 10px 12px; background: #f8f1dbeb;
+  color:#20535a; border: 1px solid #fff; border-radius: 13px;
+  font: 750 11px system-ui; box-shadow:0 3px 11px #12384455;
+  cursor:pointer; touch-action: manipulation;
+}
+.terrain-village.selected, .terrain-village:focus-visible {
+  background: #f8d78e; border-color:#fff; outline:2px solid #ffffffaf;
+}
+.terrain-note {
+  position: absolute; bottom: max(83px, calc(env(safe-area-inset-bottom) + 65px));
+  left: 50%; transform: translateX(-50%);
+  border-radius: 16px; padding: 6px 11px; white-space: nowrap;
+  background: #194957ad; color:#f7f1df; font: 650 10px system-ui;
+  text-align:center;
+}
+@media (max-height: 430px) {
+  .terrain-heading strong { font-size: 17px; }
+  .terrain-context { max-width: min(260px, 36vw); padding: 7px 9px; }
+  .terrain-selected { font-size: 12px; }
+  .terrain-description { font-size: 10px; }
+  .terrain-nav { bottom: max(8px, env(safe-area-inset-bottom)); }
+  .terrain-village { padding: 8px; min-width: 100px; }
+  .terrain-note { bottom: 60px; }
+}
