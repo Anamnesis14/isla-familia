@@ -217,6 +217,37 @@ box('jeepney shelter roof',10,.45,6,13,3.8,67,roof);
 box('waiting bench',6,.35,.9,13,.7,65,timber,true);
 villageSign('JEEPNEY STOP',13,4.25,70.1,8);
 
+
+function pitchedRoof(name:string,x:number,z:number,w:number,d:number,y:number,rise:number){
+ const angle=Math.atan2(rise,w/2);
+ for(const side of [-1,1]){
+ const panel=box(name+' sloped roof',Math.hypot(w/2,rise)+.3,.25,d,x+side*w/4,y+rise/2,z,roof);
+ panel.rotation.z=-side*angle;
+ for(let i=0;i<Math.floor(d/.65);i++){
+ const rib=box(name+' roof tile ridge',Math.hypot(w/2,rise),.09,.12,x+side*w/4,y+rise/2+.16,z-d/2+.3+i*.65,roof);
+ rib.rotation.z=-side*angle;
+ }
+ }
+}
+pitchedRoof('store',-12,67,11,8,4.65,2.1);
+pitchedRoof('jeepney shelter',13,67,10.5,6.5,4.05,1.4);
+const shopGlass=material('shop display glass','#6a9b9b');
+box('store display opening',6.8,1.6,.15,-12,2.05,70.15,shopGlass);
+for(const dx of [-3.5,0,3.5])box('store display timber frame',.15,1.9,.22,-12+dx,2.05,70.3,timber);
+for(let i=0;i<9;i++){
+ const x=-15+i*.75;
+ box('store colorful merchandise',.42,.45+(i%3)*.12,.38,x,1.45,71.1,homePaints[i%6]);
+}
+for(const x of [-17.5,-6.5,7.5,18.5]){
+ cylinder('flower planter',1.35,.65,x,.325,72,roof);
+ const shrub=MeshBuilder.CreateSphere('planter greenery',{diameter:1.2,segments:10},scene);
+ shrub.position.set(x,.95,72);shrub.material=leaves;
+ for(let i=0;i<3;i++){
+ const flower=MeshBuilder.CreateSphere('planter blossom',{diameter:.28,segments:8},scene);
+ flower.position.set(x+Math.cos(i*2.1)*.4,1.45,72+Math.sin(i*2.1)*.4);flower.material=homePaints[(i+2)%6];
+ }
+}
+
 function tree(x: number, z: number) {
   // Soft ground-contact shading anchors the tree in the world without
   // allocating expensive real-time shadow maps on mobile GPUs.
