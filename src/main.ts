@@ -45,6 +45,10 @@ water.alpha = 0.82;
 const roof = material('terracotta roofs', '#a94e39');
 const timber = material('wood', '#754a32');
 const leaves = material('tree canopy', '#327c46');
+const treeShadow = material('tree ground contact shade', '#3f7444');
+treeShadow.alpha = 0.22;
+treeShadow.disableLighting = true;
+treeShadow.backFaceCulling = false;
 const trunk = material('tree trunks', '#70513b');
 const cream = material('cream walls', '#f4e1ba');
 const gold = material('golden trim', '#dfae5d');
@@ -106,6 +110,13 @@ for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6
   building(`Family Home ${i}`, x, z, 11, 9, 5.5);
 }
 function tree(x: number, z: number) {
+  // Soft ground-contact shading anchors the tree in the world without
+  // allocating expensive real-time shadow maps on mobile GPUs.
+  const shade = MeshBuilder.CreateDisc('tree ground shadow', { radius: 3.2, tessellation: 20 }, scene);
+  shade.rotation.x = Math.PI / 2;
+  shade.position.set(x + 0.35, 0.115, z + 0.45);
+  shade.material = treeShadow;
+  shade.isPickable = false;
   // Layered asymmetric crowns read as trees rather than identical green balls.
   // Shared materials and low segment counts keep the mobile draw cost modest.
   cylinder('tree trunk', 0.78, 4.8, x, 2.4, z, trunk, true);
