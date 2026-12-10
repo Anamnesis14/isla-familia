@@ -91,6 +91,21 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   walls.parent = group;
   const cap = box(`${name} roof`, w + 1.5, 0.8, d + 1.5, x, h + 0.35, z, civic ? gold : roof, true);
   cap.parent = group;
+  // A proper pitched roof silhouette replaces the toy-like flat-box appearance.
+  // Two lightweight sloping panels share the existing roof material.
+  const roofRise = Math.min(3.4, w * 0.24);
+  const halfSpan = (w + 1.5) / 2;
+  const roofAngle = Math.atan2(roofRise, halfSpan);
+  const panelWidth = Math.hypot(halfSpan, roofRise) + 0.35;
+  for (const side of [-1, 1]) {
+    const panel = box(`${name} pitched roof ${side}`, panelWidth, 0.32, d + 2.0,
+      x + side * halfSpan / 2, h + 0.75 + roofRise / 2, z, civic ? gold : roof);
+    panel.rotation.z = -side * roofAngle;
+    panel.parent = group;
+  }
+  const ridge = box(`${name} roof ridge`, 0.5, 0.45, d + 2.2,
+    x, h + 0.85 + roofRise, z, civic ? gold : roof);
+  ridge.parent = group;
   const door = box(`${name} door`, 1.6, 2.5, 0.13, x, 1.25, z + d / 2 + 0.08, timber);
   door.parent = group;
   for (const dx of [-w * 0.3, w * 0.3]) {
