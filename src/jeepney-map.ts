@@ -22,7 +22,7 @@ export function createJeepneyMap(
         fountain: 'town-plaza', barangay: 'barangay',
         jeepney: 'jeepney-stop', dubai: 'dubai-creek'
       };
-      for (const id of prior) if (typeof id === 'string' && mapping[id]) unlocked.add(mapping[id]);
+      for (const id of prior) if (typeof id === 'string' && mapping[id] && STOPS.some(stop => stop.id === mapping[id])) unlocked.add(mapping[id]);
     }
   } catch { /* local storage may be blocked */ }
 
@@ -82,7 +82,7 @@ export function createJeepneyMap(
         '<button class="jeepney-close" type="button" aria-label="Close map">×</button>',
       '</header>',
       '<p class="jeepney-instructions">Discover a stop by visiting it. Ride to stops you have already visited.</p>',
-      '<svg class="jeepney-route-map" viewBox="0 0 320 190" role="img" aria-label="Built village and Dubai district map">',
+      '<svg class="jeepney-route-map" viewBox="0 0 320 190" role="img" aria-label="Bayanihan Village map">',
         '<rect width="320" height="190" rx="15" fill="#83d9df"/>',
         '<path d="M30 39Q75 11 135 26Q200 5 264 40Q315 66 295 129Q269 181 216 174Q149 193 85 167Q18 170 20 111Z" fill="#9bc993" stroke="#eee4bd" stroke-width="5"/>',
         '<path d="M26 95H294M160 18V172M65 42H254M65 148H254M68 42V150M252 42V151" fill="none" stroke="#f1dfbd" stroke-width="8"/>',
