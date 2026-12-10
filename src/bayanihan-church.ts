@@ -1,5 +1,5 @@
 import { AbstractMesh, ArcRotateCamera, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { CHURCH, CHURCH_PRAYER, SIDE_DOORS, SIDE_DOOR_WIDTH, FRONT_SIDE_DOOR_WIDTH, wallSpans, isInsideChurch, canPrayAtChurch, canLightCandle } from './bayanihan-church-state';
+import { CHURCH, CHURCH_PRAYER, SIDE_DOORS, SIDE_DOOR_WIDTH, FRONT_SIDE_DOORS, FRONT_SIDE_DOOR_WIDTH, wallSpans, isInsideChurch, canPrayAtChurch, canLightCandle } from './bayanihan-church-state';
 import './bayanihan-church.css';
 import { sculptSanctuary } from './bayanihan-sanctuary';
 
