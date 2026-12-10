@@ -205,6 +205,20 @@ characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
 enhanceWorld(scene);
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
+// Players can orbit freely, then return to a clear behind-the-character view.
+const recenterButton = document.createElement('button');
+recenterButton.className = 'camera-recenter';
+recenterButton.type = 'button';
+recenterButton.textContent = '↻';
+recenterButton.title = 'Camera behind player';
+recenterButton.setAttribute('aria-label', 'Camera behind player');
+recenterButton.addEventListener('click', () => {
+  camera.alpha = Math.atan2(-Math.cos(player.rotation.y), -Math.sin(player.rotation.y));
+  camera.beta = 1.15;
+  camera.radius = 9;
+  cozyCamera.snap();
+});
+document.body.appendChild(recenterButton);
 const controls = new MobileControls();
 createWorldPolish(scene);
 createSkyAtmosphere(scene);

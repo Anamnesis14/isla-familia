@@ -18,3 +18,9 @@ test('first-frame camera keeps the arch outside the view and shows the fountain'
  assert.ok(main.includes('player.position.set(-7, 1.12, 15)'));
  assert.ok(main.includes('player.rotation.y = Math.PI'));
 });
+
+test('the camera reset is an actual accessible touch control',()=>{
+ assert.match(main,/Camera behind player/);
+ assert.match(main,/recenterButton\.addEventListener\('click'/);
+ assert.match(main,/Math\.atan2\(-Math\.cos\(player\.rotation\.y\), -Math\.sin\(player\.rotation\.y\)\)/);
+});

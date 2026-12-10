@@ -50,13 +50,17 @@ export function createJeepneyMap(
     const material = new StandardMaterial('Jeepney board ' + stop.name, scene);
     material.diffuseTexture = texture;
     material.emissiveColor = new Color3(.3, .3, .3);
-    material.backFaceCulling = false;
-    const sign = MeshBuilder.CreatePlane('Station board ' + stop.name, {
-      width: 2.65, height: .55
-    }, scene);
-    sign.position.set(x, 2.12, z + .1);
-    sign.material = material;
-    sign.isPickable = false;
+    // Back-facing planar text appears reversed: render a separate readable rear face.
+    material.backFaceCulling = true;
+    for (const side of [1, -1]) {
+      const sign = MeshBuilder.CreatePlane('Station board ' + stop.name + (side === 1 ? ' front' : ' back'), {
+        width: 2.65, height: .55
+      }, scene);
+      sign.position.set(x, 2.12, z + side * .1);
+      sign.rotation.y = side === 1 ? 0 : Math.PI;
+      sign.material = material;
+      sign.isPickable = false;
+    }
   }
 
   const root = document.createElement('div');

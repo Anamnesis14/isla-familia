@@ -21,7 +21,9 @@ try {
       houseRoots: window.__islaScene.meshes.filter(m => m.name.startsWith('sourced family home')).length,
       plazaPatches: window.__islaScene.metadata.cozyBloomPatches,
       spawn: (() => {const p = window.__islaScene.getMeshByName('player collider'); return { x:p.position.x,z:p.position.z };})(),
-      gardenHudHidden: document.querySelector('.garden-hud')?.hidden
+      gardenHudHidden: document.querySelector('.garden-hud')?.hidden,
+      rearVillageSign: Boolean(window.__islaScene.getMeshByName('BARANGAY BAYANIHAN rear text')),
+      rearJeepneySign: window.__islaScene.meshes.some(m => m.name.startsWith('Station board ') && m.name.endsWith(' back'))
     }));
     assert.equal(assets.natureModels, 9, 'The nine curated nature GLBs should load');
     assert.ok(assets.natureInstances >= 100, 'The source environment should be populated');
@@ -29,6 +31,10 @@ try {
     assert.equal(assets.plazaPatches, 12, 'Approach beds and all four raised planters should bloom');
     assert.deepEqual(assets.spawn, {x:-7,z:15}, 'Village-first camera and spawn should match');
     assert.equal(assets.gardenHudHidden, true, 'Distant garden inventory must stay hidden');
+    assert.equal(assets.rearVillageSign, true, 'Village sign needs a readable rear face');
+    assert.equal(assets.rearJeepneySign, true, 'Jeepney boards need readable rear faces');
+    await page.locator('.camera-recenter').waitFor({ timeout: 30000 });
+    await page.locator('.camera-recenter').click();
     await page.locator('.jeepney-mini').waitFor({ timeout: 30000 });
     await page.locator('.jeepney-mini').click();
     await page.locator('.jeepney-card').waitFor({ state: 'visible' });

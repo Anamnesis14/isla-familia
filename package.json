@@ -8,7 +8,7 @@
     "build": "npm run test:assets && npm run test:game && tsc && vite build",
     "preview": "vite preview",
     "test:assets": "node --test tests/avatar-assets.test.mjs tests/sourced-assets.test.mjs",
-    "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/landmarks.test.mjs tests/atmosphere.test.mjs tests/mobile-layout.test.mjs tests/avatar-lifecycle.test.mjs tests/plaza-blooms.test.mjs"
+    "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/landmarks.test.mjs tests/atmosphere.test.mjs tests/mobile-layout.test.mjs tests/avatar-lifecycle.test.mjs tests/plaza-blooms.test.mjs tests/signs-and-recenter.test.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^7.0.0",

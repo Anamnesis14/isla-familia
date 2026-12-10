@@ -38,6 +38,25 @@
   .settings-panel p { color: #d5eaf3; margin: 9px 0; font-size: 12px; line-height: 1.4; }
   .settings-close { width: 100%; border: 1px solid #def7ff; border-radius: 9px; background: #3d85a2; color: white; padding: 8px; font: 600 14px system-ui; }
 
+  .camera-recenter {
+    position: fixed;
+    z-index: 30;
+    bottom: max(111px, calc(env(safe-area-inset-bottom) + 100px));
+    right: max(21px, env(safe-area-inset-right));
+    width: 51px; height: 51px;
+    display: grid; place-items: center;
+    border-radius: 50%; border: 2px solid #fff9d5;
+    color: #fff8e3; background: #285c68df;
+    box-shadow: 0 3px 12px #092d3988;
+    font: 800 33px/1 system-ui;
+    touch-action: manipulation; cursor: pointer;
+  }
+  html[data-joystick-side="right"] .camera-recenter {
+    left: max(21px, env(safe-area-inset-left)); right: auto;
+  }
+  @media (orientation: landscape) and (pointer: coarse) and (max-height: 380px) {
+    .camera-recenter { width: 42px; height: 42px; font-size: 28px; bottom: max(100px, calc(env(safe-area-inset-bottom) + 92px)); }
+  }
   .online-hud { position: fixed; top: max(55px, env(safe-area-inset-top)); left: max(14px, env(safe-area-inset-left)); z-index: 20; color: #fff; font: 700 11px system-ui; letter-spacing: .025em; text-shadow: 0 2px 4px #16344f; background: #103d52b9; border: 1px solid #a6e3f97a; border-radius: 20px; padding: 6px 10px; pointer-events: none; }
 
   .exploration-hud {

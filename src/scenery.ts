@@ -48,10 +48,17 @@ export function enhanceWorld(scene: Scene): void {
     const font = new StandardMaterial(title + ' material', scene);
     font.diffuseTexture = textCanvas;
     font.emissiveColor = new Color3(.3, .3, .3);
-    font.backFaceCulling = false;
-    const front = MeshBuilder.CreatePlane(title + ' text', { width: width - .5, height: 1.45 }, scene);
-    front.material = font;
-    front.position.set(x, backing.position.y, z + .17);
+    // One-sided readable text on BOTH faces; a single double-sided plane mirrors its back.
+    font.backFaceCulling = true;
+    for (const side of [1, -1]) {
+      const face = MeshBuilder.CreatePlane(title + (side === 1 ? ' front text' : ' rear text'), {
+        width: width - .5, height: 1.45
+      }, scene);
+      face.material = font;
+      face.position.set(x, backing.position.y, z + side * .17);
+      face.rotation.y = side === 1 ? 0 : Math.PI;
+      face.isPickable = false;
+    }
   }
 
   // Philippine village. Elevated nipa-roof houses, bamboo railings, sari-sari market, parol ornaments.
