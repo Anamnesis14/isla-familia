@@ -45,6 +45,44 @@ export function addCozyDetails(scene: Scene): void {
     orb('fountain brass ornament',Math.cos(a)*4.45,.78,Math.sin(a)*4.45,.23,bronze);
   }
   orb('fountain top finial',0,5.74,0,.62,bronze);
+  // Sculpted fountain rim: a continuous rounded lip and inner raised coping.
+  // Geometry is centered on the existing 9.2m basin and does not alter collisions.
+  for (const [diameter,thickness,y,finish] of [
+    [9.05,.42,.82,stone],[7.85,.19,.84,bronze],[4.35,.24,3.56,stone],
+    [2.3,.18,4.61,bronze]
+  ] as const) {
+    const lip=MeshBuilder.CreateTorus('fountain sculpted basin lip',{
+      diameter,thickness,tessellation:48
+    },scene);
+    lip.position.set(0,y,0);
+    lip.material=finish;
+    lip.isPickable=false;
+  }
+  // Eight short curved water streams, built from small connected capsules.
+  // Avoid particles and expensive transparency sorting on mobile devices.
+  for(let jet=0;jet<8;jet++){
+    const angle=jet*Math.PI/4;
+    for(let section=0;section<7;section++){
+      const t=section/6;
+      const radius=1.55+t*1.7;
+      const height=3.6+Math.sin(t*Math.PI)*.62-t*2.65;
+      const droplet=orb('fountain arcing water jet',
+        Math.cos(angle)*radius,height,Math.sin(angle)*radius,.19,water);
+      droplet.scaling.y=1.45;
+    }
+  }
+  // Soft low-cost stone seating around the fountain, positioned outside
+  // the circular plaza and away from the main east/west walking lanes.
+  const benchWood=mat('plaza honey oak','#9a6847');
+  for(const [x,z,turn] of [[-17,-12,0],[17,-12,0],[-17,12,0],[17,12,0]] as const){
+    const seat=makeBox('plaza timber bench seat',x,.74,z,3.5,.23,.9,benchWood);
+    const back=makeBox('plaza timber bench back',x,1.27,z-.38,3.5,.9,.19,benchWood);
+    seat.rotation.y=turn;back.rotation.y=turn;
+    for(const dx of [-1.35,1.35]){
+      makeBox('plaza timber bench leg',x+dx,.37,z,.2,.72,.66,bronze);
+    }
+  }
+
   // Flowering hedges and shrubs along residential verges, never on main roads.
   const gardenSpots: readonly [number,number][]=[
     [-49,22],[-47,34],[-29,43],[-11,44],[10,44],[29,44],[48,34],[49,22],
