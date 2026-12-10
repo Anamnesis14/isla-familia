@@ -91,3 +91,26 @@ test('residential directory has exactly 30 unique walkable plot entrances and ac
  assert.match(directory,/Walk to plot/);assert.match(directory,/PLOT_ARRIVAL_RADIUS/);assert.doesNotMatch(directory,/localStorage|player\.position|fetch\(/);
  assert.match(residence,/all thirty plot signs/);assert.match(residence,/available:true/);assert.match(main,/!residences.isOpen\(\)/);
 });
+
+test('original jeepney asset stays within mobile budget and outside every home and arrival point', async () => {
+ const {JEEPNEY_BAY:b,JEEPNEY_BOARDING:p,isNearJeepneyBoardingPoint,HOME_PLOTS,TREE_PLAN,GARDEN_PLAN}=await import('../src/bayanihan-landscape-layout.ts');
+ const {STOPS}=await import('../src/travel-routes.ts');
+ const model=readFileSync(new URL('../public/models/bayanihan-jeepney.glb',import.meta.url));
+ assert.equal(model.toString('ascii',0,4),'glTF');assert.equal(model.readUInt32LE(4),2);assert.equal(model.readUInt32LE(8),model.length);
+ assert.ok(model.length<850000,'mobile asset budget');
+ const data=JSON.parse(model.toString('utf8',20,20+model.readUInt32LE(12)));
+ assert.ok(data.meshes.length>=8&&data.meshes.length<=14);
+ const bounds=data.meshes.flatMap(m=>m.primitives).map(p=>data.accessors[p.attributes.POSITION]);
+ const min=[0,1,2].map(i=>Math.min(...bounds.map(a=>a.min[i])));
+ const max=[0,1,2].map(i=>Math.max(...bounds.map(a=>a.max[i])));
+ assert.ok(min[1]>=-.02&&max[1]<3.3);
+ assert.ok(max[0]-min[0]<b.width&&max[2]-min[2]<b.vehicleLength);
+ for(const plot of HOME_PLOTS)assert.ok(Math.abs(plot.x-b.x)>plot.w/2+b.width/2||Math.abs(plot.z-b.z)>plot.d/2+b.length/2);
+ for(const stop of STOPS)assert.ok(Math.hypot(Math.max(0,Math.abs(stop.x-b.x)-b.vehicleWidth/2),Math.max(0,Math.abs(stop.z-b.z)-b.vehicleLength/2))>2);
+ for(const bed of GARDEN_PLAN)assert.ok(Math.hypot(Math.max(0,Math.abs(bed.x-b.x)-b.vehicleWidth/2),Math.max(0,Math.abs(bed.z-b.z)-b.vehicleLength/2))>bed.r);
+ for(const tree of TREE_PLAN)assert.ok(Math.hypot(Math.max(0,Math.abs(tree.x-b.x)-b.vehicleWidth/2),Math.max(0,Math.abs(tree.z-b.z)-b.vehicleLength/2))>.65);
+ assert.equal(isNearJeepneyBoardingPoint(p.x,p.z),true);assert.equal(isNearJeepneyBoardingPoint(b.x-3,b.z),true);assert.equal(isNearJeepneyBoardingPoint(0,0),false);assert.equal(isNearJeepneyBoardingPoint(NaN,p.z),false);
+ const code=read('src/bayanihan-jeepney.ts'),map=read('src/jeepney-map.ts');
+ assert.match(code,/parked jeepney collision/);assert.match(code,/bayanihan-jeepney\.glb/);assert.match(code,/mesh.setEnabled\(false\)/);
+ assert.match(map,/nearbyBoard.addEventListener\('click'/);assert.match(map,/isNearJeepneyBoardingPoint/);
+});

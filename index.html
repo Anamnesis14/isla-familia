@@ -148,6 +148,8 @@
 
 
 /* Pocket minimap and pop-out compact jeepney card. Never a full-screen map. */
+.jeepney-board-nearby { position:fixed; left:50%; bottom:24%; transform:translateX(-50%); pointer-events:auto; z-index:33; border:1px solid #f4d396; background:#37766eeb; color:#fff8e6; padding:9px 15px; border-radius:20px; font:800 13px system-ui; box-shadow:0 5px 16px #16393c50; touch-action:manipulation; }
+.jeepney-board-nearby[hidden] { display:none!important; }
 .jeepney-ui { position: fixed; inset: 0; z-index: 32; pointer-events: none; font-family: system-ui,-apple-system,sans-serif; }
 .jeepney-mini {
   position: fixed; right: max(13px,env(safe-area-inset-right));

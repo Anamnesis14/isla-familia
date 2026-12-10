@@ -42,3 +42,12 @@ export function guideAngle(dx:number,dz:number,forwardX:number,forwardZ:number):
 export function directoryRows():HomePlot[][] {
   return Array.from({length:5},(_,row)=>HOME_PLOTS.filter(p=>p.z===-40+row*20).sort((a,b)=>a.x-b.x));
 }
+
+/** Park the vehicle beside the stop, outside the pedestrian arrival point. */
+export const JEEPNEY_BAY={x:22,z:63.8,width:4.1,length:8.5,vehicleWidth:2.9,vehicleLength:6.95} as const;
+export const JEEPNEY_BOARDING={x:13,z:74,radius:7.2} as const;
+export function isNearJeepneyBoardingPoint(x:number,z:number):boolean {
+  if(!Number.isFinite(x)||!Number.isFinite(z))return false;
+  return Math.hypot(x-JEEPNEY_BOARDING.x,z-JEEPNEY_BOARDING.z)<=JEEPNEY_BOARDING.radius ||
+    Math.hypot(Math.max(0,Math.abs(x-JEEPNEY_BAY.x)-JEEPNEY_BAY.vehicleWidth/2),Math.max(0,Math.abs(z-JEEPNEY_BAY.z)-JEEPNEY_BAY.vehicleLength/2))<=3.2;
+}

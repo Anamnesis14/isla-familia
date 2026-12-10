@@ -9,6 +9,7 @@ import { createCozyCamera } from './cozy-camera';
 import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
 import { createBayanihanLandscape } from './bayanihan-landscape';
 import { buildResidentialPlots } from './bayanihan-residences';
+import { buildBayanihanJeepney } from './bayanihan-jeepney';
 import { createResidentialDirectory } from './residential-directory';
 enableLandscapeOnStart();
 
@@ -293,6 +294,7 @@ const residences = createResidentialDirectory(scene,camera,()=>controls.reset())
 improveWorldGraphics(scene);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
+buildBayanihanJeepney(scene);
 
 
 

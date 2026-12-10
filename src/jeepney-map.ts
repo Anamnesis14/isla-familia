@@ -6,6 +6,8 @@ import {
   canTravel, closestStop, routePosition, toMapPoint, type Stop, type StopId
 } from './travel-routes';
 
+import { isNearJeepneyBoardingPoint } from './bayanihan-landscape-layout';
+
 const NS = 'http://www.w3.org/2000/svg';
 type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: number };
 
@@ -69,13 +71,14 @@ export function createJeepneyMap(
         '<g clip-path="url(#isla-mini-clip)">',
           '<rect width="100" height="100" fill="#8cd7d9"/>',
           '<ellipse cx="50" cy="50" rx="44" ry="37" fill="#91c680"/>',
-          '<path d="M6 50H94M50 12V88M14 27H86M14 73H86" stroke="#e9dab5" stroke-width="4"/>',
+          '<path d="M50 12V88M20 25H80M20 75H80M20 25V75M80 25V75" stroke="#e9dab5" stroke-width="3.2" fill="none"/>',
           '<circle cx="50" cy="50" r="6" fill="#48adcb" stroke="#f7ead2" stroke-width="3"/>',
           '<g id="isla-mini-stops"></g>',
           '<circle id="isla-mini-player" cx="50" cy="60" r="4" fill="white" stroke="#1d5270" stroke-width="2"/>',
         '</g>',
       '</svg><span>MAP</span>',
     '</button>',
+    '<button type="button" class="jeepney-board-nearby" aria-label="Open jeepney boarding destinations" hidden>▰ Board jeepney</button>',
     '<section class="jeepney-card" aria-label="Jeepney travel map" hidden>',
       '<header class="jeepney-header">',
         '<div><small>ISLA FAMILIA · FAST TRAVEL</small><strong>🚌 Jeepney Station Map</strong></div>',
@@ -85,9 +88,9 @@ export function createJeepneyMap(
       '<svg class="jeepney-route-map" viewBox="0 0 320 190" role="img" aria-label="Bayanihan Village map">',
         '<rect width="320" height="190" rx="15" fill="#83d9df"/>',
         '<path d="M30 39Q75 11 135 26Q200 5 264 40Q315 66 295 129Q269 181 216 174Q149 193 85 167Q18 170 20 111Z" fill="#9bc993" stroke="#eee4bd" stroke-width="5"/>',
-        '<path d="M26 95H294M160 18V172M65 42H254M65 148H254M68 42V150M252 42V151" fill="none" stroke="#f1dfbd" stroke-width="8"/>',
-        '<path d="M26 95H294M160 18V172M65 42H254M65 148H254M68 42V150M252 42V151" fill="none" stroke="#d1b889" stroke-width="1.8" stroke-dasharray="7 6"/>',
-        '<path d="M215 26Q225 59 202 86Q186 121 213 160" fill="none" stroke="#58b3d0" stroke-width="10"/>',
+        '<path d="M160 23V168M53 42H267M53 148H267M53 42V148M267 42V148" fill="none" stroke="#f1dfbd" stroke-width="7"/>',
+        '<path d="M61 50H139M181 50H259M61 68H139M181 68H259M61 86H139M181 86H259M61 104H139M181 104H259M61 122H139M181 122H259M61 140H139M181 140H259" fill="none" stroke="#e7d5a6" stroke-width="2.2"/>',
+        '<rect x="187" y="148" width="7" height="12" rx="2" fill="#427f7b" stroke="#fff3cb" stroke-width="1.2"/>',
         '<circle cx="160" cy="95" r="11" fill="#64bdd8" stroke="#fff3d6" stroke-width="5"/>',
         '<g id="jeepney-route-pins"></g>',
         '<path id="jeepney-route-line" d="" fill="none" stroke="#bd5b41" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 5" hidden/>',
@@ -117,6 +120,7 @@ export function createJeepneyMap(
   };
   const mini = $<HTMLButtonElement>('.jeepney-mini');
   const card = $<HTMLElement>('.jeepney-card');
+  const nearbyBoard = $<HTMLButtonElement>('.jeepney-board-nearby');
   const close = $<HTMLButtonElement>('.jeepney-close');
   const listing = $<HTMLDivElement>('.jeepney-stop-list');
   const messageEl = $<HTMLDivElement>('.jeepney-message');
@@ -202,11 +206,13 @@ export function createJeepneyMap(
   }
   function open(value: boolean) {
     card.hidden = !value;
+    if(value)nearbyBoard.hidden=true;
     mini.setAttribute('aria-expanded', String(value));
     mini.classList.toggle('opened', value);
     if (value) { renderStops(); setMessage(message); }
   }
   mini.addEventListener('click', () => open(card.hidden));
+  nearbyBoard.addEventListener('click', () => { nearbyBoard.hidden=true;open(true); });
   close.addEventListener('click', () => { if (!journey) open(false); });
   resume.addEventListener('click', () => open(false));
   window.addEventListener('keydown', event => {
@@ -266,6 +272,7 @@ export function createJeepneyMap(
       elapsed += dt;
       if (elapsed < .2) return;
       elapsed = 0;
+      nearbyBoard.hidden = Boolean(journey) || !card.hidden || !isNearJeepneyBoardingPoint(player.position.x,player.position.z);
       const point = toMapPoint(player.position.x, player.position.z);
       mapYou.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ')');
       miniYou.setAttribute('cx', String(50 + player.position.x * .43));
@@ -283,3 +290,4 @@ export function createJeepneyMap(
     }
   };
 }
+
