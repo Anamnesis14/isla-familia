@@ -118,6 +118,26 @@ for(const side of [-1,1]){
  sign.position.set(0,6.45,gateZ+side*.21);sign.rotation.y=side===1?Math.PI:0;sign.material=gateLabel;
 }
 
+
+ // Rounded landscaped perimeter, kept outside existing walkable roads and homes.
+ const hillMats=['#86b879','#91c582','#76a96d'].map((c,i)=>material('meadow hill '+i,c));
+ for(let i=0;i<24;i++){
+   const a=i*Math.PI/12;
+   const hill=MeshBuilder.CreateSphere('rounded perimeter hill',{diameter:1,segments:16},scene);
+   hill.position.set(Math.cos(a)*86,-1.7,Math.sin(a)*86);
+   hill.scaling.set(19+5*Math.sin(i*2.1),7+3*Math.cos(i*1.7),17+4*Math.cos(i));
+   hill.material=hillMats[i%3];hill.isPickable=false;
+ }
+ // Curved garden walks join the residential plots to the central road.
+ for(const side of [-1,1]){
+   const points=Array.from({length:41},(_,i)=>{
+     const t=i/40;return new Vector3(side*(5+32*t),.14,17+19*t+4*Math.sin(t*Math.PI));
+   });
+   const left=points.map((p,i)=>{const d=points[Math.min(i+1,40)].subtract(points[Math.max(i-1,0)]).normalize();return p.add(new Vector3(-d.z*1.45,0,d.x*1.45));});
+   const right=points.map((p,i)=>{const d=points[Math.min(i+1,40)].subtract(points[Math.max(i-1,0)]).normalize();return p.add(new Vector3(d.z*1.45,0,-d.x*1.45));});
+   const walk=MeshBuilder.CreateRibbon('curved residential walk',{pathArray:[left,right],sideOrientation:2},scene);walk.material=path;
+ }
+
 // Central fountain: stone basin, translucent pool, pedestal, and sculpted tiers.
 cylinder('fountain base', 9.2, 0.65, 0, 0.4, 0, stone);
 const fountainBoundary = cylinder('fountain collision boundary', 9.2, 4, 0, 1.5, 0, stone, true);
