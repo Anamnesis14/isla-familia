@@ -23,6 +23,22 @@ if (!canvas) throw new Error('Game canvas missing');
 const engine = new Engine(canvas, true, { adaptToDeviceRatio: false });
 // Graphics rendering scale is controlled by player preferences.
 const scene = new Scene(engine);
+// Surface mobile GPU failures instead of silently displaying a blank canvas.
+const showRenderError = (message: string) => {
+  let notice = document.getElementById('isla-render-error');
+  if (!notice) {
+    notice = document.createElement('div');
+    notice.id = 'isla-render-error';
+    notice.setAttribute('role', 'alert');
+    notice.style.cssText = 'position:fixed;z-index:99999;top:24%;left:5%;width:90%;box-sizing:border-box;background:#492a2a;color:#fff;padding:16px;border:2px solid #ffc36a;border-radius:12px;font:14px system-ui;white-space:pre-wrap';
+    document.body.appendChild(notice);
+  }
+  notice.textContent = '3D rendering problem: ' + message + '\\nTry low graphics mode: add &safe=1 to the game URL.';
+};
+window.addEventListener('error', event => showRenderError(event.message || 'Unknown script error'));
+window.addEventListener('unhandledrejection', event => showRenderError(String(event.reason || 'Unknown loading error')));
+engine.onContextLostObservable.add(() => showRenderError('Your device lost the WebGL graphics context.'));
+const safeMode = new URLSearchParams(location.search).get('safe') === '1';
 scene.clearColor.set(0.67, 0.85, 0.93, 1);
 scene.collisionsEnabled = true;
 const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.06, 21, new Vector3(0, 2.15, 75), scene);
@@ -299,7 +315,7 @@ const keys = new Set<string>();
 // Keep the village playable even if an optional landmark fails on a mobile GPU.
 let church: ReturnType<typeof createBayanihanChurch> = { isPraying: () => false, update: (_dt: number) => {} };
 try {
-  church = createBayanihanChurch(scene,player,camera,()=>{controls.reset();keys.clear();},()=>residences.isOpen());
+  if (!safeMode) church = createBayanihanChurch(scene,player,camera,()=>{controls.reset();keys.clear();},()=>residences.isOpen());
 } catch (error) {
   console.error('Bayanihan basilica initialization failed:', error);
   const notice = document.createElement('div');
@@ -310,9 +326,9 @@ try {
 }
 
 improveWorldGraphics(scene);
-const outdoorArt = enhanceBayanihanOutdoors(scene,player);
-const sceneArt = dressBayanihanScene(scene);
-const shadows = createVillageShadows(scene,sun,player,gameSettings.getQuality);
+const outdoorArt = safeMode ? { update: (_dt: number) => {} } : enhanceBayanihanOutdoors(scene,player);
+const sceneArt = safeMode ? { update: (_dt: number) => {} } : dressBayanihanScene(scene);
+const shadows = safeMode ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
 buildBayanihanJeepney(scene);
@@ -378,7 +394,7 @@ engine.runRenderLoop(() => {
   jeepneyMap.update(dt);
   guide.update(dt);
   church.update(dt);
-  scene.render();
+  try { scene.render(); } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
 
