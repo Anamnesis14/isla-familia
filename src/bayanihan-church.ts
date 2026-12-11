@@ -169,7 +169,13 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   const byMaterial=new Map<StandardMaterial,Mesh[]>();
   for(const m of layers[k]){const material=m.material as StandardMaterial;const group=byMaterial.get(material)||[];group.push(m);byMaterial.set(material,group);}
   for(const group of byMaterial.values()){
-   const merged=group.length>1?Mesh.MergeMeshes(group,true,true):group[0];
+   // Merge only compatible geometry, preserving originals if a mobile GPU rejects a batch.
+   let merged: Mesh | null = null;
+   try {
+    merged=group.length>1?Mesh.MergeMeshes(group,false,true):group[0];
+    if(merged && group.length>1) for(const original of group) original.dispose();
+   } catch(error) { console.warn('Basilica batch fallback',error); }
+
    if(merged){merged.name='basilica '+k+' '+merged.material?.name;merged.isPickable=false;merged.receiveShadows=true;batches[k].push(merged);}else batches[k].push(...group);
   }
  }
