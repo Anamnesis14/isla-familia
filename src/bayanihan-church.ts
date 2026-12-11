@@ -45,6 +45,20 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
    collider('planter',2.2,.5,1.55,s*20.4,z);
   }
  }
+ // Decorative radial paving and flower urns outside the walking corridor.
+ for(const side of [-1,1]){
+  for(let i=0;i<6;i++){
+   const x=side*(6.3+i*1.65);
+   box('piazza stone inlay',1.4,.015,1.4,x,.144,-59.8,i%2?stone:cream).rotation.y=Math.PI/4;
+  }
+  for(const x of [side*7.5,side*12.5]){
+   cyl('urn pedestal',.85,.22,x,.23,-58.8,stone);
+   cyl('garden urn',.95,.85,x,.76,-58.8,bronze,.68);
+   orb('urn foliage',1.12,x,1.3,-58.8,green);
+   for(let i=0;i<7;i++){const a=i*Math.PI*2/7;orb('urn blossom',.26,x+.42*Math.cos(a),1.55,-58.8+.42*Math.sin(a),pink);}
+   collider('urn',1.1,1.6,1.1,x,-58.8);
+  }
+ }
  // Nave floor, inlaid center aisle, and an unobstructed five-unit entrance.
  box('nave marble floor',30,.08,21,0,.12,-73.5,marble);
  for(let i=0;i<14;i++)for(let j=0;j<5;j++) if((i+j)%2===0)box('inlaid floor square',1.95,.012,1.95,-12.87+i*1.98,.168,-81.8+j*3.8,stone);
@@ -128,6 +142,22 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  for(const s of [-1,1]){
   const pitch=box('sloped nave roof',16.5,.30,21.5,s*7.5,11.62,-73.5,roof);pitch.rotation.z=s*-0.24;
   box('eaves',.48,.45,22.1,s*15,10.22,-73.5,cream);
+ }
+ // Symmetrical campaniles, inspired by classical basilica architecture.
+ for(const side of [-1,1]){
+  const x=side*13.1,z=-65.5;
+  box('bell tower pedestal',3.8,.45,3.8,x,10.4,z,stone);
+  for(const dx of [-1.42,1.42])for(const dz of [-1.42,1.42]){
+   box('campanile corner pier',.65,4.3,.65,x+dx,12.75,z+dz,ivory);
+   box('campanile pier capital',.88,.28,.88,x+dx,14.85,z+dz,cream);
+  }
+  for(const dz of [-1.45,1.45])arch(x,z+dz,13.2,1.35,cream,.18);
+  cyl('bronze bell',1.4,1.25,x,12.7,z,bronze,.78);
+  orb('bell clapper',.26,x,11.98,z,gold);
+  box('tower cornice',3.8,.38,3.8,x,15.1,z,cream);
+  cyl('tower copper cupola',3.55,1.8,x,16.1,z,roof,.65);
+  orb('tower finial',.36,x,17.12,z,gold);
+  cross(x,17.85,z,.65,gold);
  }
  // Front classical triangular pediment, sculpted with stepped stone bands.
  for(let k=0;k<12;k++)box('pediment stone course',30.5*(1-k/12),.27,1.03,0,10.38+k*.30,-62.65,ivory);
