@@ -11,6 +11,7 @@ import { createCozyCamera } from './cozy-camera';
 import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
 import { createBayanihanLandscape } from './bayanihan-landscape';
 import { buildResidentialPlots } from './bayanihan-residences';
+import { buildBayanihanCircularPaths } from './bayanihan-circular-paths';
 import { buildBayanihanJeepney } from './bayanihan-jeepney';
 import { createBayanihanGuide } from './bayanihan-guide';
 import { createResidentialDirectory } from './residential-directory';
@@ -111,10 +112,10 @@ if (!safeMode) buildFarmIsland(scene);
 const outerIslands = safeMode ? null : buildOuterIslands(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
-box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
+buildBayanihanCircularPaths(scene);
 // The circular plaza is sculpted in the new landscape module.
-for (const z of [-58, 58]) box('outer road', 138, 0.06, 5, 0, 0.04, z, road);
-for (const x of [-68, 68]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
+// Radial paths replace the old square perimeter roads.
+
 
 
 const gateFirst = scene.meshes.length;
@@ -196,7 +197,7 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
 }
 
 buildResidentialPlots(scene);
-for(const z of [-50,-30,-10,10,30,50]) for(const side of [-1,1]) box('residential lane',54,.08,3,side*42,.07,z,path);
+// House lots are now oriented toward the circular boulevard.
 const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
  const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);

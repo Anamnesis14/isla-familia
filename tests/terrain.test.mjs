@@ -74,18 +74,18 @@ test('landscape leaves every residential parcel and jeepney arrival point clear'
 test('residential directory has exactly 30 unique walkable plot entrances and accurate steering', async () => {
  const {HOME_PLOTS,directoryRows,findPlot,plotNumber,plotEntrance,plotDistance,nearestPlot,guideAngle,PLOT_ARRIVAL_RADIUS}=await import('../src/bayanihan-landscape-layout.ts');
  const rows=directoryRows();assert.equal(rows.length,5);assert.ok(rows.every(row=>row.length===6));
- assert.deepEqual(rows[0].map(p=>p.id),[3,2,1,16,17,18]);
- assert.deepEqual(rows[4].map(p=>p.id),[15,14,13,28,29,30]);
+ assert.deepEqual(rows[0].map(p=>p.id),[1,2,3,4,5,6]);
+ assert.deepEqual(rows[4].map(p=>p.id),[25,26,27,28,29,30]);
  assert.equal(new Set(rows.flat().map(p=>p.id)).size,30);
  for(const plot of HOME_PLOTS){
    const e=plotEntrance(plot);assert.equal(findPlot(plot.id),plot);
-   assert.ok(e.z===plot.z+10 && [-30,-10,10,30,50].includes(e.z));
+   assert.ok(Math.hypot(e.x,e.z)<Math.hypot(plot.x,plot.z),'plot entrance faces fountain');
    assert.equal(nearestPlot(e.x,e.z)?.id,plot.id);
    assert.equal(plotDistance(plot,e.x,e.z),0);
    assert.equal(plotDistance(plot,e.x+PLOT_ARRIVAL_RADIUS,e.z).toFixed(3),PLOT_ARRIVAL_RADIUS.toFixed(3));
  }
  assert.equal(plotNumber(1),'01');assert.equal(plotNumber(30),'30');
- assert.equal(findPlot(31),undefined);assert.equal(nearestPlot(0,75),undefined);assert.equal(nearestPlot(NaN,0),undefined);
+ assert.equal(findPlot(31),undefined);assert.equal(nearestPlot(0,0),undefined);assert.equal(nearestPlot(NaN,0),undefined);
  assert.equal(guideAngle(0,-1,0,-1),0);assert.equal(guideAngle(1,0,0,-1),Math.PI/2);assert.equal(guideAngle(-1,0,0,-1),-Math.PI/2);
  const directory=read('src/residential-directory.ts'),residence=read('src/bayanihan-residences.ts'),main=read('src/main.ts');
  assert.match(directory,/Walk to plot/);assert.match(directory,/PLOT_ARRIVAL_RADIUS/);assert.doesNotMatch(directory,/localStorage|player\.position|fetch\(/);
@@ -184,7 +184,7 @@ test('Little Vatican occupies the north avenue without consuming home plots or o
  const {HOME_PLOTS,TREE_PLAN}=await import('../src/bayanihan-landscape-layout.ts');
  assert.equal(HOME_PLOTS.length,30);
  assert.ok(CHURCH.back>=-85&&CHURCH.front<-60.5&&CHURCH.doorHalfWidth>1);
- assert.ok(HOME_PLOTS.every(p=>p.z-p.d/2>CHURCH.front));
+ assert.ok(HOME_PLOTS.every(p=>Math.hypot(p.x,p.z)>60));
  assert.ok(TREE_PLAN.filter(t=>t.z<-58).every(t=>Math.abs(t.x)-t.r>19));
  assert.equal(isInsideChurch(0,-62),false);
  assert.equal(isInsideChurch(0,-66),true);
