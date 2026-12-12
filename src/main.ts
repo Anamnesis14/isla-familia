@@ -139,7 +139,31 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   }
   return group;
 }
-building('Town Hall', 0, -37, 20, 12, 9, true);
+// Enterable church replaces the solid civic block: a broad front opening and
+// two side entrances. Collision is applied only to the actual wall segments.
+const churchWall = material('church warm limestone', '#f3e7d4');
+const churchRoof = material('church terracotta roof', '#bd7765');
+const churchFloor = material('church interior stone', '#e8d8bf');
+const altarStone = material('church altar marble', '#eee9dd');
+const churchZ = -37;
+box('church nave floor', 20, .18, 20, 0, .10, churchZ, churchFloor);
+for (const x of [-10, 10]) {
+  // Side doors centered along each wall, each 4m wide.
+  for (const z of [-44, -30]) box('church side wall', .55, 8, 6, x, 4, z, churchWall, true);
+  box('church side doorway lintel', .55, 2.5, 8, x, 6.75, churchZ, churchWall, true);
+}
+// Front entrance faces the central fountain at z=-27.
+for (const x of [-6.25, 6.25]) box('church front wall', 7.5, 8, .55, x, 4, -27, churchWall, true);
+box('church front arch lintel', 5, 2.4, .55, 0, 6.8, -27, churchWall, true);
+box('church rear wall', 20, 8, .55, 0, 4, -47, churchWall, true);
+// Roof is elevated to keep the nave fully enterable; no invisible blocking volume.
+box('church vaulted roof', 22, .9, 22, 0, 9.1, churchZ, churchRoof);
+box('church altar platform', 7, .35, 3.6, 0, .32, -43.5, altarStone);
+box('church altar', 3.8, 1.25, 1.3, 0, 1.08, -43.5, altarStone);
+box('church crucifix vertical', .33, 3.2, .3, 0, 3.7, -46.58, timber);
+box('church crucifix horizontal', 1.8, .3, .3, 0, 4.25, -46.58, timber);
+for (const x of [-2.8, 2.8]) cylinder('church candle', .13, .8, x, 1.15, -43.5, gold);
+
 building('Marketplace', 36, -31, 18, 13, 6);
 building('Community Hall', -36, -31, 17, 13, 7);
 for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const) {
