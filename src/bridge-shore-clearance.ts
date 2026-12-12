@@ -22,5 +22,6 @@ export function bridgeShoreHeight(
     flatten = Math.max(flatten, v * v * (3 - 2 * v));
   }
   // Bridge top is about +0.1m; keep the earth safely underneath.
+  if (flatten >= 1) return -0.16;
   return originalHeight + (-0.16 - originalHeight) * flatten;
 }
