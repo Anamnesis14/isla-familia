@@ -1,9 +1,12 @@
 /** Deterministic landscape plan. Housing remains reserved, never decorated. */
 export type GardenPoint = Readonly<{x:number; z:number; r:number}>;
 export type VillageTree = GardenPoint & Readonly<{kind:'mango'|'flower'|'palm'; scale:number}>;
-export const HOME_PLOTS = Array.from({length:30},(_,i)=> ({
-  id:i+1,x:(i<15?-1:1)*(23+(i%3)*16),z:-40+Math.floor((i%15)/3)*20,w:12,d:14
-}));
+// Thirty vacant parcels arranged as a ring, each entrance faces the fountain.
+export const HOME_PLOTS = Array.from({length:30},(_,i)=> {
+  const angle=(i+.5)*Math.PI*2/30;
+  return {id:i+1,x:70*Math.sin(angle),z:70*Math.cos(angle),w:11,d:12,
+    angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
+});
 export const TREE_PLAN: readonly VillageTree[] = [
   ...[-1,1].flatMap(s=>[-42,-24,24,41].map((z,i)=>({x:s*(9.7+(i%2)*.6),z,r:3.3,kind:(i===1||i===3?'flower':'mango') as VillageTree['kind'],scale:.78+(i%3)*.08}))),
   ...[-1,1].flatMap(s=>[-79,-65,65,79].flatMap(z=>[26,47,73].map((x,i)=>({x:s*x,z,r:3.1,kind:(z>0&&i!==1?'palm':i===1?'flower':'mango') as VillageTree['kind'],scale:.8+(i%3)*.13})))),
@@ -27,7 +30,7 @@ export type HomePlot = (typeof HOME_PLOTS)[number];
 export const PLOT_ARRIVAL_RADIUS=2.8;
 export function plotNumber(id:number):string { return String(id).padStart(2,'0'); }
 export function findPlot(id:number):HomePlot|undefined { return HOME_PLOTS.find(p=>p.id===id); }
-export function plotEntrance(p:HomePlot) { return {x:p.x,z:p.z+p.d/2+3}; }
+export function plotEntrance(p:HomePlot) { return {x:p.x+p.frontX*(p.d/2+3),z:p.z+p.frontZ*(p.d/2+3)}; }
 export function plotDistance(p:HomePlot,x:number,z:number):number {const e=plotEntrance(p);return Math.hypot(e.x-x,e.z-z);}
 export function nearestPlot(x:number,z:number,maxDistance=3.5):HomePlot|undefined {
   if(!Number.isFinite(x)||!Number.isFinite(z)||maxDistance<0)return undefined;
@@ -40,7 +43,7 @@ export function guideAngle(dx:number,dz:number,forwardX:number,forwardZ:number):
 }
 /** Rows are naturally north-to-south and columns are ordered by world X. */
 export function directoryRows():HomePlot[][] {
-  return Array.from({length:5},(_,row)=>HOME_PLOTS.filter(p=>p.z===-40+row*20).sort((a,b)=>a.x-b.x));
+  return Array.from({length:5},(_,row)=>HOME_PLOTS.slice(row*6,row*6+6));
 }
 
 /** Park the vehicle beside the stop, outside the pedestrian arrival point. */
