@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
-import { HOME_PLOTS, plotNumber } from './bayanihan-landscape-layout';
+import { HOME_PLOTS, plotNumber, plotEntrance } from './bayanihan-landscape-layout';
 
 /** The physical home parcels use the shared reservation plan; all are empty. */
 export function buildResidentialPlots(scene:Scene):void {
@@ -35,19 +35,20 @@ export function buildResidentialPlots(scene:Scene):void {
   }
   function flatPlot(p:(typeof HOME_PLOTS)[number]) {
     const points=outline(p.w,p.d,.65),v=[p.x,.055,p.z],ix:number[]=[],uv=[.5,.5];
-    for(const [x,z] of points){v.push(p.x+x,.055,p.z+z);uv.push(x/p.w+.5,z/p.d+.5);}
+    const turn=(x:number,z:number):[number,number]=>[p.x+x*Math.cos(p.angle)+z*Math.sin(p.angle),p.z-x*Math.sin(p.angle)+z*Math.cos(p.angle)];
+    for(const [x,z] of points){const [px,pz]=turn(x,z);v.push(px,.055,pz);uv.push(x/p.w+.5,z/p.d+.5);}
     for(let j=0;j<points.length;j++)ix.push(0,(j+1)%points.length+1,j+1);
     const norm:number[]=[];VertexData.ComputeNormals(v,ix,norm);const m=new Mesh('Vacant residential plot '+p.id,scene),data=new VertexData();data.positions=v;data.indices=ix;data.normals=norm;data.uvs=uv;data.applyToMesh(m);m.material=lawn;m.isPickable=false;m.checkCollisions=false;m.metadata={plotId:p.id,available:true};m.freezeWorldMatrix();
     const inner=outline(p.w-.38,p.d-.38,.46),outer=points;const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
     for(let j=0;j<outer.length;j++) {
-      for(const [ring,y] of [[outer,.055],[outer,.13],[inner,.13],[inner,.055]] as const){positions.push(p.x+ring[j][0],y,p.z+ring[j][1]);uvs.push(j/outer.length,y);}
+      for(const [ring,y] of [[outer,.055],[outer,.13],[inner,.13],[inner,.055]] as const){const [px,pz]=turn(ring[j][0],ring[j][1]);positions.push(px,y,pz);uvs.push(j/outer.length,y);}
     }
     for(let j=0;j<outer.length;j++)for(let k=0;k<3;k++){const a=j*4+k,b=((j+1)%outer.length)*4+k;indices.push(a,b,a+1,b,b+1,a+1);}
     const n:number[]=[];VertexData.ComputeNormals(positions,indices,n);const curb=new Mesh('rounded residential curb',scene);const d=new VertexData();d.positions=positions;d.indices=indices;d.normals=n;d.uvs=uvs;d.applyToMesh(curb);edge.backFaceCulling=false;add(curb,edge);
   }
   // A tiny two-sided wooden marker stands beside each access path, never across it.
   function marker(p:(typeof HOME_PLOTS)[number]){
-    const x=p.x+3.9,z=p.z+p.d/2+.95;
+    const entrance=plotEntrance(p);const x=entrance.x+3.5*Math.cos(p.angle),z=entrance.z-3.5*Math.sin(p.angle);
     box('plot marker post',oak,x,.75,z,.17,1.5,.17);
     box('plot marker base',edge,x,.13,z,.5,.26,.5);
     box('plot marker framed wood',trim,x,1.52,z,1.32,1.1,.15);
@@ -61,7 +62,7 @@ export function buildResidentialPlots(scene:Scene):void {
       add(face,signs);
     }
   }
-  for(const p of HOME_PLOTS){flatPlot(p);marker(p);box('plot access stone',walk,p.x,.075,p.z+p.d/2+1.5,2.4,.07,3);}
+  for(const p of HOME_PLOTS){flatPlot(p);marker(p);const e=plotEntrance(p);const access=box('plot access stone',walk,e.x,.075,e.z,2.4,.07,3);access.rotation.y=p.angle;}
   lawn.backFaceCulling=false;
   for(const [mat,meshes] of batches){try {const m=Mesh.MergeMeshes(meshes,true,true);if(m){m.name='residential details '+mat.name;m.material=mat;m.isPickable=false;m.checkCollisions=false;m.freezeWorldMatrix();}}catch(e){console.warn('Residential batch left unmerged',e);}}
 }
