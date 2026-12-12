@@ -8,6 +8,9 @@ export async function installKayKitCityBuildings(scene: Scene): Promise<boolean>
   const placements = [
     {file:'building_A.gltf',x:-23,z:72,scale:3.5},
     {file:'building_B.gltf',x:23,z:72,scale:3.5},
+    {file:'building_C.gltf',x:164,z:-127,scale:3.5}, // Market Village
+    {file:'building_D.gltf',x:-188,z:-127,scale:3.5}, // Festival Village
+    {file:'building_E.gltf',x:-188,z:103,scale:3.5}, // Fighting Village
   ];
   let loaded=0;
   for(const item of placements) {
