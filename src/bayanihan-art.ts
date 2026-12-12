@@ -1,5 +1,7 @@
 import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Quaternion, Scene, SceneLoader, StandardMaterial, VertexData } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import { ISLANDS } from './outer-islands';
+import { bridgeShoreHeight } from './bridge-shore-clearance';
 
 /** Reusable, original landmark asset. Keep primitive colliders as an offline fallback. */
 export async function installBayanihanLandmarks(scene: Scene, fallback: readonly AbstractMesh[]): Promise<boolean> {
@@ -36,7 +38,8 @@ export function buildBayanihanCoast(scene: Scene): void {
       const drift=2.3*Math.sin(a*5)+1.2*Math.cos(a*9);
       const radius=89/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))*(1-t)+(edge+drift)*t;
       const x=radius*Math.cos(a),z=radius*Math.sin(a);
-      const y=-.05-2.1*t*t+4.1*Math.sin(t*Math.PI)*Math.pow(.5+.5*Math.sin(a*4+1),2);
+      const sculpted=-.05-2.1*t*t+4.1*Math.sin(t*Math.PI)*Math.pow(.5+.5*Math.sin(a*4+1),2);
+      const y=bridgeShoreHeight(x,z,sculpted,ISLANDS);
       points.push(x,y,z);uvs.push(x/18,z/18);
       const c=t<.74?Color3.Lerp(green,sand,Math.max(0,(t-.38)/.36)):Color3.Lerp(sand,bank,(t-.74)/.26);
       colors.push(c.r,c.g,c.b,1);
@@ -49,6 +52,18 @@ export function buildBayanihanCoast(scene: Scene): void {
   const normals:number[]=[];VertexData.ComputeNormals(points,indices,normals);
   const coast=new Mesh('sculpted island shoreline',scene);const data=new VertexData();data.positions=points;data.indices=indices;data.normals=normals;data.uvs=uvs;data.colors=colors;data.applyToMesh(coast);
   const coastMat=new StandardMaterial('soft shoreline clay',scene);coastMat.diffuseColor=Color3.White();coastMat.specularColor=Color3.Black();coastMat.backFaceCulling=false;coast.material=coastMat;coast.isPickable=false;
+  // Stone landings join each bridge deck to the central road without a gap.
+  const landingMat=new StandardMaterial('bridge stone landing',scene);
+  landingMat.diffuseColor=Color3.FromHexString('#ddc29a');
+  for(const island of ISLANDS){
+    const len=Math.hypot(island.x,island.z);
+    const dx=island.x/len,dz=island.z/len;
+    const landing=MeshBuilder.CreateBox('landing toward '+island.name,{width:8.4,height:.16,depth:18},scene);
+    landing.position.set(dx*92,.045,dz*92);
+    landing.rotation.y=Math.atan2(dx,dz);
+    landing.material=landingMat;
+    landing.isPickable=false;
+  }
   const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=-1.55;
   const sea=new StandardMaterial('painted turquoise sea',scene);sea.diffuseColor=Color3.FromHexString('#71c4cd');sea.specularColor=new Color3(.2,.4,.43);sea.specularPower=32;ocean.material=sea;ocean.isPickable=false;
   scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.67,.83,.85);scene.fogStart=120;scene.fogEnd=310;
