@@ -102,7 +102,8 @@ export function createWorldPolish(scene: Scene): void {
       mesh.isPickable = false;
     }
   }
-  gable('Town Hall', 0, -37, 20, 12, 9, 3.2, civicRoof);
+  // Town Hall was replaced by the enterable church in main.ts.
+  // Never add the former solid civic frontage across its front doorway.
   gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
   gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
   for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const)
@@ -156,7 +157,7 @@ export function createWorldPolish(scene: Scene): void {
         face + 2.1, .13, 3.25, wood);
     }
   }
-  frontage('Town Hall', 0, -37, 20, 12, 9, 'civic');
+  // Church front and side entrances must remain unobstructed.
   frontage('Marketplace', 36, -31, 18, 13, 6, 'shop');
   frontage('Community Hall', -36, -31, 17, 13, 7, 'civic');
   for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],
