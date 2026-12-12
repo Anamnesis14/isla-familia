@@ -335,6 +335,14 @@ function characterPart(name: string, shape: 'sphere' | 'box', x: number, y: numb
 characterPart('torso', 'sphere', 0, -0.08, 0, 0.8, 0.92, 0.54, shirt);
 characterPart('head', 'sphere', 0, 0.8, 0, 0.75, 0.78, 0.74, skin);
 characterPart('hair', 'sphere', 0, 1.08, -0.035, 0.77, 0.32, 0.76, hair);
+const blush = material('avatar blush','#e99b87');
+const pack = material('avatar backpack','#d49a51');
+const buckle = material('avatar buckle','#f5d48b');
+characterPart('left cheek','sphere',-.23,.72,.32,.13,.065,.045,blush);
+characterPart('right cheek','sphere',.23,.72,.32,.13,.065,.045,blush);
+characterPart('backpack','sphere',0,-.04,-.34,.57,.68,.35,pack);
+for(const x of [-.24,.24])characterPart('backpack strap','sphere',x,-.02,.25,.085,.61,.075,pack);
+characterPart('backpack clasp','box',0,-.05,-.52,.15,.12,.04,buckle);
 characterPart('left eye', 'sphere', -0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
 characterPart('right eye', 'sphere', 0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
 const leftArm = characterPart('left arm', 'sphere', -0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
@@ -392,6 +400,7 @@ let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-85, Math.min(85, n));
 engine.runRenderLoop(() => {
+  try {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
   gameSettings.adaptiveResolution();
   const joystick = gameSettings.mapMovement(controls.getMovement());
@@ -434,7 +443,8 @@ engine.runRenderLoop(() => {
   jeepneyMap.update(dt);
   guide.update(dt);
   church.update(dt);
-  try { scene.render(); } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
+  scene.render();
+  } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
 
