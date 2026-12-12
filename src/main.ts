@@ -8,7 +8,7 @@ import { createVillageShadows, dressBayanihanScene } from './bayanihan-scene-art
 import { enhanceBayanihanOutdoors } from './bayanihan-visual-upgrade';
 import { improveWorldGraphics } from './graphics-pass';
 import { createCozyCamera } from './cozy-camera';
-import { installBayanihanLandmarks, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
+import { installBayanihanLandmarks, installKayKitCityBuildings, buildBayanihanCoast, addLandmarkContactShadows } from './bayanihan-art';
 import { createBayanihanLandscape } from './bayanihan-landscape';
 import { buildResidentialPlots } from './bayanihan-residences';
 import { buildBayanihanCircularPaths } from './bayanihan-circular-paths';
@@ -387,6 +387,7 @@ const sceneArt = safeMode ? { update: (_dt: number) => {} } : dressBayanihanScen
 const shadows = safeMode ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
+void installKayKitCityBuildings(scene);
 buildBayanihanJeepney(scene);
 
 

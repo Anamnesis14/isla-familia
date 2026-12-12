@@ -3,6 +3,29 @@ import '@babylonjs/loaders/glTF';
 import { ISLANDS } from './outer-islands';
 import { bridgeShoreHeight } from './bridge-shore-clearance';
 
+/** Real CC0 KayKit City Builder models, bundled locally so mobile play never depends on GitHub availability. */
+export async function installKayKitCityBuildings(scene: Scene): Promise<boolean> {
+  const placements = [
+    {file:'building_A.gltf',x:-23,z:72,scale:3.5},
+    {file:'building_B.gltf',x:23,z:72,scale:3.5},
+  ];
+  let loaded=0;
+  for(const item of placements) {
+    try {
+      const result=await SceneLoader.ImportMeshAsync('', '/models/kaykit-city/', item.file, scene);
+      const root=result.meshes[0];
+      if(!root)throw new Error('Empty KayKit model '+item.file);
+      root.rotationQuaternion=Quaternion.Identity();
+      root.position.set(item.x,.12,item.z);
+      root.scaling.set(item.scale,item.scale,-item.scale);
+      for(const mesh of result.meshes){mesh.isPickable=false;mesh.checkCollisions=false;}
+      loaded++;
+    }catch(error){console.warn('KayKit building could not load',item.file,error);}
+  }
+  scene.metadata={...scene.metadata,kaykitBuildingsLoaded:loaded};
+  return loaded===placements.length;
+}
+
 /** Reusable, original landmark asset. Keep primitive colliders as an offline fallback. */
 export async function installBayanihanLandmarks(scene: Scene, fallback: readonly AbstractMesh[]): Promise<boolean> {
   try {
