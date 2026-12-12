@@ -26,14 +26,19 @@ export async function installBayanihanLandmarks(scene: Scene, fallback: readonly
 
 /** A rounded, sculpted shoreline surrounds the flat collision-safe village interior. */
 export function buildBayanihanCoast(scene: Scene): void {
-  const steps=96, rings=9;
+  // Coastal art pass: layered grassy cliffs, golden sand, turquoise shallows.
+  // A single vertex-colored mesh keeps the shore inexpensive on mobile GPUs.
+  const steps=128, rings=18;
   const points:number[]=[],indices:number[]=[],uvs:number[]=[],colors:number[]=[];
-  const green=Color3.FromHexString('#92be74'), sand=Color3.FromHexString('#ead1a1'), bank=Color3.FromHexString('#a8835e');
+  const meadow=Color3.FromHexString('#8fc978');
+  const grassLight=Color3.FromHexString('#b4d98d');
+  const sand=Color3.FromHexString('#f4d7a2');
+  const wetSand=Color3.FromHexString('#d7b98e');
+  const clay=Color3.FromHexString('#9d8065');
   for(let r=0;r<=rings;r++) {
     const t=r/rings;
     for(let j=0;j<steps;j++) {
       const a=j*2*Math.PI/steps;
-      // Superellipse: playable square fits comfortably within the rounded shoreline.
       const edge=106/Math.pow(Math.pow(Math.abs(Math.cos(a)),5)+Math.pow(Math.abs(Math.sin(a)),5),.2);
       const drift=2.3*Math.sin(a*5)+1.2*Math.cos(a*9);
       const radius=89/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))*(1-t)+(edge+drift)*t;
@@ -41,8 +46,15 @@ export function buildBayanihanCoast(scene: Scene): void {
       const sculpted=-.05-2.1*t*t+4.1*Math.sin(t*Math.PI)*Math.pow(.5+.5*Math.sin(a*4+1),2);
       const y=bridgeShoreHeight(x,z,sculpted,ISLANDS);
       points.push(x,y,z);uvs.push(x/18,z/18);
-      const c=t<.74?Color3.Lerp(green,sand,Math.max(0,(t-.38)/.36)):Color3.Lerp(sand,bank,(t-.74)/.26);
-      colors.push(c.r,c.g,c.b,1);
+      // A painterly gradient avoids abrupt green vertical banks.
+      const grain=.045*Math.sin(a*23+r*3)+.035*Math.sin(a*41-r*2);
+      let c:Color3;
+      if(t<.33)c=Color3.Lerp(meadow,grassLight,Math.max(0,t/.33)*.55);
+      else if(t<.62)c=Color3.Lerp(grassLight,sand,(t-.33)/.29);
+      else if(t<.86)c=Color3.Lerp(sand,wetSand,(t-.62)/.24);
+      else c=Color3.Lerp(wetSand,clay,(t-.86)/.14);
+      const shade=Math.max(.8,Math.min(1.12,1+grain));
+      colors.push(c.r*shade,c.g*shade,c.b*shade,1);
     }
   }
   for(let r=0;r<rings;r++)for(let j=0;j<steps;j++){
@@ -50,8 +62,11 @@ export function buildBayanihanCoast(scene: Scene): void {
     indices.push(a,b,c,b,d,c);
   }
   const normals:number[]=[];VertexData.ComputeNormals(points,indices,normals);
-  const coast=new Mesh('sculpted island shoreline',scene);const data=new VertexData();data.positions=points;data.indices=indices;data.normals=normals;data.uvs=uvs;data.colors=colors;data.applyToMesh(coast);
-  const coastMat=new StandardMaterial('soft shoreline clay',scene);coastMat.diffuseColor=Color3.White();coastMat.specularColor=Color3.Black();coastMat.backFaceCulling=false;coast.material=coastMat;coast.isPickable=false;
+  const coast=new Mesh('sculpted island shoreline',scene);
+  const data=new VertexData();data.positions=points;data.indices=indices;data.normals=normals;data.uvs=uvs;data.colors=colors;data.applyToMesh(coast);
+  const coastMat=new StandardMaterial('painted coastal gradient',scene);
+  coastMat.diffuseColor=Color3.White();coastMat.specularColor=Color3.Black();coastMat.backFaceCulling=false;
+  coast.material=coastMat;coast.isPickable=false;coast.freezeWorldMatrix();
   // Stone landings join each bridge deck to the central road without a gap.
   const landingMat=new StandardMaterial('bridge stone landing',scene);
   landingMat.diffuseColor=Color3.FromHexString('#ddc29a');
@@ -65,7 +80,21 @@ export function buildBayanihanCoast(scene: Scene): void {
     landing.isPickable=false;
   }
   const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=-1.55;
-  const sea=new StandardMaterial('painted turquoise sea',scene);sea.diffuseColor=Color3.FromHexString('#71c4cd');sea.specularColor=new Color3(.2,.4,.43);sea.specularPower=32;ocean.material=sea;ocean.isPickable=false;
+  const sea=new StandardMaterial('painted turquoise sea',scene);
+  const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,false);
+  const ctx=seaTexture.getContext() as CanvasRenderingContext2D;
+  ctx.fillStyle='#69bdc9';ctx.fillRect(0,0,512,512);
+  for(let j=0;j<90;j++){
+    const x=(j*173+23)%512,y=(j*91+31)%512;
+    const w=18+(j%7)*11;
+    ctx.strokeStyle=j%3===0?'rgba(232,255,243,.28)':'rgba(30,117,145,.12)';
+    ctx.lineWidth=j%4===0?2:1;
+    ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+w*.4,y-3,x+w,y+1);ctx.stroke();
+  }
+  seaTexture.update();seaTexture.uScale=20;seaTexture.vScale=20;
+  sea.diffuseTexture=seaTexture;sea.diffuseColor=Color3.White();
+  sea.specularColor=new Color3(.13,.3,.34);sea.specularPower=24;
+  ocean.material=sea;ocean.isPickable=false;ocean.freezeWorldMatrix();
   scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.67,.83,.85);scene.fogStart=120;scene.fogEnd=310;
 }
 
