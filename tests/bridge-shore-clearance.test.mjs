@@ -5,7 +5,7 @@ import { bridgeShoreHeight } from '../src/bridge-shore-clearance.ts';
 
 const destinations=[
   {x:0,z:205},{x:176,z:115},{x:176,z:-115},
-  {x:0,z:-205},{x:-176,z:-115},{x:-176,z:115}
+  {x:100,z:-205},{x:-176,z:-115},{x:-176,z:115}
 ];
 
 test('the tall green shoreline never crosses a bridge deck',()=>{
