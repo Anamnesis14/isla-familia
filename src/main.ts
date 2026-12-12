@@ -41,7 +41,7 @@ engine.onContextLostObservable.add(() => showRenderError('Your device lost the W
 const safeMode = new URLSearchParams(location.search).get('safe') === '1';
 scene.clearColor.set(0.67, 0.85, 0.93, 1);
 scene.collisionsEnabled = true;
-const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.06, 21, new Vector3(0, 2.15, 75), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.15, 12, new Vector3(0, 2.15, 55), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -302,7 +302,7 @@ document.body.appendChild(help);
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
-player.position.set(0, 1.12, 75);
+player.position.set(0, 1.12, 55);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
  // Isolated Cloudflare branch-preview camera fixture for automated visual QA.
