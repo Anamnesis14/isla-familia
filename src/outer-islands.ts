@@ -5,7 +5,7 @@ export const ISLANDS = [
   { id: 'farm', name: 'FARM VILLAGE', x: 0, z: 205, theme: 'farm' },
   { id: 'fishing', name: 'FISHING VILLAGE', x: 176, z: 115, theme: 'fishing' },
   { id: 'market', name: 'MARKET VILLAGE', x: 176, z: -115, theme: 'market' },
-  { id: 'forest', name: 'ENCHANTED FOREST', x: 0, z: -205, theme: 'forest' },
+  { id: 'forest', name: 'ENCHANTED FOREST', x: 100, z: -205, theme: 'forest' },
   { id: 'festival', name: 'FESTIVAL VILLAGE', x: -176, z: -115, theme: 'festival' },
   { id: 'fighting', name: 'FIGHTING VILLAGE', x: -176, z: 115, theme: 'fighting' }
 ] as const;
