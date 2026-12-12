@@ -162,7 +162,36 @@ box('church altar platform', 7, .35, 3.6, 0, .32, -43.5, altarStone);
 box('church altar', 3.8, 1.25, 1.3, 0, 1.08, -43.5, altarStone);
 box('church crucifix vertical', .33, 3.2, .3, 0, 3.7, -46.58, timber);
 box('church crucifix horizontal', 1.8, .3, .3, 0, 4.25, -46.58, timber);
-for (const x of [-2.8, 2.8]) cylinder('church candle', .13, .8, x, 1.15, -43.5, gold);
+for (const x of [-2.8, 2.8]) {
+  cylinder('church candle', .13, .8, x, 1.15, -43.5, gold);
+  const flame = MeshBuilder.CreateSphere('church candle flame', { diameter: .17, segments: 8 }, scene);
+  flame.position.set(x, 1.65, -43.5);
+  flame.material = material('candle flame glow ' + x, '#ffe6a0');
+  flame.isPickable = false;
+}
+// Original stylized devotional sculptures: simplified silhouettes, not copied assets.
+const statueStone = material('church sculpture ivory', '#e6ded0');
+const maryBlue = material('Mary blue mantle', '#729cbd');
+for (const [name, x, cloak] of [
+  ['Mary', -6, maryBlue], ['Saint', 6, statueStone]
+] as const) {
+  cylinder(name + ' pedestal', 1.35, 1.1, x, .65, -44.7, altarStone);
+  const body = MeshBuilder.CreateCylinder(name + ' robe', {
+    diameterTop: .65, diameterBottom: 1.35, height: 2.1, tessellation: 12
+  }, scene);
+  body.position.set(x, 2.15, -44.7);
+  body.material = cloak;
+  body.isPickable = false;
+  const head = MeshBuilder.CreateSphere(name + ' sculpted head', {
+    diameter: .67, segments: 12
+  }, scene);
+  head.position.set(x, 3.48, -44.7);
+  head.material = statueStone;
+  head.isPickable = false;
+}
+// Church roof and altar are non-blocking above the player's walking height;
+// the nave and all three entry openings remain unobstructed.
+
 
 building('Marketplace', 36, -31, 18, 13, 6);
 building('Community Hall', -36, -31, 17, 13, 7);
