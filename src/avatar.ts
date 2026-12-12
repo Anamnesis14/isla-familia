@@ -33,6 +33,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
   let loadId = 0;
   let choice: AvatarChoice = 'explorer';
   let previousMotion: Motion = 'idle';
+  let requestedMotion: Motion = 'idle';
   let lastLoadFailure = false;
   try {
     const stored = localStorage.getItem(STORAGE);
@@ -77,7 +78,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     if (!model || (next === currentMotion && active)) return;
     const target = model.actions[next];
     if (!target) return;
-    if (fadingFrom && fadingFrom !== active) fadingFrom.stop();
+    if (fadingFrom && fadingFrom !== active && fadingFrom !== target) fadingFrom.stop();
     if (active && active !== target) {
       fadingFrom = active;
       fadingFrom.setWeightForAllAnimatables(1);
@@ -131,7 +132,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
       fadingFrom = null;
       fadeProgress = 1;
       currentMotion = 'idle';
-      changeMotion('idle');
+      changeMotion(requestedMotion);
       fallbackMeshes.forEach(mesh => mesh.setEnabled(false));
       choice = selected;
       try { localStorage.setItem(STORAGE, choice); } catch { /* no persistence */ }
@@ -156,12 +157,13 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
 
   return {
     update(motion: Motion, dt: number) {
+      requestedMotion = motion;
       // Avoid needless animation state changes when walking or running steadily.
       if (motion !== previousMotion || !active) changeMotion(motion);
       previousMotion = motion;
       if (lastLoadFailure && model) lastLoadFailure = false;
       if (fadingFrom && active && fadeProgress < 1) {
-        fadeProgress = Math.min(1, fadeProgress + dt / .22);
+        fadeProgress = Math.min(1, fadeProgress + dt / .16);
         const eased = fadeProgress * fadeProgress * (3 - 2 * fadeProgress);
         active.setWeightForAllAnimatables(eased);
         fadingFrom.setWeightForAllAnimatables(1 - eased);
