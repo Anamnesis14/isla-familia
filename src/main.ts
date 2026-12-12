@@ -243,6 +243,46 @@ for(const x of [-17.5,-6.5,7.5,18.5]){
 
 const landmarkFallback = [...gateFallback, ...scene.meshes.slice(shopFirst)];
 
+// Village streetscape batch: original low-poly props, shared materials.
+const streetIron=material('street iron','#304c50');
+const lanternGlass=material('lantern warm glass','#ffe1a0');
+lanternGlass.emissiveColor=new Color3(.65,.43,.12);
+const flowerColors=['#f7b5b7','#ffdc83','#f6f1df','#b9a6e6'].map((c,i)=>material('avenue flower '+i,c));
+for(const side of [-1,1]){
+ for(const z of [-52,-38,-24,24,38,52]){
+  const x=side*7.8;
+  cylinder('avenue lamp base',.65,.25,x,.125,z,streetIron);
+  cylinder('avenue lamp post',.16,3.5,x,1.75,z,streetIron);
+  box('lantern housing',.46,.62,.46,x,3.65,z,lanternGlass);
+  cylinder('lantern crown',.66,.15,x,4.04,z,streetIron);
+  cylinder('lantern foot',.57,.13,x,3.31,z,streetIron);
+  for(let j=0;j<4;j++){
+   const a=j*Math.PI/2+Math.PI/4;
+   box('lantern frame',.055,.65,.055,x+.29*Math.cos(a),3.65,z+.29*Math.sin(a),streetIron);
+  }
+ }
+ for(const z of [-45,-31,31,45]){
+  const x=side*9.4;
+  box('avenue flower bed',1.7,.22,3.2,x,.11,z,stone);
+  box('flower bed soil',1.48,.05,2.95,x,.25,z,timber);
+  for(let i=0;i<8;i++){
+   const fx=x+(i%2? .4:-.4),fz=z-1.1+Math.floor(i/2)*.73;
+   const bloom=MeshBuilder.CreateSphere('avenue blossom',{diameter:.34,segments:6},scene);
+   bloom.position.set(fx,.56,fz);bloom.scaling.y=.65;bloom.material=flowerColors[i%4];
+   cylinder('flower stem',.045,.32,fx,.39,fz,leaves);
+  }
+ }
+}
+// Filipino street-market details near the existing shop, outside its doorway.
+for(let i=0;i<3;i++){
+ const x=-18.6+i*.72;
+ box('produce crate',.65,.52,.65,x,.26,70.7,timber);
+ for(let j=0;j<4;j++){
+  const fruit=MeshBuilder.CreateSphere('market produce',{diameter:.24,segments:6},scene);
+  fruit.position.set(x+(j%2-.5)*.25,.59,70.7+(Math.floor(j/2)-.5)*.25);
+  fruit.material=flowerColors[(i+j)%4];
+ }
+}
 const landscape = createBayanihanLandscape(scene);
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
