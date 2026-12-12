@@ -7,7 +7,7 @@
     "dev": "vite --host 0.0.0.0",
     "build": "npm run test:assets && npm run test:game && tsc && vite build",
     "preview": "vite preview",
-    "test:assets": "node --test tests/avatar-assets.test.mjs",
+    "test:assets": "node --test tests/avatar-assets.test.mjs tests/kaykit-models.test.mjs",
     "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/terrain.test.mjs tests/archipelago.test.mjs tests/bridge-shore-clearance.test.mjs tests/forest-access-polish.test.mjs tests/bayanihan-coast-art.test.mjs"
   },
   "dependencies": {
