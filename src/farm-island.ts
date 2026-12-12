@@ -1,0 +1,71 @@
+import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial } from '@babylonjs/core';
+
+/** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
+export function buildFarmIsland(scene: Scene) {
+  const mat=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
+  const green=mat('farm island meadow','#86ba72'),sand=mat('farm island beach','#ead29f'),soil=mat('farm planting soil','#855e3c'),wood=mat('farm bridge timber','#aa7850'),rail=mat('farm bridge rails','#674b38'),cream=mat('farm cottage cream','#f6e4b8'),red=mat('farm barn roof','#b95443'),leaves=mat('farm leaves','#4e9865'),crop=mat('farm crops','#76b65c'),gold=mat('farm golden harvest','#edc65e'),water=mat('farm pond','#6bc5d1');
+  const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
+  const cyl=(name:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
+  // The sea is already drawn by Bayanihan Coast; this island is genuinely separated by water.
+  const beach=MeshBuilder.CreateCylinder('Farm Island sandy coast',{diameter:110,height:1.7,tessellation:48},scene);beach.position.set(0,-.82,205);beach.material=sand;
+  const land=MeshBuilder.CreateCylinder('Farm Island grass plateau',{diameter:99,height:.28,tessellation:48},scene);land.position.set(0,-.07,205);land.material=green;
+  // Bridge spans the sea gap; continuous top surface at village ground level.
+  box('Bayanihan Farm pedestrian bridge',10,.38,64,0,-.12,127,wood);
+  for(const side of [-1,1]){
+    box('Farm bridge edge beam',.35,.55,64,side*5,.27,127,rail);
+    for(let z=96;z<=158;z+=7.5){
+      box('Farm bridge baluster',.32,1.55,.34,side*5,.96,z,rail);
+      cyl('Farm bridge piling',.6,3,side*4.8,-1.4,z,wood);
+    }
+    box('Farm bridge handrail',.32,.25,64,side*5,1.72,127,rail);
+  }
+  box('Farm village main path',8,.12,76,0,.06,198,sand);
+  box('Farm village cross path',67,.12,5,0,.07,202,sand);
+  // Eight distinct planting fields and a small crop orchard.
+  for(let side of [-1,1])for(let row=0;row<4;row++){
+    const x=side*19,z=175+row*16;
+    box('Farm cultivated field',24,.18,11,x,.12,z,soil);
+    for(let line=0;line<3;line++)for(let j=0;j<7;j++){
+      const px=x-10+j*3.25,pz=z-3+line*3;
+      cyl('Farm vegetable stem',.22,.6,px,.53,pz,crop);
+      const head=MeshBuilder.CreateSphere('Farm vegetable',{diameter:.95,segments:8},scene);
+      head.position.set(px,.92,pz);head.material=(row+line)%3===0?gold:leaves;
+    }
+  }
+  // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
+  box('Farm red barn',14,8,11,-28,4,237,cream);
+  box('Farm red barn roof',16,1.4,13,-28,8.7,237,red);
+  box('Farm barn doorway',5,5,.22,-28,2.5,231.35,wood);
+  box('Farm cottage',11,6,9,29,3,235,cream);
+  box('Farm cottage roof',13,1.2,11,29,6.5,235,red);
+  cyl('Farm windmill tower',5,15,0,7.5,245,cream);
+  const rotor=MeshBuilder.CreateSphere('Farm windmill hub',{diameter:1.5},scene);rotor.position.set(0,13,242.3);rotor.material=wood;
+  for(let i=0;i<4;i++){
+    const blade=box('Farm windmill blade',1.3,7,.3,0,16.8,242.3,wood);
+    blade.rotation.z=i*Math.PI/2;
+    blade.position.set(Math.sin(i*Math.PI/2)*3.7,13+Math.cos(i*Math.PI/2)*3.7,242.3);
+  }
+  const pond=MeshBuilder.CreateCylinder('Farm freshwater pond',{diameter:13,height:.05,tessellation:32},scene);pond.position.set(35,.1,172);pond.material=water;
+  for(let i=0;i<15;i++){
+    const a=i*2.399,dist=31+(i%4)*3,x=Math.cos(a)*dist,z=205+Math.sin(a)*dist;
+    if(Math.abs(x)<12&&z<170)continue;
+    cyl('Farm fruit tree trunk',.7,4,x,2,z,wood);
+    const crown=MeshBuilder.CreateSphere('Farm fruit tree crown',{diameter:5.5,segments:10},scene);
+    crown.position.set(x,5.1,z);crown.material=leaves;
+  }
+  const tex=new DynamicTexture('Farm village sign text',{width:1024,height:256},scene,false);
+  tex.drawText('FARM VILLAGE',null,174,'bold 105px Arial','#fff7df','#7a5138',true);
+  const signMat=new StandardMaterial('Farm welcome sign',scene);signMat.diffuseTexture=tex;signMat.backFaceCulling=false;
+  for(const side of [-1,1])box('Farm arch timber post',.8,6,.8,side*5.8,3,164,wood);
+  box('Farm entrance arch board',12.5,1.6,.5,0,6.1,164,wood);
+  const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
+  sign.position.set(0,6.1,163.7);sign.rotation.y=Math.PI;sign.material=signMat;
+  return {bridgeStart:95,bridgeEnd:159,centerZ:205};
+}
+
+/** Prevent walking across water while allowing the bridge and both islands. */
+export function isFarmBridgeLand(x:number,z:number):boolean {
+  if(z<=95)return Math.abs(x)<=85 && z>=-85;
+  if(z<=159)return Math.abs(x)<=4.35;
+  return Math.hypot(x,z-205)<=48;
+}
