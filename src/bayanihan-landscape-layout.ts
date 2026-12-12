@@ -18,10 +18,18 @@ for(let sector=0;sector<6;sector++){
   }
 }
 circularAngles.sort((a,b)=>a-b);
-export const HOME_PLOTS = circularAngles.map((angle,i)=>({
-  id:i+1,x:79*Math.sin(angle),z:79*Math.cos(angle),w:11,d:12,
-  angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)
-}));
+// Keep the south basilica forecourt and the new Forest bridge approach open.
+// Five parcels are moved to an inner residential arc, still facing the fountain.
+const relocatedAngles=[75,90,105,260,280].map(deg=>deg*Math.PI/180);
+let relocated=0;
+export const HOME_PLOTS = circularAngles.map((originalAngle,i)=>{
+  const deg=originalAngle*180/Math.PI;
+  const nearChurchOrForest=(deg>=140&&deg<=165)||(deg>=190&&deg<=207);
+  const angle=nearChurchOrForest?relocatedAngles[relocated++]:originalAngle;
+  const radius=nearChurchOrForest?63:79;
+  return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:11,d:12,
+    angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
+});
 export const TREE_PLAN: readonly VillageTree[] = [
   ...[-1,1].flatMap(s=>[-42,-24,24,41].map((z,i)=>({x:s*(9.7+(i%2)*.6),z,r:3.3,kind:(i===1||i===3?'flower':'mango') as VillageTree['kind'],scale:.78+(i%3)*.08}))),
   ...[-1,1].flatMap(s=>[-79,-65,65,79].flatMap(z=>[26,47,73].map((x,i)=>({x:s*x,z,r:3.1,kind:(z>0&&i!==1?'palm':i===1?'flower':'mango') as VillageTree['kind'],scale:.8+(i%3)*.13})))),
