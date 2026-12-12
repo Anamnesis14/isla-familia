@@ -15,7 +15,8 @@ import { buildBayanihanJeepney } from './bayanihan-jeepney';
 import { createBayanihanGuide } from './bayanihan-guide';
 import { createResidentialDirectory } from './residential-directory';
 import { createBayanihanChurch } from './bayanihan-church';
-import { buildFarmIsland, isFarmBridgeLand } from './farm-island';
+import { buildFarmIsland } from './farm-island';
+import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 enableLandscapeOnStart();
 
 
@@ -107,6 +108,7 @@ terrain.material = grass;
 terrain.checkCollisions = true;
 buildBayanihanCoast(scene);
 if (!safeMode) buildFarmIsland(scene);
+const outerIslands = safeMode ? null : buildOuterIslands(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
@@ -423,7 +425,7 @@ engine.runRenderLoop(() => {
     player.moveWithCollisions(direction.scale(speed * dt));
     player.position.x = clamp(player.position.x);
     player.position.z = clamp(player.position.z);
-    if (!safeMode && !isFarmBridgeLand(player.position.x, player.position.z)) {
+    if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z)) {
       player.position.x = oldX; player.position.z = oldZ;
     } else if (safeMode) {
       player.position.x = Math.max(-85,Math.min(85,player.position.x));
@@ -446,6 +448,7 @@ engine.runRenderLoop(() => {
 
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
+  outerIslands?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
   shadows.update(dt);
