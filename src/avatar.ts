@@ -2,11 +2,15 @@ import { AbstractMesh, AnimationGroup, Scene, SceneLoader } from '@babylonjs/cor
 import '@babylonjs/loaders/glTF';
 
 type Motion = 'idle' | 'walk' | 'run';
-type AvatarChoice = 'explorer' | 'skater' | 'skater-female';
+type AvatarChoice = 'explorer' | 'farmer' | 'hoodie' | 'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
 
 const STORAGE = 'isla-familia:character-v2';
-const CHARACTERS: Record<AvatarChoice, { label: string; file: string }> = {
-  explorer: { label: 'Island Explorer', file: 'Adventurer.glb' },
+const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
+  explorer: { label: 'Island Explorer', file: 'Adventurer.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
+  farmer: { label: 'Village Farmer', file: 'Farmer.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
+  hoodie: { label: 'Casual Hoodie', file: 'Casual_Hoodie.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
+  'female-adventurer': { label: 'Island Adventurer', file: 'Adventurer.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Female/' },
+  'female-casual': { label: 'Village Casual', file: 'Casual.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Female/' },
   skater: { label: 'City Skater', file: 'avatar-skater.glb' },
   'skater-female': { label: 'City Skater (Female)', file: 'avatar-skater-female.glb' }
 };
@@ -18,7 +22,7 @@ type Model = {
 };
 
 /**
- * Three original Kenney CC0 characters, each with skeletal idle/walk/run clips.
+ * Quaternius CC0 outfits (via Ducz) plus Kenney CC0 fallback choices.
  * Only the selected GLB is downloaded. Never changes the movement collider.
  */
 export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
@@ -99,7 +103,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     status.textContent = 'Loading ' + CHARACTERS[selected].label + '…';
     try {
       const result = await SceneLoader.ImportMeshAsync(
-        '', selected === 'explorer' ? 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' : '/models/', CHARACTERS[selected].file, scene
+        '', CHARACTERS[selected].base ?? '/models/', CHARACTERS[selected].file, scene
       );
       const root = result.meshes[0];
       const groups = result.animationGroups;
