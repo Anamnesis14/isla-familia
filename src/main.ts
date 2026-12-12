@@ -85,7 +85,10 @@ terrain.material = grass;
 terrain.checkCollisions = true;
 // Roads form a cross around the central square, with a smaller perimeter lane.
 box('east west road', 160, 0.06, 9, 0, 0.035, 0, road);
-box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
+// Split the road around the church footprint: no road surface inside its nave.
+// The central avenue still reaches the church entrance from the fountain.
+box('north south road south approach', 9, 0.07, 105, 0, 0.04, 27.5, road);
+box('north south road behind church', 9, 0.07, 31, 0, 0.04, -64.5, road);
 box('town square', 29, 0.11, 29, 0, 0.085, 0, path);
 for (const z of [-58, 58]) box('outer road', 122, 0.06, 5, 0, 0.04, z, road);
 for (const x of [-58, 58]) box('outer road', 5, 0.06, 122, x, 0.04, 0, road);
