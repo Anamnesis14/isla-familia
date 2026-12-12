@@ -1,4 +1,4 @@
-import {Color3, Mesh, Scene, StandardMaterial, VertexData} from '@babylonjs/core';
+import {Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture, VertexData} from '@babylonjs/core';
 import {ISLANDS} from './outer-islands';
 
 /** Single non-overlapping road mesh: no overlapping coplanar strips or z-fighting. */
@@ -30,6 +30,20 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
   const mesh=new Mesh('Bayanihan single mesh circular boulevard and six bridge paths',scene);
   const data=new VertexData();data.positions=positions;data.indices=indices;data.normals=normals;data.uvs=uvs;data.applyToMesh(mesh);
   const mat=new StandardMaterial('Bayanihan warm golden cobblestone',scene);
-  mat.diffuseColor=Color3.FromHexString('#e2c89d');mat.specularColor=Color3.Black();mat.backFaceCulling=false;
+  // One hand-painted texture replaces hundreds of costly paving tile meshes.
+  const tex=new DynamicTexture('Bayanihan painted stone atlas',{width:512,height:512},scene,false);
+  const ctx=tex.getContext();
+  ctx.fillStyle='#cdb38b';ctx.fillRect(0,0,512,512);
+  for(let row=0;row<8;row++)for(let col=0;col<8;col++){
+    const x=col*64+(row%2?32:0),y=row*64;
+    const palette=['#f1dcb7','#e9cfa6','#dcbf94','#e4c79f'];
+    ctx.fillStyle=palette[(row*7+col*3)%palette.length];
+    ctx.fillRect(x+3,y+4,58,55);
+    ctx.fillStyle='rgba(255,250,222,.28)';ctx.fillRect(x+5,y+6,54,3);
+    ctx.fillStyle='rgba(99,72,51,.12)';ctx.fillRect(x+6,y+55,52,2);
+  }
+  tex.update();tex.wrapU=Texture.WRAP_ADDRESSMODE;tex.wrapV=Texture.WRAP_ADDRESSMODE;
+  mat.diffuseTexture=tex;mat.diffuseColor=Color3.White();
+  mat.specularColor=Color3.Black();mat.backFaceCulling=false;
   mesh.material=mat;mesh.isPickable=false;mesh.checkCollisions=false;mesh.freezeWorldMatrix();
 }
