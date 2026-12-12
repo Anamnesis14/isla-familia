@@ -15,6 +15,7 @@ import { buildBayanihanJeepney } from './bayanihan-jeepney';
 import { createBayanihanGuide } from './bayanihan-guide';
 import { createResidentialDirectory } from './residential-directory';
 import { createBayanihanChurch } from './bayanihan-church';
+import { buildFarmIsland, isFarmBridgeLand } from './farm-island';
 enableLandscapeOnStart();
 
 
@@ -105,6 +106,7 @@ const terrain = MeshBuilder.CreateGround('island terrain', { width: 180, height:
 terrain.material = grass;
 terrain.checkCollisions = true;
 buildBayanihanCoast(scene);
+if (!safeMode) buildFarmIsland(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
 box('north south road', 9, 0.07, 160, 0, 0.04, 0, road);
@@ -398,7 +400,7 @@ window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
-const clamp = (n: number) => Math.max(-85, Math.min(85, n));
+const clamp = (n: number) => Math.max(-260, Math.min(260, n));
 engine.runRenderLoop(() => {
   try {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
@@ -417,9 +419,16 @@ engine.runRenderLoop(() => {
   if (moving) {
     const speed = running ? 7.5 : 4.2;
     direction.normalize();
+    const oldX = player.position.x, oldZ = player.position.z;
     player.moveWithCollisions(direction.scale(speed * dt));
     player.position.x = clamp(player.position.x);
     player.position.z = clamp(player.position.z);
+    if (!safeMode && !isFarmBridgeLand(player.position.x, player.position.z)) {
+      player.position.x = oldX; player.position.z = oldZ;
+    } else if (safeMode) {
+      player.position.x = Math.max(-85,Math.min(85,player.position.x));
+      player.position.z = Math.max(-85,Math.min(85,player.position.z));
+    }
     const targetAngle = Math.atan2(direction.x, direction.z);
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
