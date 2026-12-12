@@ -169,6 +169,9 @@ export function enhanceWorld(scene: Scene): void {
   // Keep primitive walls as invisible colliders; hide them only when a model
   // successfully loads, so an unavailable asset falls back to playable art.
   const models: [string, number, number, number, number, number?][] = [
+    // Replace the flat, oversized civic box with a real pitched-roof GLB.
+    // Retain the original Town Hall meshes invisibly for safe player collision.
+    ['family-house.glb', 0, -37, 11.8, 0, 0],
     ['family-house.glb', -38, 28, 7.7, 0, 1],
     ['family-house.glb', -20, 39, 7.7, -.12, 2],
     ['family-house.glb', 20, 39, 7.7, .11, 3],
@@ -217,8 +220,8 @@ export function enhanceWorld(scene: Scene): void {
         mesh.isPickable = false;
         mesh.checkCollisions = false;
       });
-      if (homeNumber) {
-        const prefix = 'Family Home ' + homeNumber + ' ';
+      if (homeNumber !== undefined) {
+        const prefix = homeNumber === 0 ? 'Town Hall ' : 'Family Home ' + homeNumber + ' ';
         for (const mesh of scene.meshes) {
           if (!mesh.name.startsWith(prefix)) continue;
           mesh.isVisible = false;
