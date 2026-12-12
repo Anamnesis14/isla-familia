@@ -7,18 +7,15 @@ const bridgeAngles=[0,Math.atan2(176,115),Math.atan2(176,-115),Math.PI,
   2*Math.PI-Math.atan2(176,-115),2*Math.PI-Math.atan2(176,115),2*Math.PI];
 const circularAngles:number[]=[];
 for(let sector=0;sector<6;sector++){
+  // Slightly denser side arcs preserve all 30 homes while clearing the north
+  // entrance and the south-facing church without stacking plots.
+  const slots=[6,6,5,6,6,5][sector];
   const a=bridgeAngles[sector],b=bridgeAngles[sector+1];
-  for(let slot=1;slot<=5;slot++){
-    const angle=a+(b-a)*slot/6;
-    // Four plots would otherwise overlap the church, guide or jeepney.
-    if ((angle<.25)||(Math.abs(angle-Math.PI)<.25)||(angle>2*Math.PI-.25)) continue;
+  for(let slot=1;slot<=slots;slot++){
+    const angle=a+(b-a)*slot/(slots+1);
+    if(angle<.25||Math.abs(angle-Math.PI)<.25||angle>2*Math.PI-.25)continue;
     circularAngles.push(angle);
   }
-}
-// Rehome those four parcels to the wider gaps between radial bridges.
-for(const sector of [0,1,3,4]){
-  const a=bridgeAngles[sector],b=bridgeAngles[sector+1];
-  circularAngles.push((a+b)/2);
 }
 circularAngles.sort((a,b)=>a-b);
 export const HOME_PLOTS = circularAngles.map((angle,i)=>({
