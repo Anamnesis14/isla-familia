@@ -11,6 +11,9 @@ export async function installKayKitCityBuildings(scene: Scene): Promise<boolean>
     {file:'building_C.gltf',x:164,z:-127,scale:3.5}, // Market Village
     {file:'building_D.gltf',x:-188,z:-127,scale:3.5}, // Festival Village
     {file:'building_E.gltf',x:-188,z:103,scale:3.5}, // Fighting Village
+    {file:'building_F.gltf',x:164,z:128,scale:3.5}, // Fishing Village
+    {file:'building_G.gltf',x:112,z:-193,scale:3.5}, // Enchanted Forest
+    {file:'building_H.gltf',x:0,z:225,scale:3.5}, // Farm Village
   ];
   let loaded=0;
   for(const item of placements) {
