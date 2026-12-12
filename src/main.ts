@@ -303,6 +303,9 @@ const help = document.createElement('div');
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
 help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
 document.body.appendChild(help);
+// The tutorial bar covered the landscape-phone movement joystick.
+// Desktop retains keyboard instructions; mobile already has joystick labels.
+if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
