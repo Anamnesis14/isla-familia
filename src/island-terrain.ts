@@ -155,14 +155,28 @@ function detailTerrain(scene: Scene, village: VillagePlan): void {
   const centerHeight = pointHeight(village, 0, 0, 76);
   switch (village.id) {
     case 'bayanihan':
-      // Only buildable land parcels, not houses or decorative buildings.
-      pad(scene, 'future neighborhood green', 0, 0, 16, centerHeight + .05, moss);
-      for (let i = 0; i < 12; i++) {
-        const a = i / 12 * Math.PI * 2;
-        const x = Math.cos(a) * 33, z = Math.sin(a) * 33;
-        pad(scene, 'future house lot ' + (i + 1), x, z, 5.8,
-          pointHeight(village, x, z, 76) + .12, pale);
+      // Reserve the center for a public plaza and an uninterrupted north-south
+      // church approach. Lots are visual reservations, never prebuilt houses.
+      pad(scene, 'future neighborhood green', 0, 0, 14, centerHeight + .05, moss);
+      // Two separated rings: 12 inner lots and 18 outer lots = 30 homes.
+      // Keep the central street (|x| < 9) and the north church precinct clear.
+      let lotNumber = 0;
+      for (const [count, radius, offset] of [[12, 34, .5], [18, 57, .5]] as const) {
+        for (let i = 0; i < count; i++) {
+          const angle = (i + offset) * Math.PI * 2 / count;
+          const x = Math.cos(angle) * radius;
+          const z = Math.sin(angle) * radius;
+          // Church precinct is reserved at the north end of the main street.
+          if (z < -24 && Math.abs(x) < 18) continue;
+          // Leave a continuous north-south public route.
+          if (Math.abs(x) < 9) continue;
+          lotNumber++;
+          pad(scene, 'future house lot ' + lotNumber, x, z, 4.5,
+            pointHeight(village, x, z, 76) + .12, pale);
+        }
       }
+      pad(scene, 'reserved church precinct (no housing)', 0, -40, 14,
+        pointHeight(village, 0, -40, 76) + .13, sandstone);
       break;
     case 'farm':
       for (let i = 0; i < 8; i++) {
