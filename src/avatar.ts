@@ -1,12 +1,12 @@
-import { AbstractMesh, AnimationGroup, Scene, SceneLoader, MeshBuilder, StandardMaterial, Color3, TransformNode } from '@babylonjs/core';
+import { AbstractMesh, AnimationGroup, Scene, SceneLoader } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
 type Motion = 'idle' | 'walk' | 'run';
 type AvatarChoice = 'explorer' | 'skater' | 'skater-female';
 
-const STORAGE = 'isla-familia:character-v1';
+const STORAGE = 'isla-familia:character-v2';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string }> = {
-  explorer: { label: 'Island Explorer', file: 'avatar-explorer.glb' },
+  explorer: { label: 'Island Explorer', file: 'Adventurer.glb' },
   skater: { label: 'City Skater', file: 'avatar-skater.glb' },
   'skater-female': { label: 'City Skater (Female)', file: 'avatar-skater-female.glb' }
 };
@@ -99,7 +99,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     status.textContent = 'Loading ' + CHARACTERS[selected].label + '…';
     try {
       const result = await SceneLoader.ImportMeshAsync(
-        '', '/models/', CHARACTERS[selected].file, scene
+        '', selected === 'explorer' ? 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' : '/models/', CHARACTERS[selected].file, scene
       );
       const root = result.meshes[0];
       const groups = result.animationGroups;
@@ -153,50 +153,12 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     const value = selector.value as AvatarChoice;
     if (Object.prototype.hasOwnProperty.call(CHARACTERS, value)) void load(value);
   });
-  // Original rounded island mascot, with articulated limbs and a backpack.
-  const mascot = new TransformNode('island mascot',scene);
-  mascot.parent=player;
-  const palette=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(.12,.12,.12);return m;};
-  const skin=palette('mascot peach','#f6c49e'),hair=palette('mascot hair','#49312b'),shirt=palette('mascot teal','#58b9ae'),pants=palette('mascot shorts','#52698c'),shoe=palette('mascot sneakers','#fff0d9'),eye=palette('mascot eyes','#302d42'),white=palette('mascot eye glint','#ffffff'),pink=palette('mascot blush','#ee9b92'),bag=palette('mascot backpack','#d99a52');
-  const ball=(name:string,x:number,y:number,z:number,w:number,h:number,d:number,mat:StandardMaterial,parent:TransformNode=mascot)=>{
-    const m=MeshBuilder.CreateSphere(name,{diameter:1,segments:20},scene);m.parent=parent;m.position.set(x,y,z);m.scaling.set(w,h,d);m.material=mat;m.isPickable=false;return m;
-  };
-  ball('rounded head',0,.62,0,1.02,.94,.91,skin);
-  ball('hair cap',0,.94,-.07,1.05,.55,.96,hair);
-  for(let i=0;i<5;i++)ball('soft fringe',-.36+i*.18,.83,.34,.25,.36,.24,hair).rotation.z=.24;
-  for(const side of [-1,1]){
-    ball('ear',side*.49,.59,0,.18,.25,.19,skin);
-    ball('expressive eye',side*.20,.64,.421,.17,.23,.085,eye);
-    ball('eye highlight',side*.20-.035,.70,.464,.052,.065,.025,white);
-    ball('rosy cheek',side*.31,.48,.39,.17,.075,.045,pink);
-  }
-  ball('nose',0,.53,.455,.105,.10,.10,skin);
-  ball('smile',0,.41,.425,.13,.045,.035,hair);
-  ball('rounded hoodie',0,-.13,0,.75,.65,.53,shirt);
-  ball('hood',0,.15,-.19,.58,.26,.37,shirt);
-  ball('backpack',0,-.08,-.34,.55,.57,.33,bag);
-  const limbs:TransformNode[]=[];
-  for(const side of [-1,1]){
-    const arm=new TransformNode('shoulder',scene);arm.parent=mascot;arm.position.set(side*.38,.05,0);
-    ball('sleeve',side*.055,-.12,0,.25,.34,.26,shirt,arm);
-    ball('hand',side*.07,-.33,0,.20,.25,.20,skin,arm);limbs.push(arm);
-    const leg=new TransformNode('hip',scene);leg.parent=mascot;leg.position.set(side*.19,-.37,0);
-    ball('shorts',0,-.14,0,.31,.36,.32,pants,leg);
-    ball('ankle',0,-.36,0,.19,.23,.20,skin,leg);
-    ball('sneaker',0,-.56,.07,.31,.22,.45,shoe,leg);limbs.push(leg);
-  }
-  fallbackMeshes.forEach(m=>m.setEnabled(false));
-  selector.style.display='none';
-  status.textContent='Island mascot · Original character';
-  let stride=0;
+  // Quaternius CC0 Adventurer via Ducz Character Creator; skeletal animation.
+  void load(choice);
 
 
   return {
     update(motion: Motion, dt: number) {
-      stride += dt * (motion === 'run' ? 12 : motion === 'walk' ? 7 : 2);
-      const swing = motion === 'idle' ? .035 : motion === 'run' ? .65 : .38;
-      limbs.forEach((limb,i)=>limb.rotation.x=Math.sin(stride+(i===0||i===3?0:Math.PI))*swing);
-      mascot.position.y=Math.abs(Math.sin(stride))*(motion==='idle'?.012:.045);
       requestedMotion = motion;
       // Avoid needless animation state changes when walking or running steadily.
       if (motion !== previousMotion || !active) changeMotion(motion);
