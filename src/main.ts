@@ -80,9 +80,53 @@ function cylinder(name: string, diameter: number, height: number, x: number, y: 
   mesh.checkCollisions = solid;
   return mesh;
 }
-const terrain = MeshBuilder.CreateGround('island terrain', { width: 180, height: 180, subdivisions: 2 }, scene);
+// Restore the circular island world around the existing playable Bayanihan.
+// Keep the town's original ground collider and all church/gameplay coordinates.
+const terrain = MeshBuilder.CreateCylinder('island terrain', {
+  diameter: 190, height: .38, tessellation: 96
+}, scene);
+terrain.position.y = -.21;
 terrain.material = grass;
 terrain.checkCollisions = true;
+const sea = material('isla familia surrounding sea', '#65b8c9');
+sea.specularColor = new Color3(.22, .43, .46);
+sea.specularPower = 28;
+const ocean = MeshBuilder.CreateGround('isla familia ocean', {
+  width: 720, height: 720, subdivisions: 1
+}, scene);
+ocean.position.y = -1.65;
+ocean.material = sea;
+ocean.isPickable = false;
+// Surrounding islands share the established seven-village plan. They remain
+// open land for now; the original town, church and controls stay playable.
+const satelliteIslands = [
+  { name: 'Farm Village', x: 0, z: -188, color: '#a6c47b' },
+  { name: 'Fishing Village', x: 164, z: -106, color: '#9cc8ad' },
+  { name: 'Market Village', x: 164, z: 106, color: '#c2c790' },
+  { name: 'Fighting Village', x: 0, z: 192, color: '#afb887' },
+  { name: 'Festival Village', x: -164, z: 106, color: '#bfcb89' },
+  { name: 'Enchanted Forest', x: -164, z: -106, color: '#6bad83' }
+];
+const bridgeStone = material('island connecting causeways', '#c8b48b');
+for (const island of satelliteIslands) {
+  const land = MeshBuilder.CreateCylinder(island.name + ' island terrain', {
+    diameter: 124, height: 2.5, tessellation: 64
+  }, scene);
+  land.position.set(island.x, -.85, island.z);
+  land.material = material(island.name + ' grass', island.color);
+  land.checkCollisions = true;
+  const distance = Math.hypot(island.x, island.z);
+  const ux = island.x / distance, uz = island.z / distance;
+  const length = distance - 72;
+  const bridge = MeshBuilder.CreateBox(island.name + ' walkable bridge', {
+    width: 8, height: .35, depth: length
+  }, scene);
+  bridge.position.set(ux * distance / 2, -.12, uz * distance / 2);
+  bridge.rotation.y = Math.atan2(ux, uz);
+  bridge.material = bridgeStone;
+  bridge.checkCollisions = true;
+}
+
 // Roads form a cross around the central square, with a smaller perimeter lane.
 box('east west road', 160, 0.06, 9, 0, 0.035, 0, road);
 // Split the road around the church footprint: no road surface inside its nave.
