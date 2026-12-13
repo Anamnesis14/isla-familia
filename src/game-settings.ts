@@ -17,7 +17,7 @@ function readOptions(): Options {
       invertY: stored.invertY === true,
       invertMoveX: stored.invertMoveX === true,
       invertMoveY: stored.invertMoveY === true,
-      joystickSide: stored.joystickSide === 'left' ? 'left' : 'right'
+      joystickSide: 'right' // Fixed landscape control layout; ignore obsolete saved left-side preference.
     };
   } catch { return { ...defaults }; }
 }
@@ -89,7 +89,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
       <label class="settings-check"><input type="checkbox" id="invert-vertical"> Invert vertical camera</label>
       <div class="settings-heading">Movement Joystick</div>
       <label for="joystick-side">Joystick side</label>
-      <select id="joystick-side"><option value="right">Right (default)</option><option value="left">Left</option></select>
+      <select id="joystick-side"><option value="right">Right (fixed)</option></select>
       <label class="settings-check"><input type="checkbox" id="invert-move-horizontal"> Reverse joystick left/right</label>
       <label class="settings-check"><input type="checkbox" id="invert-move-vertical"> Reverse joystick forward/back</label>
       <p>Swipe outside the joystick to look around. Use the joystick to move.</p>
@@ -121,7 +121,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   y.addEventListener('change', () => { options.invertY = y.checked; apply(); });
   mx.addEventListener('change', () => { options.invertMoveX = mx.checked; apply(); });
   my.addEventListener('change', () => { options.invertMoveY = my.checked; apply(); });
-  side.addEventListener('change', () => { options.joystickSide = side.value === 'left' ? 'left' : 'right'; apply(); });
+  // Movement is always on the right; left side remains available for actions.
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));
