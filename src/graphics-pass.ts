@@ -130,6 +130,44 @@ export function improveWorldGraphics(scene: Scene): void {
     ctx.fillStyle = 'rgba(255,255,255,.09)';
     for (let y = 0; y < size; y += 32) ctx.fillRect(0, y, size, 2);
   }, 1);
+  // Neutral-detail overlays preserve every building's authored paint color.
+  // Reuse a material per source material instead of allocating one per mesh.
+  const neutralPlaster = create('fine stucco detail', '#ffffff', (ctx, size) => {
+    const random = rand(1109);
+    for (let i = 0; i < 7000; i++) {
+      const v = Math.floor(190 + random() * 65);
+      ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+      ctx.globalAlpha = .08 + random() * .18;
+      const x = random() * size, y = random() * size;
+      ctx.fillRect(x, y, 1 + random() * 3, 1 + random() * 3);
+    }
+    ctx.globalAlpha = 1;
+  }, 2).diffuseTexture!;
+  const neutralRoof = create('fine roof tile detail', '#ffffff', (ctx, size) => {
+    const random = rand(2231);
+    for (let row = 0; row < 16; row++) for (let col = -1; col < 17; col++) {
+      const x = col * 32 + (row % 2) * 16, y = row * 32;
+      const shade = 222 + Math.floor(random() * 32);
+      ctx.fillStyle = 'rgb(' + shade + ',' + shade + ',' + shade + ')';
+      ctx.beginPath(); ctx.roundRect(x + 1, y + 1, 30, 30, [2, 2, 8, 8]); ctx.fill();
+      ctx.strokeStyle = 'rgba(110,95,82,.2)'; ctx.stroke();
+    }
+  }, 2).diffuseTexture!;
+  const tinted = new Map<StandardMaterial, { wall?: StandardMaterial; roof?: StandardMaterial }>();
+  const preservePaint = (mesh: Mesh, kind: 'wall' | 'roof') => {
+    const original = mesh.material;
+    if (!(original instanceof StandardMaterial) || original.diffuseTexture) return false;
+    let variants = tinted.get(original);
+    if (!variants) { variants = {}; tinted.set(original, variants); }
+    if (!variants[kind]) {
+      const copy = original.clone(original.name + ' painted ' + kind);
+      if (!copy) return false;
+      copy.diffuseTexture = kind === 'wall' ? neutralPlaster : neutralRoof;
+      variants[kind] = copy;
+    }
+    mesh.material = variants[kind]!;
+    return true;
+  };
   let count=0;
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
@@ -137,9 +175,9 @@ export function improveWorldGraphics(scene: Scene): void {
     if(name==='island terrain')mesh.material=grass;
     else if(name.includes('road') && !name.includes('collision'))mesh.material=cobbles;
     else if(name==='town square'||name.includes('plaza')&&name.includes('paving'))mesh.material=paving;
-    else if(name.endsWith(' walls') && !name.startsWith('family home'))mesh.material=plaster;
+    else if(name.endsWith(' walls') && preservePaint(mesh, 'wall')) { /* keep original paint */ }
     else if(name.includes('kubo walls'))mesh.material=plaster;
-    else if(name.endsWith(' roof') && !name.includes('collision'))mesh.material=roof;
+    else if(name.endsWith(' roof') && !name.includes('collision') && preservePaint(mesh, 'roof')) { /* keep original roof color */ }
     // Preserve the authored gold civic roofs and terracotta gable materials.
     // Replacing all peaked-roof materials flattened the town's color hierarchy.
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
@@ -150,5 +188,5 @@ export function improveWorldGraphics(scene: Scene): void {
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.7-painted-world',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.8-preserved-palette',paintedMeshes:count};
 }
