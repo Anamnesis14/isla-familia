@@ -117,11 +117,16 @@ for (const island of satelliteIslands) {
   land.checkCollisions = true;
   const distance = Math.hypot(island.x, island.z);
   const ux = island.x / distance, uz = island.z / distance;
-  const length = distance - 72;
+  // Join the two shorelines only. A center-to-center bridge would cut
+  // straight through Bayanihan's church, fountain and residential roads.
+  const innerShore = 94;
+  const outerShore = distance - 61;
+  const length = outerShore - innerShore + 3;
+  const bridgeMid = (innerShore + outerShore) / 2;
   const bridge = MeshBuilder.CreateBox(island.name + ' walkable bridge', {
-    width: 8, height: .35, depth: length
+    width: 9, height: .35, depth: length
   }, scene);
-  bridge.position.set(ux * distance / 2, -.12, uz * distance / 2);
+  bridge.position.set(ux * bridgeMid, -.12, uz * bridgeMid);
   bridge.rotation.y = Math.atan2(ux, uz);
   bridge.material = bridgeStone;
   bridge.checkCollisions = true;
@@ -402,7 +407,20 @@ window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
-const clamp = (n: number) => Math.max(-85, Math.min(85, n));
+// Navigation is bounded by the actual islands and connecting causeways,
+// not the former 170m square. This makes the six surrounding islands reachable.
+function isWalkableIsland(x: number, z: number): boolean {
+  if (Math.hypot(x, z) <= 94) return true;
+  for (const island of satelliteIslands) {
+    if (Math.hypot(x - island.x, z - island.z) <= 61) return true;
+    const distance = Math.hypot(island.x, island.z);
+    const ux = island.x / distance, uz = island.z / distance;
+    const along = x * ux + z * uz;
+    const across = Math.abs(-z * ux + x * uz);
+    if (along >= 92 && along <= distance - 59 && across <= 4.2) return true;
+  }
+  return false;
+}
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
   gameSettings.adaptiveResolution();
@@ -420,9 +438,13 @@ engine.runRenderLoop(() => {
   if (moving) {
     const speed = running ? 7.5 : 4.2;
     direction.normalize();
+    const previousX = player.position.x;
+    const previousZ = player.position.z;
     player.moveWithCollisions(direction.scale(speed * dt));
-    player.position.x = clamp(player.position.x);
-    player.position.z = clamp(player.position.z);
+    if (!isWalkableIsland(player.position.x, player.position.z)) {
+      player.position.x = previousX;
+      player.position.z = previousZ;
+    }
     const targetAngle = Math.atan2(direction.x, direction.z);
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
