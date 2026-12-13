@@ -101,6 +101,35 @@ export function improveWorldGraphics(scene: Scene): void {
     ctx.globalAlpha=1;
   }, 2);
 
+  // Visual-only detail: share a small set of painted surface textures across existing
+  // meshes. No geometry, transforms, collisions, roads, lots or controls change.
+  const stone = create('painted carved stone', '#d5c8b0', (ctx, size) => {
+    const random = rand(481);
+    for (let i = 0; i < 4300; i++) {
+      const x = random() * size, y = random() * size;
+      ctx.fillStyle = random() > .5 ? '#fff4dc' : '#8c8070';
+      ctx.globalAlpha = .035 + random() * .09;
+      ctx.fillRect(x, y, 1 + random() * 5, 1 + random() * 3);
+    }
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = 'rgba(125,111,92,.14)';
+    ctx.lineWidth = 1.5;
+    for (let y = 0; y < size; y += 128) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(size, y); ctx.stroke();
+    }
+  }, 2);
+  const paintedTrim = create('hand painted window trim', '#f7e9d1', (ctx, size) => {
+    const random = rand(149);
+    for (let i = 0; i < 2400; i++) {
+      const x = random() * size, y = random() * size;
+      ctx.fillStyle = random() > .5 ? '#ffffff' : '#c4aa8c';
+      ctx.globalAlpha = .035 + random() * .08;
+      ctx.fillRect(x, y, 1 + random() * 4, 1 + random() * 2);
+    }
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = 'rgba(255,255,255,.09)';
+    for (let y = 0; y < size; y += 32) ctx.fillRect(0, y, size, 2);
+  }, 1);
   let count=0;
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
@@ -115,6 +144,8 @@ export function improveWorldGraphics(scene: Scene): void {
     // Replacing all peaked-roof materials flattened the town's color hierarchy.
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
     else if(name.includes('wooden')||name.includes('bamboo staircase'))mesh.material=wood;
+    else if(name.includes('church') && (name.includes('stone') || name.includes('column')))mesh.material=stone;
+    else if(name.includes('window') && name.includes('trim'))mesh.material=paintedTrim;
     else continue;
     count++;
   }
