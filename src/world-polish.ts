@@ -104,10 +104,60 @@ export function createWorldPolish(scene: Scene): void {
   }
   // Town Hall was replaced by the enterable church in main.ts.
   // Never add the former solid civic frontage across its front doorway.
+  // The old flat church roof was the dominant boxy silhouette in the plaza.
+  // Keep the nave and doorways unchanged; replace only its visible roof.
+  const oldChurchRoof = scene.getMeshByName('church vaulted roof');
+  if (oldChurchRoof) {
+    oldChurchRoof.isVisible = false;
+    oldChurchRoof.isPickable = false;
+  }
+  const churchTile = paint('church warm terracotta roof tiles', '#bb6954');
+  const churchGable = paint('church limestone pediment', '#f4e5ce');
+  const churchRidge = paint('church copper roof ridge', '#bd9666');
+  // Pitched church roof has a closed gable silhouette, not a floating flat cap.
+  gable('Bayanihan Church', 0, -37, 21.4, 21.4, 8.55, 4.1, churchTile);
+  // Architectural pediment on the fountain-facing facade.
+  const pediment = MeshBuilder.CreateCylinder('church triangular pediment', {
+    diameterTop: 0, diameterBottom: 10.8, height: 3.1, tessellation: 3
+  }, scene);
+  pediment.position.set(0, 9.85, -26.05);
+  pediment.rotation.z = Math.PI;
+  pediment.material = churchGable;
+  pediment.isPickable = false;
+  // Rounded entry portico frames the existing open church doorway.
+  for (const x of [-3.35, 3.35]) {
+    const column = MeshBuilder.CreateCylinder('church portico limestone column', {
+      diameterTop: .57, diameterBottom: .72, height: 5.2, tessellation: 12
+    }, scene);
+    column.position.set(x, 2.65, -25.6);
+    column.material = churchGable;
+    column.isPickable = false;
+    block('church portico stone plinth', x, .28, -25.6, 1.15, .52, 1.15, darkStone);
+    block('church portico carved capital', x, 5.25, -25.6, 1.14, .35, 1.14, churchRidge);
+  }
+  block('church portico entablature', 0, 5.7, -25.6, 8.3, .55, 1.4, churchGable);
+  // Rose-window detail sits high above the entry, away from walkable openings.
+  const rose = MeshBuilder.CreateTorus('church rose window stone frame', {
+    diameter: 2.4, thickness: .32, tessellation: 24
+  }, scene);
+  rose.position.set(0, 7.55, -26.24);
+  rose.material = churchRidge;
+  rose.isPickable = false;
+  const roseGlass = MeshBuilder.CreateDisc('church rose window colored glass', {
+    radius: 1.03, tessellation: 24
+  }, scene);
+  roseGlass.position.set(0, 7.55, -26.23);
+  roseGlass.material = glass;
+  roseGlass.isPickable = false;
+  // Give existing family houses varied roof colors rather than identical red.
+  const homeRoofColors = [
+    '#b96956', '#638d84', '#a77b9c', '#d49a58', '#6e94a9', '#b77781'
+  ];
+  const familyRoofs = homeRoofColors.map((hex, i) => paint('family home ' + (i + 1) + ' roof color', hex));
   gable('Marketplace', 36, -31, 18, 13, 6, 2.8, roof);
   gable('Community Hall', -36, -31, 17, 13, 7, 2.8, civicRoof);
   for (const [i, x, z] of [[1,-38,28],[2,-20,39],[3,20,39],[4,39,28],[5,-38,-5],[6,38,-5]] as const)
-    gable('Family Home ' + i, x, z, 11, 9, 5.5, 2.5, roof);
+    gable('Family Home ' + i, x, z, 11, 9, 5.5, 2.5, familyRoofs[i - 1]);
 
   // Architectural facade pass: retain solid building colliders while giving
   // each structure an articulated frontage and a more human-scale entrance.
