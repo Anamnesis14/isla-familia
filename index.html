@@ -218,6 +218,31 @@
   .jeepney-card { padding:8px; }
 }
 
+  /* Compact landscape HUD: never stack large panels across the playable view. */
+  @media (orientation: landscape) and (pointer: coarse) {
+    .exploration-hud {
+      top: max(46px, calc(env(safe-area-inset-top) + 42px));
+      left: max(10px, env(safe-area-inset-left));
+      min-width: 0; width: min(190px, 24vw); max-width: 190px;
+      padding: 6px 8px; font-size: 10px; line-height: 1.25;
+      background: #173f4ac9;
+    }
+    .exploration-hud strong { font-size: 10px; margin-bottom: 2px; }
+    .exploration-hint { display: none; }
+    .garden-hud {
+      top: auto; bottom: max(12px, env(safe-area-inset-bottom));
+      left: max(10px, env(safe-area-inset-left));
+      width: min(180px, 23vw); max-width: 180px;
+      padding: 5px 8px; font-size: 10px; line-height: 1.25;
+      background: #164d42c9;
+    }
+    .garden-hint { display: none; }
+    .stick-base {
+      left: auto !important; right: max(16px, env(safe-area-inset-right)) !important;
+    }
+    .garden-action { left: max(16px, env(safe-area-inset-left)); right: auto; }
+  }
+
 </style>
 </head>
 <body>
