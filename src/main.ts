@@ -192,6 +192,33 @@ for (const [name, x, cloak] of [
   head.material = statueStone;
   head.isPickable = false;
 }
+// Original architectural detail for the enterable church. Keep all doorways clear.
+const churchIvory = material('church carved ivory trim', '#fff2d8');
+const churchAccent = material('church warm sandstone trim', '#c9a779');
+const churchGlass = material('church stained teal glass', '#83bfc2');
+for (const x of [-9.55, 9.55]) {
+  for (const z of [-44, -30]) {
+    box('church exterior pilaster', .8, 8.3, .85, x, 4.2, z, churchIvory);
+    box('church pilaster foot', 1.18, .55, 1.25, x, .28, z, churchAccent);
+    box('church pilaster capital', 1.2, .45, 1.3, x, 8.18, z, churchAccent);
+  }
+}
+for (const x of [-9.1, 9.1]) {
+  box('church front buttress', 1.2, 8.5, 1.35, x, 4.25, -26.8, churchIvory);
+  box('church front buttress cap', 1.65, .48, 1.8, x, 8.55, -26.8, churchAccent);
+}
+box('church front decorative frieze', 20.6, .5, .95, 0, 8.6, -26.7, churchAccent);
+box('church front ivory cornice', 22.2, .4, 1.25, 0, 9.03, -26.7, churchIvory);
+for (const x of [-6.3, 6.3]) {
+  box('church front stained window', 2.25, 2.5, .08, x, 5.35, -26.66, churchGlass);
+  box('church window stone sill', 2.75, .22, .35, x, 3.98, -26.55, churchIvory);
+  box('church window stone lintel', 2.75, .25, .35, x, 6.74, -26.55, churchIvory);
+}
+for (const z of [-43.8, -30.2]) {
+  for (const x of [-10.32, 10.32]) {
+    box('church side stone cornice', .45, .35, 6.5, x, 8.28, z, churchIvory);
+  }
+}
 // Church roof and altar are non-blocking above the player's walking height;
 // the nave and all three entry openings remain unobstructed.
 
