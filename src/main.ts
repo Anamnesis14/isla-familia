@@ -112,7 +112,8 @@ for (const island of satelliteIslands) {
   const land = MeshBuilder.CreateCylinder(island.name + ' island terrain', {
     diameter: 124, height: 2.5, tessellation: 64
   }, scene);
-  land.position.set(island.x, -.85, island.z);
+  // Match Bayanihan's ground height so the avatar can enter each island.
+  land.position.set(island.x, -1.27, island.z);
   land.material = material(island.name + ' grass', island.color);
   land.checkCollisions = true;
   const distance = Math.hypot(island.x, island.z);
@@ -126,7 +127,8 @@ for (const island of satelliteIslands) {
   const bridge = MeshBuilder.CreateBox(island.name + ' walkable bridge', {
     width: 9, height: .35, depth: length
   }, scene);
-  bridge.position.set(ux * bridgeMid, -.12, uz * bridgeMid);
+  // Keep bridge deck level with both shores; avoid a collision step.
+  bridge.position.set(ux * bridgeMid, -.195, uz * bridgeMid);
   bridge.rotation.y = Math.atan2(ux, uz);
   bridge.material = bridgeStone;
   bridge.checkCollisions = true;
