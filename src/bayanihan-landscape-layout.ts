@@ -26,7 +26,10 @@ export const HOME_PLOTS = circularAngles.map((originalAngle,i)=>{
   const deg=originalAngle*180/Math.PI;
   const nearChurchOrForest=(deg>=140&&deg<=165)||(deg>=190&&deg<=207);
   const angle=nearChurchOrForest?relocatedAngles[relocated++]:originalAngle;
-  const radius=nearChurchOrForest?63:79;
+  // Plot 01 previously placed its number sign and entrance inside the jeepney bay.
+  // Shift only this vacant parcel outward along the same arc, clear of the
+  // stop, vehicle, boarding platform and Plot 02. Keep all thirty plot IDs.
+  const radius=i===0?89:nearChurchOrForest?63:79;
   return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:11,d:12,
     angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
 });
