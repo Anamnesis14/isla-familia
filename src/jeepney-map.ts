@@ -34,6 +34,9 @@ export function createJeepneyMap(
   const sun = new StandardMaterial('jeepney station gold', scene);
   sun.diffuseColor = Color3.FromHexString('#edc75f');
   for (const stop of STOPS) {
+    // Keep map stops discoverable, but remove the two tall T-poles that clutter
+    // the central fountain and residential avenue sightlines.
+    if (stop.id === 'residences' || stop.id === 'town-plaza') continue;
     const x = stop.x + 2.7, z = stop.z + 2.5;
     const pole = MeshBuilder.CreateCylinder('Jeepney stop ' + stop.name, {
       diameter: .17, height: 2.5, tessellation: 8
