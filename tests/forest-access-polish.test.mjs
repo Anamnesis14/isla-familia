@@ -44,3 +44,17 @@ test('Plot 01 number sign and access stay outside the parked jeepney bay',async(
  assert.ok(clearOfBay(sign,.8,.8),'Plot 01 sign overlaps the jeepney');
  assert.ok(clearOfBay(e,1.2,1.5),'Plot 01 entrance paving overlaps the jeepney bay');
 });
+
+test('Two central T-poles are hidden without deleting either fast-travel destination',()=>{
+ const m=read('src/jeepney-map.ts');
+ assert.match(m,/stop\.id === 'residences' \|\| stop\.id === 'town-plaza'/);
+ const routes=read('src/travel-routes.ts');
+ assert.match(routes,/id:'residences'/);
+ assert.match(routes,/id:'town-plaza'/);
+});
+test('Plot 01 remains on the original residential ring, not on the shifted outer strip',async()=>{
+ const {HOME_PLOTS}=await import('../src/bayanihan-landscape-layout.ts');
+ const plot=HOME_PLOTS.find(p=>p.id===1);
+ assert.ok(plot);
+ assert.ok(Math.abs(Math.hypot(plot.x,plot.z)-79)<0.01);
+});
