@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture } from '@babylonjs/core';
+import { AbstractMesh, Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture } from '@babylonjs/core';
 
 /**
  * Cosmetic-only restoration polish. This module never changes navigation,
@@ -91,7 +91,7 @@ export function polishRecoveredBayanihan(scene: Scene): void {
   ].map((c,i)=>{const m=new StandardMaterial('recovered flower palette '+i,scene);m.diffuseColor=Color3.FromHexString(c);m.specularColor=Color3.Black();return m;});
   const soil = new StandardMaterial('recovered garden soil',scene);
   soil.diffuseColor=Color3.FromHexString('#937252');soil.specularColor=Color3.Black();
-  const greens:Mesh[]=[];const petals:Mesh[]=[];const beds:Mesh[]=[];
+  const greens:AbstractMesh[]=[];const petals:AbstractMesh[]=[];const beds:AbstractMesh[]=[];
   const bushProto=MeshBuilder.CreateIcoSphere('recovered bush prototype',{radius:1,subdivisions:1},scene);
   bushProto.material=foliage;bushProto.isVisible=false;
   const bloomProto=MeshBuilder.CreateIcoSphere('recovered blossom prototype',{radius:1,subdivisions:1},scene);
