@@ -5,9 +5,10 @@ import '@babylonjs/loaders/glTF';
  * Optional CC0 Kenney scenery. The original meshes remain in place if an asset
  * fails to load; this pass never changes colliders, terrain, or player controls.
  * Source: https://github.com/Hidencod/tge-assets (Kenney, CC0-1.0).
+ * Three small GLB models are bundled in public/assets/kenney/.
  */
 export async function addLicensedNature(scene: Scene): Promise<void> {
-  const root = 'https://hidencod.github.io/tge-assets/packs/nature-kit/';
+  const root = '/assets/kenney/';
   const placements = [
     { file: 'tree-palm.glb', x: -78, z: 25, size: 4.4 },
     { file: 'tree-palm.glb', x: 77, z: 29, size: 4.1 },
