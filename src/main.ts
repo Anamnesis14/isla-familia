@@ -18,6 +18,7 @@ import { createResidentialDirectory } from './residential-directory';
 import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
+import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 enableLandscapeOnStart();
 
 
@@ -382,6 +383,7 @@ try {
 }
 
 improveWorldGraphics(scene);
+if (!safeMode) polishRecoveredBayanihan(scene);
 const outdoorArt = safeMode ? { update: (_dt: number) => {} } : enhanceBayanihanOutdoors(scene,player);
 const sceneArt = safeMode ? { update: (_dt: number) => {} } : dressBayanihanScene(scene);
 const shadows = safeMode ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
