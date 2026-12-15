@@ -26,10 +26,9 @@ export const HOME_PLOTS = circularAngles.map((originalAngle,i)=>{
   const deg=originalAngle*180/Math.PI;
   const nearChurchOrForest=(deg>=140&&deg<=165)||(deg>=190&&deg<=207);
   const angle=nearChurchOrForest?relocatedAngles[relocated++]:originalAngle;
-  // Plot 01 previously placed its number sign and entrance inside the jeepney bay.
-  // Shift only this vacant parcel outward along the same arc, clear of the
-  // stop, vehicle, boarding platform and Plot 02. Keep all thirty plot IDs.
-  const radius=i===0?89:nearChurchOrForest?63:79;
+  // Keep the established residential ring unchanged. Plot 01 has a separate
+  // lateral access marker so the jeepney bay stays clear without moving homes.
+  const radius=nearChurchOrForest?63:79;
   return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:11,d:12,
     angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
 });
@@ -56,7 +55,12 @@ export type HomePlot = (typeof HOME_PLOTS)[number];
 export const PLOT_ARRIVAL_RADIUS=2.8;
 export function plotNumber(id:number):string { return String(id).padStart(2,'0'); }
 export function findPlot(id:number):HomePlot|undefined { return HOME_PLOTS.find(p=>p.id===id); }
-export function plotEntrance(p:HomePlot) { return {x:p.x+p.frontX*(p.d/2+3),z:p.z+p.frontZ*(p.d/2+3)}; }
+export function plotEntrance(p:HomePlot) {
+  // Plot 01 borders the parked jeepney. Approach from its western side
+  // instead of placing entrance paving and signage inside the vehicle bay.
+  if(p.id===1)return {x:p.x-6.4,z:p.z+1};
+  return {x:p.x+p.frontX*(p.d/2+3),z:p.z+p.frontZ*(p.d/2+3)};
+}
 export function plotDistance(p:HomePlot,x:number,z:number):number {const e=plotEntrance(p);return Math.hypot(e.x-x,e.z-z);}
 export function nearestPlot(x:number,z:number,maxDistance=3.5):HomePlot|undefined {
   if(!Number.isFinite(x)||!Number.isFinite(z)||maxDistance<0)return undefined;
