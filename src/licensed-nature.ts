@@ -18,10 +18,10 @@ export async function addLicensedNature(scene: Scene): Promise<void> {
   ] as const;
   // Import each unique model once and reuse cloned meshes; no added colliders.
   for (const file of [...new Set(placements.map(p => p.file))]) {
-    if (scene.isDisposed) return;
+    if (scene.isDisposed()) return;
     try {
       const result = await SceneLoader.ImportMeshAsync('', root, file, scene);
-      if (scene.isDisposed) return;
+      if (scene.isDisposed()) return;
       const base = result.meshes[0];
       if (!base) continue;
       base.setEnabled(false);
