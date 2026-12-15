@@ -160,7 +160,13 @@ for (const x of [-6.25, 6.25]) box('church front wall', 7.5, 8, .55, x, 4, -27, 
 box('church front arch lintel', 5, 2.4, .55, 0, 6.8, -27, churchWall, true);
 box('church rear wall', 20, 8, .55, 0, 4, -47, churchWall, true);
 // Roof is elevated to keep the nave fully enterable; no invisible blocking volume.
-box('church vaulted roof', 22, .9, 22, 0, 9.1, churchZ, churchRoof);
+// High pitched sanctuary roof, replacing the old flat slab. Keep all roof meshes non-colliding.
+const churchRoofLeft = box('church left pitched roof', 12.5, .55, 23.5, -5.45, 10.35, churchZ, churchRoof);
+churchRoofLeft.rotation.z = -0.42;
+const churchRoofRight = box('church right pitched roof', 12.5, .55, 23.5, 5.45, 10.35, churchZ, churchRoof);
+churchRoofRight.rotation.z = 0.42;
+const roofRidge = box('church roof ridge', .85, .65, 24, 0, 12.65, churchZ, churchRoof);
+roofRidge.isPickable = false;
 box('church altar platform', 7, .35, 3.6, 0, .32, -43.5, altarStone);
 box('church altar', 3.8, 1.25, 1.3, 0, 1.08, -43.5, altarStone);
 box('church crucifix vertical', .33, 3.2, .3, 0, 3.7, -46.58, timber);
@@ -219,6 +225,57 @@ for (const z of [-43.8, -30.2]) {
     box('church side stone cornice', .45, .35, 6.5, x, 8.28, z, churchIvory);
   }
 }
+// Little Vatican-inspired entrance: paired bell towers, arches and a central rose window.
+const towerStone = material('basilica tower warm stone', '#f0e2c9');
+const towerCopper = material('basilica dome patina', '#6e9f9c');
+for (const x of [-12.3, 12.3]) {
+  box('basilica bell tower shaft', 4.2, 12.6, 4.5, x, 6.3, -27.8, towerStone);
+  box('basilica tower cornice', 5.2, .55, 5.4, x, 12.75, -27.8, churchIvory);
+  for (const dx of [-1.2, 1.2]) {
+    box('basilica belfry column', .48, 3.8, .5, x + dx, 14.8, -25.35, churchIvory);
+  }
+  box('basilica belfry cap', 4.9, .65, 5.1, x, 17.05, -27.8, churchAccent);
+  const dome = MeshBuilder.CreateSphere('basilica bell dome', { diameter: 4.1, segments: 16 }, scene);
+  dome.position.set(x, 18.3, -27.8);
+  dome.scaling.y = .67;
+  dome.material = towerCopper;
+  cylinder('basilica finial', .25, 1.5, x, 20.25, -27.8, gold);
+}
+const rose = MeshBuilder.CreateTorus('basilica rose window frame', { diameter: 3.4, thickness: .36, tessellation: 32 }, scene);
+rose.position.set(0, 7.05, -26.32);
+rose.material = churchAccent;
+const roseGlass = MeshBuilder.CreateDisc('basilica rose window glass', { radius: 1.48, tessellation: 32 }, scene);
+roseGlass.position.set(0, 7.05, -26.38);
+roseGlass.material = churchGlass;
+box('basilica main entrance arch crown', 5.2, .55, .8, 0, 4.95, -26.45, churchIvory);
+for (const x of [-2.55, 2.55]) box('basilica entrance jamb', .65, 4.75, .85, x, 2.37, -26.45, churchIvory);
+const basilicaCross = box('basilica roof cross upright', .35, 2.4, .35, 0, 14.15, -26.8, gold);
+box('basilica roof cross arm', 1.6, .32, .35, 0, 14.65, -26.8, gold);
+
+// A separate public island behind the sanctuary with a continuous walkable causeway.
+// Keep ground heights level, and leave the original nave and side entrances untouched.
+const rearIsland = MeshBuilder.CreateCylinder('Little Vatican rear island terrain', { diameter: 68, height: .5, tessellation: 64 }, scene);
+rearIsland.position.set(0, -.25, -130);
+rearIsland.material = grass;
+rearIsland.checkCollisions = true;
+const rearCauseway = box('Little Vatican rear island pedestrian causeway', 10, .18, 44, 0, -.06, -91, path);
+rearCauseway.checkCollisions = true;
+for (const x of [-5.2, 5.2]) {
+  const railing = box('rear island causeway low stone railing', .38, .75, 44, x, .37, -91, churchAccent);
+  railing.checkCollisions = true;
+}
+const rearPlaza = MeshBuilder.CreateCylinder('Little Vatican rear island garden plaza', { diameter: 25, height: .12, tessellation: 48 }, scene);
+rearPlaza.position.set(0, .07, -130);
+rearPlaza.material = churchFloor;
+for (const x of [-14, 14]) {
+  for (const z of [-145, -115]) {
+    const tree = MeshBuilder.CreateSphere('rear island garden canopy', { diameter: 6, segments: 12 }, scene);
+    tree.position.set(x, 5, z);
+    tree.material = leaves;
+    cylinder('rear island garden trunk', 1, 5, x, 2.5, z, trunk);
+  }
+}
+
 // Church roof and altar are non-blocking above the player's walking height;
 // the nave and all three entry openings remain unobstructed.
 
@@ -358,7 +415,12 @@ window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
-const clamp = (n: number) => Math.max(-85, Math.min(85, n));
+function canWalkTo(x: number, z: number): boolean {
+  // Existing town, causeway to the rear island, and circular rear island.
+  return (Math.abs(x) <= 85 && z >= -85 && z <= 85)
+    || (Math.abs(x) <= 4.5 && z >= -112 && z <= -85)
+    || Math.hypot(x, z + 130) <= 32.5;
+}
 engine.runRenderLoop(() => {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
   gameSettings.adaptiveResolution();
@@ -376,9 +438,12 @@ engine.runRenderLoop(() => {
   if (moving) {
     const speed = running ? 7.5 : 4.2;
     direction.normalize();
+    const beforeX = player.position.x, beforeZ = player.position.z;
     player.moveWithCollisions(direction.scale(speed * dt));
-    player.position.x = clamp(player.position.x);
-    player.position.z = clamp(player.position.z);
+    if (!canWalkTo(player.position.x, player.position.z)) {
+      player.position.x = beforeX;
+      player.position.z = beforeZ;
+    }
     const targetAngle = Math.atan2(direction.x, direction.z);
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
