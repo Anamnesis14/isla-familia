@@ -11,6 +11,7 @@ import { enableLandscapeOnStart } from './orientation';
 import { improveWorldGraphics } from './graphics-pass';
 import { addCozyDetails } from './cozy-details';
 import { createCozyCamera } from './cozy-camera';
+import { addLicensedNature } from './licensed-nature';
 enableLandscapeOnStart();
 
 
@@ -466,3 +467,6 @@ engine.runRenderLoop(() => {
   scene.render();
 });
 window.addEventListener('resize', gameSettings.updateResolution);
+
+// Non-blocking optional licensed scenery; existing village stays playable.
+void addLicensedNature(scene);
