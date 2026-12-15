@@ -31,3 +31,16 @@ test('Painted path texture uses a single mesh and no overlapping paving tiles',(
  assert.match(s,/tex.wrapU=Texture.WRAP_ADDRESSMODE/);
  assert.match(s,/new Mesh\('Bayanihan single mesh circular boulevard/);
 });
+
+test('Plot 01 number sign and access stay outside the parked jeepney bay',async()=>{
+ const {HOME_PLOTS,plotEntrance,JEEPNEY_BAY}=await import('../src/bayanihan-landscape-layout.ts');
+ const plot=HOME_PLOTS.find(p=>p.id===1);
+ assert.ok(plot,'Plot 01 must remain available');
+ const e=plotEntrance(plot);
+ const sign={x:e.x+3.5*Math.cos(plot.angle),z:e.z-3.5*Math.sin(plot.angle)};
+ const clearOfBay=(point,extraWidth,extraLength)=>
+   Math.abs(point.x-JEEPNEY_BAY.x)>JEEPNEY_BAY.width/2+extraWidth ||
+   Math.abs(point.z-JEEPNEY_BAY.z)>JEEPNEY_BAY.length/2+extraLength;
+ assert.ok(clearOfBay(sign,.8,.8),'Plot 01 sign overlaps the jeepney');
+ assert.ok(clearOfBay(e,1.2,1.5),'Plot 01 entrance paving overlaps the jeepney bay');
+});
