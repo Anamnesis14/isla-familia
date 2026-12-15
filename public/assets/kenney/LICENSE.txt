@@ -1,0 +1,8 @@
+Kenney Nature Kit GLB assets
+Original creator: Kenney (https://kenney.nl/)
+Redistribution source: https://github.com/Hidencod/tge-assets
+License: Creative Commons Zero v1.0 Universal (CC0-1.0)
+https://creativecommons.org/publicdomain/zero/1.0/
+
+Bundled models: tree-palm.glb, tree-oak.glb, tree-detailed.glb.
+These models are optional scenery and do not replace Isla Familia gameplay assets.
