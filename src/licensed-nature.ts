@@ -18,15 +18,15 @@ export async function addLicensedNature(scene: Scene): Promise<void> {
   ] as const;
   // Import each unique model once and reuse cloned meshes; no added colliders.
   for (const file of [...new Set(placements.map(p => p.file))]) {
-    if (scene.isDisposed()) return;
+    if (scene.isDisposed) return;
     try {
       const result = await SceneLoader.ImportMeshAsync('', root, file, scene);
-      if (scene.isDisposed()) return;
+      if (scene.isDisposed) return;
       const base = result.meshes[0];
       if (!base) continue;
       base.setEnabled(false);
       for (const p of placements.filter(p => p.file === file)) {
-        const copy = base.clone('CC0 Kenney ' + file + ' ' + p.x);
+        const copy = base.clone('CC0 Kenney ' + file + ' ' + p.x, null);
         if (!copy) continue;
         copy.position = new Vector3(p.x, 0, p.z);
         copy.scaling.setAll(p.size);
