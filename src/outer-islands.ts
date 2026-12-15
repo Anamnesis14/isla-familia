@@ -27,6 +27,12 @@ export function canExploreArchipelago(x:number,z:number):boolean {
     // The bridge includes a little inland approach on both ends.
     if (along>=78 && along<=len-42 && across<=4.4) return true;
   }
+  // Direct Farm–Fishing connection, independent of Bayanihan's radial bridges.
+  const ax=0, az=205, bx=176, bz=115;
+  const dx=bx-ax, dz=bz-az, length=Math.hypot(dx,dz);
+  const t=((x-ax)*dx+(z-az)*dz)/(length*length);
+  const cross=Math.abs((x-ax)*dz-(z-az)*dx)/length;
+  if(t>=40/length && t<=1-40/length && cross<=4.2)return true;
   return false;
 }
 
@@ -214,6 +220,28 @@ export function buildOuterIslands(scene:Scene) {
           for(const s of [-1,1])box('hurdle support',.3,2.4,.3,px+s*2.5,1.2,z-27,rails);
         }
         break;
+      }
+    }
+  }
+  // A dedicated elevated pedestrian bridge connects adjacent Farm and Fishing.
+  // It is not parented to the Fishing culling group, so it stays visible from Farm.
+  {
+    const ax=0,az=205,bx=176,bz=115;
+    const length=Math.hypot(bx-ax,bz-az);
+    const ux=(bx-ax)/length,uz=(bz-az)/length;
+    const bridgeLength=length-80;
+    const cx=(ax+bx)/2,cz=(az+bz)/2;
+    const heading=Math.atan2(ux,uz);
+    const deck=MeshBuilder.CreateBox('Farm Fishing connecting bridge deck',{width:8.5,height:.34,depth:bridgeLength},scene);
+    deck.position.set(cx,-.06,cz);deck.rotation.y=heading;deck.material=timber;
+    for(const side of [-1,1]){
+      const offset=side*4.1;
+      const rail=MeshBuilder.CreateBox('Farm Fishing bridge handrail',{width:.3,height:.28,depth:bridgeLength},scene);
+      rail.position.set(cx+uz*offset,1.42,cz-ux*offset);rail.rotation.y=heading;rail.material=rails;
+      for(let d=-bridgeLength/2+3;d<bridgeLength/2;d+=9){
+        const post=MeshBuilder.CreateBox('Farm Fishing bridge post',{width:.3,height:1.5,depth:.3},scene);
+        post.position.set(cx+ux*d+uz*offset,.72,cz+uz*d-ux*offset);
+        post.material=rails;
       }
     }
   }
