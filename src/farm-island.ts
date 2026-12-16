@@ -25,9 +25,20 @@ export function buildFarmIsland(scene: Scene) {
   // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
-  const createFarmDetails=():TransformNode=>{
-  // Snapshot only Farm's new decorations, never Bayanihan meshes built after setup.
-  const originalMeshCount=scene.meshes.length;
+  let detailBuild:Generator<void,TransformNode,void>|null=null;
+  const createFarmDetails=function*():Generator<void,TransformNode,void>{
+  const decor=new TransformNode('Farm Village cullable scenery',scene);
+  decor.setEnabled(false);
+  // Capture each farm-only batch immediately, so asynchronously loaded
+  // Bayanihan nature models can never slip into the Farm's material merger.
+  let originalMeshCount=scene.meshes.length;
+  const createdMeshes:Mesh[]=[];
+  const captureFarmMeshes=()=>{
+    for(const mesh of scene.meshes.slice(originalMeshCount)){
+      if(mesh instanceof Mesh){createdMeshes.push(mesh);mesh.parent=decor;}
+    }
+    originalMeshCount=scene.meshes.length;
+  };
   box('Farm village main path',8,.12,76,0,.06,198,sand);
   box('Farm village cross path',67,.12,5,0,.07,202,sand);
   // Eight distinct planting fields, but all 168 vegetables share three GPU
@@ -60,6 +71,8 @@ export function buildFarmIsland(scene: Scene) {
     head.thinInstanceSetBuffer('matrix',Float32Array.from(transforms),16);
     head.thinInstanceRefreshBoundingInfo();
   }
+  captureFarmMeshes();
+  yield; // crop field geometry/168 instanced vegetables ready
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
   box('Farm red barn',14,8,11,-28,4,237,cream);
   box('Farm red barn roof',16,1.4,13,-28,8.7,237,red);
@@ -89,14 +102,12 @@ export function buildFarmIsland(scene: Scene) {
   signMat.backFaceCulling=true;
   const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
   sign.position.set(0,6.1,163.7);sign.rotation.y=0;sign.material=signMat; // Plane front is -Z, toward arriving visitors.
-
-  // Hide only distant details. The coast and the bridge remain visible while
-  // crossing the sea, so the island doesn't pop in as a flat empty rectangle.
-  const decor=new TransformNode('Farm Village cullable scenery',scene);
+  captureFarmMeshes();
+  yield; // barn, orchard, windmill, arch and pond ready
+  // All captured farm details are already children of the disabled farm node.
   const batches=new Map<StandardMaterial,Mesh[]>();
-  for(const mesh of scene.meshes.slice(originalMeshCount)){
-    if(!(mesh instanceof Mesh))continue;
-    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name)||mesh.thinInstanceCount>0)continue;
+  for(const mesh of createdMeshes){
+    if(mesh.thinInstanceCount>0)continue;
     if(mesh.material instanceof StandardMaterial){
       const list=batches.get(mesh.material)??[];
       list.push(mesh);
@@ -112,21 +123,26 @@ export function buildFarmIsland(scene: Scene) {
       // Some farm material names contain 'bridge', but their grouped crops,
       // cottages and trees are still scenery and must be culled together.
       merged.parent=decor;
+      yield; // merge at most one shared material in each rendering frame
     }
   }
-  for(const mesh of scene.meshes.slice(originalMeshCount)){
-    if(!(mesh instanceof Mesh))continue;
-    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name))continue;
-    mesh.parent=decor;
-  }
-  decor.setEnabled(false);
   return decor;
   };
   return {
     bridgeStart:95,bridgeEnd:159,centerZ:205,
     update(playerX:number,playerZ:number){
       const distance=Math.hypot(playerX,playerZ-205);
-      if(distance<168&&!detailGroup)detailGroup=createFarmDetails();
+      // Build ahead of shore, but never on the spawn frame (distance=150m).
+      if(distance<132&&!detailGroup&&!detailBuild)detailBuild=createFarmDetails();
+      if(detailBuild){
+        try{
+          const progress=detailBuild.next();
+          if(progress.done){detailGroup=progress.value;detailBuild=null;}
+        }catch(error){
+          detailBuild=null;
+          console.warn('Optional Farm scenery could not be completed',error);
+        }
+      }
       if(detailGroup){
         const visible=distance<183;
         if(detailGroup.isEnabled()!==visible)detailGroup.setEnabled(visible);
