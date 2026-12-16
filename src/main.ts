@@ -110,7 +110,7 @@ const terrain = MeshBuilder.CreateGround('island terrain', { width: 180, height:
 terrain.material = grass;
 terrain.checkCollisions = true;
 buildBayanihanCoast(scene);
-if (!safeMode) buildFarmIsland(scene);
+const farmIsland = safeMode ? null : buildFarmIsland(scene);
 const outerIslands = safeMode ? null : buildOuterIslands(scene);
 // Roads form a cross around the central square, with a smaller perimeter lane.
 // The central avenue and residential lanes keep all home parcels unobstructed.
@@ -457,6 +457,7 @@ engine.runRenderLoop(() => {
 
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
+  farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
