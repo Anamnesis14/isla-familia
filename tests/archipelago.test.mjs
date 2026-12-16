@@ -41,10 +41,20 @@ test('all islands render in Bayanihan preview and cull distant destinations',()=
   assert.match(islands,/node\.setEnabled\(visible\)/);
 });
 
-test('Market has a dedicated social fountain and multiple compact store rows',()=>{
-  assert.match(islands,/market central fountain stone basin/);
-  assert.match(islands,/market meeting plaza stone/);
-  assert.match(islands,/for\(const side of \[-1,1\]\)for\(let row=0;row<3;row\+\+\)for\(let i=0;i<4;i\+\+\)/);
+test('Market has twenty named stalls facing inward around an open central fountain',()=>{
+  assert.match(islands,/market fountain carved basin/);
+  assert.match(islands,/market meeting plaza foundation/);
+  assert.match(islands,/const storefrontCount=20/);
+  assert.match(islands,/const faceAngle=Math\.atan2\(-radialX,-radialZ\)/);
+  assert.match(islands,/const opening=\.90/);
+  assert.match(islands,/const shopNames=\[/);
+  for(const name of ['HALAMANAN','PAMINGWIT','PANDAYAN','BAHAY KUBO','KUSINA NI LOLA','PET STORE','BOTIKA NG BAYAN','BIHIS ISLA','GAWANG KAMAY','LAKBAY ISLA'])
+    assert.ok(islands.includes("'"+name+"'"),'missing market shop '+name);
+});
+test('Outer village arches display readable lettering outside the timber lintel',()=>{
+  assert.match(islands,/for\(const side of \[-1,1\]\)\{/);
+  assert.match(islands,/village nameboard/);
+  assert.match(islands,/dx\*side\*\.38/);
 });
 test('A second bridge directly joins Farm to Fishing without removing radial bridge access',()=>{
   assert.match(islands,/Farm Fishing connecting bridge deck/);
