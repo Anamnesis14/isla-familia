@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
 export const ISLANDS = [
@@ -444,6 +444,30 @@ export function buildOuterIslands(scene:Scene) {
         }
         break;
       }
+    }
+    // Batch stationary decorative meshes by shared material, not by village
+    // category. This keeps all painted detail while reducing WebGL draw calls
+    // on phones. No collision or gameplay meshes are merged.
+    const materialBatches=new Map<StandardMaterial,Mesh[]>();
+    for(const child of group.getChildMeshes()){
+      if(!(child instanceof Mesh) || !(child.material instanceof StandardMaterial) ||
+         child.checkCollisions || child.skeleton || child.morphTargetManager)continue;
+      const meshes=materialBatches.get(child.material)??[];
+      meshes.push(child);
+      materialBatches.set(child.material,meshes);
+    }
+    for(const [sharedMaterial,meshes] of materialBatches){
+      if(meshes.length<2)continue;
+      // Preserve each object's world-space transform and individual UVs,
+      // including the ten-department sign atlas and curved gateway details.
+      const merged=Mesh.MergeMeshes(meshes,true,true);
+      if(!merged)continue;
+      merged.name=island.id+' shared scenery '+sharedMaterial.name;
+      merged.material=sharedMaterial;
+      merged.parent=group;
+      merged.isPickable=false;
+      merged.checkCollisions=false;
+      merged.freezeWorldMatrix();
     }
   }
   // A dedicated elevated pedestrian bridge connects adjacent Farm and Fishing.
