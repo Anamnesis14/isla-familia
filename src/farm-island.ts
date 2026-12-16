@@ -84,6 +84,9 @@ export function buildFarmIsland(scene: Scene) {
     if(merged){
       merged.name='Farm Village batched '+material.name;
       merged.material=material;merged.isPickable=false;merged.checkCollisions=false;
+      // Some farm material names contain 'bridge', but their grouped crops,
+      // cottages and trees are still scenery and must be culled together.
+      merged.parent=decor;
     }
   }
   for(const mesh of scene.meshes.slice(originalMeshCount)){
