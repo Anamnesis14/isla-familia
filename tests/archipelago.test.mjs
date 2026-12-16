@@ -90,3 +90,24 @@ test('Market gateway has a unique arched crown without covering its two-sided la
   assert.match(islands,/market entrance carved crown/);
   assert.match(islands,/village nameboard/);
 });
+
+test('Market shop names share a single small texture atlas instead of twenty textures',()=>{
+  assert.match(islands,/market ten named shops atlas/);
+  assert.match(islands,/const storeSignMat=new StandardMaterial/);
+  assert.match(islands,/getVerticesData\(VertexBuffer\.UVKind\)/);
+  assert.doesNotMatch(islands,/new DynamicTexture\('market store sign '\+i/);
+});
+test('Inward-facing market stores use sloped roofs and thematic merchandise',()=>{
+  assert.match(islands,/market '\+shop\+' pitched roof panel/);
+  assert.match(islands,/roofRoot\.rotation\.y=faceAngle/);
+  assert.match(islands,/market nursery living plant/);
+  assert.match(islands,/market fishing tackle basket/);
+  assert.match(islands,/market polished armor shield/);
+  assert.match(islands,/market home decor lampshade/);
+  assert.match(islands,/market bakery pastry/);
+  assert.match(islands,/market pet feeding bowl/);
+  assert.match(islands,/market herbal medicine jar/);
+  assert.match(islands,/market colorful cloth fabric/);
+  assert.match(islands,/market woodcraft crate/);
+  assert.match(islands,/market adventurer maps/);
+});
