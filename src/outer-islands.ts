@@ -223,8 +223,28 @@ export function buildOuterIslands(scene:Scene) {
         for(const s of [-1,1]) {
           const hx=x+s*23,hz=z+13;
           box('fishermen hut',12,5,10,hx,2.5,hz,stone);
-          box('fishermen bright roof',14,1.1,12,hx,5.4,hz,skyBlue);
+          // Distinct gabled blue nipa roofs; depth, eaves and a carved ridge.
+          // The former floating, flat roof box made both cabins look identical.
+          const nipaRoof=new TransformNode('fishing raised nipa gable '+s,scene);
+          nipaRoof.position.set(hx,0,hz);nipaRoof.parent=group;
+          for(const side of [-1,1]){
+            const panel=MeshBuilder.CreateBox('fishing steep nipa palm roof panel',{
+              width:7.1,height:.3,depth:12.7
+            },scene);
+            panel.position.set(side*3.25,6.05,0);
+            panel.rotation.z=-side*.34;
+            panel.material=side===s?skyBlue:mint;
+            panel.parent=nipaRoof;panel.isPickable=false;
+            box('fishing veranda shutter',1.3,1.72,.14,
+              hx+side*3.7,3.15,hz-5.2,timber);
+            box('fishing veranda window',1.10,1.45,.2,
+              hx+side*3.7,3.15,hz-5.32,golden);
+            for(let p=0;p<3;p++)box('fishing roof bamboo binding',.13,.13,12.9,
+              hx+side*(.9+p*1.55),6.04+(.9+p*1.55)*.20,hz,rails);
+          }
+          box('fishing nipa ridge crown',.55,.40,13.1,hx,7.23,hz,roof);
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
+          box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
         box('fishing pier',7,.36,33,x,0.06,z+41,timber);
@@ -232,16 +252,45 @@ export function buildOuterIslands(scene:Scene) {
           const bx=x-21+k*21,bz=z+43;
           const hull=sphere('colorful fishing banca hull',7,bx,.3,bz,k===1?flowers:skyBlue);
           hull.scaling.set(1,.25,.38);
-          box('fishing outrigger',8,.12,.22,bx,.35,bz+2,timber);
+          for(const side of [-1,1]){
+            box('fishing bamboo banca outrigger crossbeam',8,.12,.22,bx,.35,bz+side*2,timber);
+            const float=sphere('banca smooth buoyant bamboo float',2.2,
+              bx,.20,bz+side*2.6,side>0?golden:stone);
+            float.scaling.set(2.7,.25,.20);
+          }
           box('fishing mast',.25,5,.25,bx,2.8,bz,rails);
-          const sail=box('banca little sail',3.4,3.6,.07,bx+1.7,3,bz,stone);
-          sail.rotation.z=.24;
+          // Three-sided original sails, not large square floating billboards.
+          const sailData=new VertexData();
+          const positions=[bx+.18,1.0,bz,bx+.18,5.65,bz,bx+3.9,1.8,bz];
+          const indices=[0,1,2];const normals:number[]=[];
+          VertexData.ComputeNormals(positions,indices,normals);
+          sailData.positions=positions;sailData.indices=indices;sailData.normals=normals;
+          const sail=new Mesh('fishing banca sculpted triangular sail '+k,scene);
+          sailData.applyToMesh(sail);sail.material=k===1?stone:mint;
+          sail.parent=group;sail.isPickable=false;
         }
         for(let i=0;i<7;i++){
           const px=x-31+i*10,pz=z-20+(i%2)*6;
           cyl('fish drying rack',.22,2.5,px,1.25,pz,timber);
           box('woven fishing rack',5,.15,1.8,px,2.2,pz,sand);
         }
+        // A recognizable coastal lantern tower anchors the horizon without
+        // extra real-time point lights, reflections, or imported textures.
+        const lighthouseX=x+34,lighthouseZ=z+15;
+        cyl('fishing painted shoreline lighthouse foundation',6.7,.6,
+          lighthouseX,.32,lighthouseZ,stone,16);
+        cyl('fishing lighthouse tapered stone tower',4.7,10.8,
+          lighthouseX,5.7,lighthouseZ,stone,16);
+        for(let h=1;h<=3;h++)cyl('fishing lighthouse turquoise horizontal bands',
+          4.8,.44,lighthouseX,1.45+h*2.47,lighthouseZ,skyBlue,16);
+        cyl('fishing lighthouse balcony gallery',6.6,.42,
+          lighthouseX,11.4,lighthouseZ,timber,16);
+        cyl('fishing lighthouse glass lantern room',3.8,3.2,
+          lighthouseX,13.1,lighthouseZ,teal,12);
+        cyl('fishing lighthouse conical red roof',5.2,1.25,
+          lighthouseX,15.25,lighthouseZ,roof,12);
+        sphere('fishing lighthouse warm amber beacon',1.65,
+          lighthouseX,13.4,lighthouseZ,golden);
         break;
       }
       case 'market': {
