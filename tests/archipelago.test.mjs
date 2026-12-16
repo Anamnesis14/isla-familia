@@ -67,3 +67,14 @@ test('Circular boulevard and radial spokes no longer overlap at the same height'
   assert.match(circular,/const begin=ringOuter\+\.035/);
   assert.doesNotMatch(circular,/const begin=ringOuter-\.25/);
 });
+
+test('Market central fountain is not blocked by generic village roads',()=>{
+  assert.match(islands,/if\(island\.id==='market'\)\{/);
+  assert.match(islands,/market clear bridge-to-plaza avenue/);
+  assert.match(islands,/market pedestrian circular walkway/);
+  assert.match(islands,/else\{\s*box\('arrival boulevard'/);
+});
+test('Market awnings have alternate shaded fabric strips without external textures',()=>{
+  assert.match(islands,/market '\+shop\+' striped hanging awning/);
+  assert.match(islands,/stripe%2===0\?awning:stone/);
+});
