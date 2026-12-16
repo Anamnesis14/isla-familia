@@ -68,3 +68,9 @@ test('Farm crops use three shared thin-instance meshes instead of 336 separate m
   assert.match(farm,/mesh\.thinInstanceCount>0/);
   assert.doesNotMatch(farm,/cyl\('Farm vegetable stem',\.22/);
 });
+
+test('Farm textured nature shares the same 183m distance-culling boundary as its built scenery',()=>{
+  const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
+  assert.match(farm,/getTransformNodeByName\('Farm Village textured nature'\)/);
+  assert.match(farm,/if\(natureGroup\.isEnabled\(\)!==visible\)natureGroup\.setEnabled\(visible\)/);
+});
