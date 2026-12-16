@@ -119,11 +119,11 @@ export function buildOuterIslands(scene:Scene) {
   // The six shoreline silhouettes and bridge approaches stay visible.
   // Detailed stalls, props and vegetation are cullable as separate islands.
   const bridgeRoot=new TransformNode('outer always-visible bridge approaches',scene);
-  const groups:{ id:string;center:Vector3;node:TransformNode }[]=[];
+  const groups:{ id:string;center:Vector3;node:TransformNode;built:boolean;createDetails:()=>void }[]=[];
   for(const island of ISLANDS.filter(i=>i.id!=='farm')) {
     const group=new TransformNode(island.id+' destination',scene);
     const center=new Vector3(island.x,0,island.z);
-    groups.push({id:island.id,center,node:group});
+    // Defer costly village meshes until a traveler actually approaches.
     const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial,rot=0)=>{
       const o=MeshBuilder.CreateBox(island.id+' '+name,{width:w,height:h,depth:d},scene);
       o.position.set(x,y,z);o.rotation.y=rot;o.material=m;
@@ -158,6 +158,7 @@ export function buildOuterIslands(scene:Scene) {
       name:island.id+' painted',x,z,phase:coastPhases[island.id],
       grass:island.id==='fighting'?soil:grass,sand
     });
+    const createDetails=()=>{
     if(island.id==='market'){
       // Do not run the generic full-length road and crossing through the
       // fountain. A short bridge approach ends at the open central plaza.
@@ -513,9 +514,13 @@ export function buildOuterIslands(scene:Scene) {
       merged.checkCollisions=false;
       merged.freezeWorldMatrix();
     }
+    };
+    group.setEnabled(false);
+    groups.push({id:island.id,center,node:group,built:false,createDetails});
   }
-  // Licensed CC0 glTF nature models share geometry and inherit the scene's village culling.
-  void installIslandNature(scene,groups).catch(e=>console.warn('Outer nature unavailable',e));
+  // Delay CC0 nature instancing until the first visit; at startup there are
+  // no outer village models to decode, instantiate or upload to the GPU.
+  let natureStarted=false;
   // Merge the always-visible bridge railings by material, since they are
   // static and do not need individual selection/collisions. This retains the
   // archipelago silhouette without hundreds of off-screen draw calls.
@@ -557,12 +562,25 @@ export function buildOuterIslands(scene:Scene) {
   }
   return {
     update(playerX:number,playerZ:number) {
-      // Cull distant village meshes as one group to keep low-end phones responsive.
-      for(const {center,node} of groups){
-        // The former 260m threshold rendered every village at spawn (205m away).
-        // 170m keeps landmarks nearby while culling expensive distant shops.
-        const visible=Math.hypot(playerX-center.x,playerZ-center.z)<170;
-        if(node.isEnabled()!==visible)node.setEnabled(visible);
+      // Small, low-poly coastlines and bridge approaches are visible at all
+      // distances, but shops, architecture and themed props are built only
+      // when the player gets near a destination. Nothing heavy is built at spawn.
+      let anyVillageNear=false;
+      for(const group of groups){
+        const d=Math.hypot(playerX-group.center.x,playerZ-group.center.z);
+        if(d<168 && !group.built){
+          group.built=true;
+          group.createDetails();
+        }
+        const visible=group.built&&d<183;
+        if(group.node.isEnabled()!==visible)group.node.setEnabled(visible);
+        if(d<168)anyVillageNear=true;
+      }
+      // Nature models already used in Bayanihan are instanced after exploring,
+      // not requested during first render; the Farm can trigger this too.
+      if(!natureStarted&&(anyVillageNear||Math.hypot(playerX,playerZ-205)<145)){
+        natureStarted=true;
+        void installIslandNature(scene,groups).catch(e=>console.warn('Outer nature unavailable',e));
       }
     }
   };
