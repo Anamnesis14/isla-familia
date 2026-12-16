@@ -171,7 +171,8 @@ test('Outer villages reuse existing licensed 3D nature assets without separate d
 
 test('Faraway island villages are disabled without hiding their low-cost coastlines and bridges',()=>{
   assert.match(islands,/name\.includes\('bridge'\)\?bridgeRoot:group/);
-  assert.match(islands,/const visible=Math\.hypot\(playerX-center\.x,playerZ-center\.z\)<170/);
+  assert.match(islands,/const visible=group\.built&&d<183/);
+  assert.match(islands,/group\.createDetails\(\)/);
   assert.match(islands,/const bridgeBatches=new Map<StandardMaterial,Mesh\[\]>/);
   assert.match(islands,/combined\.parent=bridgeRoot/);
   assert.match(farm,/const decor=new TransformNode\('Farm Village cullable scenery'/);
@@ -183,4 +184,20 @@ test('Storefront and village arch signs show only front-facing, non-mirrored let
   assert.match(islands,/storeSignMat\.backFaceCulling=true/);
   assert.match(islands,/signMat\.backFaceCulling=true/);
   assert.match(farm,/signMat\.backFaceCulling=true/);
+});
+
+test('Outer village detail and licensed vegetation only initialize when players approach',()=>{
+  assert.match(islands,/const createDetails=\(\)=>\{/);
+  assert.match(islands,/groups\.push\(\{id:island\.id,center,node:group,built:false,createDetails\}\)/);
+  assert.match(islands,/if\(d<168 && !group\.built\)/);
+  assert.match(islands,/const visible=group\.built&&d<183/);
+  assert.match(islands,/if\(!natureStarted&&\(anyVillageNear/);
+  const source=islands.slice(0,islands.indexOf("return {\n    update(playerX:number,playerZ:number)"));
+  assert.equal((source.match(/installIslandNature\(scene,groups\)/g)||[]).length,0,
+    'nature loading must occur only in the approach update loop');
+});
+test('Signs are oriented using the negative-Z front face of Babylon planes',()=>{
+  assert.match(islands,/board\.rotation\.y=angle\+\(side===1\?Math\.PI:0\)/);
+  assert.match(islands,/label\.rotation\.y=faceAngle\+Math\.PI/);
+  assert.match(farm,/sign\.rotation\.y=0/);
 });
