@@ -1,8 +1,9 @@
-import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode } from '@babylonjs/core';
 import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
 export function buildFarmIsland(scene: Scene) {
+  const originalMeshCount=scene.meshes.length;
   const mat=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
   const green=mat('farm island meadow','#86ba72'),sand=mat('farm island beach','#ead29f'),soil=mat('farm planting soil','#855e3c'),wood=mat('farm bridge timber','#aa7850'),rail=mat('farm bridge rails','#674b38'),cream=mat('farm cottage cream','#f6e4b8'),red=mat('farm barn roof','#b95443'),leaves=mat('farm leaves','#4e9865'),crop=mat('farm crops','#76b65c'),gold=mat('farm golden harvest','#edc65e'),water=mat('farm pond','#6bc5d1');
   const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
@@ -61,9 +62,42 @@ export function buildFarmIsland(scene: Scene) {
   const signMat=new StandardMaterial('Farm welcome sign',scene);signMat.diffuseTexture=tex;signMat.backFaceCulling=false;
   for(const side of [-1,1])box('Farm arch timber post',.8,6,.8,side*5.8,3,164,wood);
   box('Farm entrance arch board',12.5,1.6,.5,0,6.1,164,wood);
+  signMat.backFaceCulling=true;
   const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
   sign.position.set(0,6.1,163.7);sign.rotation.y=Math.PI;sign.material=signMat;
-  return {bridgeStart:95,bridgeEnd:159,centerZ:205};
+  // Hide only distant details. The coast and the bridge remain visible while
+  // crossing the sea, so the island doesn't pop in as a flat empty rectangle.
+  const decor=new TransformNode('Farm Village cullable scenery',scene);
+  const batches=new Map<StandardMaterial,Mesh[]>();
+  for(const mesh of scene.meshes.slice(originalMeshCount)){
+    if(!(mesh instanceof Mesh))continue;
+    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name))continue;
+    if(mesh.material instanceof StandardMaterial){
+      const list=batches.get(mesh.material)??[];
+      list.push(mesh);
+      batches.set(mesh.material,list);
+    }
+  }
+  for(const [material,meshes] of batches){
+    if(meshes.length<2)continue;
+    const merged=Mesh.MergeMeshes(meshes,true,true);
+    if(merged){
+      merged.name='Farm Village batched '+material.name;
+      merged.material=material;merged.isPickable=false;merged.checkCollisions=false;
+    }
+  }
+  for(const mesh of scene.meshes.slice(originalMeshCount)){
+    if(!(mesh instanceof Mesh))continue;
+    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name))continue;
+    mesh.parent=decor;
+  }
+  decor.setEnabled(false);
+  return {bridgeStart:95,bridgeEnd:159,centerZ:205,
+    update(playerX:number,playerZ:number){
+      const visible=Math.hypot(playerX,playerZ-205)<170;
+      if(decor.isEnabled()!==visible)decor.setEnabled(visible);
+    }
+  };
 }
 
 /** Prevent walking across water while allowing the bridge and both islands. */
