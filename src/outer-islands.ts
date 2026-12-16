@@ -520,7 +520,7 @@ export function buildOuterIslands(scene:Scene) {
   }
   // Delay CC0 nature instancing until the first visit; at startup there are
   // no outer village models to decode, instantiate or upload to the GPU.
-  let natureStarted=false;
+  const natureRequested=new Set<string>();
   // Merge the always-visible bridge railings by material, since they are
   // static and do not need individual selection/collisions. This retains the
   // archipelago silhouette without hundreds of off-screen draw calls.
@@ -565,7 +565,6 @@ export function buildOuterIslands(scene:Scene) {
       // Small, low-poly coastlines and bridge approaches are visible at all
       // distances, but shops, architecture and themed props are built only
       // when the player gets near a destination. Nothing heavy is built at spawn.
-      let anyVillageNear=false;
       for(const group of groups){
         const d=Math.hypot(playerX-group.center.x,playerZ-group.center.z);
         if(d<168 && !group.built){
@@ -574,13 +573,16 @@ export function buildOuterIslands(scene:Scene) {
         }
         const visible=group.built&&d<183;
         if(group.node.isEnabled()!==visible)group.node.setEnabled(visible);
-        if(d<168)anyVillageNear=true;
+        // Only instantiate the species found on this island; retain shared
+        // decoded model caches for later visits to other islands.
+        if(d<168&&!natureRequested.has(group.id)){
+          natureRequested.add(group.id);
+          void installIslandNature(scene,groups,group.id).catch(e=>console.warn('Outer nature unavailable',e));
+        }
       }
-      // Nature models already used in Bayanihan are instanced after exploring,
-      // not requested during first render; the Farm can trigger this too.
-      if(!natureStarted&&(anyVillageNear||Math.hypot(playerX,playerZ-205)<145)){
-        natureStarted=true;
-        void installIslandNature(scene,groups).catch(e=>console.warn('Outer nature unavailable',e));
+      if(Math.hypot(playerX,playerZ-205)<145&&!natureRequested.has('farm')){
+        natureRequested.add('farm');
+        void installIslandNature(scene,groups,'farm').catch(e=>console.warn('Farm nature unavailable',e));
       }
     }
   };
