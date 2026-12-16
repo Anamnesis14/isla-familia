@@ -64,7 +64,7 @@ export function buildFarmIsland(scene: Scene) {
   box('Farm entrance arch board',12.5,1.6,.5,0,6.1,164,wood);
   signMat.backFaceCulling=true;
   const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
-  sign.position.set(0,6.1,163.7);sign.rotation.y=Math.PI;sign.material=signMat;
+  sign.position.set(0,6.1,163.7);sign.rotation.y=0;sign.material=signMat; // Plane front is -Z, toward arriving visitors.
   // Hide only distant details. The coast and the bridge remain visible while
   // crossing the sea, so the island doesn't pop in as a flat empty rectangle.
   const decor=new TransformNode('Farm Village cullable scenery',scene);
