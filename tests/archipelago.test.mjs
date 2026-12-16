@@ -111,3 +111,11 @@ test('Inward-facing market stores use sloped roofs and thematic merchandise',()=
   assert.match(islands,/market woodcraft crate/);
   assert.match(islands,/market adventurer maps/);
 });
+
+test('Static island scenery batches by material without merging collision or gameplay meshes',()=>{
+  assert.match(islands,/materialBatches=new Map<StandardMaterial,Mesh\[\]>/);
+  assert.match(islands,/child\.checkCollisions \|\| child\.skeleton/);
+  assert.match(islands,/Mesh\.MergeMeshes\(meshes,true,true\)/);
+  assert.match(islands,/merged\.parent=group/);
+  assert.match(islands,/merged\.freezeWorldMatrix\(\)/);
+});
