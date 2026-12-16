@@ -1,5 +1,6 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { buildOrganicIsland } from './organic-islands';
+import { installIslandNature } from './island-nature';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
 export const ISLANDS = [
@@ -115,11 +116,11 @@ export function buildOuterIslands(scene:Scene) {
   const bridgeDeckMat=new StandardMaterial('outer islands textured timber boardwalk',scene);
   bridgeDeckMat.diffuseTexture=deckTexture;
   bridgeDeckMat.specularColor=new Color3(.05,.04,.03);
-  const groups:{ center:Vector3; node:TransformNode }[]=[];
+  const groups:{ id:string;center:Vector3;node:TransformNode }[]=[];
   for(const island of ISLANDS.filter(i=>i.id!=='farm')) {
     const group=new TransformNode(island.id+' destination',scene);
     const center=new Vector3(island.x,0,island.z);
-    groups.push({center,node:group});
+    groups.push({id:island.id,center,node:group});
     const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial,rot=0)=>{
       const o=MeshBuilder.CreateBox(island.id+' '+name,{width:w,height:h,depth:d},scene);
       o.position.set(x,y,z);o.rotation.y=rot;o.material=m;o.parent=group;o.isPickable=false;return o;
@@ -505,6 +506,8 @@ export function buildOuterIslands(scene:Scene) {
       merged.freezeWorldMatrix();
     }
   }
+  // Licensed CC0 glTF nature models share geometry and inherit the scene's village culling.
+  void installIslandNature(scene,groups).catch(e=>console.warn('Outer nature unavailable',e));
   // A dedicated elevated pedestrian bridge connects adjacent Farm and Fishing.
   // It is not parented to the Fishing culling group, so it stays visible from Farm.
   {
