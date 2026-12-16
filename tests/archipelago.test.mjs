@@ -142,3 +142,15 @@ test('Six islands have individual asymmetrical coastlines beyond the walkable bo
     assert.ok(Math.max(...samples)-Math.min(...samples)>4,'shoreline must be visibly irregular');
   }
 });
+
+test('Playable world has a lightweight gradient sky and ambient wildlife, not companion mechanics',()=>{
+  const art=read('src/island-atmosphere.ts');
+  assert.match(art,/Isla Familia watercolor sky dome/);
+  assert.match(art,/sky\.useVertexColors=true/);
+  assert.match(art,/skyMat\.disableDepthWrite=true/);
+  assert.match(art,/free flying ambient seabird/);
+  assert.match(art,/quality\(\)==='battery'/);
+  assert.doesNotMatch(art,/fetch\(|\.glb|ShadowGenerator|companion|localStorage/);
+  assert.match(main,/createIslandAtmosphere\(scene,gameSettings\.getQuality\)/);
+  assert.match(main,/atmosphere\.update\(dt\)/);
+});
