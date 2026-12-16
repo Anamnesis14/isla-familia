@@ -26,6 +26,7 @@ export function buildFarmIsland(scene: Scene) {
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
   let detailBuild:Generator<void,TransformNode,void>|null=null;
+  let natureGroup:TransformNode|null=null;
   const createFarmDetails=function*():Generator<void,TransformNode,void>{
   const decor=new TransformNode('Farm Village cullable scenery',scene);
   decor.setEnabled(false);
@@ -146,6 +147,13 @@ export function buildFarmIsland(scene: Scene) {
       if(detailGroup){
         const visible=distance<183;
         if(detailGroup.isEnabled()!==visible)detailGroup.setEnabled(visible);
+      }
+      // Quaternius trees load asynchronously on first approach. Keep that
+      // optional textured vegetation on the same village visibility budget.
+      if(!natureGroup)natureGroup=scene.getTransformNodeByName('Farm Village textured nature');
+      if(natureGroup){
+        const visible=distance<183;
+        if(natureGroup.isEnabled()!==visible)natureGroup.setEnabled(visible);
       }
     }
   };
