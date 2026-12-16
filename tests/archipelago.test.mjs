@@ -40,3 +40,20 @@ test('all islands render in Bayanihan preview and cull distant destinations',()=
   assert.match(main,/outerIslands\?\.update\(player\.position\.x,player\.position\.z\)/);
   assert.match(islands,/node\.setEnabled\(visible\)/);
 });
+
+test('Market has a dedicated social fountain and multiple compact store rows',()=>{
+  assert.match(islands,/market central fountain stone basin/);
+  assert.match(islands,/market meeting plaza stone/);
+  assert.match(islands,/for\(const side of \[-1,1\]\)for\(let row=0;row<3;row\+\+\)for\(let i=0;i<4;i\+\+\)/);
+});
+test('A second bridge directly joins Farm to Fishing without removing radial bridge access',()=>{
+  assert.match(islands,/Farm Fishing connecting bridge deck/);
+  assert.match(islands,/Farm Fishing bridge handrail/);
+  assert.match(islands,/Direct Farm/);
+  assert.match(islands,/across<=4\.4/);
+});
+test('Circular boulevard and radial spokes no longer overlap at the same height',()=>{
+  const circular=read('src/bayanihan-circular-paths.ts');
+  assert.match(circular,/const begin=ringOuter\+\.035/);
+  assert.doesNotMatch(circular,/const begin=ringOuter-\.25/);
+});
