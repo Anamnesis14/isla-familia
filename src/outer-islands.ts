@@ -431,27 +431,145 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'forest': {
-        // Glowing mushrooms and layered canopy offer a distinct magical island.
-        for(let i=0;i<23;i++){
-          const a=i*2.4,r=13+(i%5)*7;
-          const fx=x+Math.cos(a)*r,fz=z+Math.sin(a)*r;
-          cyl('forest trunk',1.2,7,fx,3.5,fz,timber);
-          sphere('forest canopy',7,fx,8,fz,i%3?darkLeaves:mint);
+        // The Enchanted Forest is a destination, not another ring of generic
+        // trees: a monumental balete sanctuary, hillside moon hut and two
+        // arched thresholds. All scenery is static and merged by material.
+        // Local side/along coordinates keep the eight-metre public road clear.
+        const forestAt=(side:number,along:number)=>({
+          x:x+crossX*side+dx*along,
+          z:z+crossZ*side+dz*along
+        });
+        const curved=(name:string,path:Vector3[],radius:number,material:StandardMaterial)=>{
+          const mesh=MeshBuilder.CreateTube(island.id+' '+name,{
+            path,radius,tessellation:7,cap:Mesh.CAP_ALL
+          },scene);
+          mesh.material=material;mesh.parent=group;mesh.isPickable=false;
+          mesh.checkCollisions=false;return mesh;
+        };
+        // Mature forest canopy; licensed Quaternius trees load on arrival too.
+        for(let i=0;i<16;i++){
+          const a=i*2.399,r=25+(i%4)*5.2;
+          const side=Math.cos(a)*r,along=Math.sin(a)*r;
+          // Clear both the arrival road and the shrine's public approach.
+          if(Math.abs(side)<7.5)continue;
+          const p=forestAt(side,along);
+          cyl('forest trunk',1.1,6.8,p.x,3.4,p.z,timber);
+          const canopy=sphere('forest canopy',6.8,p.x,7.5,p.z,i%3?darkLeaves:mint);
+          canopy.scaling.y=.88;
           if(i%3===0){
-            cyl('glowing mushroom stalk',.65,2,fx+2,1,fz-2,stone);
-            const cap=sphere('glowing mushroom crown',2.6,fx+2,2.3,fz-2,i%2?lavender:glow);
-            cap.scaling.y=.4;
+            cyl('glowing mushroom stalk',.62,1.7,p.x+1.7,.85,p.z-1.3,stone);
+            const cap=sphere('glowing mushroom crown',2.5,p.x+1.7,1.85,p.z-1.3,i%2?lavender:glow);
+            cap.scaling.y=.34;
           }
         }
-        cyl('ancient forest heart stump',13,2.5,x,1.25,z+19,timber,20);
-        sphere('forest heart glow',5,x,4,z+19,glow);
-        for(let i=0;i<13;i++){
-          const a=i*Math.PI*2/13,fx=x+Math.cos(a)*19,fz=z+19+Math.sin(a)*19;
-          sphere('fairy crystal',1.5,fx,.9,fz,i%2?lavender:glow);
+        // An original, walk-up moonflower balete tree with twisting exposed
+        // roots, branching upper boughs and clustered painterly foliage.
+        const heart=forestAt(18,17);
+        cyl('ancient forest heart stump',12,1.2,heart.x,.52,heart.z,timber,24);
+        cyl('moonflower balete wide trunk',4.5,10.8,heart.x,5.55,heart.z,rails,14);
+        cyl('moonflower balete narrow heartwood',3.2,4.4,heart.x,10.1,heart.z,timber,12);
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3,ca=Math.cos(a),sa=Math.sin(a);
+          curved('balete spreading sculpted roots',[
+            new Vector3(heart.x,1.9,heart.z),
+            new Vector3(heart.x+ca*2.2,.87,heart.z+sa*2.2),
+            new Vector3(heart.x+ca*4.8,.35,heart.z+sa*4.8)
+          ],.48,timber);
+          curved('balete flowing wooden crown bough',[
+            new Vector3(heart.x+ca*.6,8.1,heart.z+sa*.6),
+            new Vector3(heart.x+ca*2.3,10.8,heart.z+sa*1.7),
+            new Vector3(heart.x+ca*4.8,13.2,heart.z+sa*3.2),
+            new Vector3(heart.x+ca*6.1,13.6,heart.z+sa*4.7)
+          ],.32,rails);
+          const leaf=MeshBuilder.CreateIcoSphere(island.id+' balete airy painterly crown',{
+            radius:3.8,subdivisions:2
+          },scene);
+          leaf.position.set(heart.x+ca*5.15,14.0+(i%2)*1.1,heart.z+sa*4.6);
+          leaf.scaling.set(1.2,.76,1.05);
+          leaf.material=i%3===0?mint:i%2===0?darkLeaves:leaves;
+          leaf.parent=group;leaf.isPickable=false;
+          const lantern=sphere('moonflower hanging luminous seed',.7,
+            heart.x+ca*4.7,10.7+(i%3)*.65,heart.z+sa*3.5,glow);
+          lantern.scaling.y=1.28;
+          curved('balete hanging seed vine',[
+            new Vector3(heart.x+ca*4.7,13.0,heart.z+sa*3.5),
+            new Vector3(heart.x+ca*4.7,11.2,heart.z+sa*3.5)
+          ],.065,darkLeaves);
+        }
+        const crown=MeshBuilder.CreateIcoSphere(island.id+' balete silver-mint upper canopy',{
+          radius:4.8,subdivisions:2
+        },scene);
+        crown.position.set(heart.x,16.7,heart.z);
+        crown.scaling.set(1.16,.69,1.16);
+        crown.material=mint;crown.parent=group;crown.isPickable=false;
+        const crystal=sphere('forest heart glow',4.2,heart.x,18.8,heart.z,glow);
+        crystal.scaling.set(.44,.95,.44);
+        // A tiny walkable-looking crescent glade beneath the tree; no added
+        // collision barriers and no path-blocking prefab.
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6,r=8.3;
+          const p=forestAt(18+Math.sin(a)*r,17+Math.cos(a)*r);
+          const stoneStep=cyl('moonflower ground petal paving',1.25,.12,p.x,.12,p.z,
+            i%3===0?lavender:stone,10);
+          stoneStep.scaling.z=.72;
+        }
+        // Storybook moonlit nipa pavilion placed on the other side of the path.
+        const hut=forestAt(-21,16);
+        const facing=angle;
+        box('enchanted nipa pavilion stilts',10,1.1,8,hut.x,.74,hut.z,timber,facing);
+        box('enchanted nipa pavilion cream walls',9,4.1,7.4,hut.x,3.4,hut.z,stone,facing);
+        const hutRoot=new TransformNode('Enchanted nipa hut gabled roof',scene);
+        hutRoot.position.set(hut.x,0,hut.z);hutRoot.rotation.y=facing;hutRoot.parent=group;
+        for(const side of [-1,1]){
+          const panel=MeshBuilder.CreateBox('enchanted moon hut sloping leaf roof',{
+            width:5.4,height:.27,depth:9.2
+          },scene);
+          panel.position.set(side*2.38,6.13,0);
+          panel.rotation.z=-side*.32;panel.material=darkLeaves;
+          panel.parent=hutRoot;panel.isPickable=false;
+          box('enchanted pavilion porch pillar',.42,3.4,.42,
+            hut.x+crossX*side*3.8-dx*2.9,3.2,
+            hut.z+crossZ*side*3.8-dz*2.9,timber,facing);
+        }
+        box('enchanted pavilion carved ridge',.44,.45,9.3,hut.x,7.12,hut.z,mint,facing);
+        const porch=forestAt(-21,11.4);
+        box('enchanted moon cottage wide porch',9,.24,2.1,porch.x,1.37,porch.z,timber,facing);
+        box('enchanted moon cottage turquoise door',2.15,2.88,.17,
+          hut.x-dx*3.8,2.94,hut.z-dz*3.8,skyBlue,facing);
+        for(const offset of [-2.7,2.7]){
+          const w=forestAt(-21+offset,12.1);
+          box('enchanted pavilion honey window',1.1,1.22,.17,
+            w.x,4.1,w.z,golden,facing);
+        }
+        // Inner welcome arch: clear eight-metre road span and high walk-through
+        // height. It reinforces a fairy-tale island identity from far away.
+        const archCenter=forestAt(0,-12);
+        const archPath=Array.from({length:19},(_,i)=>{
+          const t=i/18*Math.PI,side=6.4*Math.cos(t);
+          const p=forestAt(side,-12);
+          return new Vector3(p.x,5.2+3.25*Math.sin(t),p.z);
+        });
+        curved('moonflower forest curved sanctuary arch',archPath,.32,lavender);
+        for(const side of [-1,1]){
+          const p=forestAt(side*6.4,-12);
+          cyl('forest moonflower arch carved plinth',1.75,1.1,p.x,.56,p.z,stone,12);
+          sphere('forest arch suspended starlight',1.0,p.x,5.0,p.z,golden);
+        }
+        // Moonstone landmarks and low luminous crystal clusters along the
+        // perimeter—not on any public road or at the entrance.
+        for(let i=0;i<16;i++){
+          const a=i*2.399,side=Math.sin(a)*35,along=Math.cos(a)*35;
+          if(Math.abs(side)<8)continue;
+          const p=forestAt(side,along);
+          const shards=cyl('forest carved amethyst runestone',.68,1.25+(i%3)*.45,
+            p.x,.72+(i%3)*.23,p.z,lavender,7);
+          shards.rotation.z=(i%2===0?1:-1)*.12;
+          const star=sphere('forest fairy crystal',.62,p.x,1.62+(i%3)*.45,p.z,glow);
+          star.scaling.y=1.25;
         }
         break;
       }
-      case 'festival': {
+            case 'festival': {
         // Barangay fiesta square, banderitas and lantern-lit performing stage.
         box('festival dancing court',31,.2,26,x,.14,z+12,sand);
         box('festival performance stage',23,1.2,11,x,.7,z+32,timber);
