@@ -27,3 +27,25 @@ test('mobile shadows use stable contact shading rather than a snapping dynamic s
  assert.match(art,/scene\.shadowsEnabled=false/);
  assert.match(art,/return \{update\(_dt:number\)\{\}\}/);
 });
+
+test('touch camera movement skips expensive mesh picking without changing tap interactions',()=>{
+  assert.match(main,/scene\.skipPointerMovePicking = true/);
+  assert.doesNotMatch(main,/skipPointerDownPicking\s*=\s*true/);
+  assert.doesNotMatch(main,/skipPointerUpPicking\s*=\s*true/);
+});
+test('Bayanihan keeps sculpted flowers but builds one geometry buffer per color',()=>{
+  const landscape=readFileSync(new URL('../src/bayanihan-landscape.ts',import.meta.url),'utf8');
+  assert.match(landscape,/flowersByColor=new Map<string,PetalGeometry>\(\)/);
+  assert.match(landscape,/for\(const \[key,\{positions,indices,uvs\}\] of flowersByColor\)/);
+  assert.match(landscape,/bloom\(key,fx,fy,fz\)/);
+  assert.doesNotMatch(landscape,/new Mesh\('five sculpted flower petals'/);
+  assert.match(landscape,/subdivisions:Math\.max\(\.\.\.s\)<\.7\?1:2/);
+});
+test('Painted meadow uses batched watercolor strokes rather than 42k separate draw calls',()=>{
+  const art=readFileSync(new URL('../src/bayanihan-visual-upgrade.ts',import.meta.url),'utf8');
+  assert.match(art,/for\(const \[shade,color\] of /);
+  assert.match(art,/for\(let layer=0;layer<3;layer\+\+\)/);
+  assert.match(art,/for\(let i=0;i<1600;i\+\+\)/);
+  assert.doesNotMatch(art,/for\(let i=0;i<42000;i\+\+\)/);
+  assert.match(art,/grassBladeCount/);
+});
