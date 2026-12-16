@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3 } from '@babylonjs/core';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
 export const ISLANDS = [
@@ -61,6 +61,30 @@ export function buildOuterIslands(scene:Scene) {
   const dark=mat('outer islands dark iron','#5a5962');
   const teal=mat('outer islands sea turquoise','#66bac5');
   const glow=mat('outer islands enchanted fireflies','#e5db9b',true);
+  // Painted timber decking replaces flat, stretched one-color bridge surfaces.
+  // Shared across destinations: a single 256px texture, no new asset download.
+  const deckTexture=new DynamicTexture('outer islands handpainted bridge plank texture',{width:256,height:256},scene,false);
+  const deckCtx=deckTexture.getContext();
+  deckCtx.fillStyle='#856047';deckCtx.fillRect(0,0,256,256);
+  for(let i=0;i<8;i++){
+    const y=i*32;
+    deckCtx.fillStyle=i%3===0?'#c2996b':i%3===1?'#af8158':'#b88b61';
+    deckCtx.fillRect(3,y+3,250,27);
+    deckCtx.fillStyle='#f2c99a';deckCtx.fillRect(3,y+4,250,2);
+    deckCtx.fillStyle='#73513d';deckCtx.fillRect(3,y+28,250,3);
+    for(let j=0;j<9;j++){
+      const xx=12+j*28+(i%2)*6;
+      deckCtx.fillStyle='rgba(91,60,42,.21)';
+      deckCtx.fillRect(xx,y+11,12+(j%3)*3,1);
+    }
+  }
+  deckTexture.update();
+  deckTexture.wrapU=Texture.WRAP_ADDRESSMODE;
+  deckTexture.wrapV=Texture.WRAP_ADDRESSMODE;
+  deckTexture.uScale=1.5;deckTexture.vScale=1.5;
+  const bridgeDeckMat=new StandardMaterial('outer islands textured timber boardwalk',scene);
+  bridgeDeckMat.diffuseTexture=deckTexture;
+  bridgeDeckMat.specularColor=new Color3(.05,.04,.03);
   const groups:{ center:Vector3; node:TransformNode }[]=[];
   for(const island of ISLANDS.filter(i=>i.id!=='farm')) {
     const group=new TransformNode(island.id+' destination',scene);
@@ -82,7 +106,7 @@ export function buildOuterIslands(scene:Scene) {
     const crossX=dz,crossZ=-dx,angle=Math.atan2(dx,dz);
     // The center village shoreline ends around radius 100; the next island begins at len-49.
     const start=95,end=len-48,middle=(start+end)*.5;
-    box('walkable bridge deck',9.5,.34,end-start,dx*middle,-.08,dz*middle,timber,angle);
+    box('walkable bridge deck',9.5,.34,end-start,dx*middle,-.08,dz*middle,bridgeDeckMat,angle);
     for(const sign of [-1,1]){
       const sx=sign*4.55*crossX,sz=sign*4.55*crossZ;
       box('bridge edge',.35,.4,end-start,dx*middle+sx,.31,dz*middle+sz,rails,angle);
@@ -110,12 +134,28 @@ export function buildOuterIslands(scene:Scene) {
       const crossZ0=z+dz*7,crossX0=x+dx*7;
       box('village crossing',64,.10,4.2,crossX0,.08,crossZ0,stone,angle);
     }
-    // Village gateway, legible from the connecting bridge.
+    // Theme-colored gateway with visible village name on both faces.
+    // Market's carved arch and pillars are unique to its shopping district.
+    const gateMaterial=island.id==='market'?mint:island.id==='fishing'?skyBlue:island.id==='forest'?darkLeaves:island.id==='festival'?flowers:island.id==='fighting'?soil:timber;
     for(const s of [-1,1]) {
       const xx=x-dx*34+s*5.7*crossX,zz=z-dz*34+s*5.7*crossZ;
-      box('entrance gateway post',.9,6,.9,xx,3,zz,timber);
+      box('entrance gateway post',1.0,6,1.0,xx,3,zz,gateMaterial,angle);
+      if(island.id==='market'){
+        cyl('market ornate gateway column base',1.8,.55,xx,.32,zz,stone,12);
+        cyl('market ornate gateway capital',1.5,.45,xx,6.05,zz,golden,12);
+        sphere('market entry lantern',.85,xx,4.55,zz-dz*.65,golden);
+      }
     }
-    box('entrance gateway lintel',12.6,1.5,.65,x-dx*34,6,z-dz*34,rails,angle);
+    box('entrance gateway lintel',12.6,1.5,.65,x-dx*34,6,z-dz*34,gateMaterial,angle);
+    if(island.id==='market'){
+      const archPath=Array.from({length:17},(_,j)=>{
+        const t=j/16*Math.PI,span=6.0*Math.cos(t),height=6.86+2.1*Math.sin(t);
+        return new Vector3(x-dx*34+crossX*span,height,z-dz*34+crossZ*span);
+      });
+      const arch=MeshBuilder.CreateTube('market decorative curved welcome arch',{path:archPath,radius:.26,tessellation:8},scene);
+      arch.material=golden;arch.parent=group;arch.isPickable=false;
+      box('market entrance carved crown',2.2,.72,.9,x-dx*34,8.73,z-dz*34,golden,angle);
+    }
     const signTex=new DynamicTexture(island.id+' welcome lettering',{width:1024,height:192},scene,false);
     signTex.drawText(island.name,null,125,'bold 73px Arial','#fff6db','#705138',true);
     const signMat=new StandardMaterial(island.id+' sign material',scene);
@@ -320,7 +360,7 @@ export function buildOuterIslands(scene:Scene) {
     const cx=(ax+bx)/2,cz=(az+bz)/2;
     const heading=Math.atan2(ux,uz);
     const deck=MeshBuilder.CreateBox('Farm Fishing connecting bridge deck',{width:8.5,height:.34,depth:bridgeLength},scene);
-    deck.position.set(cx,-.06,cz);deck.rotation.y=heading;deck.material=timber;
+    deck.position.set(cx,-.06,cz);deck.rotation.y=heading;deck.material=bridgeDeckMat;
     for(const side of [-1,1]){
       const offset=side*4.1;
       const rail=MeshBuilder.CreateBox('Farm Fishing bridge handrail',{width:.3,height:.28,depth:bridgeLength},scene);
