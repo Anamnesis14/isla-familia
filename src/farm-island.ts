@@ -1,9 +1,8 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode } from '@babylonjs/core';
+import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode } from '@babylonjs/core';
 import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
 export function buildFarmIsland(scene: Scene) {
-  const originalMeshCount=scene.meshes.length;
   const mat=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
   const green=mat('farm island meadow','#86ba72'),sand=mat('farm island beach','#ead29f'),soil=mat('farm planting soil','#855e3c'),wood=mat('farm bridge timber','#aa7850'),rail=mat('farm bridge rails','#674b38'),cream=mat('farm cottage cream','#f6e4b8'),red=mat('farm barn roof','#b95443'),leaves=mat('farm leaves','#4e9865'),crop=mat('farm crops','#76b65c'),gold=mat('farm golden harvest','#edc65e'),water=mat('farm pond','#6bc5d1');
   const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
@@ -27,18 +26,39 @@ export function buildFarmIsland(scene: Scene) {
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
   const createFarmDetails=():TransformNode=>{
+  // Snapshot only Farm's new decorations, never Bayanihan meshes built after setup.
+  const originalMeshCount=scene.meshes.length;
   box('Farm village main path',8,.12,76,0,.06,198,sand);
   box('Farm village cross path',67,.12,5,0,.07,202,sand);
-  // Eight distinct planting fields and a small crop orchard.
+  // Eight distinct planting fields, but all 168 vegetables share three GPU
+  // meshes. Thin-instance matrices avoid creating hundreds of meshes before
+  // the visitor even sees the farm; planting positions and colors stay intact.
+  const cropPositions={stems:[] as number[],golden:[] as number[],leafy:[] as number[]};
+  const place=(target:number[],x:number,y:number,z:number)=>{
+    const matrix=Matrix.Translation(x,y,z).m;
+    for(let k=0;k<16;k++)target.push(matrix[k]);
+  };
   for(let side of [-1,1])for(let row=0;row<4;row++){
     const x=side*19,z=175+row*16;
     box('Farm cultivated field',24,.18,11,x,.12,z,soil);
     for(let line=0;line<3;line++)for(let j=0;j<7;j++){
       const px=x-10+j*3.25,pz=z-3+line*3;
-      cyl('Farm vegetable stem',.22,.6,px,.53,pz,crop);
-      const head=MeshBuilder.CreateSphere('Farm vegetable',{diameter:.95,segments:8},scene);
-      head.position.set(px,.92,pz);head.material=(row+line)%3===0?gold:leaves;
+      place(cropPositions.stems,px,.53,pz);
+      place((row+line)%3===0?cropPositions.golden:cropPositions.leafy,px,.92,pz);
     }
+  }
+  const stem=MeshBuilder.CreateCylinder('Farm vegetable stem',{diameter:.22,height:.6,tessellation:8},scene);
+  stem.material=crop;stem.isPickable=false;stem.checkCollisions=false;
+  stem.thinInstanceSetBuffer('matrix',Float32Array.from(cropPositions.stems),16);
+  stem.thinInstanceRefreshBoundingInfo();
+  for(const [name,material,transforms] of [
+    ['Farm golden vegetable',gold,cropPositions.golden],
+    ['Farm leafy vegetable',leaves,cropPositions.leafy]
+  ] as const){
+    const head=MeshBuilder.CreateSphere(name,{diameter:.95,segments:8},scene);
+    head.material=material;head.isPickable=false;head.checkCollisions=false;
+    head.thinInstanceSetBuffer('matrix',Float32Array.from(transforms),16);
+    head.thinInstanceRefreshBoundingInfo();
   }
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
   box('Farm red barn',14,8,11,-28,4,237,cream);
@@ -76,7 +96,7 @@ export function buildFarmIsland(scene: Scene) {
   const batches=new Map<StandardMaterial,Mesh[]>();
   for(const mesh of scene.meshes.slice(originalMeshCount)){
     if(!(mesh instanceof Mesh))continue;
-    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name))continue;
+    if(/Farm Island (grass plateau|sandy coast)|bridge/i.test(mesh.name)||mesh.thinInstanceCount>0)continue;
     if(mesh.material instanceof StandardMaterial){
       const list=batches.get(mesh.material)??[];
       list.push(mesh);
