@@ -44,23 +44,52 @@ export function buildOuterIslands(scene:Scene) {
     if(glow)m.emissiveColor=m.diffuseColor.scale(.35);
     return m;
   };
-  const grass=mat('outer islands soft meadow','#8dbc79');
-  const sand=mat('outer islands sandy coast','#ebd1a0');
-  const timber=mat('outer islands honey timber','#a77b52');
-  const rails=mat('outer islands brown rails','#745238');
-  const stone=mat('outer islands cream stone','#ebdfc4');
-  const roof=mat('outer islands terracotta','#b65a43');
-  const skyBlue=mat('outer islands fishing blue','#518fa5');
-  const mint=mat('outer islands mint','#6eab89');
-  const leaves=mat('outer islands canopy','#53966c');
-  const darkLeaves=mat('outer islands forest green','#3d715b');
-  const lavender=mat('outer islands lilac','#b79bdd');
-  const flowers=mat('outer islands coral','#ef9d92');
-  const golden=mat('outer islands sun gold','#e5b95d');
-  const soil=mat('outer islands soil','#86664a');
-  const dark=mat('outer islands dark iron','#5a5962');
-  const teal=mat('outer islands sea turquoise','#66bac5');
-  const glow=mat('outer islands enchanted fireflies','#e5db9b',true);
+  const grass=mat('outer islands soft meadow','#7bb469');
+  const sand=mat('outer islands sandy coast','#f0cf9e');
+  const timber=mat('outer islands honey timber','#a46e47');
+  const rails=mat('outer islands brown rails','#684834');
+  const stone=mat('outer islands cream stone','#f0dfbc');
+  const roof=mat('outer islands terracotta','#b55242');
+  const skyBlue=mat('outer islands fishing blue','#4692ad');
+  const mint=mat('outer islands mint','#6ab48c');
+  const leaves=mat('outer islands canopy','#3c9867');
+  const darkLeaves=mat('outer islands forest green','#316f57');
+  const lavender=mat('outer islands lilac','#ae8ed3');
+  const flowers=mat('outer islands coral','#f08b88');
+  const golden=mat('outer islands sun gold','#eeb858');
+  const soil=mat('outer islands soil','#906449');
+  const dark=mat('outer islands dark iron','#4c5061');
+  const teal=mat('outer islands sea turquoise','#54bdcd');
+  const glow=mat('outer islands enchanted fireflies','#efdf99',true);
+
+  // One shared, original 256px painterly colorwash supplies depth and grain
+  // to large surfaces. Rich diffuse color comes from the actual material,
+  // not additional heavyweight image files or costly realtime lighting.
+  const colorwash=new DynamicTexture('outer islands shared painterly material grain',{width:256,height:256},scene,false);
+  const washCtx=colorwash.getContext() as CanvasRenderingContext2D;
+  washCtx.fillStyle='#faf8f2';washCtx.fillRect(0,0,256,256);
+  let seed=2027;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<680;i++){
+    const px=random()*256,py=random()*256,length=2+random()*27;
+    washCtx.strokeStyle=i%4===0?'rgba(93,74,48,.07)':i%4===1?'rgba(255,255,255,.8)':'rgba(112,105,66,.035)';
+    washCtx.lineWidth=.3+random()*2.2;
+    washCtx.beginPath();washCtx.moveTo(px,py);washCtx.lineTo(px+length,py+(random()-.5)*3);washCtx.stroke();
+  }
+  for(let i=0;i<33;i++){
+    washCtx.fillStyle=i%2===0?'rgba(248,227,176,.12)':'rgba(102,136,92,.05)';
+    washCtx.beginPath();
+    washCtx.ellipse(random()*256,random()*256,6+random()*25,2+random()*8,random()*Math.PI,0,Math.PI*2);
+    washCtx.fill();
+  }
+  colorwash.update();
+  colorwash.wrapU=Texture.WRAP_ADDRESSMODE;colorwash.wrapV=Texture.WRAP_ADDRESSMODE;
+  colorwash.anisotropicFilteringLevel=2;
+  for(const painted of [grass,sand,stone,roof,soil,leaves,darkLeaves]){
+    painted.diffuseTexture=colorwash;
+    painted.specularColor=new Color3(.028,.028,.026);
+  }
+
   // Painted timber decking replaces flat, stretched one-color bridge surfaces.
   // Shared across destinations: a single 256px texture, no new asset download.
   const deckTexture=new DynamicTexture('outer islands handpainted bridge plank texture',{width:256,height:256},scene,false);
