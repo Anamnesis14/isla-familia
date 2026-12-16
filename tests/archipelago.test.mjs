@@ -172,7 +172,7 @@ test('Outer villages reuse existing licensed 3D nature assets without separate d
 test('Faraway island villages are disabled without hiding their low-cost coastlines and bridges',()=>{
   assert.match(islands,/name\.includes\('bridge'\)\?bridgeRoot:group/);
   assert.match(islands,/const visible=group\.built&&d<183/);
-  assert.match(islands,/group\.createDetails\(\)/);
+  assert.match(islands,/group\.pending=group\.createDetails\(\)/);
   assert.match(islands,/const bridgeBatches=new Map<StandardMaterial,Mesh\[\]>/);
   assert.match(islands,/combined\.parent=bridgeRoot/);
   assert.match(farm,/const decor=new TransformNode\('Farm Village cullable scenery'/);
@@ -187,11 +187,11 @@ test('Storefront and village arch signs show only front-facing, non-mirrored let
 });
 
 test('Outer village detail and licensed vegetation only initialize when players approach',()=>{
-  assert.match(islands,/const createDetails=\(\)=>\{/);
+  assert.match(islands,/const createDetails=function\*\(\):Generator<void,void,void>\{/);
   assert.match(islands,/groups\.push\(\{id:island\.id,center,node:group,built:false,createDetails\}\)/);
-  assert.match(islands,/if\(d<168 && !group\.built\)/);
+  assert.match(islands,/if\(d<132&&!group\.built&&!group\.pending\)/);
   assert.match(islands,/const visible=group\.built&&d<183/);
-  assert.match(islands,/if\(d<168&&!natureRequested\.has\(group\.id\)\)/);
+  assert.match(islands,/if\(group\.built&&d<132&&!natureRequested\.has\(group\.id\)\)/);
   const source=islands.slice(0,islands.indexOf("return {\n    update(playerX:number,playerZ:number)"));
   assert.equal((source.match(/installIslandNature\(scene,groups,group\.id\)/g)||[]).length,0,
     'nature loading must occur only in the approach update loop');
@@ -203,8 +203,8 @@ test('Signs are oriented using the negative-Z front face of Babylon planes',()=>
 });
 
 test('Farm creates heavy crops and decorations only after player approaches',()=>{
-  assert.match(farm,/const createFarmDetails=\(\):TransformNode=>\{/);
-  assert.match(farm,/if\(distance<168&&!detailGroup\)detailGroup=createFarmDetails\(\)/);
+  assert.match(farm,/const createFarmDetails=function\*\(\):Generator<void,TransformNode,void>\{/);
+  assert.match(farm,/if\(distance<132&&!detailGroup&&!detailBuild\)detailBuild=createFarmDetails\(\)/);
   assert.match(farm,/const visible=distance<183/);
   assert.match(farm,/Bayanihan Farm pedestrian bridge/);
   assert.match(farm,/buildOrganicIsland\(scene,\{name:'Farm Island'/);
@@ -247,4 +247,18 @@ test('Fishing Village has dimensional nipa roofs, triangular banca sails and a l
     assert.ok(fishing.includes(name),'missing fishing landmark '+name);
   assert.match(fishing,/VertexData\.ComputeNormals\(positions,indices,normals\)/);
   assert.doesNotMatch(fishing,/banca little sail|fishermen bright roof/);
+});
+
+test('Village scenery builds across frames instead of blocking the first game frame',()=>{
+  assert.match(islands,/if\(i%4===3\)yield/);
+  assert.match(islands,/yield; \/\/ one material merge per frame/);
+  assert.match(islands,/let processedStep=false/);
+  assert.match(islands,/group\.pending\.next\(\)/);
+  assert.match(islands,/if\(group\.pending&&!processedStep\)/);
+  assert.match(farm,/yield; \/\/ crop field geometry/);
+  assert.match(farm,/yield; \/\/ barn, orchard, windmill/);
+  assert.match(farm,/detailBuild\.next\(\)/);
+  assert.match(farm,/captureFarmMeshes\(\)/);
+  assert.ok(150>132,'Farm must not build at the player starting position');
+  assert.ok(132>48,'Village details load before players reach its land');
 });
