@@ -140,21 +140,41 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'market': {
-        // Filipino market lanes and a small Dubai-inspired souk pavilion.
-        for(let row=0;row<2;row++)for(let i=0;i<4;i++){
-          const bx=x+(i-1.5)*15,bz=z+(row?22:-15);
-          box('market booth counter',9,1.5,6,bx,.75,bz,timber);
-          box('market stall canopy',11,.5,8,bx,4.2,bz,(row+i)%2?roof:golden);
-          for(const side of [-1,1])for(const dep of [-1,1])
-            box('market stall post',.3,3.8,.3,bx+side*5,1.9,bz+dep*3.3,rails);
-          for(let k=0;k<4;k++)sphere('market produce',1,bx-3+k*2,1.75,bz,(i+k)%3===0?flowers:mint);
+        // Twenty-four compact mini-stores form a sheltered shopping ring around
+        // a social plaza. This is scenery for the presentation; trading comes later.
+        // Leave a clear arrival gap on the southwest bridge approach.
+        const centerX=x+crossX*8,centerZ=z+crossZ*8;
+        const plaza=cyl('market meeting plaza stone',29,.19,centerX,.135,centerZ,stone,36);
+        plaza.checkCollisions=false;
+        const basin=cyl('market central fountain stone basin',7.6,.8,centerX,.66,centerZ,stone,28);
+        basin.checkCollisions=false;
+        cyl('market fountain turquoise water',6.5,.055,centerX,1.09,centerZ,teal,28);
+        cyl('market fountain central pedestal',1.35,2.4,centerX,2.2,centerZ,stone,16);
+        cyl('market fountain upper bowl',3,.38,centerX,3.55,centerZ,stone,20);
+        cyl('market fountain upper water',2.6,.05,centerX,3.77,centerZ,teal,20);
+        const awnings=[roof,golden,skyBlue,mint];
+        // Three staggered rows on both sides of the plaza, facing inward.
+        // A small gap in the ring is reserved for pedestrian access.
+        for(const side of [-1,1])for(let row=0;row<3;row++)for(let i=0;i<4;i++){
+          const xx=centerX+side*(22+row*7.0),zz=centerZ-25+i*16.5;
+          if(Math.hypot(xx-x,zz-z)>42)continue;
+          const width=6.0,depth=5.2;
+          box('mini-store '+(side+2)+'-'+row+'-'+i+' counter',width,1.1,depth,xx,.62,zz,timber);
+          box('mini-store '+(side+2)+'-'+row+'-'+i+' canopy',7,.38,6.1,xx,3.55,zz,awnings[(row+i+(side+1))%awnings.length]);
+          for(const post of [-1,1]){
+            box('market shaded store upright',.24,3.15,.24,xx+post*3.15,1.65,zz-2.4,rails);
+            box('market shaded store rear upright',.24,3.15,.24,xx+post*3.15,1.65,zz+2.4,rails);
+          }
+          for(let k=0;k<3;k++)sphere('market produce baskets',.7,xx-2+k*2,1.55,zz-1,(i+k)%3===0?flowers:mint);
         }
-        box('souk pavilion',10,6,10,x,3,z+31,stone);
-        cyl('souk golden dome',10,3,x,7.5,z+31,golden,24);
-        for(const s of [-1,1])for(const dep of [-1,1])
-          cyl('market palm trunk',.7,6,x+s*34,3,z+dep*29,timber);
-        for(const s of [-1,1])for(const dep of [-1,1])
-          sphere('market palm crown',6,x+s*34,7,z+dep*29,leaves);
+        // A modest civic pavilion provides a landmark beyond the meeting court.
+        box('souk pavilion',9,5,9,x+dx*29,2.5,z+dz*29,stone);
+        cyl('souk golden dome',9,3,x+dx*29,6.6,z+dz*29,golden,24);
+        for(const side of [-1,1])for(const dep of [-1,1]){
+          const px=x+side*35,pz=z+dep*34;
+          cyl('market palm trunk',.62,5.8,px,2.9,pz,timber);
+          sphere('market palm crown',5,px,6.6,pz,leaves);
+        }
         break;
       }
       case 'forest': {
