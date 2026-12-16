@@ -23,6 +23,10 @@ export function buildFarmIsland(scene: Scene) {
     }
     box('Farm bridge handrail',.32,.25,64,side*5,1.72,127,rail);
   }
+  // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
+  // expensive crops, trees, structures and market signage until a visitor nears.
+  let detailGroup:TransformNode|null=null;
+  const createFarmDetails=():TransformNode=>{
   box('Farm village main path',8,.12,76,0,.06,198,sand);
   box('Farm village cross path',67,.12,5,0,.07,202,sand);
   // Eight distinct planting fields and a small crop orchard.
@@ -65,6 +69,7 @@ export function buildFarmIsland(scene: Scene) {
   signMat.backFaceCulling=true;
   const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
   sign.position.set(0,6.1,163.7);sign.rotation.y=0;sign.material=signMat; // Plane front is -Z, toward arriving visitors.
+
   // Hide only distant details. The coast and the bridge remain visible while
   // crossing the sea, so the island doesn't pop in as a flat empty rectangle.
   const decor=new TransformNode('Farm Village cullable scenery',scene);
@@ -95,17 +100,17 @@ export function buildFarmIsland(scene: Scene) {
     mesh.parent=decor;
   }
   decor.setEnabled(false);
-  return {bridgeStart:95,bridgeEnd:159,centerZ:205,
+  return decor;
+  };
+  return {
+    bridgeStart:95,bridgeEnd:159,centerZ:205,
     update(playerX:number,playerZ:number){
-      const visible=Math.hypot(playerX,playerZ-205)<170;
-      if(decor.isEnabled()!==visible)decor.setEnabled(visible);
+      const distance=Math.hypot(playerX,playerZ-205);
+      if(distance<168&&!detailGroup)detailGroup=createFarmDetails();
+      if(detailGroup){
+        const visible=distance<183;
+        if(detailGroup.isEnabled()!==visible)detailGroup.setEnabled(visible);
+      }
     }
   };
-}
-
-/** Prevent walking across water while allowing the bridge and both islands. */
-export function isFarmBridgeLand(x:number,z:number):boolean {
-  if(z<=95)return Math.abs(x)<=85 && z>=-85;
-  if(z<=159)return Math.abs(x)<=4.35;
-  return Math.hypot(x,z-205)<=48;
 }
