@@ -168,3 +168,19 @@ test('Outer villages reuse existing licensed 3D nature assets without separate d
   assert.match(nature,/nature-tree3\.glb/);
   assert.match(credits,/CC0 1\.0/);
 });
+
+test('Faraway island villages are disabled without hiding their low-cost coastlines and bridges',()=>{
+  assert.match(islands,/name\.includes\('bridge'\)\?bridgeRoot:group/);
+  assert.match(islands,/const visible=Math\.hypot\(playerX-center\.x,playerZ-center\.z\)<170/);
+  assert.match(islands,/const bridgeBatches=new Map<StandardMaterial,Mesh\[\]>/);
+  assert.match(islands,/combined\.parent=bridgeRoot/);
+  assert.match(farm,/const decor=new TransformNode\('Farm Village cullable scenery'/);
+  assert.match(farm,/const visible=Math\.hypot\(playerX,playerZ-205\)<170/);
+  assert.match(farm,/Mesh\.MergeMeshes\(meshes,true,true\)/);
+  assert.match(main,/farmIsland\?\.update\(player\.position\.x,player\.position\.z\)/);
+});
+test('Storefront and village arch signs show only front-facing, non-mirrored lettering',()=>{
+  assert.match(islands,/storeSignMat\.backFaceCulling=true/);
+  assert.match(islands,/signMat\.backFaceCulling=true/);
+  assert.match(farm,/signMat\.backFaceCulling=true/);
+});
