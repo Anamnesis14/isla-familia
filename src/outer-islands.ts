@@ -116,6 +116,9 @@ export function buildOuterIslands(scene:Scene) {
   const bridgeDeckMat=new StandardMaterial('outer islands textured timber boardwalk',scene);
   bridgeDeckMat.diffuseTexture=deckTexture;
   bridgeDeckMat.specularColor=new Color3(.05,.04,.03);
+  // The six shoreline silhouettes and bridge approaches stay visible.
+  // Detailed stalls, props and vegetation are cullable as separate islands.
+  const bridgeRoot=new TransformNode('outer always-visible bridge approaches',scene);
   const groups:{ id:string;center:Vector3;node:TransformNode }[]=[];
   for(const island of ISLANDS.filter(i=>i.id!=='farm')) {
     const group=new TransformNode(island.id+' destination',scene);
@@ -123,7 +126,8 @@ export function buildOuterIslands(scene:Scene) {
     groups.push({id:island.id,center,node:group});
     const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial,rot=0)=>{
       const o=MeshBuilder.CreateBox(island.id+' '+name,{width:w,height:h,depth:d},scene);
-      o.position.set(x,y,z);o.rotation.y=rot;o.material=m;o.parent=group;o.isPickable=false;return o;
+      o.position.set(x,y,z);o.rotation.y=rot;o.material=m;
+      o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
     };
     const cyl=(name:string,r:number,h:number,x:number,y:number,z:number,m:StandardMaterial,segments=12)=>{
       const o=MeshBuilder.CreateCylinder(island.id+' '+name,{diameter:r,height:h,tessellation:segments},scene);
@@ -152,7 +156,7 @@ export function buildOuterIslands(scene:Scene) {
     const coastPhases:Record<string,number>={fishing:1.47,market:2.53,forest:3.64,festival:4.52,fighting:5.71};
     buildOrganicIsland(scene,{
       name:island.id+' painted',x,z,phase:coastPhases[island.id],
-      grass:island.id==='fighting'?soil:grass,sand,parent:group
+      grass:island.id==='fighting'?soil:grass,sand
     });
     if(island.id==='market'){
       // Do not run the generic full-length road and crossing through the
@@ -196,7 +200,8 @@ export function buildOuterIslands(scene:Scene) {
     signTex.drawText(island.name,null,125,'bold 73px Arial','#fff6db','#705138',true);
     const signMat=new StandardMaterial(island.id+' sign material',scene);
     signMat.diffuseTexture=signTex;signMat.emissiveColor=new Color3(.30,.30,.30);
-    signMat.backFaceCulling=false;
+    // Separate front and rear signs already exist: never render mirrored backs.
+    signMat.backFaceCulling=true;
     // Offset lettering from the wooden lintel so the opaque timber cannot hide it.
     // Show an outward-facing and inward-facing sign for both arrival directions.
     for(const side of [-1,1]){
@@ -272,7 +277,8 @@ export function buildOuterIslands(scene:Scene) {
         storeSignMat.diffuseTexture=storeAtlas;
         storeSignMat.emissiveColor=new Color3(.22,.22,.20);
         storeSignMat.specularColor=Color3.Black();
-        storeSignMat.backFaceCulling=false;
+        // Customers must see real text, never a mirrored backface.
+        storeSignMat.backFaceCulling=true;
 
         const ringRadius=34;
         const arrivalAngle=Math.atan2(-dx,-dz);
@@ -508,6 +514,23 @@ export function buildOuterIslands(scene:Scene) {
   }
   // Licensed CC0 glTF nature models share geometry and inherit the scene's village culling.
   void installIslandNature(scene,groups).catch(e=>console.warn('Outer nature unavailable',e));
+  // Merge the always-visible bridge railings by material, since they are
+  // static and do not need individual selection/collisions. This retains the
+  // archipelago silhouette without hundreds of off-screen draw calls.
+  const bridgeBatches=new Map<StandardMaterial,Mesh[]>();
+  for(const m of bridgeRoot.getChildMeshes()){
+    if(!(m instanceof Mesh)||!(m.material instanceof StandardMaterial))continue;
+    const batch=bridgeBatches.get(m.material)??[];
+    batch.push(m);bridgeBatches.set(m.material,batch);
+  }
+  for(const [material,meshes] of bridgeBatches){
+    if(meshes.length<2)continue;
+    const combined=Mesh.MergeMeshes(meshes,true,true);
+    if(!combined)continue;
+    combined.name='shared scenic bridges '+material.name;
+    combined.material=material;combined.parent=bridgeRoot;
+    combined.isPickable=false;combined.checkCollisions=false;
+  }
   // A dedicated elevated pedestrian bridge connects adjacent Farm and Fishing.
   // It is not parented to the Fishing culling group, so it stays visible from Farm.
   {
@@ -534,7 +557,9 @@ export function buildOuterIslands(scene:Scene) {
     update(playerX:number,playerZ:number) {
       // Cull distant village meshes as one group to keep low-end phones responsive.
       for(const {center,node} of groups){
-        const visible=Math.hypot(playerX-center.x,playerZ-center.z)<260;
+        // The former 260m threshold rendered every village at spawn (205m away).
+        // 170m keeps landmarks nearby while culling expensive distant shops.
+        const visible=Math.hypot(playerX-center.x,playerZ-center.z)<170;
         if(node.isEnabled()!==visible)node.setEnabled(visible);
       }
     }
