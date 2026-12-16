@@ -119,7 +119,8 @@ export function buildOuterIslands(scene:Scene) {
   // The six shoreline silhouettes and bridge approaches stay visible.
   // Detailed stalls, props and vegetation are cullable as separate islands.
   const bridgeRoot=new TransformNode('outer always-visible bridge approaches',scene);
-  const groups:{ id:string;center:Vector3;node:TransformNode;built:boolean;createDetails:()=>void }[]=[];
+  const groups:{ id:string;center:Vector3;node:TransformNode;built:boolean;
+    createDetails:()=>Generator<void,void,void>;pending?:Generator<void,void,void> }[]=[];
   for(const island of ISLANDS.filter(i=>i.id!=='farm')) {
     const group=new TransformNode(island.id+' destination',scene);
     const center=new Vector3(island.x,0,island.z);
@@ -131,7 +132,7 @@ export function buildOuterIslands(scene:Scene) {
     };
     const cyl=(name:string,r:number,h:number,x:number,y:number,z:number,m:StandardMaterial,segments=12)=>{
       const o=MeshBuilder.CreateCylinder(island.id+' '+name,{diameter:r,height:h,tessellation:segments},scene);
-      o.position.set(x,y,z);o.material=m;o.parent=group;o.isPickable=false;return o;
+      o.position.set(x,y,z);o.material=m;o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
     };
     const sphere=(name:string,r:number,x:number,y:number,z:number,m:StandardMaterial)=>{
       const o=MeshBuilder.CreateSphere(island.id+' '+name,{diameter:r,segments:9},scene);
@@ -158,7 +159,9 @@ export function buildOuterIslands(scene:Scene) {
       name:island.id+' painted',x,z,phase:coastPhases[island.id],
       grass:island.id==='fighting'?soil:grass,sand
     });
-    const createDetails=()=>{
+    // Spread village construction over frames instead of creating all meshes
+    // and merging all storefronts in a single lag-inducing frame.
+    const createDetails=function*():Generator<void,void,void>{
     if(island.id==='market'){
       // Do not run the generic full-length road and crossing through the
       // fountain. A short bridge approach ends at the open central plaza.
@@ -212,6 +215,7 @@ export function buildOuterIslands(scene:Scene) {
       board.rotation.y=angle+(side===1?Math.PI:0);
       board.material=signMat;board.parent=group;board.isPickable=false;
     }
+    yield; // roads, arch and lettering ready
     // A recognisable silhouette for each island; details are deliberately modular.
     switch(island.id) {
       case 'fishing': {
@@ -410,6 +414,7 @@ export function buildOuterIslands(scene:Scene) {
             }
             label.setVerticesData(VertexBuffer.UVKind,uv);
           }
+          if(i%4===3)yield; // 4 market shops per rendering frame
         }
         // Lamps and greenery frame the social plaza without obstructing the fountain.
         for(let i=0;i<8;i++){
@@ -513,6 +518,7 @@ export function buildOuterIslands(scene:Scene) {
       merged.isPickable=false;
       merged.checkCollisions=false;
       merged.freezeWorldMatrix();
+      yield; // one material merge per frame
     }
     };
     group.setEnabled(false);
@@ -562,27 +568,42 @@ export function buildOuterIslands(scene:Scene) {
   }
   return {
     update(playerX:number,playerZ:number) {
-      // Small, low-poly coastlines and bridge approaches are visible at all
-      // distances, but shops, architecture and themed props are built only
-      // when the player gets near a destination. Nothing heavy is built at spawn.
-      for(const group of groups){
-        const d=Math.hypot(playerX-group.center.x,playerZ-group.center.z);
-        if(d<168 && !group.built){
-          group.built=true;
-          group.createDetails();
+      // The Farm is only 150m from the starting player, so the old 168m
+      // trigger accidentally created a village on the FIRST rendered frame.
+      // Start staging at 132m, well before the 48m land boundary.
+      const nearby=groups.map(group=>({
+        group,d:Math.hypot(playerX-group.center.x,playerZ-group.center.z)
+      })).sort((a,b)=>a.d-b.d);
+      let processedStep=false;
+      for(const {group,d} of nearby){
+        if(d<132&&!group.built&&!group.pending){
+          group.pending=group.createDetails();
+        }
+        if(group.pending&&!processedStep){
+          processedStep=true;
+          try{
+            const step=group.pending.next();
+            if(step.done){
+              group.pending=undefined;
+              group.built=true;
+            }
+          }catch(error){
+            group.pending=undefined;
+            console.warn('Island visual load could not complete',group.id,error);
+          }
         }
         const visible=group.built&&d<183;
         if(group.node.isEnabled()!==visible)group.node.setEnabled(visible);
-        // Only instantiate the species found on this island; retain shared
-        // decoded model caches for later visits to other islands.
-        if(d<168&&!natureRequested.has(group.id)){
+        if(group.built&&d<132&&!natureRequested.has(group.id)){
           natureRequested.add(group.id);
-          void installIslandNature(scene,groups,group.id).catch(e=>console.warn('Outer nature unavailable',e));
+          void installIslandNature(scene,groups,group.id)
+            .catch(e=>console.warn('Island optional nature failed',group.id,e));
         }
       }
-      if(Math.hypot(playerX,playerZ-205)<145&&!natureRequested.has('farm')){
+      if(Math.hypot(playerX,playerZ-205)<125&&!natureRequested.has('farm')){
         natureRequested.add('farm');
-        void installIslandNature(scene,groups,'farm').catch(e=>console.warn('Farm nature unavailable',e));
+        void installIslandNature(scene,groups,'farm')
+          .catch(e=>console.warn('Farm optional nature failed',e));
       }
     }
   };
