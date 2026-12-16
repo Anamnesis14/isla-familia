@@ -1,4 +1,4 @@
-import { Scene, SceneLoader, TransformNode, Vector3 } from '@babylonjs/core';
+import { AssetContainer, Scene, SceneLoader, TransformNode, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 
 /** The same licensed Quaternius CC0 models already used in Bayanihan.
@@ -36,15 +36,33 @@ const positions:TreePlacement[]=[
   {id:'fighting',x:38,z:35,variant:0,scale:.79}
 ];
 
-export async function installIslandNature(scene:Scene,destinations:Destination[]):Promise<number> {
-  const farmRoot=new TransformNode('Farm Village textured nature',scene);
+// A per-scene cache avoids downloading and decoding the same licensed GLBs
+// every time a visitor crosses between islands. Do not load unused species.
+const assetCache=new WeakMap<Scene,Map<string,Promise<AssetContainer>>>();
+function getSharedNature(scene:Scene,file:string):Promise<AssetContainer>{
+  let byFile=assetCache.get(scene);
+  if(!byFile){byFile=new Map();assetCache.set(scene,byFile);}
+  let loading=byFile.get(file);
+  if(!loading){
+    loading=SceneLoader.LoadAssetContainerAsync('/models/',file,scene);
+    byFile.set(file,loading);
+  }
+  return loading;
+}
+
+/** Populate only the approached destination; never instantiate faraway trees. */
+export async function installIslandNature(scene:Scene,destinations:Destination[],destinationId='forest'):Promise<number> {
+  const selected=positions.map((p,i)=>({p,i})).filter(({p})=>p.id===destinationId);
+  if(!selected.length)return 0;
+  const farmRoot=destinationId==='farm'?new TransformNode('Farm Village textured nature',scene):null;
   const byId=new Map(destinations.map(d=>[d.id,d]));
   let installed=0;
   const filenames=['nature-tree1.glb','nature-tree2.glb','nature-tree3.glb'];
   const heights=[7.265,7.643,9.438];
   await Promise.allSettled(filenames.map(async(file,variant)=>{
-    const container=await SceneLoader.LoadAssetContainerAsync('/models/',file,scene);
-    for(const [i,p] of positions.entries()){
+    if(!selected.some(({p})=>p.variant===variant))return;
+    const container=await getSharedNature(scene,file);
+    for(const {p,i} of selected){
       if(p.variant!==variant)continue;
       let holder:TransformNode|undefined;
       try{
@@ -69,6 +87,6 @@ export async function installIslandNature(scene:Scene,destinations:Destination[]
       }
     }
   }));
-  scene.metadata={...scene.metadata,outerVillageLicensedTrees:installed};
+  scene.metadata={...scene.metadata,outerVillageLicensedTrees:(Number(scene.metadata?.outerVillageLicensedTrees)||0)+installed};
   return installed;
 }
