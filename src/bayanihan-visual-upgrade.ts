@@ -19,8 +19,20 @@ export function enhanceBayanihanOutdoors(scene:Scene,player:AbstractMesh) {
    const x=random()*1024,y=random()*1024,r=35+random()*170;
    const g=ctx.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,i%3===0?'rgba(210,216,132,.38)':i%3===1?'rgba(70,142,89,.29)':'rgba(165,202,117,.48)');g.addColorStop(1,'rgba(113,170,100,0)');ctx.fillStyle=g;ctx.fillRect(x-r,y-r,r*2,r*2);
   }
-  for(let i=0;i<42000;i++){
-   const x=random()*1024,y=random()*1024;ctx.strokeStyle=i%3===0?'#c9da9a':i%3===1?'#588f57':'#aad17d';ctx.globalAlpha=.15+random()*.30;ctx.lineWidth=.7+random();ctx.beginPath();ctx.moveTo(x,y);ctx.quadraticCurveTo(x+.8,y-1.3,x+random()*2-1,y-1-random()*2.8);ctx.stroke();
+  // Nine batched brush passes preserve the layered watercolor grass texture.
+  // Previously 42,000 separate ctx.stroke() calls blocked the first render.
+  // Batching thousands of tiny curves per color has much less Canvas overhead.
+  for(const [shade,color] of ['#c9da9a','#588f57','#aad17d'].entries()){
+    for(let layer=0;layer<3;layer++){
+      ctx.strokeStyle=color;ctx.globalAlpha=.16+layer*.10;
+      ctx.lineWidth=.8+layer*.18;ctx.beginPath();
+      for(let i=0;i<1600;i++){
+        const x=random()*1024,y=random()*1024;
+        ctx.moveTo(x,y);
+        ctx.quadraticCurveTo(x+.8,y-1.3,x+random()*2-1,y-1-random()*2.8);
+      }
+      ctx.stroke();
+    }
   }
   ctx.globalAlpha=1;
  });
