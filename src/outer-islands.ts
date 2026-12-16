@@ -108,9 +108,14 @@ export function buildOuterIslands(scene:Scene) {
     const signMat=new StandardMaterial(island.id+' sign material',scene);
     signMat.diffuseTexture=signTex;signMat.emissiveColor=new Color3(.30,.30,.30);
     signMat.backFaceCulling=false;
-    const board=MeshBuilder.CreatePlane(island.id+' village nameboard',{width:12,height:1.2},scene);
-    board.position.set(x-dx*34,6,z-dz*34);
-    board.rotation.y=angle;board.material=signMat;board.parent=group;board.isPickable=false;
+    // Offset lettering from the wooden lintel so the opaque timber cannot hide it.
+    // Show an outward-facing and inward-facing sign for both arrival directions.
+    for(const side of [-1,1]){
+      const board=MeshBuilder.CreatePlane(island.id+' village nameboard',{width:12,height:1.2},scene);
+      board.position.set(x-dx*34+dx*side*.38,6,z-dz*34+dz*side*.38);
+      board.rotation.y=angle+(side===-1?Math.PI:0);
+      board.material=signMat;board.parent=group;board.isPickable=false;
+    }
     // A recognisable silhouette for each island; details are deliberately modular.
     switch(island.id) {
       case 'fishing': {
@@ -140,40 +145,82 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'market': {
-        // Twenty-four compact mini-stores form a sheltered shopping ring around
-        // a social plaza. This is scenery for the presentation; trading comes later.
-        // Leave a clear arrival gap on the southwest bridge approach.
-        const centerX=x+crossX*8,centerZ=z+crossZ*8;
-        const plaza=cyl('market meeting plaza stone',29,.19,centerX,.135,centerZ,stone,36);
-        plaza.checkCollisions=false;
-        const basin=cyl('market central fountain stone basin',7.6,.8,centerX,.66,centerZ,stone,28);
-        basin.checkCollisions=false;
-        cyl('market fountain turquoise water',6.5,.055,centerX,1.09,centerZ,teal,28);
-        cyl('market fountain central pedestal',1.35,2.4,centerX,2.2,centerZ,stone,16);
-        cyl('market fountain upper bowl',3,.38,centerX,3.55,centerZ,stone,20);
-        cyl('market fountain upper water',2.6,.05,centerX,3.77,centerZ,teal,20);
-        const awnings=[roof,golden,skyBlue,mint];
-        // Three staggered rows on both sides of the plaza, facing inward.
-        // A small gap in the ring is reserved for pedestrian access.
-        for(const side of [-1,1])for(let row=0;row<3;row++)for(let i=0;i<4;i++){
-          const xx=centerX+side*(22+row*7.0),zz=centerZ-25+i*16.5;
-          if(Math.hypot(xx-x,zz-z)>42)continue;
-          const width=6.0,depth=5.2;
-          box('mini-store '+(side+2)+'-'+row+'-'+i+' counter',width,1.1,depth,xx,.62,zz,timber);
-          box('mini-store '+(side+2)+'-'+row+'-'+i+' canopy',7,.38,6.1,xx,3.55,zz,awnings[(row+i+(side+1))%awnings.length]);
-          for(const post of [-1,1]){
-            box('market shaded store upright',.24,3.15,.24,xx+post*3.15,1.65,zz-2.4,rails);
-            box('market shaded store rear upright',.24,3.15,.24,xx+post*3.15,1.65,zz+2.4,rails);
+        // A radial marketplace: twenty storefronts form one clear ring around
+        // the fountain, and every entrance and counter faces inward.
+        const centerX=x,centerZ=z;
+        // The arrival boulevard remains open along the bridge-facing axis.
+        // One paved social court is shared by the trading and gathering areas.
+        cyl('market meeting plaza foundation',33,.12,centerX,.135,centerZ,stone,48);
+        cyl('market fountain carved basin',8,.68,centerX,.55,centerZ,stone,32);
+        cyl('market fountain water',7,.045,centerX,.91,centerZ,teal,32);
+        cyl('market fountain centerpiece',1.35,2.35,centerX,2.04,centerZ,stone,20);
+        cyl('market fountain top bowl',3.2,.32,centerX,3.35,centerZ,stone,24);
+        cyl('market fountain top water',2.7,.042,centerX,3.535,centerZ,teal,24);
+        const awnings=[roof,golden,skyBlue,mint,flowers];
+        const shopNames=[
+          'HALAMANAN','PAMINGWIT','PANDAYAN','BAHAY KUBO',
+          'KUSINA NI LOLA','PET STORE','BOTIKA NG BAYAN',
+          'BIHIS ISLA','GAWANG KAMAY','LAKBAY ISLA'
+        ] as const;
+        const ringRadius=34;
+        const arrivalAngle=Math.atan2(-dx,-dz);
+        const storefrontCount=20;
+        const opening=.90; // keep the arch-to-plaza sightline clear
+        for(let i=0;i<storefrontCount;i++){
+          const a=arrivalAngle+opening/2+(i+.5)*(Math.PI*2-opening)/storefrontCount;
+          const radialX=Math.sin(a),radialZ=Math.cos(a);
+          const xx=centerX+ringRadius*radialX,zz=centerZ+ringRadius*radialZ;
+          // The local +Z side is the entrance, oriented toward the fountain.
+          const faceAngle=Math.atan2(-radialX,-radialZ);
+          const tx=-radialZ,tz=radialX; // tangential axis
+          const shop=shopNames[i%shopNames.length];
+          const awning=awnings[i%awnings.length];
+          const at=(t:number,depth:number)=>({
+            x:xx+tx*t-radialX*depth,
+            z:zz+tz*t-radialZ*depth
+          });
+          const stall=box('market '+shop+' shop '+i+' wooden base',7,.55,6,xx,.34,zz,timber,faceAngle);
+          stall.checkCollisions=false;
+          // Stylized pitched roof with a raised central crest, layered awning,
+          // back panel and fabric trim instead of a bare floating rectangular box.
+          box('market '+shop+' shop '+i+' back wall',7,2.8,.26,
+            xx+radialX*2.6,1.83,zz+radialZ*2.6,stone,faceAngle);
+          box('market '+shop+' shop '+i+' roof',7.7,.26,6.5,xx,3.5,zz,awning,faceAngle);
+          box('market '+shop+' shop '+i+' roof ridge',7.9,.48,.85,xx,3.91,zz,roof,faceAngle);
+          for(const t of [-3.1,3.1]){
+            const front=at(t,2.55),rear=at(t,-2.55);
+            box('market '+shop+' veranda post',.23,3.2,.23,front.x,1.71,front.z,rails);
+            box('market '+shop+' rear post',.23,3.2,.23,rear.x,1.71,rear.z,rails);
           }
-          for(let k=0;k<3;k++)sphere('market produce baskets',.7,xx-2+k*2,1.55,zz-1,(i+k)%3===0?flowers:mint);
+          const counter=at(0,1.30);
+          box('market '+shop+' counter',5.8,1.03,.85,counter.x,.93,counter.z,timber,faceAngle);
+          for(let j=-1;j<=1;j++){
+            const goods=at(j*1.7,1.35);
+            sphere('market '+shop+' colorful wares',.75,goods.x,1.70,goods.z,(i+j+100)%3===0?flowers:(i+j+100)%3===1?mint:golden);
+          }
+          // Store signs sit over the customer-facing (+Z) entrance.
+          const plaque=at(0,2.72);
+          box('market shop sign wooden backing',6.8,.75,.21,plaque.x,2.75,plaque.z,rails,faceAngle);
+          const labelTex=new DynamicTexture('market store sign '+i,{width:512,height:128},scene,false);
+          labelTex.drawText(shop,null,86,'bold 37px Arial','#fff4d0','#5b4537',true);
+          const labelMat=new StandardMaterial('market store sign material '+i,scene);
+          labelMat.diffuseTexture=labelTex;labelMat.emissiveColor=new Color3(.25,.25,.23);
+          labelMat.backFaceCulling=false;
+          const label=MeshBuilder.CreatePlane('market '+shop+' readable shop sign',{width:6.5,height:.64},scene);
+          label.position.set(plaque.x-radialX*.13,2.75,plaque.z-radialZ*.13);
+          label.rotation.y=faceAngle;label.material=labelMat;label.parent=group;label.isPickable=false;
         }
-        // A modest civic pavilion provides a landmark beyond the meeting court.
-        box('souk pavilion',9,5,9,x+dx*29,2.5,z+dz*29,stone);
-        cyl('souk golden dome',9,3,x+dx*29,6.6,z+dz*29,golden,24);
-        for(const side of [-1,1])for(const dep of [-1,1]){
-          const px=x+side*35,pz=z+dep*34;
-          cyl('market palm trunk',.62,5.8,px,2.9,pz,timber);
-          sphere('market palm crown',5,px,6.6,pz,leaves);
+        // Lamps and greenery frame the social plaza without obstructing the fountain.
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4+.20,px=x+Math.sin(a)*19,pz=z+Math.cos(a)*19;
+          cyl('market plaza garden planter',1.6,.55,px,.30,pz,timber);
+          sphere('market plaza flower shrub',1.6,px,.94,pz,i%2?mint:flowers);
+        }
+        // A subtle civic monument outside the outer shop ring, not in the arrival lane.
+        for(const side of [-1,1]){
+          const px=x+crossX*side*42,pz=z+crossZ*side*42;
+          cyl('market perimeter palm trunk',.6,5.8,px,2.9,pz,timber);
+          sphere('market perimeter palm crown',5.2,px,6.5,pz,leaves);
         }
         break;
       }
