@@ -207,7 +207,8 @@ export function buildOuterIslands(scene:Scene) {
     for(const side of [-1,1]){
       const board=MeshBuilder.CreatePlane(island.id+' village nameboard',{width:12,height:1.2},scene);
       board.position.set(x-dx*34+dx*side*.38,6,z-dz*34+dz*side*.38);
-      board.rotation.y=angle+(side===-1?Math.PI:0);
+      // Babylon's plane FRONT normal is local -Z; point each face outward/inward.
+      board.rotation.y=angle+(side===1?Math.PI:0);
       board.material=signMat;board.parent=group;board.isPickable=false;
     }
     // A recognisable silhouette for each island; details are deliberately modular.
@@ -395,7 +396,8 @@ export function buildOuterIslands(scene:Scene) {
           box('market shop sign wooden backing',6.8,.75,.21,plaque.x,2.75,plaque.z,rails,faceAngle);
           const label=MeshBuilder.CreatePlane('market '+shop+' readable shop sign',{width:6.5,height:.64},scene);
           label.position.set(plaque.x-radialX*.13,2.75,plaque.z-radialZ*.13);
-          label.rotation.y=faceAngle;label.material=storeSignMat;label.parent=group;label.isPickable=false;
+          // Plane front normal is -Z, opposite of the stall's local +Z entrance.
+          label.rotation.y=faceAngle+Math.PI;label.material=storeSignMat;label.parent=group;label.isPickable=false;
           const index=i%shopNames.length,col=index%4,row=Math.floor(index/4);
           const uv=label.getVerticesData(VertexBuffer.UVKind);
           if(uv){
