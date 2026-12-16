@@ -74,3 +74,9 @@ test('Farm textured nature shares the same 183m distance-culling boundary as its
   assert.match(farm,/getTransformNodeByName\('Farm Village textured nature'\)/);
   assert.match(farm,/if\(natureGroup\.isEnabled\(\)!==visible\)natureGroup\.setEnabled\(visible\)/);
 });
+
+test('Opt-in mobile telemetry reports CPU frame hitches without collecting external analytics',()=>{
+  assert.match(main,/perfPeakCpuFrame=Math\.max\(perfPeakCpuFrame,now-perfCpuStart\)/);
+  assert.match(main,/Math\.round\(perfPeakCpuFrame\)\+'ms CPU'/);
+  assert.match(main,/perfPeakCpuFrame=0/);
+});
