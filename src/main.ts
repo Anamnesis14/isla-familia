@@ -50,6 +50,21 @@ const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.15, 12, new V
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
+
+ // Opt-in on-device performance readout (?perf=1), no external analytics.
+ // This shows the phone's actual FPS and active mesh count, not CI estimates.
+ const showPerf = new URLSearchParams(location.search).get('perf') === '1';
+ const perfMeter = showPerf ? document.createElement('output') : null;
+ let perfLast = performance.now(), perfFrames = 0;
+ if(perfMeter){
+   perfMeter.setAttribute('aria-label','3D rendering performance');
+   perfMeter.style.cssText='position:fixed;left:12px;top:65px;z-index:110;pointer-events:none;'+
+     'padding:5px 8px;border-radius:7px;background:#14252bc9;color:#f5f6eb;'+
+     'font:600 12px/1.5 system-ui;white-space:pre;letter-spacing:.01em';
+   perfMeter.textContent='Measuring…';
+   document.body.appendChild(perfMeter);
+ }
+
 camera.lowerRadiusLimit = 7;
 camera.upperRadiusLimit = 27;
 camera.lowerBetaLimit = 0.35;
@@ -467,6 +482,16 @@ engine.runRenderLoop(() => {
   guide.update(dt);
   church.update(dt);
   scene.render();
+  if(perfMeter){
+    perfFrames++;
+    const now=performance.now();
+    if(now-perfLast>1200){
+      const fps=Math.round(perfFrames*1000/(now-perfLast));
+      perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
+        ' visible meshes | '+gameSettings.getQuality();
+      perfLast=now;perfFrames=0;
+    }
+  }
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
