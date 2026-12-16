@@ -78,3 +78,15 @@ test('Market awnings have alternate shaded fabric strips without external textur
   assert.match(islands,/market '\+shop\+' striped hanging awning/);
   assert.match(islands,/stripe%2===0\?awning:stone/);
 });
+
+test('Bridges reuse one lightweight painted wood texture instead of flat timber decks',()=>{
+  assert.match(islands,/outer islands handpainted bridge plank texture/);
+  assert.match(islands,/bridgeDeckMat,angle/);
+  assert.match(islands,/deck\.material=bridgeDeckMat/);
+});
+test('Market gateway has a unique arched crown without covering its two-sided labels',()=>{
+  assert.match(islands,/market decorative curved welcome arch/);
+  assert.match(islands,/market ornate gateway column base/);
+  assert.match(islands,/market entrance carved crown/);
+  assert.match(islands,/village nameboard/);
+});
