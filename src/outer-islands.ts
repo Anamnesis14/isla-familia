@@ -289,9 +289,64 @@ export function buildOuterIslands(scene:Scene) {
           }
           const counter=at(0,1.30);
           box('market '+shop+' counter',5.8,1.03,.85,counter.x,.93,counter.z,timber,faceAngle);
+          // Small, distinct 3D merchandise for the ten departments. All use
+          // shared materials and geometries, not downloaded proprietary assets.
           for(let j=-1;j<=1;j++){
-            const goods=at(j*1.7,1.35);
-            sphere('market '+shop+' colorful wares',.75,goods.x,1.70,goods.z,(i+j+100)%3===0?flowers:(i+j+100)%3===1?mint:golden);
+            const item=at(j*1.68,1.35);
+            switch(i%shopNames.length){
+              case 0: { // Plants: terracotta pots with leafy topiary
+                cyl('market nursery clay pot',.62,.55,item.x,1.48,item.z,roof);
+                sphere('market nursery living plant',.94,item.x,2.0,item.z,j===0?flowers:leaves);
+                break;
+              }
+              case 1: { // Fishing: vertical rods and blue gear baskets
+                cyl('market fishing tackle basket',.78,.45,item.x,1.43,item.z,skyBlue);
+                const rod=box('market fishing rod',.07,1.75,.07,item.x,2.22,item.z,rails);
+                rod.rotation.z=j*.17;
+                break;
+              }
+              case 2: { // Fighting: bronze-gold training shields
+                cyl('market polished armor shield',.78,.17,item.x,1.65,item.z,golden,12);
+                box('market training sword hilt',.16,.7,.16,item.x,2.05,item.z,rails);
+                break;
+              }
+              case 3: { // Decoration: colorful lamps
+                box('market home decor lamp base',.58,.28,.58,item.x,1.55,item.z,stone);
+                sphere('market home decor lampshade',.9,item.x,1.94,item.z,j===0?golden:flowers);
+                break;
+              }
+              case 4: { // Food: baked goods and serving trays
+                cyl('market bakery serving tray',.82,.17,item.x,1.5,item.z,stone);
+                sphere('market bakery pastry',.7,item.x,1.73,item.z,golden);
+                break;
+              }
+              case 5: { // Pets: pet bowls with little toys
+                cyl('market pet feeding bowl',.86,.25,item.x,1.52,item.z,skyBlue);
+                sphere('market pet toy',.55,item.x,1.76,item.z,j===0?flowers:golden);
+                break;
+              }
+              case 6: { // Medicine: herbal jars and glass bottles
+                cyl('market herbal medicine jar',.49,.72,item.x,1.71,item.z,mint);
+                cyl('market medicine stopper',.52,.15,item.x,2.13,item.z,stone);
+                break;
+              }
+              case 7: { // Fashion: folded textile stacks
+                for(let layer=0;layer<3;layer++)
+                  box('market colorful cloth fabric',.92,.14,.56,item.x,1.49+layer*.17,item.z,
+                    [lavender,flowers,skyBlue][(j+layer+3)%3]);
+                break;
+              }
+              case 8: { // Crafting: crates with wood and tools
+                box('market woodcraft crate',.7,.63,.7,item.x,1.57,item.z,timber);
+                box('market woodcraft tool handle',.13,.72,.13,item.x,2.16,item.z,rails);
+                break;
+              }
+              case 9: { // Adventure: rolled maps and explorer supplies
+                box('market adventurer maps',.9,.18,.7,item.x,1.54,item.z,stone);
+                cyl('market explorer scroll',.31,.72,item.x,1.87,item.z,golden,10);
+                break;
+              }
+            }
           }
           // Store signs sit over the customer-facing (+Z) entrance.
           const plaque=at(0,2.72);
