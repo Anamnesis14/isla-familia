@@ -176,7 +176,7 @@ test('Faraway island villages are disabled without hiding their low-cost coastli
   assert.match(islands,/const bridgeBatches=new Map<StandardMaterial,Mesh\[\]>/);
   assert.match(islands,/combined\.parent=bridgeRoot/);
   assert.match(farm,/const decor=new TransformNode\('Farm Village cullable scenery'/);
-  assert.match(farm,/const visible=Math\.hypot\(playerX,playerZ-205\)<170/);
+  assert.match(farm,/const visible=distance<183/);
   assert.match(farm,/Mesh\.MergeMeshes\(meshes,true,true\)/);
   assert.match(main,/farmIsland\?\.update\(player\.position\.x,player\.position\.z\)/);
 });
