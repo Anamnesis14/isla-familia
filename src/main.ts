@@ -57,7 +57,7 @@ const gameSettings = createGameSettings(engine, camera);
  // This shows the phone's actual FPS and active mesh count, not CI estimates.
  const showPerf = new URLSearchParams(location.search).get('perf') === '1';
  const perfMeter = showPerf ? document.createElement('output') : null;
- let perfLast = performance.now(), perfFrames = 0;
+ let perfLast = performance.now(), perfFrames = 0, perfPeakCpuFrame = 0;
  if(perfMeter){
    perfMeter.setAttribute('aria-label','3D rendering performance');
    perfMeter.style.cssText='position:fixed;left:12px;top:65px;z-index:110;pointer-events:none;'+
@@ -430,6 +430,7 @@ let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-260, Math.min(260, n));
 engine.runRenderLoop(() => {
+  const perfCpuStart=perfMeter?performance.now():0;
   try {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
   gameSettings.adaptiveResolution();
@@ -487,11 +488,13 @@ engine.runRenderLoop(() => {
   if(perfMeter){
     perfFrames++;
     const now=performance.now();
+    perfPeakCpuFrame=Math.max(perfPeakCpuFrame,now-perfCpuStart);
     if(now-perfLast>1200){
       const fps=Math.round(perfFrames*1000/(now-perfLast));
       perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
-        ' visible meshes | '+gameSettings.getQuality();
-      perfLast=now;perfFrames=0;
+        ' visible meshes | peak '+Math.round(perfPeakCpuFrame)+'ms CPU | '+
+        gameSettings.getQuality();
+      perfLast=now;perfFrames=0;perfPeakCpuFrame=0;
     }
   }
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
