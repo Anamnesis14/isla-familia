@@ -52,8 +52,8 @@ test('Painted meadow uses batched watercolor strokes rather than 42k separate dr
 
 test('Farm on-demand batching never captures Bayanihan or player meshes',()=>{
   const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
-  const detailStart=farm.indexOf('const createFarmDetails=():TransformNode=>{');
-  const snapshot=farm.indexOf('const originalMeshCount=scene.meshes.length;');
+  const detailStart=farm.search(/const createFarmDetails=/);
+  const snapshot=farm.search(/(?:const|let) originalMeshCount=scene\.meshes\.length;/);
   assert.ok(detailStart>=0&&snapshot>detailStart,
     'capture starting mesh index inside the farm-only detail function');
   assert.match(farm,/scene\.meshes\.slice\(originalMeshCount\)/);
