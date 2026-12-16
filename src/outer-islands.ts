@@ -279,16 +279,22 @@ export function buildOuterIslands(scene:Scene) {
         const lighthouseX=x+34,lighthouseZ=z+15;
         cyl('fishing painted shoreline lighthouse foundation',6.7,.6,
           lighthouseX,.32,lighthouseZ,stone,16);
-        cyl('fishing lighthouse tapered stone tower',4.7,10.8,
-          lighthouseX,5.7,lighthouseZ,stone,16);
+        const tower=MeshBuilder.CreateCylinder('fishing lighthouse tapered stone tower',{
+          diameterTop:3.6,diameterBottom:5.4,height:10.8,tessellation:16
+        },scene);
+        tower.position.set(lighthouseX,5.7,lighthouseZ);
+        tower.material=stone;tower.parent=group;tower.isPickable=false;
         for(let h=1;h<=3;h++)cyl('fishing lighthouse turquoise horizontal bands',
           4.8,.44,lighthouseX,1.45+h*2.47,lighthouseZ,skyBlue,16);
         cyl('fishing lighthouse balcony gallery',6.6,.42,
           lighthouseX,11.4,lighthouseZ,timber,16);
         cyl('fishing lighthouse glass lantern room',3.8,3.2,
           lighthouseX,13.1,lighthouseZ,teal,12);
-        cyl('fishing lighthouse conical red roof',5.2,1.25,
-          lighthouseX,15.25,lighthouseZ,roof,12);
+        const beaconRoof=MeshBuilder.CreateCylinder('fishing lighthouse conical red roof',{
+          diameterTop:0,diameterBottom:5.2,height:1.8,tessellation:12
+        },scene);
+        beaconRoof.position.set(lighthouseX,15.62,lighthouseZ);
+        beaconRoof.material=roof;beaconRoof.parent=group;beaconRoof.isPickable=false;
         sphere('fishing lighthouse warm amber beacon',1.65,
           lighthouseX,13.4,lighthouseZ,golden);
         break;
@@ -515,8 +521,16 @@ export function buildOuterIslands(scene:Scene) {
         // roots, branching upper boughs and clustered painterly foliage.
         const heart=forestAt(18,17);
         cyl('ancient forest heart stump',12,1.2,heart.x,.52,heart.z,timber,24);
-        cyl('moonflower balete wide trunk',4.5,10.8,heart.x,5.55,heart.z,rails,14);
-        cyl('moonflower balete narrow heartwood',3.2,4.4,heart.x,10.1,heart.z,timber,12);
+        const baleteTrunk=MeshBuilder.CreateCylinder('moonflower balete wide trunk',{
+          diameterBottom:5.8,diameterTop:2.75,height:10.8,tessellation:14
+        },scene);
+        baleteTrunk.position.set(heart.x,5.55,heart.z);
+        baleteTrunk.material=rails;baleteTrunk.parent=group;baleteTrunk.isPickable=false;
+        const baleteHeart=MeshBuilder.CreateCylinder('moonflower balete narrow heartwood',{
+          diameterBottom:3.25,diameterTop:1.38,height:4.4,tessellation:12
+        },scene);
+        baleteHeart.position.set(heart.x,10.1,heart.z);
+        baleteHeart.material=timber;baleteHeart.parent=group;baleteHeart.isPickable=false;
         for(let i=0;i<6;i++){
           const a=i*Math.PI/3,ca=Math.cos(a),sa=Math.sin(a);
           curved('balete spreading sculpted roots',[
