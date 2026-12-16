@@ -1,4 +1,5 @@
 import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial } from '@babylonjs/core';
+import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
 export function buildFarmIsland(scene: Scene) {
@@ -7,8 +8,10 @@ export function buildFarmIsland(scene: Scene) {
   const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
   const cyl=(name:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
   // The sea is already drawn by Bayanihan Coast; this island is genuinely separated by water.
-  const beach=MeshBuilder.CreateCylinder('Farm Island sandy coast',{diameter:110,height:1.7,tessellation:48},scene);beach.position.set(0,-.82,205);beach.material=sand;
-  const land=MeshBuilder.CreateCylinder('Farm Island grass plateau',{diameter:99,height:.28,tessellation:48},scene);land.position.set(0,-.07,205);land.material=green;
+  // The farm's organic meadow and sandy coast replace both circular cylinders.
+  // The contour stays above the existing 48m navigation boundary and overlaps
+  // the old bridge landings without closing any public walking routes.
+  buildOrganicIsland(scene,{name:'Farm Island',x:0,z:205,phase:.62,grass:green,sand});
   // Bridge spans the sea gap; continuous top surface at village ground level.
   box('Bayanihan Farm pedestrian bridge',10,.38,64,0,-.12,127,wood);
   for(const side of [-1,1]){
