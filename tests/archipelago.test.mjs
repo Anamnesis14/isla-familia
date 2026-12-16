@@ -20,8 +20,8 @@ test('six themed islands surround the unchanged Bayanihan center', () => {
 test('every outer island has a bridge and playable shoreline, farm remains independent',()=>{
   assert.match(islands,/for\(const island of ISLANDS\.filter\(i=>i\.id!=='farm'\)\)/);
   assert.match(islands,/walkable bridge deck/);
-  assert.match(islands,/painted sandy shoreline/);
-  assert.match(farm,/Farm Island grass plateau/);
+  assert.match(islands,/buildOrganicIsland\(scene,\{/);
+  assert.match(farm,/buildOrganicIsland\(scene,\{name:'Farm Island'/);
   assert.match(farm,/Bayanihan Farm pedestrian bridge/);
   assert.match(islands,/bridge handrail/);
 });
@@ -125,4 +125,20 @@ test('Outer villages use richer colors and one shared procedural painterly mater
   assert.match(islands,/for\(const painted of \[grass,sand,stone,roof,soil,leaves,darkLeaves\]\)/);
   assert.match(islands,/painted\.diffuseTexture=colorwash/);
   assert.match(islands,/colorwash\.anisotropicFilteringLevel=2/);
+});
+
+test('Six islands have individual asymmetrical coastlines beyond the walkable boundary', async()=>{
+  const coast=read('src/organic-islands.ts');
+  const {organicIslandRadius,minimumIslandRadius}=await import('../src/organic-islands.ts');
+  assert.match(coast,/VertexData.ComputeNormals/);
+  assert.match(coast,/opt\.name\+' grass plateau'/);
+  assert.match(coast,/opt\.name\+' sandy coast'/);
+  assert.match(islands,/coastPhases:Record<string,number>/);
+  assert.ok(minimumIslandRadius()>48);
+  for(const phase of [.62,1.47,2.53,3.64,4.52,5.71]){
+    const samples=Array.from({length:720},(_,i)=>organicIslandRadius(i*2*Math.PI/720,phase));
+    assert.ok(Math.min(...samples)>48,'shore must surround player navigation');
+    assert.ok(Math.max(...samples)<60,'no nearby islands may touch');
+    assert.ok(Math.max(...samples)-Math.min(...samples)>4,'shoreline must be visibly irregular');
+  }
 });
