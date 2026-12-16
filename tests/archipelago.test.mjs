@@ -119,3 +119,10 @@ test('Static island scenery batches by material without merging collision or gam
   assert.match(islands,/merged\.parent=group/);
   assert.match(islands,/merged\.freezeWorldMatrix\(\)/);
 });
+
+test('Outer villages use richer colors and one shared procedural painterly material grain',()=>{
+  assert.match(islands,/outer islands shared painterly material grain/);
+  assert.match(islands,/for\(const painted of \[grass,sand,stone,roof,soil,leaves,darkLeaves\]\)/);
+  assert.match(islands,/painted\.diffuseTexture=colorwash/);
+  assert.match(islands,/colorwash\.anisotropicFilteringLevel=2/);
+});
