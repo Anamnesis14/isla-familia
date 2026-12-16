@@ -20,7 +20,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     const list=batches.get(mat(key))??[];list.push(mesh);batches.set(mat(key),list);return mesh;
   }
   function ball(key:string,p:Shape,s:Shape,turn=0) {
-    const m=MeshBuilder.CreateIcoSphere('rounded sculpted foliage',{radius:1,subdivisions:Math.max(...s)<.7?1:3,flat:false},scene);
+    const m=MeshBuilder.CreateIcoSphere('rounded sculpted foliage',{radius:1,subdivisions:Math.max(...s)<.7?1:2,flat:false},scene);
     m.position.set(...p);m.scaling.set(...s);m.rotation.y=turn;return batch(m,key);
   }
   function block(key:string,p:Shape,s:Shape,angle=0) {
@@ -78,19 +78,27 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     }
   }
     activeFallback=null;
-  // A single curved petal mesh per blossom avoids six tiny draw objects.
+  // One authored petal shape, but accumulate identical material petals directly
+  // into geometry buffers. Previous code made one Babylon Mesh per blossom then
+  // merged 256+ tiny meshes during startup; that was expensive on mobile CPUs.
+  // Petal profiles, shading, position and color distribution are unchanged.
+  type PetalGeometry={positions:number[];indices:number[];uvs:number[]};
+  const flowersByColor=new Map<string,PetalGeometry>();
   function bloom(key:string,x:number,y:number,z:number) {
-    const positions:number[]=[],indices:number[]=[],uvs:number[]=[];
+    let geom=flowersByColor.get(key);
+    if(!geom){geom={positions:[],indices:[],uvs:[]};flowersByColor.set(key,geom);}
+    const {positions,indices,uvs}=geom;
     for(let k=0;k<5;k++){
       const a=k*Math.PI*2/5,base=positions.length/3;
       positions.push(x+Math.cos(a)*.116,y+.03,z+Math.sin(a)*.116);uvs.push(.5,.5);
-      for(let j=0;j<8;j++){const t=j*Math.PI/4;const f=.115+.117*Math.cos(t),v=.084*Math.sin(t);
-        positions.push(x+Math.cos(a)*f-Math.sin(a)*v,y+.018+.05*Math.cos(t),z+Math.sin(a)*f+Math.cos(a)*v);uvs.push(.5+.5*Math.cos(t),.5+.5*Math.sin(t));}
+      for(let j=0;j<8;j++){
+        const t=j*Math.PI/4,f=.115+.117*Math.cos(t),v=.084*Math.sin(t);
+        positions.push(x+Math.cos(a)*f-Math.sin(a)*v,y+.018+.05*Math.cos(t),
+          z+Math.sin(a)*f+Math.cos(a)*v);
+        uvs.push(.5+.5*Math.cos(t),.5+.5*Math.sin(t));
+      }
       for(let j=0;j<8;j++)indices.push(base,base+1+(j+1)%8,base+1+j);
     }
-    const norm:number[]=[];VertexData.ComputeNormals(positions,indices,norm);
-    const m=new Mesh('five sculpted flower petals',scene);const data=new VertexData();data.positions=positions;data.indices=indices;data.normals=norm;data.uvs=uvs;data.applyToMesh(m);
-    const obj=batch(m,key);(obj.material as StandardMaterial).backFaceCulling=false;
   }
   // Elliptic flower beds, petal clusters, tufted grass and curved sandstone edging.
   for(const bed of GARDEN_PLAN) {
@@ -104,6 +112,17 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
       for(let j=0;j<2;j++){const fx=xx+(j-.5)*.33,fz=zz+(rng()-.5)*.22;const fy=h+.3;const key=['pink','cream','yellow','purple'][(i+j)%4];tube('deepLeaf',[new Vector3(fx,.28,fz),new Vector3(fx+.03,fy,fz)],.035);
         bloom(key,fx,fy,fz);ball('yellow',[fx,fy+.06,fz],[.073,.065,.073]);}
     }
+  }
+  // Four lightweight color batches replace hundreds of short-lived mesh
+  // allocations and normal calculations while retaining all flower petals.
+  for(const [key,{positions,indices,uvs}] of flowersByColor){
+    const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
+    const petals=new Mesh('hand-sculpted '+key+' flower petal color batch',scene);
+    const data=new VertexData();
+    data.positions=positions;data.indices=indices;data.normals=normals;data.uvs=uvs;
+    data.applyToMesh(petals);
+    const m=batch(petals,key);
+    (m.material as StandardMaterial).backFaceCulling=false;
   }
   // Slatted wooden benches, placed outside the central arrival area.
   for(const b of BENCH_PLAN) {
