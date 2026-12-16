@@ -94,9 +94,22 @@ export function buildOuterIslands(scene:Scene) {
     }
     cyl('painted sandy shoreline',108,1.6,x,-.85,z,sand,40);
     cyl('raised grassy island',97,.28,x,-.10,z,island.id==='fighting'?soil:grass,40);
-    box('arrival boulevard',8,.13,73,x,.08,z,stone,angle);
-    const crossZ0=z+dz*7,crossX0=x+dx*7;
-    box('village crossing',64,.10,4.2,crossX0,.08,crossZ0,stone,angle);
+    if(island.id==='market'){
+      // Do not run the generic full-length road and crossing through the
+      // fountain. A short bridge approach ends at the open central plaza.
+      box('market clear bridge-to-plaza avenue',8,.13,21,x-dx*25.5,.08,z-dz*25.5,stone,angle);
+      // Discrete tangent paving around the gathering court, with a narrow
+      // gap between sections to prevent coplanar flickering on moving cameras.
+      for(let j=0;j<24;j++){
+        const a=(j+.5)*Math.PI*2/24;
+        box('market pedestrian circular walkway',5.4,.10,4.2,
+          x+Math.sin(a)*22,.085,z+Math.cos(a)*22,stone,a);
+      }
+    }else{
+      box('arrival boulevard',8,.13,73,x,.08,z,stone,angle);
+      const crossZ0=z+dz*7,crossX0=x+dx*7;
+      box('village crossing',64,.10,4.2,crossX0,.08,crossZ0,stone,angle);
+    }
     // Village gateway, legible from the connecting bridge.
     for(const s of [-1,1]) {
       const xx=x-dx*34+s*5.7*crossX,zz=z-dz*34+s*5.7*crossZ;
@@ -187,6 +200,13 @@ export function buildOuterIslands(scene:Scene) {
             xx+radialX*2.6,1.83,zz+radialZ*2.6,stone,faceAngle);
           box('market '+shop+' shop '+i+' roof',7.7,.26,6.5,xx,3.5,zz,awning,faceAngle);
           box('market '+shop+' shop '+i+' roof ridge',7.9,.48,.85,xx,3.91,zz,roof,faceAngle);
+          // Bright alternating fabric strips make each storefront readable
+          // from the fountain without heavy downloaded texture assets.
+          for(let stripe=0;stripe<6;stripe++){
+            const top=at((stripe-2.5)*1.05,3.03);
+            box('market '+shop+' striped hanging awning',1.02,.33,.68,
+              top.x,3.34,top.z,stripe%2===0?awning:stone,faceAngle);
+          }
           for(const t of [-3.1,3.1]){
             const front=at(t,2.55),rear=at(t,-2.55);
             box('market '+shop+' veranda post',.23,3.2,.23,front.x,1.71,front.z,rails);
