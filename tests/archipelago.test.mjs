@@ -158,7 +158,7 @@ test('Playable world has a lightweight gradient sky and ambient wildlife, not co
 test('Outer villages reuse existing licensed 3D nature assets without separate downloads or collisions',()=>{
   const nature=read('src/island-nature.ts');
   const credits=read('public/models/NATURE-CREDITS.md');
-  assert.match(islands,/installIslandNature\(scene,groups\)/);
+  assert.match(islands,/installIslandNature\(scene,groups,group\.id\)/);
   assert.match(nature,/LoadAssetContainerAsync/);
   assert.match(nature,/instantiateModelsToScene/);
   assert.match(nature,/holder\.parent=parent/);
@@ -191,9 +191,9 @@ test('Outer village detail and licensed vegetation only initialize when players 
   assert.match(islands,/groups\.push\(\{id:island\.id,center,node:group,built:false,createDetails\}\)/);
   assert.match(islands,/if\(d<168 && !group\.built\)/);
   assert.match(islands,/const visible=group\.built&&d<183/);
-  assert.match(islands,/if\(!natureStarted&&\(anyVillageNear/);
+  assert.match(islands,/if\(d<168&&!natureRequested\.has\(group\.id\)\)/);
   const source=islands.slice(0,islands.indexOf("return {\n    update(playerX:number,playerZ:number)"));
-  assert.equal((source.match(/installIslandNature\(scene,groups\)/g)||[]).length,0,
+  assert.equal((source.match(/installIslandNature\(scene,groups,group\.id\)/g)||[]).length,0,
     'nature loading must occur only in the approach update loop');
 });
 test('Signs are oriented using the negative-Z front face of Babylon planes',()=>{
@@ -214,4 +214,37 @@ test('Opt-in performance meter reports measured FPS and visible mesh count',()=>
   assert.match(main,/Math\.round\(perfFrames\*1000\/\(now-perfLast\)\)/);
   assert.match(main,/scene\.getActiveMeshes\(\)\.length/);
   assert.match(main,/if\(perfMeter\)/);
+});
+
+test('Island nature loads only the approached village from cached CC0 GLB containers',()=>{
+  const nature=read('src/island-nature.ts');
+  assert.match(islands,/natureRequested=new Set<string>/);
+  assert.match(islands,/installIslandNature\(scene,groups,group\.id\)/);
+  assert.match(islands,/installIslandNature\(scene,groups,'farm'\)/);
+  assert.match(nature,/assetCache=new WeakMap<Scene,Map<string,Promise<AssetContainer>>>\(\)/);
+  assert.match(nature,/SceneLoader\.LoadAssetContainerAsync\('\/models\/',file,scene\)/);
+  assert.match(nature,/selected=positions\.map/);
+  assert.match(nature,/filter\(\(\{p\}\)=>p\.id===destinationId\)/);
+  assert.match(nature,/if\(!selected\.some\(\(\{p\}\)=>p\.variant===variant\)\)return/);
+});
+test('Enchanted Forest is a distinctive light build with an original balete, storybook cottage and arch',()=>{
+  const forest=islands.slice(islands.indexOf("case 'forest':"),islands.indexOf("case 'festival':"));
+  for(const name of ['moonflower balete wide trunk','balete spreading sculpted roots',
+    'balete airy painterly crown','moonflower hanging luminous seed',
+    'enchanted nipa pavilion cream walls','enchanted moon hut sloping leaf roof',
+    'moonflower forest curved sanctuary arch','forest carved amethyst runestone'])
+    assert.ok(forest.includes(name),'forest missing visual landmark: '+name);
+  assert.match(forest,/if\(Math\.abs\(side\)<7\.5\)continue/);
+  assert.match(forest,/MeshBuilder\.CreateIcoSphere/);
+  assert.match(forest,/tessellation:7/);
+  assert.doesNotMatch(forest,/PointLight|ShadowGenerator|SceneLoader|new DynamicTexture/);
+});
+test('Fishing Village has dimensional nipa roofs, triangular banca sails and a landmark lantern tower',()=>{
+  const fishing=islands.slice(islands.indexOf("case 'fishing':"),islands.indexOf("case 'market':"));
+  for(const name of ['fishing steep nipa palm roof panel',
+    'fishing veranda window','fishing bamboo banca outrigger crossbeam',
+    'fishing banca sculpted triangular sail','fishing lighthouse glass lantern room'])
+    assert.ok(fishing.includes(name),'missing fishing landmark '+name);
+  assert.match(fishing,/VertexData\.ComputeNormals\(positions,indices,normals\)/);
+  assert.doesNotMatch(fishing,/banca little sail|fishermen bright roof/);
 });
