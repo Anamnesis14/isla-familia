@@ -19,7 +19,9 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
   for(const island of ISLANDS){
     const len=Math.hypot(island.x,island.z),dx=island.x/len,dz=island.z/len;
     const nx=dz,nz=-dx;
-    const begin=ringOuter-.25,end=100,width=3.8;
+    // Start outside the boulevard: coplanar overlapping triangles caused
+    // visible z-fighting while the player moved across road junctions.
+    const begin=ringOuter+.035,end=100,width=3.8;
     const v0=vertex(dx*begin+nx*width,dz*begin+nz*width);
     const v1=vertex(dx*begin-nx*width,dz*begin-nz*width);
     const v2=vertex(dx*end+nx*width,dz*end+nz*width);
