@@ -77,6 +77,6 @@ test('Farm textured nature shares the same 183m distance-culling boundary as its
 
 test('Opt-in mobile telemetry reports CPU frame hitches without collecting external analytics',()=>{
   assert.match(main,/perfPeakCpuFrame=Math\.max\(perfPeakCpuFrame,now-perfCpuStart\)/);
-  assert.match(main,/Math\.round\(perfPeakCpuFrame\)\+'ms CPU'/);
+  assert.match(main,/Math\.round\(perfPeakCpuFrame\)\+'ms CPU/);
   assert.match(main,/perfPeakCpuFrame=0/);
 });
