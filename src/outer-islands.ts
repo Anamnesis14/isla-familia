@@ -1,4 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
+import { buildOrganicIsland } from './organic-islands';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
 export const ISLANDS = [
@@ -145,8 +146,13 @@ export function buildOuterIslands(scene:Scene) {
         cyl('bridge supporting piling',.53,3,dx*d+sx,-1.48,dz*d+sz,timber);
       }
     }
-    cyl('painted sandy shoreline',108,1.6,x,-.85,z,sand,40);
-    cyl('raised grassy island',97,.28,x,-.10,z,island.id==='fighting'?soil:grass,40);
+    // Original, sculpted coastal profiles. Each island has a different shore
+    // silhouette instead of identical flat-topped circular cylinders.
+    const coastPhases:Record<string,number>={fishing:1.47,market:2.53,forest:3.64,festival:4.52,fighting:5.71};
+    buildOrganicIsland(scene,{
+      name:island.id+' painted',x,z,phase:coastPhases[island.id],
+      grass:island.id==='fighting'?soil:grass,sand,parent:group
+    });
     if(island.id==='market'){
       // Do not run the generic full-length road and crossing through the
       // fountain. A short bridge approach ends at the open central plaza.
