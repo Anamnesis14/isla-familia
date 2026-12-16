@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
 export const ISLANDS = [
@@ -215,6 +215,29 @@ export function buildOuterIslands(scene:Scene) {
           'KUSINA NI LOLA','PET STORE','BOTIKA NG BAYAN',
           'BIHIS ISLA','GAWANG KAMAY','LAKBAY ISLA'
         ] as const;
+        // Shared handpainted sign atlas: ten departments in one texture instead
+        // of twenty separate 512x128 canvases/materials on every player's phone.
+        const storeAtlas=new DynamicTexture('market ten named shops atlas',{width:1024,height:512},scene,false);
+        const storeCtx=storeAtlas.getContext() as CanvasRenderingContext2D;
+        storeCtx.fillStyle='#7d523b';storeCtx.fillRect(0,0,1024,512);
+        shopNames.forEach((name,i)=>{
+          const left=(i%4)*256,top=Math.floor(i/4)*128;
+          storeCtx.fillStyle='#49352c';storeCtx.fillRect(left+5,top+5,246,118);
+          storeCtx.fillStyle='#fff0cd';storeCtx.fillRect(left+10,top+10,236,108);
+          storeCtx.fillStyle='#5c795f';storeCtx.fillRect(left+15,top+15,226,98);
+          storeCtx.strokeStyle='#c9a36b';storeCtx.lineWidth=3;
+          storeCtx.strokeRect(left+20,top+20,216,88);
+          storeCtx.fillStyle='#fff7d7';storeCtx.font='bold '+(name.length>12?23:name.length>9?29:35)+'px Arial';
+          storeCtx.textAlign='center';storeCtx.textBaseline='middle';
+          storeCtx.fillText(name,left+128,top+65,208);
+        });
+        storeAtlas.update();
+        const storeSignMat=new StandardMaterial('market shared storefront signboard',scene);
+        storeSignMat.diffuseTexture=storeAtlas;
+        storeSignMat.emissiveColor=new Color3(.22,.22,.20);
+        storeSignMat.specularColor=Color3.Black();
+        storeSignMat.backFaceCulling=false;
+
         const ringRadius=34;
         const arrivalAngle=Math.atan2(-dx,-dz);
         const storefrontCount=20;
@@ -238,8 +261,20 @@ export function buildOuterIslands(scene:Scene) {
           // back panel and fabric trim instead of a bare floating rectangular box.
           box('market '+shop+' shop '+i+' back wall',7,2.8,.26,
             xx+radialX*2.6,1.83,zz+radialZ*2.6,stone,faceAngle);
-          box('market '+shop+' shop '+i+' roof',7.7,.26,6.5,xx,3.5,zz,awning,faceAngle);
-          box('market '+shop+' shop '+i+' roof ridge',7.9,.48,.85,xx,3.91,zz,roof,faceAngle);
+          // Two actual sloped roof planes, not another flat rectangular canopy.
+          // Rotate each roof in shop-local space so its ridge always points
+          // toward the fountain regardless of the stall's place on the ring.
+          const roofRoot=new TransformNode('market '+shop+' roof '+i,scene);
+          roofRoot.position.set(xx,0,zz);roofRoot.rotation.y=faceAngle;roofRoot.parent=group;
+          for(const side of [-1,1]){
+            const panel=MeshBuilder.CreateBox('market '+shop+' pitched roof panel',{
+              width:4.07,height:.22,depth:6.6
+            },scene);
+            panel.position.set(side*1.925,3.9,0);
+            panel.rotation.z=-side*Math.atan2(1.2,3.85);
+            panel.material=awning;panel.parent=roofRoot;panel.isPickable=false;
+          }
+          box('market '+shop+' painted roof crest',.58,.40,6.85,xx,4.57,zz,roof,faceAngle);
           // Bright alternating fabric strips make each storefront readable
           // from the fountain without heavy downloaded texture assets.
           for(let stripe=0;stripe<6;stripe++){
@@ -261,14 +296,20 @@ export function buildOuterIslands(scene:Scene) {
           // Store signs sit over the customer-facing (+Z) entrance.
           const plaque=at(0,2.72);
           box('market shop sign wooden backing',6.8,.75,.21,plaque.x,2.75,plaque.z,rails,faceAngle);
-          const labelTex=new DynamicTexture('market store sign '+i,{width:512,height:128},scene,false);
-          labelTex.drawText(shop,null,86,'bold 37px Arial','#fff4d0','#5b4537',true);
-          const labelMat=new StandardMaterial('market store sign material '+i,scene);
-          labelMat.diffuseTexture=labelTex;labelMat.emissiveColor=new Color3(.25,.25,.23);
-          labelMat.backFaceCulling=false;
           const label=MeshBuilder.CreatePlane('market '+shop+' readable shop sign',{width:6.5,height:.64},scene);
           label.position.set(plaque.x-radialX*.13,2.75,plaque.z-radialZ*.13);
-          label.rotation.y=faceAngle;label.material=labelMat;label.parent=group;label.isPickable=false;
+          label.rotation.y=faceAngle;label.material=storeSignMat;label.parent=group;label.isPickable=false;
+          const index=i%shopNames.length,col=index%4,row=Math.floor(index/4);
+          const uv=label.getVerticesData(VertexBuffer.UVKind);
+          if(uv){
+            const u0=(col*256+10)/1024,v0=(row*128+10)/512;
+            const uw=236/1024,vh=108/512;
+            for(let j=0;j<uv.length;j+=2){
+              uv[j]=u0+uv[j]*uw;
+              uv[j+1]=1-v0-vh+uv[j+1]*vh;
+            }
+            label.setVerticesData(VertexBuffer.UVKind,uv);
+          }
         }
         // Lamps and greenery frame the social plaza without obstructing the fountain.
         for(let i=0;i<8;i++){
