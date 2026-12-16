@@ -19,6 +19,7 @@ import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
+import { createIslandAtmosphere } from './island-atmosphere';
 enableLandscapeOnStart();
 
 
@@ -386,6 +387,8 @@ improveWorldGraphics(scene);
 if (!safeMode) polishRecoveredBayanihan(scene);
 const outdoorArt = safeMode ? { update: (_dt: number) => {} } : enhanceBayanihanOutdoors(scene,player);
 const sceneArt = safeMode ? { update: (_dt: number) => {} } : dressBayanihanScene(scene);
+// Scenery only: original gradient sky and distant bird flocks, no pet systems.
+const atmosphere = safeMode ? { update: (_dt: number) => {} } : createIslandAtmosphere(scene,gameSettings.getQuality);
 const shadows = safeMode ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
@@ -457,6 +460,7 @@ engine.runRenderLoop(() => {
   outerIslands?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
+  atmosphere.update(dt);
   shadows.update(dt);
   jeepneyMap.update(dt);
   guide.update(dt);
