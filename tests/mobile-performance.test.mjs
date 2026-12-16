@@ -20,3 +20,10 @@ test('animated avatars do not intercept picking or collide',()=>{
  assert.match(avatar,/mesh.checkCollisions = false/);
  assert.match(avatar,/previousMotion/);
 });
+
+test('mobile shadows use stable contact shading rather than a snapping dynamic shadow frustum',()=>{
+ const art=readFileSync(new URL('../src/bayanihan-scene-art.ts',import.meta.url),'utf8');
+ assert.match(art,/matchMedia\?\.\('\(pointer: coarse\)'\)/);
+ assert.match(art,/scene\.shadowsEnabled=false/);
+ assert.match(art,/return \{update\(_dt:number\)\{\}\}/);
+});
