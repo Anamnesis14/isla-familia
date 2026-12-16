@@ -63,6 +63,14 @@ export function dressBayanihanScene(scene:Scene){
 /** A bounded local shadow map follows the player instead of rendering the entire island.
  * Battery mode retains the existing baked/contact shadows and disables this pass. */
 export function createVillageShadows(scene:Scene,sun:DirectionalLight,player:AbstractMesh,quality:()=>string) {
+ // On mobile, the moving 1024px shadow frustum snaps by 0.5m and its
+ // half-second caster refresh makes building and foliage shadows jump as
+ // the character walks. Keep sunlight and prepainted/contact shadows instead.
+ // This also avoids a costly offscreen shadow render on battery-limited GPUs.
+ if(typeof window!=='undefined' && window.matchMedia?.('(pointer: coarse)').matches){
+  scene.shadowsEnabled=false;
+  return {update(_dt:number){}};
+ }
  let shadow:ShadowGenerator;
  try{shadow=new ShadowGenerator(1024,sun);}catch(e){console.warn('Local shadows unavailable; using contact shadows',e);return {update(_dt:number){}};}
  shadow.usePoissonSampling=true;shadow.bias=.0008;shadow.normalBias=.035;shadow.setDarkness(.22);
