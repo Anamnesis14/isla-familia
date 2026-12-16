@@ -154,3 +154,17 @@ test('Playable world has a lightweight gradient sky and ambient wildlife, not co
   assert.match(main,/createIslandAtmosphere\(scene,gameSettings\.getQuality\)/);
   assert.match(main,/atmosphere\.update\(dt\)/);
 });
+
+test('Outer villages reuse existing licensed 3D nature assets without separate downloads or collisions',()=>{
+  const nature=read('src/island-nature.ts');
+  const credits=read('public/models/NATURE-CREDITS.md');
+  assert.match(islands,/installIslandNature\(scene,groups\)/);
+  assert.match(nature,/LoadAssetContainerAsync/);
+  assert.match(nature,/instantiateModelsToScene/);
+  assert.match(nature,/holder\.parent=parent/);
+  assert.match(nature,/mesh\.checkCollisions=false/);
+  assert.match(nature,/nature-tree1\.glb/);
+  assert.match(nature,/nature-tree2\.glb/);
+  assert.match(nature,/nature-tree3\.glb/);
+  assert.match(credits,/CC0 1\.0/);
+});
