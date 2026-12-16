@@ -201,3 +201,17 @@ test('Signs are oriented using the negative-Z front face of Babylon planes',()=>
   assert.match(islands,/label\.rotation\.y=faceAngle\+Math\.PI/);
   assert.match(farm,/sign\.rotation\.y=0/);
 });
+
+test('Farm creates heavy crops and decorations only after player approaches',()=>{
+  assert.match(farm,/const createFarmDetails=\(\):TransformNode=>\{/);
+  assert.match(farm,/if\(distance<168&&!detailGroup\)detailGroup=createFarmDetails\(\)/);
+  assert.match(farm,/const visible=distance<183/);
+  assert.match(farm,/Bayanihan Farm pedestrian bridge/);
+  assert.match(farm,/buildOrganicIsland\(scene,\{name:'Farm Island'/);
+});
+test('Opt-in performance meter reports measured FPS and visible mesh count',()=>{
+  assert.match(main,/get\('perf'\) === '1'/);
+  assert.match(main,/Math\.round\(perfFrames\*1000\/\(now-perfLast\)\)/);
+  assert.match(main,/scene\.getActiveMeshes\(\)\.length/);
+  assert.match(main,/if\(perfMeter\)/);
+});
