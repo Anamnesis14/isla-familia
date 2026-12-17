@@ -262,3 +262,35 @@ test('Village scenery builds across frames instead of blocking the first game fr
   assert.ok(150>132,'Farm must not build at the player starting position');
   assert.ok(132>48,'Village details load before players reach its land');
 });
+
+test('Festival Village is a dimensional Filipino fiesta with accessible court, food stalls and handcrafted parols',()=>{
+  const festival=islands.slice(islands.indexOf("case 'festival':"),islands.indexOf("case 'fighting':"));
+  for(const landmark of [
+    'festival patterned dance court','festival sunburst dance-floor inlay',
+    'festival raised bamboo performance stage','festival steep painted nipa stage roof',
+    'festival four Filipino stall labels atlas','KAKANIN','PALAMIG','PERYA GAMES','HANDICRAFT',
+    'festival watercolor triangular banderitas','festival Filipino parol rice paper',
+    'festival glowing Filipino five point parol','festival parol golden bamboo star ribs'
+  ])assert.ok(festival.includes(landmark),'Festival missing original landmark: '+landmark);
+  assert.match(festival,/ctx\.fillText\(stallLabels\[i\]/);
+  assert.match(festival,/label\.rotation\.y=heading/);
+  assert.match(festival,/stallLetters\.backFaceCulling=true/);
+  assert.match(festival,/VertexData\.ComputeNormals\(data\.positions,data\.indices,normals\)/);
+  assert.match(festival,/if\(i%4===3\)yield/);
+  assert.doesNotMatch(festival,/SceneLoader|LoadAsset|new PointLight|ShadowGenerator/);
+});
+test('Fighting Village has an open arena, ceremonial training pavilions, accessible hurdles and decorated galleries',()=>{
+  const fight=islands.slice(islands.indexOf("case 'fighting':"),islands.indexOf("// Batch stationary decorative meshes",islands.indexOf("case 'fighting':")));
+  for(const landmark of [
+    'fighting arena sculpted sand platform','fighting arena carved open boundary ring',
+    'fighting challenge concentric inlay','fighting village bamboo amphitheater sandstone tier',
+    'fighting Philippine training pavilion roof','fighting ornate dojo double pitched roof',
+    'fighting woven practice target outer circle','fighting accessible agility bamboo low hurdle',
+    'fighting family-day award podium'
+  ])assert.ok(fight.includes(landmark),'Fighting missing themed feature: '+landmark);
+  assert.match(fight,/MeshBuilder\.CreateTorus\('fighting arena carved open boundary ring'/);
+  assert.doesNotMatch(fight,/cyl\('arena boundary'/);
+  assert.match(fight,/yield; \/\/ arena, terraces and buildings/);
+  assert.match(fight,/yield; \/\/ training props await their static rendering batches/);
+  assert.doesNotMatch(fight,/SceneLoader|new PointLight|ShadowGenerator|addEventListener/);
+});
