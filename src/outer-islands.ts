@@ -633,46 +633,294 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
             case 'festival': {
-        // Barangay fiesta square, banderitas and lantern-lit performing stage.
-        box('festival dancing court',31,.2,26,x,.14,z+12,sand);
-        box('festival performance stage',23,1.2,11,x,.7,z+32,timber);
-        box('festival stage marquee',25,.5,13,x,7.3,z+32,roof);
-        for(const s of [-1,1])for(const dep of [-1,1])
-          box('stage supporting post',.45,6,.45,x+s*11,4,z+32+dep*5,timber);
-        for(let line=0;line<4;line++){
-          const zz=z-22+line*16;
-          for(let j=0;j<10;j++){
-            const fx=x-31+j*7;
-            const flag=box('fiesta banderita',1.8,1.5,.2,fx,6.1+(j%2)*.35,zz,(j+line)%3===0?flowers:(j+line)%3===1?golden:skyBlue);
-            flag.rotation.z=.12;
+        // Filipino fiesta island: real dimensional banderitas, themed shops,
+        // sculpted parols and a pitched-roof performance pavilion.
+        // All scenery is static and will be batched by shared material.
+        box('festival patterned dance court',31,.20,26,x,.14,z+10,sand);
+        // The colored floor markings sit 0.06m above the solid dance court
+        // surface, eliminating coplanar z-fighting.
+        const fiestaCenterZ=z+10;
+        const fiestaRing=MeshBuilder.CreateTorus('festival sunburst dance-floor inlay',{
+          diameter:24,thickness:.11,tessellation:40
+        },scene);
+        fiestaRing.position.set(x,.31,fiestaCenterZ);
+        fiestaRing.material=golden;fiestaRing.parent=group;fiestaRing.isPickable=false;
+        for(let i=0;i<16;i++){
+          const a=i*Math.PI/8;
+          box('festival colorful sunburst paving ray',2.0,.055,.35,
+            x+Math.sin(a)*9.8,.315,fiestaCenterZ+Math.cos(a)*9.8,
+            i%2===0?flowers:mint,a);
+        }
+        box('festival raised bamboo performance stage',23,1.2,11,x,.7,z+32,timber);
+        box('festival bamboo stage proscenium wall',22,5.3,.38,x,4.08,z+37.0,stone);
+        for(const side of [-1,1])for(const dep of [-1,1]){
+          box('festival stage carved timber post',.52,7,.52,x+side*11.1,4.7,z+32+dep*5,timber);
+          box('festival stage golden column foot',.86,.46,.86,x+side*11.1,1.6,z+32+dep*5,golden);
+        }
+        // Genuine hipped roof planes are the stage landmark, not a flat box.
+        const stageRoofRoot=new TransformNode('festival original pitched nipa performance roof',scene);
+        stageRoofRoot.position.set(x,0,z+32);stageRoofRoot.parent=group;
+        for(const side of [-1,1]){
+          const panel=MeshBuilder.CreateBox('festival steep painted nipa stage roof',{
+            width:12.6,height:.36,depth:14.2
+          },scene);
+          panel.position.set(side*6.05,8.45,0);
+          panel.rotation.z=-side*.27;
+          panel.material=side===-1?roof:flowers;
+          panel.parent=stageRoofRoot;panel.isPickable=false;panel.checkCollisions=false;
+        }
+        box('festival golden nipa roof ridge',.72,.48,14.4,x,10.0,z+32,golden);
+        for(let i=-4;i<=4;i++){
+          box('festival scalloped fascia painted trim',2.20,.27,.36,
+            x+i*2.45,7.28,z+25, i%2===0?golden:cream);
+        }
+        // Four architectural fiesta stalls on the sides of the open court,
+        // each displaying merchandise matching its store's purpose.
+        const stallLabels=['KAKANIN','PALAMIG','PERYA GAMES','HANDICRAFT'] as const;
+        const stallAtlas=new DynamicTexture('festival four Filipino stall labels atlas',
+          {width:512,height:256},scene,false);
+        const ctx=stallAtlas.getContext() as CanvasRenderingContext2D;
+        ctx.fillStyle='#80543e';ctx.fillRect(0,0,512,256);
+        for(let i=0;i<4;i++){
+          const sx=(i%2)*256,sy=Math.floor(i/2)*128;
+          ctx.fillStyle='#f9e8b9';ctx.fillRect(sx+6,sy+6,244,116);
+          ctx.fillStyle='#795541';ctx.fillRect(sx+12,sy+12,232,104);
+          ctx.strokeStyle='#f9d37c';ctx.lineWidth=3;ctx.strokeRect(sx+17,sy+17,222,94);
+          ctx.fillStyle='#fff9df';ctx.textAlign='center';ctx.textBaseline='middle';
+          ctx.font='bold '+(stallLabels[i].length>10?29:38)+'px Arial';
+          ctx.fillText(stallLabels[i],sx+128,sy+65,212);
+        }
+        stallAtlas.update();
+        const stallLetters=new StandardMaterial('festival shared readable stall lettering',scene);
+        stallLetters.diffuseTexture=stallAtlas;
+        stallLetters.emissiveColor=new Color3(.18,.15,.12);
+        stallLetters.backFaceCulling=true;
+        const kioskColors=[flowers,skyBlue,golden,mint];
+        for(let i=0;i<4;i++){
+          const side=i<2?-1:1,row=i%2;
+          const bx=x+side*31,bz=z-8+row*22,heading=side*Math.PI/2;
+          box('festival distinct '+stallLabels[i]+' nipa kiosk plaster',6.6,3.1,6.0,
+            bx,2.03,bz,stone,heading);
+          box('festival '+stallLabels[i]+' customer counter',6.6,1.0,.8,
+            bx-side*3.0,.92,bz,timber,heading);
+          const kioskRoof=new TransformNode('festival '+stallLabels[i]+' nipa roof',scene);
+          kioskRoof.position.set(bx,0,bz);
+          kioskRoof.rotation.y=heading;kioskRoof.parent=group;
+          for(const roofSide of [-1,1]){
+            const pane=MeshBuilder.CreateBox('festival '+stallLabels[i]+' sculpted pitched roof',{
+              width:3.75,height:.28,depth:7.05
+            },scene);
+            pane.position.set(roofSide*1.77,4.43,0);
+            pane.rotation.z=-roofSide*.39;
+            pane.material=kioskColors[i];pane.parent=kioskRoof;
+            pane.isPickable=false;pane.checkCollisions=false;
+          }
+          box('festival '+stallLabels[i]+' roof crest',.47,.40,7.24,bx,5.23,bz,golden,heading);
+          for(const d of [-2.8,2.8]){
+            box('festival kiosk bamboo veranda post',.25,2.2,.25,
+              bx-side*3.2,1.55,bz+d,timber);
+          }
+          const backing=box('festival stall timber signboard',.19,.76,5.6,
+            bx-side*3.35,3.09,bz,rails,heading);
+          backing.isPickable=false;
+          const label=MeshBuilder.CreatePlane('festival '+stallLabels[i]+' readable storefront name',
+            {width:5.45,height:.70},scene);
+          label.position.set(bx-side*3.48,3.09,bz);
+          // Babylon planes face local -Z. side*PI/2 points towards the court.
+          label.rotation.y=heading;label.material=stallLetters;label.parent=group;
+          label.isPickable=false;label.checkCollisions=false;
+          const uv=label.getVerticesData(VertexBuffer.UVKind);
+          if(uv){
+            const sx=(i%2)*256,sy=Math.floor(i/2)*128;
+            for(let k=0;k<uv.length;k+=2){
+              uv[k]=(sx+6)/512+uv[k]*244/512;
+              uv[k+1]=1-(sy+6+116)/256+uv[k+1]*116/256;
+            }
+            label.setVerticesData(VertexBuffer.UVKind,uv);
+          }
+          for(let j=-1;j<=1;j++){
+            const itemX=bx-side*2.54,itemZ=bz+j*1.55;
+            if(i===0){ // kakanin and rice cakes
+              cyl('festival kakanin bilao display',.93,.12,itemX,1.55,itemZ,roof,12);
+              sphere('festival suman puto colorful delicacies',.55,itemX,1.77,itemZ,j===0?flowers:golden);
+            } else if(i===1){ // cold drinks
+              cyl('festival palamig fruit juice glass',.55,.88,itemX,1.86,itemZ,skyBlue,10);
+              box('festival sugar cane straw',.09,.67,.09,itemX,2.55,itemZ,cream);
+            } else if(i===2){ // perya prizes
+              sphere('festival perya stuffed toy prize',.67,itemX,1.86,itemZ,j===0?mint:flowers);
+              sphere('festival perya plush head',.45,itemX,2.25,itemZ,cream);
+            } else { // handcrafted pottery
+              cyl('festival handcraft woven terracotta pot',.71,.78,itemX,1.72,itemZ,roof,12);
+              sphere('festival handcraft ornamental flowers',.46,itemX,2.23,itemZ,flowers);
+            }
           }
         }
-        for(let i=0;i<8;i++){
-          const a=i*Math.PI/4,fx=x+Math.cos(a)*35,fz=z+Math.sin(a)*31;
-          cyl('festival parol post',.3,5,fx,2.5,fz,timber);
-          sphere('festival glowing lantern',2.2,fx,5.3,fz,golden);
+        yield; // performance-friendly pause after the four detailed stores
+        // Banderitas are triangles on four gently dipping strings; three shared
+        // colored geometry batches replace forty cuboid flags.
+        const banderitaColors=[flowers,golden,skyBlue];
+        const pennants=banderitaColors.map(()=>({positions:[] as number[],indices:[] as number[]}));
+        for(let line=0;line<4;line++){
+          const zz=z-26+line*15.5;
+          const ropePath=Array.from({length:9},(_,i)=>{
+            const t=i/8;
+            return new Vector3(x-34+t*68,7.40-1.05*Math.sin(t*Math.PI),zz);
+          });
+          const rope=MeshBuilder.CreateTube('festival four cotton pennant ropes',{
+            path:ropePath,radius:.035,tessellation:4
+          },scene);rope.material=rails;rope.parent=group;rope.isPickable=false;
+          for(let j=0;j<13;j++){
+            const xx=x-32+j*5.25,tt=(xx-x+34)/68;
+            const y=7.4-1.05*Math.sin(tt*Math.PI);
+            const data=pennants[(j+line)%pennants.length];
+            const base=data.positions.length/3;
+            data.positions.push(xx-.96,y,zz,xx+.96,y,zz,xx,y-1.68,zz+.14);
+            data.indices.push(base,base+1,base+2);
+          }
         }
+        for(let c=0;c<pennants.length;c++){
+          const data=pennants[c],normals:number[]=[];
+          VertexData.ComputeNormals(data.positions,data.indices,normals);
+          const flags=new Mesh('festival watercolor triangular banderitas '+c,scene);
+          const geom=new VertexData();
+          geom.positions=data.positions;geom.indices=data.indices;geom.normals=normals;
+          geom.applyToMesh(flags);
+          const paper=new StandardMaterial('festival cloth pennant paint '+c,scene);
+          paper.diffuseColor=(banderitaColors[c] as StandardMaterial).diffuseColor.clone();
+          paper.specularColor=Color3.Black();paper.backFaceCulling=false;
+          flags.material=paper;flags.parent=group;flags.isPickable=false;flags.checkCollisions=false;
+        }
+        // Eight original five-point parols with bamboo frames instead of
+        // primitive glowing spheres; they decorate the accessible plaza.
+        const parolPaper=new StandardMaterial('festival Filipino parol rice paper',scene);
+        parolPaper.diffuseColor=Color3.FromHexString('#f9d38b');
+        parolPaper.emissiveColor=new Color3(.26,.14,.06);
+        parolPaper.backFaceCulling=false;
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4+.13,px=x+Math.cos(a)*37,pz=z+Math.sin(a)*33;
+          cyl('festival lantern bamboo street post',.31,5.1,px,2.55,pz,timber,9);
+          const positions=[0,0,.045],indices:number[]=[],outline:Vector3[]=[];
+          for(let t=0;t<10;t++){
+            const at=t*Math.PI/5-Math.PI/2,r=t%2===0?1.06:.47;
+            const fx=Math.cos(at)*r,fy=Math.sin(at)*r;
+            positions.push(fx,fy,0);outline.push(new Vector3(px+fx,5.45+fy,pz));
+          }
+          for(let t=0;t<10;t++)indices.push(0,t+1,(t+1)%10+1);
+          const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
+          const paper=new Mesh('festival glowing Filipino five point parol',scene);
+          const geometry=new VertexData();
+          geometry.positions=positions;geometry.indices=indices;geometry.normals=normals;
+          geometry.applyToMesh(paper);paper.position.set(px,5.45,pz);
+          paper.material=parolPaper;paper.parent=group;paper.isPickable=false;paper.checkCollisions=false;
+          outline.push(outline[0].clone());
+          const frame=MeshBuilder.CreateTube('festival parol golden bamboo star ribs',{
+            path:outline,radius:.052,tessellation:4
+          },scene);frame.material=golden;frame.parent=group;frame.isPickable=false;
+          for(const side of [-1,1]){
+            cyl('festival parol dangling tassel',.10,.63,px+side*.25,4.05,pz,golden,7);
+          }
+        }
+        yield; // finish fiesta skyline before static batch merge
         break;
       }
       case 'fighting': {
-        // Training island for the family-day obstacle games; no combat systems yet.
-        cyl('fighting arena sand ring',40,.27,x,.19,z+11,sand,32);
-        cyl('arena boundary',43,.22,x,.05,z+11,rails,32);
+        // Adventure training grounds only; no player combat or character systems.
+        // An open ring preserves the walkable central sand area.
+        cyl('fighting arena sculpted sand platform',40,.26,x,.18,z+10,sand,48);
+        const ring=MeshBuilder.CreateTorus('fighting arena carved open boundary ring',{
+          diameter:43,thickness:.37,tessellation:48
+        },scene);ring.position.set(x,.33,z+10);ring.material=rails;
+        ring.parent=group;ring.isPickable=false;ring.checkCollisions=false;
+        for(const d of [32,35.5]){
+          const circle=MeshBuilder.CreateTorus('fighting challenge concentric inlay',{
+            diameter:d,thickness:.09,tessellation:40
+          },scene);
+          circle.position.set(x,.335,z+10);circle.material=golden;
+          circle.parent=group;circle.isPickable=false;circle.checkCollisions=false;
+        }
+        // Tiered wooden spectator galleries border the arena but do not block
+        // the bridge-facing southern entrance or the open public training court.
+        for(const side of [-1,1]){
+          for(let step=0;step<3;step++){
+            const bx=x+side*(31.0+step*1.6);
+            box('fighting village bamboo amphitheater sandstone tier',2.1,.55+step*.42,24,
+              bx,.31+step*.21,z+14,step===0?stone:timber);
+            for(const dz of [-9,-3,3,9]){
+              box('fighting carved spectator seat',2.2,.22,2.8,
+                bx,.70+step*.44,z+14+dz,step%2===0?golden:cream);
+            }
+          }
+          for(const dz of [-9,9]){
+            box('fighting gallery banner timber standard',.31,4.5,.31,
+              x+side*37,2.25,z+14+dz,timber);
+            const banner=box('fighting family tournament embroidered hanging banner',
+              .13,2.15,1.45,x+side*37,4.02,z+14+dz,side===-1?flowers:roof);
+            banner.rotation.z=side*.08;
+          }
+        }
+        // Two storybook bamboo training pavilions with sloped layered rooflines.
+        // Their fronts face the central ring and equipment matches the village.
+        for(const side of [-1,1]){
+          const bx=x+side*33,bz=z-21,heading=side*Math.PI/2;
+          box('fighting dojo training hut warm plaster',7.8,3.1,7.0,
+            bx,2.0,bz,stone,heading);
+          const veranda=box('fighting shaded bamboo dojo veranda',.7,.28,7.0,
+            bx-side*4.1,.48,bz,timber,heading);
+          veranda.checkCollisions=false;
+          const dojoRoof=new TransformNode('fighting Philippine training pavilion roof',scene);
+          dojoRoof.position.set(bx,0,bz);dojoRoof.rotation.y=heading;dojoRoof.parent=group;
+          for(const roofSide of [-1,1]){
+            const panel=MeshBuilder.CreateBox('fighting ornate dojo double pitched roof',{
+              width:4.48,height:.29,depth:8.45
+            },scene);
+            panel.position.set(roofSide*2.06,4.56,0);
+            panel.rotation.z=-roofSide*.34;
+            panel.material=side===-1?roof:darkLeaves;
+            panel.parent=dojoRoof;panel.isPickable=false;panel.checkCollisions=false;
+          }
+          box('fighting dojo curved ridge gold',.43,.43,8.5,bx,5.30,bz,golden,heading);
+          for(const dz of [-2.9,2.9]){
+            box('fighting dojo veranda column',.28,3.1,.28,
+              bx-side*3.8,1.71,bz+dz,timber);
+          }
+          // Dojo crest sits above the inward-facing entrance, no reflected letters.
+          const crest=MeshBuilder.CreateTorus('fighting ceremonial challenge shield crest',{
+            diameter:1.42,thickness:.20,tessellation:16
+          },scene);
+          crest.position.set(bx-side*4.02,2.93,bz);
+          crest.rotation.y=heading;crest.material=golden;crest.parent=group;
+          crest.isPickable=false;crest.checkCollisions=false;
+        }
+        yield; // arena, terraces and buildings can appear before small props
         for(let i=0;i<10;i++){
-          const a=i*Math.PI*2/10,px=x+Math.cos(a)*22,pz=z+11+Math.sin(a)*22;
-          cyl('arena training post',.65,3.4,px,1.7,pz,dark);
-          sphere('arena padded training target',2.1,px,3.3,pz,flowers);
+          const a=i*Math.PI*2/10,px=x+Math.cos(a)*23.0,pz=z+10+Math.sin(a)*23.0;
+          cyl('fighting bamboo target support',.48,3.8,px,1.9,pz,timber,10);
+          const target=MeshBuilder.CreateTorus('fighting woven practice target outer circle',{
+            diameter:2.1,thickness:.28,tessellation:16
+          },scene);
+          target.position.set(px,3.38,pz);
+          target.rotation.y=-a;
+          target.material=i%2===0?golden:flowers;
+          target.parent=group;target.isPickable=false;target.checkCollisions=false;
+          sphere('fighting practice target padded center',.50,px,3.38,pz,cream);
         }
-        for(let s of [-1,1])for(let k=0;k<3;k++){
-          const px=x+s*36,pz=z-20+k*13;
-          box('spectator wooden bench',13,.65,2,px,.7,pz,timber);
-          box('spectator step',13,.65,2,px,1.4,pz+2,rails);
+        for(let j=0;j<5;j++){
+          const hx=x-18+j*9;
+          box('fighting accessible agility bamboo low hurdle',4.4,.30,.34,
+            hx,1.25,z-31,j%2===0?golden:roof);
+          for(const side of [-1,1])
+            box('fighting agility hurdle carved side post',.27,2.2,.27,
+              hx+side*2.16,1.1,z-31,rails);
         }
-        for(let i=0;i<5;i++){
-          const px=x-18+i*9;
-          box('agility course hurdle',5,.4,.4,px,1.3,z-27,golden);
-          for(const s of [-1,1])box('hurdle support',.3,2.4,.3,px+s*2.5,1.2,z-27,rails);
+        // Raised victory circle and small award podiums are not collision props;
+        // they can later support timed family competitions.
+        for(const [rank,side] of [[1,0],[2,-1],[3,1]] as const){
+          const height=rank===1?.92:rank===2?.60:.42;
+          const cx=x+side*3.6,cz=z-39;
+          box('fighting family-day award podium '+rank,2.5,height,2.1,cx,height/2+.15,cz,
+            rank===1?golden:stone);
         }
+        yield; // training props await their static rendering batches
         break;
       }
     }
