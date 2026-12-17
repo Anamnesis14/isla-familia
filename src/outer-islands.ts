@@ -1036,7 +1036,14 @@ export function buildOuterIslands(scene:Scene) {
       }
     }
   }
+  let warmTarget:string|null=null;
   return {
+    // Called when boarding a discovered station: stage the destination while
+    // the map animates, without making faraway meshes visible.
+    preload(targetX:number,targetZ:number){
+      const dest=groups.find(({center})=>Math.hypot(center.x-targetX,center.z-targetZ)<48);
+      warmTarget=dest?.id??null;
+    },
     update(playerX:number,playerZ:number) {
       // The Farm is only 150m from the starting player, so the old 168m
       // trigger accidentally created a village on the FIRST rendered frame.
@@ -1046,7 +1053,8 @@ export function buildOuterIslands(scene:Scene) {
       })).sort((a,b)=>a.d-b.d);
       let processedStep=false;
       for(const {group,d} of nearby){
-        if(d<132&&!group.built&&!group.pending){
+        const warming=group.id===warmTarget;
+        if((d<132||warming)&&!group.built&&!group.pending){
           group.pending=group.createDetails();
         }
         if(group.pending&&!processedStep){
@@ -1064,11 +1072,12 @@ export function buildOuterIslands(scene:Scene) {
         }
         const visible=group.built&&d<183;
         if(group.node.isEnabled()!==visible)group.node.setEnabled(visible);
-        if(group.built&&d<132&&!natureRequested.has(group.id)){
+        if(group.built&&(d<132||warming)&&!natureRequested.has(group.id)){
           natureRequested.add(group.id);
           void installIslandNature(scene,groups,group.id)
             .catch(e=>console.warn('Island optional nature failed',group.id,e));
         }
+        if(group.built&&warming)warmTarget=null;
       }
       if(Math.hypot(playerX,playerZ-205)<125&&!natureRequested.has('farm')){
         natureRequested.add('farm');
