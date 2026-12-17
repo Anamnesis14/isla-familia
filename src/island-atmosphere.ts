@@ -6,12 +6,14 @@ import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vect
  */
 export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const sky=MeshBuilder.CreateSphere('Isla Familia watercolor sky dome',{
-    diameter:1200,segments:24
+    diameter:1200,segments:48
   },scene);
   sky.infiniteDistance=true;
   sky.isPickable=false;sky.checkCollisions=false;
   const skyMat=new StandardMaterial('Isla Familia painted clear midday sky',scene);
   skyMat.disableLighting=true;
+  // StandardMaterial multiplies vertex colors by the light contribution.
+  skyMat.emissiveColor=Color3.White();
   skyMat.backFaceCulling=false;
   skyMat.fogEnabled=false;
   skyMat.disableDepthWrite=true;
@@ -21,12 +23,18 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const colors:number[]=[];
   const horizon=Color3.FromHexString('#fff0d9');
   const nearSky=Color3.FromHexString('#d1edf7');
-  const upperSky=Color3.FromHexString('#99d2ee');
+  const upperSky=Color3.FromHexString('#64b8eb');
   for(let i=0;i<positions.length;i+=3){
-    const h=Math.max(0,Math.min(1,(positions[i+1]/600+.03)*2.25));
+    const h=Math.max(0,Math.min(1,(positions[i+1]/600+.03)*3.5));
     const c=h<.45?Color3.Lerp(horizon,nearSky,h/.45):
       Color3.Lerp(nearSky,upperSky,Math.pow((h-.45)/.55,.78));
-    colors.push(c.r,c.g,c.b,1);
+    // Periodic ridges wrap across the UV seam. Blend toward fog at sea level.
+    const a=Math.atan2(positions[i+2],positions[i]);
+    const y=positions[i+1]/600;
+    const ridge=.055+.032*Math.cos(6*a)+.019*Math.sin(13*a)+.012*Math.cos(23*a);
+    const mist=Math.max(0,Math.min(1,(ridge-y)*22))*Math.max(0,Math.min(1,(y+.025)*20));
+    const tint=Color3.Lerp(c,new Color3(.48,.73,.81),mist*.76);
+    colors.push(tint.r,tint.g,tint.b,1);
   }
   sky.setVerticesData(VertexBuffer.ColorKind,colors);
   sky.useVertexColors=true;
@@ -36,6 +44,9 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   ivory.diffuseColor=Color3.FromHexString('#fcf6ea');ivory.disableLighting=true;ivory.backFaceCulling=false;
   const dusk=new StandardMaterial('ambient bird ocean silver feather',scene);
   dusk.diffuseColor=Color3.FromHexString('#d1e5ed');dusk.disableLighting=true;dusk.backFaceCulling=false;
+  ivory.emissiveColor=ivory.diffuseColor.clone();
+  dusk.emissiveColor=dusk.diffuseColor.clone();
+
   const flocks=[
     {x:0,z:0,r:98},{x:0,z:205,r:31},
     {x:176,z:115,r:31},{x:176,z:-115,r:32},
