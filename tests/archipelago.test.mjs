@@ -189,7 +189,7 @@ test('Storefront and village arch signs show only front-facing, non-mirrored let
 test('Outer village detail and licensed vegetation only initialize when players approach',()=>{
   assert.match(islands,/const createDetails=function\*\(\):Generator<void,void,void>\{/);
   assert.match(islands,/groups\.push\(\{id:island\.id,center,node:group,built:false,createDetails\}\)/);
-  assert.match(islands,/if\(d<132&&!group\.built&&!group\.pending\)/);
+  assert.match(islands,/if\(\(d<132\|\|warming\)&&!group\.built&&!group\.pending\)/);
   assert.match(islands,/const visible=group\.built&&d<183/);
   assert.match(islands,/if\(group\.built&&d<132&&!natureRequested\.has\(group\.id\)\)/);
   const source=islands.slice(0,islands.indexOf("return {\n    update(playerX:number,playerZ:number)"));
@@ -204,7 +204,7 @@ test('Signs are oriented using the negative-Z front face of Babylon planes',()=>
 
 test('Farm creates heavy crops and decorations only after player approaches',()=>{
   assert.match(farm,/const createFarmDetails=function\*\(\):Generator<void,TransformNode,void>\{/);
-  assert.match(farm,/if\(distance<132&&!detailGroup&&!detailBuild\)detailBuild=createFarmDetails\(\)/);
+  assert.match(farm,/if\(\(distance<132\|\|prewarming\)&&!detailGroup&&!detailBuild\)detailBuild=createFarmDetails\(\)/);
   assert.match(farm,/const visible=distance<183/);
   assert.match(farm,/Bayanihan Farm pedestrian bridge/);
   assert.match(farm,/buildOrganicIsland\(scene,\{name:'Farm Island'/);
