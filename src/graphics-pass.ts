@@ -26,6 +26,17 @@ export function improveWorldGraphics(scene: Scene): void {
   };
   const grass = create('painted meadow', '#7fae69', (ctx, size) => {
     const random = rand(8317);
+    // Wrap soft patches across tile edges to break up uniform grass.
+    for(let i=0;i<42;i++){
+      const cx=random()*size,cy=random()*size,r=24+random()*84;
+      for(const x of [cx-size,cx,cx+size])for(const y of [cy-size,cy,cy+size]){
+        if(x+r<0||y+r<0||x-r>size||y-r>size)continue;
+        const wash=ctx.createRadialGradient(x,y,0,x,y,r);
+        wash.addColorStop(0,i%2?'rgba(207,227,104,.46)':'rgba(24,125,95,.36)');
+        wash.addColorStop(1,'transparent');
+        ctx.fillStyle=wash;ctx.fillRect(x-r,y-r,r*2,r*2);
+      }
+    }
     for (let i = 0; i < 10500; i++) {
       const x = random() * size, y = random() * size;
       ctx.strokeStyle = ['#5b995a','#a0c67c','#c1d18c','#6ca765'][Math.floor(random()*4)];
@@ -101,6 +112,25 @@ export function improveWorldGraphics(scene: Scene): void {
     ctx.globalAlpha=1;
   }, 2);
 
+  // Reuse the ocean canvas and sampler. Paint curved, tapered wavelets once.
+  const sea=scene.getMaterialByName('painted turquoise sea');
+  if(sea instanceof StandardMaterial && sea.diffuseTexture instanceof DynamicTexture){
+    const tex=sea.diffuseTexture;
+    const ctx=tex.getContext() as CanvasRenderingContext2D;
+    const random=rand(702);
+    for(let i=0;i<165;i++){
+      const x=random()*512,y=random()*512,w=7+random()*54;
+      ctx.fillStyle=i%4?'rgba(208,255,236,.32)':'rgba(13,120,166,.24)';
+      for(const dx of [x,x-512])for(const dy of [y,y+512]){
+        ctx.beginPath();ctx.moveTo(dx,dy);
+        ctx.quadraticCurveTo(dx+w*.45,dy-7,dx+w,dy);
+        ctx.quadraticCurveTo(dx+w*.52,dy-2,dx,dy);ctx.fill();
+      }
+    }
+    tex.update();
+    sea.diffuseColor=new Color3(.62,.79,.84);
+    sea.specularColor=new Color3(.04,.09,.12);
+  }
   let count=0;
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
