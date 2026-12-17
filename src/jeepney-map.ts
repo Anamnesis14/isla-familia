@@ -13,7 +13,8 @@ type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: nu
 
 /** In-game circular map and guest-friendly discovered-station jeepney rides. */
 export function createJeepneyMap(
-  scene: Scene, player: AbstractMesh, onArrival: (x: number, z: number) => void
+  scene: Scene, player: AbstractMesh, onArrival: (x: number, z: number) => void,
+  onDeparture?: (destinationX:number,destinationZ:number)=>void
 ): { update: (dt: number) => void; isTraveling: () => boolean; isOpen: () => boolean } {
   let unlocked = safeUnlocks(null);
   try {
@@ -263,6 +264,9 @@ export function createJeepneyMap(
     }
     const start = { x: player.position.x, z: player.position.z };
     journey = { start, destination: stop, elapsed: 0 };
+    // Stage remote village scenery during this 2.2-second ride to avoid
+    // empty destinations or a one-frame rendering freeze after teleport.
+    try{onDeparture?.(stop.x,stop.z);}catch(error){console.warn('Destination preview unavailable',error);}
     const a = toMapPoint(start.x, start.z), b = toMapPoint(stop.x, stop.z);
     route.setAttribute('d', 'M' + a.x + ' ' + a.y + ' L' + b.x + ' ' + b.y);
     route.removeAttribute('hidden');
