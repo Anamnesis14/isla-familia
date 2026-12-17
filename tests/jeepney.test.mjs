@@ -21,7 +21,8 @@ test('seven unique village stops lie inside the playable archipelago',async()=>{
   assert.equal(STOPS[0].id,'bayanihan');
   for(const stop of STOPS){
     assert.ok(stop.radius>0&&stop.radius<15);
-    const origin=VILLAGE_CENTERS.find(v=>v.id===stop.id)!;
+    const origin=VILLAGE_CENTERS.find(v=>v.id===stop.id);
+    assert.ok(origin,'missing center for '+stop.id);
     if(stop.id==='bayanihan'){
       assert.ok(Math.abs(stop.x)<=88&&Math.abs(stop.z)<=88);
     }else{
