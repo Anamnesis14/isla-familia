@@ -1,49 +1,78 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {
-  STOPS, safeUnlocks, discoverStops, canTravel, closestStop,
-  routePosition, toMapPoint, TRAVEL_DURATION_MS
+  STOPS, VILLAGE_CENTERS, STORAGE_KEY, safeUnlocks, discoverStops,
+  canTravel, closestStop, routePosition, toMapPoint, toMiniPoint,
+  TRAVEL_DURATION_MS
 } from '../src/travel-routes.ts';
 
-test('four stops map to already built places and all safe landing points', () => {
-  assert.equal(STOPS.length, 4);
-  assert.equal(new Set(STOPS.map(stop => stop.id)).size, 4);
-  for (const stop of STOPS) {
-    assert.ok(Math.abs(stop.x) <= 85 && Math.abs(stop.z) <= 85);
-    assert.ok(stop.radius > 0 && stop.radius < 15);
-    const point = toMapPoint(stop.x, stop.z);
-    assert.ok(point.x >= 26 && point.x <= 294 && point.y >= 18 && point.y <= 172);
+test('seven unique village stops lie inside the playable archipelago',async()=>{
+  const {canExploreArchipelago,ISLANDS}=await import('../src/outer-islands.ts');
+  assert.equal(STOPS.length,7);
+  assert.equal(VILLAGE_CENTERS.length,7);
+  assert.deepEqual(STOPS.map(s=>s.id),VILLAGE_CENTERS.map(v=>v.id));
+  assert.equal(new Set(STOPS.map(s=>s.id)).size,7);
+  assert.equal(STOPS[0].id,'bayanihan');
+  for(const stop of STOPS){
+    assert.ok(stop.radius>0&&stop.radius<15);
+    assert.ok(canExploreArchipelago(stop.x,stop.z),'unwalkable destination '+stop.name);
+    const map=toMapPoint(stop.x,stop.z);
+    assert.ok(map.x>26&&map.x<294&&map.y>18&&map.y<172);
+    const mini=toMiniPoint(stop.x,stop.z);
+    assert.ok(Math.hypot(mini.x-50,mini.y-50)<43,'stop clipped on minimap '+stop.name);
   }
-  assert.equal(TRAVEL_DURATION_MS, 2200);
+  for(const island of ISLANDS){
+    const center=VILLAGE_CENTERS.find(v=>v.id===island.id);
+    assert.deepEqual([center?.x,center?.z],[island.x,island.z]);
+    const stop=STOPS.find(v=>v.id===island.id);
+    assert.ok(stop,'missing village station: '+island.id);
+    assert.ok(Math.hypot(stop.x-island.x,stop.z-island.z)<48);
+    assert.ok(Math.hypot(stop.x-island.x,stop.z-island.z)>14);
+  }
+  assert.equal(TRAVEL_DURATION_MS,2200);
+  assert.equal(STORAGE_KEY,'isla-familia:seven-stations-v3');
 });
-test('home is unlocked at first launch; invalid stored values are ignored', () => {
-  assert.deepEqual([...safeUnlocks(null)], ['residences']);
-  const unlocked = safeUnlocks(['town-plaza','malicious',null,'town-plaza','dubai-creek']);
-  assert.deepEqual([...unlocked], ['residences','town-plaza']);
+test('only Bayanihan Home is initially unlocked and older town progress cannot unlock outer islands',()=>{
+  assert.deepEqual([...safeUnlocks(null)],['bayanihan']);
+  assert.deepEqual([...safeUnlocks(['town-plaza','residences','marketplace','farm','forest','forest',null])],
+    ['bayanihan','farm','forest']);
 });
-test('nearby walking discovers stations once without unlocking other places', () => {
-  const known = safeUnlocks(null);
-  assert.deepEqual(discoverStops(-12, 76, known), ['barangay']);
-  known.add('barangay');
-  assert.deepEqual(discoverStops(-12, 76, known), []);
-  assert.deepEqual(discoverStops(Infinity, NaN, known), []);
+test('walking near outer stops unlocks them once, not other islands',()=>{
+  const known=safeUnlocks(null);
+  assert.deepEqual(discoverStops(0,179,known),['farm']);
+  known.add('farm');
+  assert.deepEqual(discoverStops(0,179,known),[]);
+  assert.deepEqual(discoverStops(-154,-101,known),['festival']);
+  assert.deepEqual(discoverStops(Infinity,NaN,known),[]);
 });
-test('cannot travel to locked stations or to same station', () => {
-  const known = safeUnlocks(['town-plaza']);
-  assert.equal(canTravel('residences','dubai-creek',known), false);
-  assert.equal(canTravel('town-plaza','town-plaza',known), false);
-  assert.equal(canTravel('residences','town-plaza',known), true);
+test('travel only to discovered stations, not an already occupied station',()=>{
+  const known=safeUnlocks(['farm']);
+  assert.equal(canTravel('bayanihan','fishing',known),false);
+  assert.equal(canTravel('farm','farm',known),false);
+  assert.equal(canTravel('bayanihan','farm',known),true);
 });
-test('route jeepney starts at boarding point and ends at station', () => {
-  const from = { x:0,z:19 }, to={x:46,z:-18};
+test('expanded map is north-up and jeepney animation reaches the selected destination',()=>{
+  const north=toMapPoint(0,205),south=toMapPoint(100,-205);
+  assert.ok(north.y<95&&south.y>95);
+  const from={x:13,z:74},to={x:-154,z:101};
   assert.deepEqual(routePosition(from,to,-10),toMapPoint(from.x,from.z));
   assert.deepEqual(routePosition(from,to,1),toMapPoint(to.x,to.z));
-  const mid=routePosition(from,to,.5), a=toMapPoint(from.x,from.z), b=toMapPoint(to.x,to.z);
+  const mid=routePosition(from,to,.5),a=toMapPoint(from.x,from.z),b=toMapPoint(to.x,to.z);
   assert.ok(Math.abs(mid.x-(a.x+b.x)/2)<.000001);
   assert.ok(Math.abs(mid.y-(a.y+b.y)/2)<.000001);
 });
-test('closest stop identifies current nearby location', () => {
-  assert.equal(closestStop(-12,76).id,'barangay');
-  assert.equal(closestStop(0,25).id,'residences');
-  assert.equal(closestStop(13,74).id,'jeepney-stop');
+test('closest stop identifies each of the seven physical jeepney stations',()=>{
+  for(const stop of STOPS)assert.equal(closestStop(stop.x,stop.z).id,stop.id);
+});
+test('map artwork follows real village centers and station labels do not render mirrored',()=>{
+  const ui=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+  assert.match(ui,/id="isla-mini-world"/);
+  assert.match(ui,/id="jeepney-world-land"/);
+  assert.match(ui,/VILLAGE_CENTERS\.slice\(1\)/);
+  assert.match(ui,/toMiniPoint\(player\.position\.x,player\.position\.z\)/);
+  assert.match(ui,/material\.backFaceCulling = true/);
+  assert.match(ui,/sign\.rotation\.y=side===1\?Math\.PI:0/);
+  assert.match(ui,/nearStation=STOPS\.some/);
+  assert.doesNotMatch(ui,/More island locations will be added/);
 });
