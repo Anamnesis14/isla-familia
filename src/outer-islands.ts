@@ -821,6 +821,28 @@ export function buildOuterIslands(scene:Scene) {
             cyl('festival parol dangling tassel',.10,.63,px+side*.25,4.05,pz,golden,7);
           }
         }
+        // A compact perya landmark, placed off the main walking routes.
+        const wheelX=x-25,wheelZ=z-24,wheelY=6.6;
+        const wheel=MeshBuilder.CreateTorus('festival perya ornamental ferris wheel rim',{
+          diameter:10,thickness:.23,tessellation:32
+        },scene);
+        wheel.rotation.x=Math.PI/2;wheel.position.set(wheelX,wheelY,wheelZ);
+        wheel.material=golden;wheel.parent=group;wheel.isPickable=false;
+        for(const side of [-1,1]){
+          const support=box('festival perya painted A-frame support',.42,7.1,.52,
+            wheelX+side*1.6,3.5,wheelZ,rails);
+          support.rotation.z=side*.40;
+        }
+        for(let j=0;j<8;j++){
+          const a=j*Math.PI/4;
+          const spoke=box('festival perya radial wheel spoke',.12,4.85,.12,
+            wheelX+Math.sin(a)*2.45,wheelY+Math.cos(a)*2.45,wheelZ,golden);
+          spoke.rotation.z=-a;
+          const cx=wheelX+Math.sin(a)*4.8,cy=wheelY+Math.cos(a)*4.8;
+          box('festival perya colorful gondola',1.55,.75,.95,cx,cy-.42,wheelZ,
+            kioskColors[j%4]);
+          box('festival perya gondola canopy',1.7,.18,1.05,cx,cy+.53,wheelZ,cream);
+        }
         yield; // finish fiesta skyline before static batch merge
         break;
       }
@@ -921,6 +943,24 @@ export function buildOuterIslands(scene:Scene) {
           box('fighting family-day award podium '+rank,2.5,height,2.1,cx,height/2+.15,cz,
             rank===1?golden:stone);
         }
+        // Original carved challenge monument at the rear of the arena.
+        // Keep the middle open for future races and family competitions.
+        const mx=x,mz=z+38;
+        cyl('fighting challenge monument sandstone plinth',6.4,.42,mx,.23,mz,stone,12);
+        cyl('fighting challenge monument stepped base',4.8,.55,mx,.70,mz,timber,12);
+        cyl('fighting challenge monument golden pedestal',2.2,2.2,mx,2.02,mz,golden,12);
+        const crest=MeshBuilder.CreateTorus('fighting sun emblem monument',{
+          diameter:3.5,thickness:.28,tessellation:24
+        },scene);
+        crest.rotation.x=Math.PI/2;crest.position.set(mx,4.6,mz);
+        crest.material=golden;crest.parent=group;crest.isPickable=false;
+        for(let j=0;j<8;j++){
+          const a=j*Math.PI/4;
+          const ray=box('fighting carved sun emblem ray',.23,.85,.24,
+            mx+Math.sin(a)*2.15,4.6+Math.cos(a)*2.15,mz,golden);
+          ray.rotation.z=-a;
+        }
+        sphere('fighting sun emblem center',1.25,mx,4.6,mz,roof);
         yield; // training props await their static rendering batches
         break;
       }
