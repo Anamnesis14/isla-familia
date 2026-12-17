@@ -45,12 +45,15 @@ test('Plot 01 number sign and access stay outside the parked jeepney bay',async(
  assert.ok(clearOfBay(e,1.2,1.5),'Plot 01 entrance paving overlaps the jeepney bay');
 });
 
-test('Two central T-poles are hidden without deleting either fast-travel destination',()=>{
+test('Seven-village travel has one Bayanihan station at the entrance, not T-poles in the plaza',async()=>{
+ const {STOPS}=await import('../src/travel-routes.ts');
+ assert.equal(STOPS.length,7);
+ const home=STOPS.filter(stop=>stop.id==='bayanihan');
+ assert.equal(home.length,1);
+ assert.ok(Math.hypot(home[0].x,home[0].z-10)>40,'station must not block the fountain');
  const m=read('src/jeepney-map.ts');
- assert.match(m,/stop\.id === 'residences' \|\| stop\.id === 'town-plaza'/);
- const routes=read('src/travel-routes.ts');
- assert.match(routes,/id:'residences'/);
- assert.match(routes,/id:'town-plaza'/);
+ assert.match(m,/Seven-village Isla Familia world map/);
+ assert.doesNotMatch(m,/stop\.id === 'residences'|stop\.id === 'town-plaza'/);
 });
 test('Plot 01 remains on the original residential ring, not on the shifted outer strip',async()=>{
  const {HOME_PLOTS}=await import('../src/bayanihan-landscape-layout.ts');
