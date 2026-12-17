@@ -191,7 +191,7 @@ test('Outer village detail and licensed vegetation only initialize when players 
   assert.match(islands,/groups\.push\(\{id:island\.id,center,node:group,built:false,createDetails\}\)/);
   assert.match(islands,/if\(\(d<132\|\|warming\)&&!group\.built&&!group\.pending\)/);
   assert.match(islands,/const visible=group\.built&&d<183/);
-  assert.match(islands,/if\(group\.built&&d<132&&!natureRequested\.has\(group\.id\)\)/);
+  assert.match(islands,/if\(group\.built&&\(d<132\|\|warming\)&&!natureRequested\.has\(group\.id\)\)/);
   const source=islands.slice(0,islands.indexOf("return {\n    update(playerX:number,playerZ:number)"));
   assert.equal((source.match(/installIslandNature\(scene,groups,group\.id\)/g)||[]).length,0,
     'nature loading must occur only in the approach update loop');
