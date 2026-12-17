@@ -87,3 +87,18 @@ test('map artwork follows real village centers and station labels do not render 
   assert.match(ui,/nearStation=STOPS\.some/);
   assert.doesNotMatch(ui,/More island locations will be added/);
 });
+
+test('Jeepney journeys warm destination geometry while the map ride is still animating',()=>{
+  const ui=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+  const main=readFileSync(new URL('../src/main.ts',import.meta.url),'utf8');
+  const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
+  const outer=readFileSync(new URL('../src/outer-islands.ts',import.meta.url),'utf8');
+  assert.match(ui,/onDeparture\?\.\(stop\.x,stop\.z\)/);
+  assert.match(main,/farmIsland\?\.preload\(x,z\)/);
+  assert.match(main,/outerIslands\?\.preload\(x,z\)/);
+  assert.match(farm,/preload\(targetX:number,targetZ:number\)/);
+  assert.match(farm,/distance<132\|\|prewarming/);
+  assert.match(outer,/preload\(targetX:number,targetZ:number\)/);
+  assert.match(outer,/d<132\|\|warming/);
+  assert.match(outer,/const visible=group\.built&&d<183/);
+});
