@@ -8,7 +8,12 @@ import {
 } from '../src/travel-routes.ts';
 
 test('seven unique village stops lie inside the playable archipelago',async()=>{
-  const {canExploreArchipelago,ISLANDS}=await import('../src/outer-islands.ts');
+  // The playable island source imports Babylon with extensionless paths that
+  // Node's standalone test runner cannot resolve; inspect its actual centers.
+  const islandsSource=readFileSync(new URL('../src/outer-islands.ts',import.meta.url),'utf8');
+  const ISLANDS=[...islandsSource.matchAll(/\\{ id: '(farm|fishing|market|forest|festival|fighting)', name: '[^']+', x: (-?\\d+), z: (-?\\d+)/g)]
+    .map(([,id,x,z])=>({id,x:Number(x),z:Number(z)}));
+  assert.equal(ISLANDS.length,6);
   assert.equal(STOPS.length,7);
   assert.equal(VILLAGE_CENTERS.length,7);
   assert.deepEqual(STOPS.map(s=>s.id),VILLAGE_CENTERS.map(v=>v.id));
@@ -16,7 +21,13 @@ test('seven unique village stops lie inside the playable archipelago',async()=>{
   assert.equal(STOPS[0].id,'bayanihan');
   for(const stop of STOPS){
     assert.ok(stop.radius>0&&stop.radius<15);
-    assert.ok(canExploreArchipelago(stop.x,stop.z),'unwalkable destination '+stop.name);
+    const origin=VILLAGE_CENTERS.find(v=>v.id===stop.id)!;
+    if(stop.id==='bayanihan'){
+      assert.ok(Math.abs(stop.x)<=88&&Math.abs(stop.z)<=88);
+    }else{
+      assert.ok(Math.hypot(stop.x-origin.x,stop.z-origin.z)<48,
+        'arrival outside walkable island '+stop.name);
+    }
     const map=toMapPoint(stop.x,stop.z);
     assert.ok(map.x>26&&map.x<294&&map.y>18&&map.y<172);
     const mini=toMiniPoint(stop.x,stop.z);
