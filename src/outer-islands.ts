@@ -721,7 +721,7 @@ export function buildOuterIslands(scene:Scene) {
             box('festival kiosk bamboo veranda post',.25,2.2,.25,
               bx-side*3.2,1.55,bz+d,timber);
           }
-          const backing=box('festival stall timber signboard',.19,.76,5.6,
+          const backing=box('festival stall timber signboard',5.6,.76,.19,
             bx-side*3.35,3.09,bz,rails,heading);
           backing.isPickable=false;
           const label=MeshBuilder.CreatePlane('festival '+stallLabels[i]+' readable storefront name',
