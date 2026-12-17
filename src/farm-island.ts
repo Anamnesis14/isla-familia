@@ -26,6 +26,7 @@ export function buildFarmIsland(scene: Scene) {
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
   let detailBuild:Generator<void,TransformNode,void>|null=null;
+  let prewarming=false;
   let natureGroup:TransformNode|null=null;
   const createFarmDetails=function*():Generator<void,TransformNode,void>{
   const decor=new TransformNode('Farm Village cullable scenery',scene);
@@ -131,14 +132,17 @@ export function buildFarmIsland(scene: Scene) {
   };
   return {
     bridgeStart:95,bridgeEnd:159,centerZ:205,
+    preload(targetX:number,targetZ:number){
+      if(Math.hypot(targetX,targetZ-205)<48)prewarming=true;
+    },
     update(playerX:number,playerZ:number){
       const distance=Math.hypot(playerX,playerZ-205);
       // Build ahead of shore, but never on the spawn frame (distance=150m).
-      if(distance<132&&!detailGroup&&!detailBuild)detailBuild=createFarmDetails();
+      if((distance<132||prewarming)&&!detailGroup&&!detailBuild)detailBuild=createFarmDetails();
       if(detailBuild){
         try{
           const progress=detailBuild.next();
-          if(progress.done){detailGroup=progress.value;detailBuild=null;}
+          if(progress.done){detailGroup=progress.value;detailBuild=null;prewarming=false;}
         }catch(error){
           detailBuild=null;
           console.warn('Optional Farm scenery could not be completed',error);
