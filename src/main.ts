@@ -78,15 +78,15 @@ camera.panningSensibility = 0;
 // .82 hemispheric and .86 sun made cream houses/trees appear muddy on phones.
 // Brighter ground bounce lifts shaded doorways without expensive extra lights.
 const daylight = new HemisphericLight('sky-light', new Vector3(0.25, 1, 0.15), scene);
-daylight.intensity = 1.22;
+daylight.intensity = 0.92;
 daylight.diffuse = new Color3(1, .99, .94);
 daylight.groundColor = new Color3(.79,.82,.76);
 const sun = new DirectionalLight('sun', new Vector3(-0.48, -1, 0.32), scene);
-sun.intensity = 1.10;
+sun.intensity = 0.88;
 sun.diffuse = new Color3(1,.98,.91);
 // Mobile-friendly global correction. No bloom/post-processing passes, HDR
 // asset downloads or dynamic per-frame lighting calculations are introduced.
-scene.imageProcessingConfiguration.exposure = 1.17;
+scene.imageProcessingConfiguration.exposure = 0.96;
 scene.imageProcessingConfiguration.contrast = 1.01;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
