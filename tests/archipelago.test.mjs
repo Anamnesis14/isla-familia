@@ -276,7 +276,7 @@ test('Festival Village is a dimensional Filipino fiesta with accessible court, f
   assert.match(festival,/label\.rotation\.y=heading/);
   assert.match(festival,/stallLetters\.backFaceCulling=true/);
   assert.match(festival,/VertexData\.ComputeNormals\(data\.positions,data\.indices,normals\)/);
-  assert.match(festival,/if\(i%4===3\)yield/);
+  assert.match(festival,/yield; \/\/ performance-friendly pause after the four detailed stores/);
   assert.doesNotMatch(festival,/SceneLoader|LoadAsset|new PointLight|ShadowGenerator/);
 });
 test('Fighting Village has an open arena, ceremonial training pavilions, accessible hurdles and decorated galleries',()=>{
