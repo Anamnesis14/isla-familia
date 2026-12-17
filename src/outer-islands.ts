@@ -63,6 +63,7 @@ export function buildOuterIslands(scene:Scene) {
   const dark=mat('outer islands dark iron','#4c5061');
   const teal=mat('outer islands sea turquoise','#54bdcd');
   const glow=mat('outer islands enchanted fireflies','#efdf99',true);
+  const cream=mat('outer islands festival ivory rice paper','#fff1d2');
 
   // One shared, original 256px painterly colorwash supplies depth and grain
   // to large surfaces. Rich diffuse color comes from the actual material,
