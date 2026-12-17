@@ -125,7 +125,10 @@ test('village NPC tutorial is sequential, resumable and reviewable without assig
  for(let i=0;i<GUIDE_STEPS.length;i++){assert.equal(p.step,i);assert.equal(p.completed,false);assert.deepEqual(readGuideProgress(JSON.parse(JSON.stringify(p))),p);p=nextGuideStep(p);}
  assert.equal(p.completed,true);assert.equal(p.step,5);
  assert.deepEqual(nextGuideStep(p),p);
- const shop=STOPS.find(s=>s.id==='barangay');
+ // Aling Nena's sari-sari store remains near the guide; the world station map
+ // now correctly has one stop per village rather than an extra town shop stop.
+ const shop={x:-12,z:76};
+ assert.ok(STOPS.some(stop=>stop.id==='bayanihan'));
  assert.ok(Math.hypot(GUIDE.x-shop.x,GUIDE.z-shop.z)>2);assert.ok(canTalkToGuide(shop.x,shop.z));
  assert.ok(canTalkToGuide(GUIDE.x,GUIDE.z));assert.ok(!canTalkToGuide(GUIDE.x+GUIDE.radius+.01,GUIDE.z));assert.ok(!canTalkToGuide(NaN,0));
  for(const plot of HOME_PLOTS)assert.ok(Math.abs(GUIDE.x-plot.x)>plot.w/2+1||Math.abs(GUIDE.z-plot.z)>plot.d/2+1);
