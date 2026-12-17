@@ -3,7 +3,7 @@ import {
 } from '@babylonjs/core';
 import {
   STOPS, STORAGE_KEY, TRAVEL_DURATION_MS, safeUnlocks, discoverStops,
-  canTravel, closestStop, routePosition, toMapPoint, type Stop, type StopId
+  canTravel, closestStop, routePosition, toMapPoint, toMiniPoint, VILLAGE_CENTERS, type Stop, type StopId
 } from './travel-routes';
 
 import { isNearJeepneyBoardingPoint } from './bayanihan-landscape-layout';
@@ -17,15 +17,9 @@ export function createJeepneyMap(
 ): { update: (dt: number) => void; isTraveling: () => boolean; isOpen: () => boolean } {
   let unlocked = safeUnlocks(null);
   try {
+    // The legacy four-town-stop save is intentionally not interpreted as
+    // discoveries of the new outer islands.
     unlocked = safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
-    const prior: unknown = JSON.parse(localStorage.getItem('isla-familia:welcome-walk-v1') || '[]');
-    if (Array.isArray(prior)) {
-      const mapping: Record<string, StopId> = {
-        fountain: 'town-plaza', barangay: 'barangay',
-        jeepney: 'jeepney-stop', dubai: 'dubai-creek'
-      };
-      for (const id of prior) if (typeof id === 'string' && mapping[id] && STOPS.some(stop => stop.id === mapping[id])) unlocked.add(mapping[id]);
-    }
   } catch { /* local storage may be blocked */ }
 
   // Visible 3D boarding posts so each map station exists in the playable world.
@@ -34,9 +28,7 @@ export function createJeepneyMap(
   const sun = new StandardMaterial('jeepney station gold', scene);
   sun.diffuseColor = Color3.FromHexString('#edc75f');
   for (const stop of STOPS) {
-    // Keep map stops discoverable, but remove the two tall T-poles that clutter
-    // the central fountain and residential avenue sightlines.
-    if (stop.id === 'residences' || stop.id === 'town-plaza') continue;
+    // All seven stops are on accessible public village approach roads.
     const x = stop.x + 2.7, z = stop.z + 2.5;
     const pole = MeshBuilder.CreateCylinder('Jeepney stop ' + stop.name, {
       diameter: .17, height: 2.5, tessellation: 8
@@ -55,13 +47,15 @@ export function createJeepneyMap(
     const material = new StandardMaterial('Jeepney board ' + stop.name, scene);
     material.diffuseTexture = texture;
     material.emissiveColor = new Color3(.3, .3, .3);
-    material.backFaceCulling = false;
-    const sign = MeshBuilder.CreatePlane('Station board ' + stop.name, {
-      width: 2.65, height: .55
-    }, scene);
-    sign.position.set(x, 2.12, z + .1);
-    sign.material = material;
-    sign.isPickable = false;
+    material.backFaceCulling = true;
+    for(const side of [-1,1]){
+      // Babylon plane normals point along -Z. Two planes keep text readable
+      // from each direction, never mirrored through a shared double-sided face.
+      const sign=MeshBuilder.CreatePlane('Station board '+stop.name,{width:2.65,height:.55},scene);
+      sign.position.set(x,2.12,z+side*.15);
+      sign.rotation.y=side===1?Math.PI:0;
+      sign.material=material;sign.isPickable=false;
+    }
   }
 
   const root = document.createElement('div');
@@ -73,9 +67,7 @@ export function createJeepneyMap(
         '<circle cx="50" cy="50" r="47" fill="#ffe2a0" stroke="#fff" stroke-width="2"/>',
         '<g clip-path="url(#isla-mini-clip)">',
           '<rect width="100" height="100" fill="#8cd7d9"/>',
-          '<ellipse cx="50" cy="50" rx="44" ry="37" fill="#91c680"/>',
-          '<path d="M50 12V88M20 25H80M20 75H80M20 25V75M80 25V75" stroke="#e9dab5" stroke-width="3.2" fill="none"/>',
-          '<circle cx="50" cy="50" r="6" fill="#48adcb" stroke="#f7ead2" stroke-width="3"/>',
+          '<g id="isla-mini-world"></g>',
           '<g id="isla-mini-stops"></g>',
           '<circle id="isla-mini-player" cx="50" cy="60" r="4" fill="white" stroke="#1d5270" stroke-width="2"/>',
         '</g>',
@@ -88,13 +80,9 @@ export function createJeepneyMap(
         '<button class="jeepney-close" type="button" aria-label="Close map">×</button>',
       '</header>',
       '<p class="jeepney-instructions">Discover a stop by visiting it. Ride to stops you have already visited.</p>',
-      '<svg class="jeepney-route-map" viewBox="0 0 320 190" role="img" aria-label="Bayanihan Village map">',
+      '<svg class="jeepney-route-map" viewBox="0 0 320 190" role="img" aria-label="Seven-village Isla Familia world map">',
         '<rect width="320" height="190" rx="15" fill="#83d9df"/>',
-        '<path d="M30 39Q75 11 135 26Q200 5 264 40Q315 66 295 129Q269 181 216 174Q149 193 85 167Q18 170 20 111Z" fill="#9bc993" stroke="#eee4bd" stroke-width="5"/>',
-        '<path d="M160 23V168M53 42H267M53 148H267M53 42V148M267 42V148" fill="none" stroke="#f1dfbd" stroke-width="7"/>',
-        '<path d="M61 50H139M181 50H259M61 68H139M181 68H259M61 86H139M181 86H259M61 104H139M181 104H259M61 122H139M181 122H259M61 140H139M181 140H259" fill="none" stroke="#e7d5a6" stroke-width="2.2"/>',
-        '<rect x="187" y="148" width="7" height="12" rx="2" fill="#427f7b" stroke="#fff3cb" stroke-width="1.2"/>',
-        '<circle cx="160" cy="95" r="11" fill="#64bdd8" stroke="#fff3d6" stroke-width="5"/>',
+        '<g id="jeepney-world-land"></g>',
         '<g id="jeepney-route-pins"></g>',
         '<path id="jeepney-route-line" d="" fill="none" stroke="#bd5b41" stroke-width="2.6" stroke-linecap="round" stroke-dasharray="6 5" hidden/>',
         '<g id="jeepney-route-bus" hidden>',
@@ -112,7 +100,7 @@ export function createJeepneyMap(
         '<span>Welcome! Your character is now at this station.</span>',
         '<button type="button" class="jeepney-continue">Continue exploring</button>',
       '</div>',
-      '<footer>🔒 More island locations will be added as we build them.</footer>',
+      '<footer>Seven villages · travel only to discovered stations</footer>',
     '</section>'
   ].join('');
   document.body.appendChild(root);
@@ -142,6 +130,44 @@ export function createJeepneyMap(
     for (const [key, value] of Object.entries(attrs)) result.setAttribute(key, value);
     return result;
   }
+  // Generate all seven island silhouettes from actual world coordinates.
+  // +Z is north and therefore points UP in both the large and small map.
+  const mapWorld=$<SVGGElement>('#jeepney-world-land');
+  const miniWorld=$<SVGGElement>('#isla-mini-world');
+  const fills:Record<StopId,string>={
+    bayanihan:'#96c889',farm:'#9bca77',fishing:'#9bc9a0',
+    market:'#d5c088',forest:'#62ae84',festival:'#e5b5a0',fighting:'#c8af81'
+  };
+  const home=VILLAGE_CENTERS[0];
+  // Bridges drawn under all island shapes, including the Farm-Fishing link.
+  const bridges=VILLAGE_CENTERS.slice(1).map(v=>[home,v] as const);
+  const farm=VILLAGE_CENTERS.find(v=>v.id==='farm')!;
+  const fishing=VILLAGE_CENTERS.find(v=>v.id==='fishing')!;
+  bridges.push([farm,fishing]);
+  for(const [root,project] of [[mapWorld,toMapPoint],[miniWorld,toMiniPoint]] as const){
+    for(const [from,to] of bridges){
+      const a=project(from.x,from.z),b=project(to.x,to.z);
+      root.appendChild(svg<SVGLineElement>('line',{
+        x1:String(a.x),y1:String(a.y),x2:String(b.x),y2:String(b.y),
+        stroke:'#e9d39e','stroke-width':root===mapWorld?'5':'2'
+      }));
+    }
+    for(const island of VILLAGE_CENTERS){
+      const p=project(island.x,island.z);
+      const big=root===mapWorld,homeIsland=island.id==='bayanihan';
+      root.appendChild(svg<SVGEllipseElement>('ellipse',{
+        cx:String(p.x),cy:String(p.y),
+        rx:String(big?(homeIsland?46:25):(homeIsland?14:8)),
+        ry:String(big?(homeIsland?31:18):(homeIsland?14:8)),
+        fill:fills[island.id],stroke:'#f6edcf','stroke-width':big?'2.6':'1'
+      }));
+    }
+    const plaza=project(0,0);
+    root.appendChild(svg<SVGCircleElement>('circle',{
+      cx:String(plaza.x),cy:String(plaza.y),r:root===mapWorld?'6':'3',
+      fill:'#76c4d8',stroke:'#fff0bd','stroke-width':'1.7'
+    }));
+  }
   const circles = new Map<StopId, { large: SVGCircleElement; small: SVGCircleElement }>();
   for (const stop of STOPS) {
     const xy = toMapPoint(stop.x, stop.z);
@@ -163,7 +189,7 @@ export function createJeepneyMap(
     });
     pins.appendChild(marker);
     const small = svg<SVGCircleElement>('circle', {
-      cx: String(50 + stop.x * .43), cy: String(50 + stop.z * .43),
+      cx: String(toMiniPoint(stop.x,stop.z).x), cy: String(toMiniPoint(stop.x,stop.z).y),
       r: '3', fill: '#70837d', stroke: '#fff9db', 'stroke-width': '1'
     });
     miniPins.appendChild(small);
@@ -276,11 +302,14 @@ export function createJeepneyMap(
       elapsed += dt;
       if (elapsed < .2) return;
       elapsed = 0;
-      nearbyBoard.hidden = Boolean(journey) || !card.hidden || !isNearJeepneyBoardingPoint(player.position.x,player.position.z);
+      const nearStation=STOPS.some(stop=>Math.hypot(player.position.x-stop.x,player.position.z-stop.z)<=stop.radius);
+      nearbyBoard.hidden = Boolean(journey) || !card.hidden ||
+        !(nearStation || isNearJeepneyBoardingPoint(player.position.x,player.position.z));
       const point = toMapPoint(player.position.x, player.position.z);
       mapYou.setAttribute('transform', 'translate(' + point.x + ' ' + point.y + ')');
-      miniYou.setAttribute('cx', String(50 + player.position.x * .43));
-      miniYou.setAttribute('cy', String(50 + player.position.z * .43));
+      const miniPoint=toMiniPoint(player.position.x,player.position.z);
+      miniYou.setAttribute('cx', String(miniPoint.x));
+      miniYou.setAttribute('cy', String(miniPoint.y));
       const unlockedNow = discoverStops(player.position.x, player.position.z, unlocked);
       if (unlockedNow.length) {
         for (const id of unlockedNow) unlocked.add(id);
