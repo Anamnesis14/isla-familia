@@ -44,7 +44,8 @@ window.addEventListener('error', event => showRenderError(event.message || 'Unkn
 window.addEventListener('unhandledrejection', event => showRenderError(String(event.reason || 'Unknown loading error')));
 engine.onContextLostObservable.add(() => showRenderError('Your device lost the WebGL graphics context.'));
 const safeMode = new URLSearchParams(location.search).get('safe') === '1';
-scene.clearColor.set(0.67, 0.85, 0.93, 1);
+// A clear Philippine morning, not an evening-blue fallback background.
+scene.clearColor.set(0.80, 0.91, 0.97, 1);
 scene.collisionsEnabled = true;
 // Walking/camera touch moves never need mesh raycasts; taps and UI remain intact.
 scene.skipPointerMovePicking = true;
@@ -73,10 +74,20 @@ camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
 camera.panningSensibility = 0;
-const daylight = new HemisphericLight('sky-light', new Vector3(0.3, 1, 0.2), scene);
-daylight.intensity = 0.82; daylight.groundColor = new Color3(.58,.69,.55); daylight.diffuse = new Color3(.95,1,.94);
-const sun = new DirectionalLight('sun', new Vector3(-0.5, -1, 0.45), scene);
-sun.intensity = 0.86; sun.diffuse = new Color3(1,.92,.78);
+// Consistent daylight across *every* independently loaded village. The earlier
+// .82 hemispheric and .86 sun made cream houses/trees appear muddy on phones.
+// Brighter ground bounce lifts shaded doorways without expensive extra lights.
+const daylight = new HemisphericLight('sky-light', new Vector3(0.25, 1, 0.15), scene);
+daylight.intensity = 1.22;
+daylight.diffuse = new Color3(1, .99, .94);
+daylight.groundColor = new Color3(.79,.82,.76);
+const sun = new DirectionalLight('sun', new Vector3(-0.48, -1, 0.32), scene);
+sun.intensity = 1.10;
+sun.diffuse = new Color3(1,.98,.91);
+// Mobile-friendly global correction. No bloom/post-processing passes, HDR
+// asset downloads or dynamic per-frame lighting calculations are introduced.
+scene.imageProcessingConfiguration.exposure = 1.17;
+scene.imageProcessingConfiguration.contrast = 1.01;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#7cad72');
