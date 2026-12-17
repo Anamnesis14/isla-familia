@@ -13,17 +13,17 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const skyMat=new StandardMaterial('Isla Familia painted clear midday sky',scene);
   skyMat.disableLighting=true;
   // StandardMaterial multiplies vertex colors by the light contribution.
-  skyMat.emissiveColor=Color3.White();
+  skyMat.emissiveColor=Color3.Black();
   skyMat.backFaceCulling=false;
   skyMat.fogEnabled=false;
   skyMat.disableDepthWrite=true;
-  skyMat.diffuseColor=Color3.White();
+  skyMat.diffuseColor=new Color3(.86,.88,.90);
   skyMat.specularColor=Color3.Black();
   const positions=sky.getVerticesData(VertexBuffer.PositionKind)??[];
   const colors:number[]=[];
-  const horizon=Color3.FromHexString('#fff0d9');
-  const nearSky=Color3.FromHexString('#d1edf7');
-  const upperSky=Color3.FromHexString('#64b8eb');
+  const horizon=Color3.FromHexString('#dfd9c8');
+  const nearSky=Color3.FromHexString('#a9cbdc');
+  const upperSky=Color3.FromHexString('#679fc5');
   for(let i=0;i<positions.length;i+=3){
     const h=Math.max(0,Math.min(1,(positions[i+1]/600+.03)*3.5));
     const c=h<.45?Color3.Lerp(horizon,nearSky,h/.45):
