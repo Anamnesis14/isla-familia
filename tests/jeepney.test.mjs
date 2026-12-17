@@ -11,7 +11,7 @@ test('seven unique village stops lie inside the playable archipelago',async()=>{
   // The playable island source imports Babylon with extensionless paths that
   // Node's standalone test runner cannot resolve; inspect its actual centers.
   const islandsSource=readFileSync(new URL('../src/outer-islands.ts',import.meta.url),'utf8');
-  const ISLANDS=[...islandsSource.matchAll(/\\{ id: '(farm|fishing|market|forest|festival|fighting)', name: '[^']+', x: (-?\\d+), z: (-?\\d+)/g)]
+  const ISLANDS=[...islandsSource.matchAll(/\{ id: '(farm|fishing|market|forest|festival|fighting)', name: '[^']+', x: (-?\d+), z: (-?\d+)/g)]
     .map(([,id,x,z])=>({id,x:Number(x),z:Number(z)}));
   assert.equal(ISLANDS.length,6);
   assert.equal(STOPS.length,7);
