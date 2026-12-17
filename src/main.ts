@@ -414,9 +414,13 @@ buildBayanihanJeepney(scene);
 
 
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
-  // Arrival points are outside building colliders; snap the camera immediately.
+  // Arrival points are on village approach roads; snap the camera to avoid reset.
   player.position.set(x, 1.12, z);
   cozyCamera.snap();
+}, (x, z) => {
+  // The whole 3D village is staged while the map's jeepney animation runs.
+  farmIsland?.preload(x,z);
+  outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
 window.addEventListener('keydown', event => {
