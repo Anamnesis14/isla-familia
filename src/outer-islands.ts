@@ -980,7 +980,9 @@ export function buildOuterIslands(scene:Scene) {
         const kioskColors=[flowers,skyBlue,golden,mint];
         for(let i=0;i<4;i++){
           const side=i<2?-1:1,row=i%2;
-          const bx=x+side*31,bz=z-8+row*22,heading=side*Math.PI/2;
+          // Keep all kiosks behind and to the sides of the welcome arch; the
+          // original right-hand kiosk sat directly inside its entrance.
+          const bx=x+side*38,bz=z+12+row*22,heading=side*Math.PI/2;
           box('festival distinct '+stallLabels[i]+' nipa kiosk plaster',6.6,3.1,6.0,
             bx,2.03,bz,stone,heading);
           box('festival '+stallLabels[i]+' customer counter',6.6,1.0,.8,
