@@ -1,5 +1,5 @@
 /** The enlarged basilica sits beyond the north perimeter lane; housing stays south. */
-export const CHURCH = {name:'Bayanihan Basilica',x:0,front:-63,back:-84,halfWidth:15,doorHalfWidth:2.5,altarZ:-80.5} as const;
+export const CHURCH = {name:'Bayanihan Basilica',x:0,front:-63,back:-98,halfWidth:15,doorHalfWidth:2.5,altarZ:-80.5} as const;
 export const SIDE_DOORS = [-67.0,-76.5] as const;
 export const SIDE_DOOR_WIDTH=3.6;
 export const FRONT_SIDE_DOORS=[-8.5,8.5] as const;
@@ -20,7 +20,7 @@ export function isInsideChurch(x:number,z:number):boolean {
  return Number.isFinite(x)&&Number.isFinite(z)&&Math.abs(x)<CHURCH.halfWidth-.4&&z<CHURCH.front-.4&&z>CHURCH.back+.4;
 }
 export function canPrayAtChurch(x:number,z:number):boolean {
- return isInsideChurch(x,z)&&Math.abs(x)<4.2&&z<=-75&&z>=-79;
+ return isInsideChurch(x,z)&&Math.abs(x)<4.2&&z<=-75&&z>=-94;
 }
 
 export function canLightCandle(x:number,z:number):boolean {return isInsideChurch(x,z)&&Math.hypot(x-8.15,z+78.7)<3.0;}
