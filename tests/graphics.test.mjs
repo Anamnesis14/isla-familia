@@ -27,3 +27,22 @@ test('world defaults to balanced, softly lit daytime across all seven villages',
  assert.doesNotMatch(atmosphere,/painted dusk-to-blue sky/);
  assert.doesNotMatch(main,/DefaultRenderingPipeline|GlowLayer|BloomEffect/);
 });
+
+test('graphics pass keeps authored colorful building palettes',()=>{
+ assert.match(src,/mesh\.material\?\.name==='cream walls'/);
+ assert.match(src,/mesh\.material\?\.name==='terracotta roofs'/);
+ assert.doesNotMatch(src,/name\.endsWith\(' walls'\) && !name\.startsWith/);
+});
+test('Bayanihan storefront and station have detailed three-dimensional dressing',()=>{
+ for(const name of ['sari-sari hanging lantern','sari-sari outdoor display shelf','sari-sari planter pot','store raised ridge cap','jeepney stop exposed rafter','jeepney shelter raised roof crest'])
+  assert.ok(main.includes(name),name);
+});
+test('basilica retains distinct marble and walnut grain materials',()=>{
+ for(const name of ['basilica warm veined marble','basilica carved walnut grain'])
+  assert.ok(src.includes(name),name);
+});
+test('landscape crown details stay in the merged geometry batches',()=>{
+ const landscape=readFileSync(new URL('../src/bayanihan-landscape.ts',import.meta.url),'utf8');
+ assert.match(landscape,/Offset miniature crown clusters/);
+ assert.match(landscape,/Mesh\.MergeMeshes\(meshes,true,true\)/);
+});
