@@ -77,6 +77,9 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
   ell(name+' neck',x,y-.19*s,z,.19*s,.30*s,.18*s,skin);
   ell(name+' oval head',x,y,z,.35*s,.48*s,.33*s,skin).rotation.z=tilt;
   ell(name+' jaw',x,y-.12*s,z+.025*s,.29*s,.25*s,.29*s,skin);
+  // Soft, human-shaped brow and chin rather than a perfectly spherical face.
+  ell(name+' chin',x,y-.265*s,z+.09*s,.18*s,.075*s,.16*s,skin);
+  ell(name+' forehead',x,y+.125*s,z+.095*s,.255*s,.15*s,.18*s,skin);
   ell(name+' hair crown',x,y+.14*s,z-.055*s,.37*s,.26*s,.34*s,hair);
   for(const sign of [-1,1]){
    ell(name+' ear',x+sign*.168*s,y-.015*s,z,.075*s,.14*s,.085*s,skin);
@@ -256,6 +259,14 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
    for(let i=0;i<3;i++)ell(which+' carved fingers',hand.x+(i-1)*.031*s,hand.y+.075*s,hand.z+.035*s,.034*s,.13*s,.047*s,skin);
   }
   if(which==='Mary'){
+   // The Virgin's palms meet in a natural prayer pose. Slender wrists and
+   // sculpted fingers make the gesture legible from a third-person camera.
+   for(const a of [-1,1]){
+    const wrist=vec(x+a*.12*s,y+1.43*s,z+.37*s);
+    const palm=vec(x+a*.035*s,y+1.62*s,z+.40*s);
+    limb('Mary folded prayer wrist',wrist,palm,.075*s,.08*s,skin);
+    ell('Mary joined prayer palm',palm.x,palm.y,palm.z,.065*s,.17*s,.055*s,skin).rotation.z=a*.16;
+   }
    // Traditional blue-and-ivory Marian iconography, prayerful hands and rosary.
    for(let i=0;i<15;i++){const a=i*2*Math.PI/15;orb('Mary rosary bead',.049*s,x+.16*s*Math.sin(a),y+1.18*s+.26*s*Math.cos(a),z+.36*s,gold);}
    box('Mary rosary crucifix upright',.032*s,.18*s,.035*s,x,y+.86*s,z+.36*s,gold);box('Mary rosary crucifix arm',.12*s,.032*s,.035*s,x,y+.91*s,z+.36*s,gold);
