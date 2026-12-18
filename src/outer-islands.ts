@@ -327,7 +327,49 @@ export function buildOuterIslands(scene:Scene) {
             box('fishing porch carved support',.25,2.35,.25,
               hx+edge*5.3,1.42,hz-6.5,rails);
           }
+          // Original waterside vernacular details. All meshes use existing
+          // shared materials and enter the Fishing village's cullable batch.
+          // The hut entrance stays clear; only the side porch has low rails.
+          for(const side of [-1,1]){
+            const wx=hx+side*3.65;
+            box('fishing oyster-white window lintel',2.10,.20,.30,
+              wx,4.17,hz-5.45,stone);
+            box('fishing oyster-white window sill',2.20,.20,.40,
+              wx,2.12,hz-5.45,stone);
+            box('fishing carved vertical window trim',.14,1.88,.25,
+              wx+side*.86,3.16,hz-5.5,stone);
+            box('fishing carved center mullion',.095,1.52,.25,
+              wx,3.17,hz-5.52,timber);
+            // Decorative side railing is outside the central doorway.
+            box('fishing balustrade top handrail',2.95,.16,.19,
+              hx+side*4.72,1.33,hz-7.27,rails);
+            for(let rail=0;rail<3;rail++)
+              box('fishing porch baluster',.13,.75,.15,
+                hx+side*(3.55+rail*.65),.92,hz-7.27,stone);
+          }
+          // A carved nipa gable triangle and contrasting sunburst louvers
+          // make the houses read as homes rather than simple roof boxes.
+          const facePositions=[hx-5.85,5.05,hz-5.18,
+            hx+5.85,5.05,hz-5.18,hx,7.20,hz-5.18];
+          const faceIndices=[0,1,2],faceNormals:number[]=[];
+          VertexData.ComputeNormals(facePositions,faceIndices,faceNormals);
+          const gableData=new VertexData();gableData.positions=facePositions;
+          gableData.indices=faceIndices;gableData.normals=faceNormals;
+          const gable=new Mesh('fishing carved oyster-shell nipa gable',scene);
+          gableData.applyToMesh(gable);gable.material=stone;
+          gable.parent=group;gable.isPickable=false;gable.checkCollisions=false;
+          for(let slit=0;slit<5;slit++){
+            const span=3.65-slit*.48;
+            box('fishing bamboo gable ventilation louver',
+              span,.13,.18,hx,5.35+slit*.29,hz-5.26,rails);
+          }
+          box('fishing front doorway carved lintel',3.0,.24,.31,
+            hx,3.39,hz-5.30,stone);
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
+          box('fishing door painted center panel',1.67,2.45,.12,
+            hx,1.69,hz-5.27,skyBlue);
+          box('fishing door warm brass knob',.18,.18,.22,
+            hx+.72,1.76,hz-5.43,golden);
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
