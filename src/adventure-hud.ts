@@ -1,4 +1,4 @@
-import { STOPS, VILLAGE_CENTERS } from './travel-routes';
+import { STOPS, STORAGE_KEY, safeUnlocks, VILLAGE_CENTERS } from './travel-routes';
 import './adventure-hud.css';
 
 /**
@@ -12,7 +12,7 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
   root.innerHTML=`
     <div class="isla-profile-badge" aria-label="Isla Familia explorer profile">
       <span class="isla-profile-portrait" aria-hidden="true"><span class="isla-portrait-face"><i class="isla-portrait-fringe"></i><i class="isla-portrait-eyes"></i></span></span>
-      <span class="isla-profile-copy"><strong>ISLA FAMILIA</strong><small>Explorer · Family Day 2027</small></span>
+      <span class="isla-profile-copy"><strong>ISLA FAMILIA</strong><small>Family Day Explorer</small><span class="isla-explore-track"><i class="isla-explore-fill"></i></span><small class="isla-explore-count">1 / 7 villages</small></span>
     </div>
     <div class="isla-location-ribbon" aria-live="off">
       <span class="isla-ribbon-compass" aria-hidden="true">✧</span>
@@ -48,6 +48,8 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
   const focus=select('.isla-hud-action-look') as HTMLButtonElement;
   const quickMap=select('.isla-hud-action-map') as HTMLButtonElement;
   const title=select('.isla-location-name');
+  const progressFill=select('.isla-explore-fill');
+  const progressCount=select('.isla-explore-count');
   const distanceLabel=select('.isla-location-distance');
   const help=select('.isla-hud-help');
   const helpClose=select('.isla-hud-help-close') as HTMLButtonElement;
@@ -80,10 +82,18 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
   focus.addEventListener('click',recenterCamera);
   quickMap.addEventListener('click',()=>document.querySelector<HTMLButtonElement>('.jeepney-mini')?.click());
   let lastUpdate=-Infinity;
+  let lastProgress=-Infinity;
   return { update(x,z){
     const now=performance.now();
     if(now-lastUpdate<180)return;
     lastUpdate=now;
+    if(now-lastProgress>1200){
+      lastProgress=now;
+      let visited=safeUnlocks(null);
+      try{visited=safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'));}catch{}
+      progressFill.style.width=(visited.size/STOPS.length*100)+'%';
+      progressCount.textContent=visited.size+' / '+STOPS.length+' villages';
+    }
     let nearest=VILLAGE_CENTERS[0],best=Infinity;
     for(const center of VILLAGE_CENTERS){
       const d=Math.hypot(x-center.x,z-center.z);
