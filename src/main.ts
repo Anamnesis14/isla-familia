@@ -365,11 +365,13 @@ const landscape = createBayanihanLandscape(scene);
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
+overlay.className = 'isla-old-overlay';
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
 overlay.textContent = 'ISLA FAMILIA  •  Bayanihan Village';
 document.body.appendChild(overlay);
 const islandLink = document.createElement('a');
 islandLink.href = '?view=terrain';
+islandLink.className = 'isla-old-map-link';
 islandLink.textContent = '‹ Island map';
 islandLink.style.cssText = 'position:fixed;left:max(14px,env(safe-area-inset-left));top:43px;z-index:24;padding:7px 12px;border-radius:18px;background:#17465ae8;color:white;text-decoration:none;font:700 12px system-ui;touch-action:manipulation';
 document.body.appendChild(islandLink);
