@@ -880,11 +880,13 @@ export function buildOuterIslands(scene:Scene) {
         // A continuous, bridge-aligned fiesta welcome walk. Unlike a world-Z
         // path, this follows the island's radial entrance on every coastline.
         // Raised decorative pavers avoid z-fighting with the organic ground.
-        for(let step=0;step<16;step++){
-          const along=43-step*2.5;
+        for(let step=0;step<17;step++){
+          // Slightly overlap each tile along the bridge axis so no bare
+          // terrain seam appears between paving pieces on mobile.
+          const along=43-step*2.45;
           const px=x-dx*along,pz=z-dz*along;
           box('festival bridge-to-plaza terracotta stepping pavement',
-            7.7,.085,2.36,px,.16,pz,step%4===0?cream:stone,angle);
+            7.7,.085,2.55,px,.16,pz,step%4===0?cream:stone,angle);
           if(step%3===0){
             for(const side of [-1,1]){
               const edgeX=px+crossX*side*6.7;
