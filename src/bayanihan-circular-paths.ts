@@ -56,11 +56,16 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
     // visible z-fighting while the player moved across road junctions.
     // Run the stone tiles right up to the bridge threshold (bridge starts
     // at radial distance 95). Do not draw a coplanar road over the timber deck.
-    const begin=ringOuter+.035,end=95,width=3.8;
+    // A 3.5 cm separation was visible as a green crack on phones.
+    // Slightly overlap the circular road, then lift the radial surface by
+    // 8 mm so the junction remains covered without coplanar z-fighting.
+    const begin=ringOuter-.35,end=95.15,width=4.15;
     const v0=vertex(dx*begin+nx*width,dz*begin+nz*width);
     const v1=vertex(dx*begin-nx*width,dz*begin-nz*width);
     const v2=vertex(dx*end+nx*width,dz*end+nz*width);
     const v3=vertex(dx*end-nx*width,dz*end-nz*width);
+    // Move only this road's vertices above the circular road at the joint.
+    for(const v of [v0,v1,v2,v3])positions[v*3+1]=.114;
     indices.push(v0,v2,v1,v1,v2,v3);
   }
   const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
