@@ -180,7 +180,12 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
   if (choice === 'isla-chibi') {
     selector.value = choice;
     status.textContent = 'Original Isla Familia chibi · Ready';
-  } else void load(choice);
+  } else {
+    // A previously selected optional GLB should not first show the built-in
+    // chibi for a few seconds then jump to a completely different body.
+    fallbackMeshes.forEach(mesh => mesh.setEnabled(false));
+    void load(choice);
+  }
 
 
   return {
