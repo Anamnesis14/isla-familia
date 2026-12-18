@@ -110,10 +110,10 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  }
  layer='back';
  // Open the rear of the original nave into a longer sanctuary chapel.
- // Two wall piers and an overhead lintel preserve the basilica envelope.
+ // Two narrow piers leave clear side aisles around the sanctuary reredos.
  for(const side of [-1,1]){
-  box('rear sanctuary doorway side pier',12,wallH,.65,side*9,wallH/2,-83.65,ivory);
-  collider('rear sanctuary doorway pier',12,wallH,.65,side*9,-83.65);
+  box('rear sanctuary doorway side pier',5,wallH,.65,side*6,wallH/2,-83.65,ivory);
+  collider('rear sanctuary doorway pier',5,wallH,.65,side*6,-83.65);
  }
  box('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,(wallH+5.5)/2,-83.65,ivory);
  // Lintel stays decorative: a floor-based collider would block the doorway.
