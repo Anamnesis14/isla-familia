@@ -48,7 +48,17 @@ export function buildBayanihanCoast(scene: Scene): void {
       const radius=89/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))*(1-t)+(extendedEdge+drift)*t;
       const x=radius*Math.cos(a),z=radius*Math.sin(a);
       const sculpted=-.05-2.1*t*t+4.1*Math.sin(t*Math.PI)*Math.pow(.5+.5*Math.sin(a*4+1),2);
-      const y=bridgeShoreHeight(x,z,sculpted,ISLANDS);
+      // Keep the church's extended public seaside paths above the shoreline.
+      // The original painterly coast could crest through the paved promenade
+      // at x=±18, z=-103, even though the movement boundary allowed walking.
+      // Fade a shallow, level shelf into the natural coast instead of adding
+      // another overlapping terrain slab (which would flicker on mobile).
+      const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
+      const chapelWidth=1-smooth((Math.abs(x)-22)/12);
+      const chapelLength=smooth((-z-78)/10)*(1-smooth((-z-108)/12));
+      const chapelShelf=chapelWidth*chapelLength;
+      const coastHeight=sculpted*(1-chapelShelf)+(-.07)*chapelShelf;
+      const y=bridgeShoreHeight(x,z,coastHeight,ISLANDS);
       points.push(x,y,z);uvs.push(x/18,z/18);
       // A painterly gradient avoids abrupt green vertical banks.
       const grain=.045*Math.sin(a*23+r*3)+.035*Math.sin(a*41-r*2);
