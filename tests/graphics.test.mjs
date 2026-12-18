@@ -104,3 +104,21 @@ test('round minimap cursor follows player orientation without changing station d
  assert.match(map,/miniHeading\.setAttribute\('transform'/);
  assert.match(map,/discoverStops\(player\.position\.x, player\.position\.z, unlocked\)/);
 });
+
+test('mini map is centered on the player and zooms a local slice of the actual world',()=>{
+ const map=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+ assert.match(map,/id="isla-mini-camera"/);
+ assert.match(map,/const zoom=2\.25/);
+ assert.match(map,/miniCamera\.setAttribute\('transform'/);
+ assert.match(map,/miniYou\.setAttribute\('cx','50'\)/);
+ assert.match(map,/miniHeading\.setAttribute\('transform'/);
+});
+test('mobile profile progression uses true discovered jeepney stops, not fake XP',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ assert.match(hud,/safeUnlocks\(JSON\.parse\(localStorage\.getItem\(STORAGE_KEY\)/);
+ assert.match(hud,/visited\.size\/STOPS\.length/);
+ assert.match(css,/\.isla-explore-track/);
+ assert.match(css,/\.isla-explore-fill/);
+ assert.match(main,/camera\.alpha = Math\.atan2\(-Math\.cos\(player\.rotation\.y\), -Math\.sin\(player\.rotation\.y\)\)/);
+});
