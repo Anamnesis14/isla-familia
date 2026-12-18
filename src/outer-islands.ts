@@ -947,6 +947,17 @@ export function buildOuterIslands(scene:Scene) {
             panel.parent=dojoRoof;panel.isPickable=false;panel.checkCollisions=false;
           }
           box('fighting dojo curved ridge gold',.43,.43,8.5,bx,5.30,bz,golden,heading);
+          // Preserve both dojo silhouettes; add bamboo roof ends and
+          // ornamental brackets using the existing shared materials.
+          for(const roofSide of [-1,1]){
+            const fascia=box('fighting dojo painted eave fascia',.23,.28,8.6,
+              bx+roofSide*3.85,3.98,bz,timber,heading);
+            fascia.checkCollisions=false;
+          }
+          for(const depth of [-3.0,3.0]){
+            box('fighting dojo carved timber roof bracket',.35,.9,.36,
+              bx-side*3.6,3.44,bz+depth,rails,heading);
+          }
           for(const dz of [-2.9,2.9]){
             box('fighting dojo veranda column',.28,3.1,.28,
               bx-side*3.8,1.71,bz+dz,timber);
@@ -958,6 +969,15 @@ export function buildOuterIslands(scene:Scene) {
           crest.position.set(bx-side*4.02,2.93,bz);
           crest.rotation.y=heading;crest.material=golden;crest.parent=group;
           crest.isPickable=false;crest.checkCollisions=false;
+        }
+        // Painted planters soften the spectator terraces while keeping the
+        // training ring and the bridge-side entrance completely unobstructed.
+        for(const side of [-1,1])for(const dz of [-11,0,11]){
+          const px=x+side*39,pz=z+14+dz;
+          cyl('fighting gallery terracotta planter',.9,.62,px,.39,pz,roof,10);
+          const plant=sphere('fighting gallery flowering shrub',1.2,
+            px,1.04,pz,dz===0?flowers:mint);
+          plant.scaling.y=.72;
         }
         yield; // arena, terraces and buildings can appear before small props
         for(let i=0;i<10;i++){
