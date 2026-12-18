@@ -2,6 +2,7 @@ import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vec
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
+import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
 import { createVillageShadows, dressBayanihanScene } from './bayanihan-scene-art';
@@ -494,6 +495,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
+const adventureHud = createAdventureHud();
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -557,6 +559,7 @@ engine.runRenderLoop(() => {
   atmosphere.update(dt);
   shadows.update(dt);
   jeepneyMap.update(dt);
+  adventureHud.update(player.position.x, player.position.z);
   guide.update(dt);
   church.update(dt);
   scene.render();
