@@ -328,3 +328,38 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
   .isla-discovery-strip {top:61px;height:20px;padding:2px 8px}
   .guide-objective {top:88px;}
 }
+
+/* Three-button action cluster: Map, Camera, Interact. On narrow landscape
+   screens the older 82px container caused Map and Interact to overlap. */
+@media (pointer:coarse) and (orientation:landscape) {
+  .isla-hud-actions {
+    width:152px;
+    height:132px;
+  }
+  .isla-hud-actions .isla-hud-action-map {
+    width:52px;height:52px;left:0;bottom:7px;
+  }
+  .isla-hud-actions .isla-hud-action-look {
+    width:48px;height:48px;right:12px;top:0;
+  }
+  .isla-hud-actions .isla-hud-interact {
+    width:66px;height:66px;right:0;bottom:0;
+  }
+  /* Preserve mobile GPU fill-rate: backdrop blur is expensive over 3D. */
+  .isla-profile-badge,.isla-location-ribbon,.isla-hud-menu,
+  .isla-hud-actions button,.isla-discovery-strip {
+    backdrop-filter:none;-webkit-backdrop-filter:none;
+  }
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:380px) {
+  .isla-hud-actions {width:137px;height:112px;}
+  .isla-hud-actions .isla-hud-action-map {
+    width:44px;height:44px;left:0;bottom:5px;
+  }
+  .isla-hud-actions .isla-hud-action-look {
+    width:43px;height:43px;right:10px;top:0;
+  }
+  .isla-hud-actions .isla-hud-interact {
+    width:60px;height:60px;right:0;bottom:0;
+  }
+}
