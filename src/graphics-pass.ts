@@ -45,6 +45,20 @@ export function improveWorldGraphics(scene: Scene): void {
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x + random()*3-1.5,y-2-random()*5);ctx.stroke();
     }
     ctx.globalAlpha=1;
+    // Tiny wildflowers and low clover clusters are painted into the shared
+    // ground atlas: no extra draw calls, meshes, shadows or asset downloads.
+    for(let i=0;i<390;i++){
+      const x=random()*size,y=random()*size;
+      const radius=.7+random()*1.5;
+      ctx.fillStyle=['#fff1d1','#eac7e4','#f7e8a0','#d5e9ee'][Math.floor(random()*4)];
+      ctx.globalAlpha=.36+random()*.38;
+      for(let p=0;p<4;p++){
+        const a=p*Math.PI/2;
+        ctx.beginPath();ctx.ellipse(x+Math.cos(a)*radius,y+Math.sin(a)*radius,radius*.7,radius*.48,a,0,Math.PI*2);ctx.fill();
+      }
+      ctx.fillStyle='#d9ad55';ctx.fillRect(x-.4,y-.4,.8,.8);
+    }
+    ctx.globalAlpha=1;
   }, 11);
   const paving = create('sandstone paving', '#d9c6a2', (ctx, size) => {
     const random = rand(44);
@@ -101,6 +115,18 @@ export function improveWorldGraphics(scene: Scene): void {
       ctx.beginPath();ctx.ellipse(random()*size,random()*size,2+random()*9,2+random()*5,random()*6.28,0,6.28);ctx.fill();
     }
     ctx.globalAlpha=1;
+    // Overlapping leaf rosettes give tree crowns a fuller, hand-painted read
+    // while preserving their original low-poly geometry.
+    for(let i=0;i<530;i++){
+      const x=random()*size,y=random()*size,r=3+random()*7;
+      ctx.globalAlpha=.13+random()*.22;
+      ctx.fillStyle=i%3===0?'#c5d68a':i%3===1?'#245b42':'#75b66a';
+      for(let k=0;k<3;k++){
+        const a=k*Math.PI*2/3;
+        ctx.beginPath();ctx.ellipse(x+Math.cos(a)*r*.35,y+Math.sin(a)*r*.35,r*.75,r*.4,a,0,Math.PI*2);ctx.fill();
+      }
+    }
+    ctx.globalAlpha=1;
   }, 2);
   const wood = create('warm bamboo grain', '#ac7d4c', (ctx,size)=>{
     const random=rand(189);
@@ -149,5 +175,5 @@ export function improveWorldGraphics(scene: Scene): void {
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.7-painted-world',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.8-cozy-foliage',paintedMeshes:count};
 }
