@@ -261,6 +261,9 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const bellClapper=orb('sakristan bell clapper',.38,bellX,11.3,bellZ,gold);
  cyl('sakristan bell tower roof',7.5,2.5,bellX,16,bellZ,roof,1.1);
  cross(bellX,18.2,bellZ,.85,gold);
+ // Animated parts must not be merged with static stone and metal meshes:
+ // merging would bake their positions and dispose the original references.
+ layers.fixed=layers.fixed.filter(mesh=>mesh!==towerBell&&mesh!==bellClapper);
  // Visible ringing motion is driven by Dubai time in the render loop.
  const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
  let bellClock=0,bellActive=false;
