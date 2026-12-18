@@ -244,11 +244,26 @@ export function buildOuterIslands(scene:Scene) {
               hx+side*(.9+p*1.55),6.04+(.9+p*1.55)*.20,hz,rails);
           }
           box('fishing nipa ridge crown',.55,.40,13.1,hx,7.23,hz,roof);
+          // Painted eave edges and porch joinery keep the original hut form.
+          for(const edge of [-1,1]){
+            box('fishing nipa roof weathered eave trim',.24,.28,12.8,
+              hx+edge*6.15,4.86,hz,timber);
+            box('fishing porch carved support',.25,2.35,.25,
+              hx+edge*5.3,1.42,hz-6.5,rails);
+          }
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
         box('fishing pier',7,.36,33,x,0.06,z+41,timber);
+        // Narrow raised pier-edge strips suggest fitted planks without
+        // adding collision barriers or changing the dock's walkable width.
+        for(const edge of [-1,1])
+          box('fishing pier weathered timber edge',.18,.16,32.7,
+            x+edge*3.36,.32,z+41,rails);
+        for(let plank=0;plank<9;plank++)
+          box('fishing dock plank seam',6.55,.035,.085,
+            x,.255,z+26+plank*3.7,stone);
         for(let k=0;k<3;k++){
           const bx=x-21+k*21,bz=z+43;
           const hull=sphere('colorful fishing banca hull',7,bx,.3,bz,k===1?flowers:skyBlue);
