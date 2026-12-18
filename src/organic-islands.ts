@@ -14,13 +14,14 @@ export function organicIslandRadius(angle:number, phase:number):number {
 type CoastOptions = {
   name:string;x:number;z:number;phase:number;
   grass:StandardMaterial;sand:StandardMaterial;parent?:TransformNode;
+  radiusScale?:number;
 };
 
 /** 64 segments, ~480 vertices per island, one meadow mesh and one beach mesh. */
 export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
   const steps=64;
   const angles=Array.from({length:steps},(_,i)=>i*2*Math.PI/steps);
-  const radii=angles.map(a=>organicIslandRadius(a,opt.phase));
+  const radii=angles.map(a=>organicIslandRadius(a,opt.phase)*(opt.radiusScale??1));
   // With a small wave in the meadow, larger places remain subtly elevated.
   const meadowRing=(fraction:number)=>angles.map((a,i)=>({
     x:opt.x+Math.sin(a)*radii[i]*fraction,
