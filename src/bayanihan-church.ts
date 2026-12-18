@@ -109,7 +109,37 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   }
  }
  layer='back';
- box('rear sanctuary wall',30,wallH,.65,0,wallH/2,-83.65,ivory);collider('rear wall',30,wallH,.65,0,-83.65);
+ // Open the rear of the original nave into a longer sanctuary chapel.
+ // Two wall piers and an overhead lintel preserve the basilica envelope.
+ for(const side of [-1,1]){
+  box('rear sanctuary doorway side pier',12,wallH,.65,side*9,wallH/2,-83.65,ivory);
+  collider('rear sanctuary doorway pier',12,wallH,.65,side*9,-83.65);
+ }
+ box('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,(wallH+5.5)/2,-83.65,ivory);
+ collider('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,-83.65);
+ // Twelve extra metres of walkable church floor reach toward the new sea
+ // headland. Keep a 6m central aisle and clear passage through the arch.
+ box('extended basilica rear chapel marble floor',30,.11,14,0,.12,-90.5,marble);
+ box('extended basilica rear chapel center aisle',5.3,.025,12.6,0,.19,-90.5,red);
+ for(const side of [-1,1]){
+  box('extended basilica rear chapel wall',.65,wallH,14,side*sideX,wallH/2,-90.5,ivory);
+  collider('extended rear chapel side wall',.65,wallH,14,side*sideX,-90.5);
+  for(const z of [-87.6,-93.4]){
+   box('extended chapel timber prayer bench',6,.62,1.2,side*8.7,.53,z,wood);
+   box('extended chapel bench back',6,1.1,.22,side*8.7,1.1,z+.5,woodLight);
+  }
+ }
+ box('extended basilica sea-facing apse wall',30,wallH,.65,0,wallH/2,-97.65,ivory);
+ collider('extended chapel rear wall',30,wallH,.65,0,-97.65);
+ box('extended chapel vaulted ceiling beam',30,.35,.65,0,10,-97.65,cream);
+ // The annex roof is part of the existing roof-cutaway layer.
+ layer='roof';
+ for(const side of [-1,1]){
+  const rearRoof=box('extended basilica long pitched chapel roof',16.5,.3,14.4,
+    side*7.5,11.62,-90.5,roof);
+  rearRoof.rotation.z=side*-.24;
+ }
+ layer='back';
  box('rear cornice',30,.42,.96,0,10,-83.65,cream);
  layer='front';
  // Three fully open front portals, including the two large flanking entrances.
