@@ -239,6 +239,26 @@ building('Sari-sari Store',-12,67,9,6,4,false,homePaints[1]);
 villageSign('SARI-SARI STORE',-12,4.6,70.9,8);
 for(let i=0;i<6;i++)box('striped store awning',1.6,.18,2.3,-16+i*1.6,3.4,71.3,i%2?cream:roof);
 box('store service counter',7,1.05,.85,-12,.53,71.2,timber,true);
+// Storefront visual dressing: original low-cost meshes, no new colliders.
+// The awning is framed with timber, shelves, hanging lanterns and planters.
+const storefrontGreen=material('storefront foliage','#5c9a62');
+const storefrontClay=material('storefront terracotta','#b77d58');
+const storefrontGold=material('storefront lantern brass','#d6a65d');
+for(const dx of [-4.65,4.65]){
+  box('sari-sari awning timber bracket',.23,.24,2.8,-12+dx,3.29,71.35,timber);
+  cylinder('sari-sari planter pot',.88,.65,-12+dx,.36,71.65,storefrontClay);
+  const shrub=MeshBuilder.CreateSphere('sari-sari flowering shrub',{diameter:1.25,segments:10},scene);
+  shrub.scaling.set(1,.72,.9);shrub.position.set(-12+dx,1.02,71.65);shrub.material=storefrontGreen;
+}
+for(const dx of [-3.4,0,3.4]){
+  const lamp=MeshBuilder.CreateSphere('sari-sari hanging lantern',{diameter:.52,segments:10},scene);
+  lamp.position.set(-12+dx,2.9,72.2);lamp.material=storefrontGold;
+  box('sari-sari lantern cord',.055,.35,.055,-12+dx,3.23,72.2,timber);
+}
+for(let tier=0;tier<2;tier++){
+  box('sari-sari outdoor display shelf',5.4,.14,.62,-12,1.4+tier*.7,71.12,timber);
+}
+
 box('jeepney shelter platform',10,.18,6,13,.09,67,path);
 for(const dx of [-4,4])for(const dz of [-2,2])box('shelter timber post',.35,3.6,.35,13+dx,1.8,67+dz,timber,true);
 box('jeepney shelter roof',10,.45,6,13,3.8,67,roof);
