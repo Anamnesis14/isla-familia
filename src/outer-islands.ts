@@ -21,6 +21,8 @@ const distance = (a:number,b:number) => Math.hypot(a,b);
 export function canExploreArchipelago(x:number,z:number):boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   if (Math.abs(x)<=88 && Math.abs(z)<=88) return true;
+  // Extended basilica, seaside chapel, bell tower and accessible headland.
+  if(Math.abs(x)<=33 && z>=-112 && z< -88)return true;
   for (const island of ISLANDS) {
     if (distance(x-island.x,z-island.z)<=(island.id==='festival'?92:48)) return true;
     const len=distance(island.x,island.z);
