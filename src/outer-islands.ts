@@ -134,7 +134,37 @@ export function buildOuterIslands(scene:Scene) {
   roof.specularColor=new Color3(.045,.036,.031);
   timber.diffuseTexture=timberAtlas;
   timber.specularColor=new Color3(.035,.031,.026);
-  for(const painted of [grass,sand,stone,soil,leaves,darkLeaves]){
+  // Shared forest pigment: irregular translucent leaf rosettes create rich
+  // dappled crowns on Fishing palms, Market greenery, Forest balete, Festival
+  // borders and Fighting village trees, without new draw calls or materials.
+  const canopyAtlas=new DynamicTexture('Isla villages painterly foliage pigment',
+    {width:256,height:256},scene,false);
+  const canopyCtx=canopyAtlas.getContext() as CanvasRenderingContext2D;
+  canopyCtx.fillStyle='#f1f1ec';canopyCtx.fillRect(0,0,256,256);
+  const pigments=['rgba(54,113,83,.34)','rgba(148,191,111,.36)',
+    'rgba(224,239,171,.38)','rgba(39,94,68,.22)','rgba(255,250,213,.30)'];
+  for(let i=0;i<1250;i++){
+    const px=random()*256,py=random()*256,rx=1.5+random()*7,ry=1+random()*4;
+    canopyCtx.fillStyle=pigments[i%pigments.length];
+    canopyCtx.beginPath();canopyCtx.ellipse(px,py,rx,ry,
+      random()*Math.PI*2,0,Math.PI*2);canopyCtx.fill();
+  }
+  for(let i=0;i<150;i++){
+    const px=random()*256,py=random()*256;
+    canopyCtx.fillStyle=i%3===0?'rgba(255,243,203,.39)':'rgba(51,114,71,.18)';
+    for(let petal=0;petal<3;petal++){
+      const a=petal*Math.PI*2/3;
+      canopyCtx.beginPath();canopyCtx.ellipse(px+Math.cos(a)*3,
+        py+Math.sin(a)*3,3.6,1.7,a,0,Math.PI*2);canopyCtx.fill();
+    }
+  }
+  canopyAtlas.wrapU=Texture.WRAP_ADDRESSMODE;canopyAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  canopyAtlas.anisotropicFilteringLevel=2;canopyAtlas.update();
+  leaves.diffuseTexture=canopyAtlas;
+  darkLeaves.diffuseTexture=canopyAtlas;
+  leaves.specularColor=Color3.Black();
+  darkLeaves.specularColor=Color3.Black();
+  for(const painted of [grass,sand,stone,soil]){
     painted.diffuseTexture=colorwash;
     painted.specularColor=new Color3(.028,.028,.026);
   }
