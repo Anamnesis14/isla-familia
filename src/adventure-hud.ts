@@ -24,6 +24,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
     </div>
     <div class="isla-hud-actions" aria-label="Explorer actions">
+      <button type="button" class="isla-hud-action-map" aria-label="Open world map" title="World map">
+        <span aria-hidden="true">◇</span><small>Map</small>
+      </button>
       <button type="button" class="isla-hud-action-look" aria-label="Switch between follow and open-world camera">
         <span aria-hidden="true">◎</span><small>World</small>
       </button>
@@ -80,6 +83,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       if(el&&!el.disabled)el.click();
     });
   });
+  root.querySelector<HTMLButtonElement>('.isla-hud-action-map')!
+    .addEventListener('click',()=>root.querySelector<HTMLButtonElement>('[data-shortcut="map"]')?.click());
   interact.addEventListener('click',()=>{if(usable(target))target.click();});
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
