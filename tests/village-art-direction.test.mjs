@@ -42,3 +42,18 @@ test('Farm architecture keeps an original pitched tile roof, dormer detailing, a
  assert.match(farm,/box\('Farm cottage',11,6,9,29,3,235,cream\)/);
  assert.match(farm,/box\('Farm red barn',14,8,11,-28,4,237,cream\)/);
 });
+
+test('outer villages share original painted tile, wood and foliage materials',()=>{
+ const outer=read('src/outer-islands.ts');
+ for(const detail of [
+  'Isla villages hand-painted terracotta roof tiles',
+  'Isla villages weathered honey timber grain',
+  'Isla villages painterly foliage pigment',
+  'roof.diffuseTexture=tileAtlas',
+  'timber.diffuseTexture=timberAtlas',
+  'leaves.diffuseTexture=canopyAtlas',
+  'darkLeaves.diffuseTexture=canopyAtlas'
+ ])assert.ok(outer.includes(detail),detail);
+ assert.match(outer,/for\(const painted of \[grass,sand,stone,soil\]\)/);
+ assert.match(outer,/groups:\{ id:string;center:Vector3;node:TransformNode;built:boolean/);
+});
