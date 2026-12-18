@@ -54,7 +54,9 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
     const nx=dz,nz=-dx;
     // Start outside the boulevard: coplanar overlapping triangles caused
     // visible z-fighting while the player moved across road junctions.
-    const begin=ringOuter+.035,end=100,width=3.8;
+    // Run the stone tiles right up to the bridge threshold (bridge starts
+    // at radial distance 95). Do not draw a coplanar road over the timber deck.
+    const begin=ringOuter+.035,end=95,width=3.8;
     const v0=vertex(dx*begin+nx*width,dz*begin+nz*width);
     const v1=vertex(dx*begin-nx*width,dz*begin-nz*width);
     const v2=vertex(dx*end+nx*width,dz*end+nz*width);
