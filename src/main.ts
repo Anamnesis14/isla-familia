@@ -262,6 +262,18 @@ for(let tier=0;tier<2;tier++){
 box('jeepney shelter platform',10,.18,6,13,.09,67,path);
 for(const dx of [-4,4])for(const dz of [-2,2])box('shelter timber post',.35,3.6,.35,13+dx,1.8,67+dz,timber,true);
 box('jeepney shelter roof',10,.45,6,13,3.8,67,roof);
+// Cozy Philippine jeepney stop: raised fascia, exposed timber rafters,
+// and shaded planter corners. Decorative meshes do not obstruct players.
+for(const side of [-1,1]){
+  box('jeepney stop roof fascia',.24,.52,6.8,13+side*5.1,4.02,67,timber);
+  box('jeepney stop hanging flower box',1.3,.42,.75,13+side*4.25,1.2,64.3,timber);
+  const foliage=MeshBuilder.CreateSphere('jeepney stop hanging foliage',{diameter:1.15,segments:9},scene);
+  foliage.scaling.set(1,.55,.7);foliage.position.set(13+side*4.25,1.56,64.3);foliage.material=leaves;
+}
+for(let i=0;i<5;i++){
+  box('jeepney stop exposed rafter',.15,.18,6.65,9+i*2,3.58,67,timber);
+}
+box('jeepney stop rear bench back',6,.85,.16,13,1.18,64.6,timber);
 box('waiting bench',6,.35,.9,13,.7,65,timber,true);
 villageSign('JEEPNEY STOP',13,4.25,70.1,8);
 
