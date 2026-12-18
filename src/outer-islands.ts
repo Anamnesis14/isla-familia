@@ -309,6 +309,22 @@ export function buildOuterIslands(scene:Scene) {
     // A recognisable silhouette for each island; details are deliberately modular.
     switch(island.id) {
       case 'fishing': {
+        // The shore arrival uses the same radial coordinate system as the
+        // bridge and arch, so the paved route does not stop on bare grass.
+        // Shared stone/timber materials keep this mobile-friendly.
+        for(let step=0;step<13;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('fishing bridge-to-harbor shellstone footpath',
+            7.7,.085,2.56,px,.16,pz,step%4===0?sand:stone,angle);
+          if(step===4||step===10){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*6.3,sz=pz+crossZ*side*6.3;
+              cyl('fishing harbor rope bollard',.46,1.15,sx,.66,sz,timber,10);
+              cyl('fishing harbor bollard brass cap',.57,.14,sx,1.28,sz,golden,10);
+            }
+          }
+        }
         // Waterfront huts and a timber pier with three tiny outriggers.
         for(const s of [-1,1]) {
           const hx=x+s*23,hz=z+13;
