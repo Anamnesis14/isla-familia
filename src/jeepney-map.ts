@@ -70,8 +70,10 @@ export function createJeepneyMap(
           '<rect width="100" height="100" fill="#8cd7d9"/>',
           '<g id="isla-mini-world"></g>',
           '<g id="isla-mini-stops"></g>',
-          '<circle id="isla-mini-player" cx="50" cy="60" r="4" fill="white" stroke="#1d5270" stroke-width="2"/>',
+          '<circle id="isla-mini-player" cx="50" cy="60" r="5" fill="#fff8db" stroke="#123749" stroke-width="1.5"/>',
+          '<path id="isla-mini-heading" d="M 0 -6 L 4.5 5 L 0 2.5 L -4.5 5 Z" fill="#fffdf1" stroke="#17394c" stroke-width="1.6" stroke-linejoin="round"/>',
         '</g>',
+        '<text x="50" y="11" font-size="9" font-weight="900" fill="#fcf4db" stroke="#244558" stroke-width=".5" text-anchor="middle">N</text>',
       '</svg><span>MAP</span>',
     '</button>',
     '<button type="button" class="jeepney-board-nearby" aria-label="Open jeepney boarding destinations" hidden>▰ Board jeepney</button>',
@@ -123,6 +125,7 @@ export function createJeepneyMap(
   const bus = $<SVGGElement>('#jeepney-route-bus');
   const mapYou = $<SVGGElement>('#jeepney-map-you');
   const miniYou = $<SVGCircleElement>('#isla-mini-player');
+  const miniHeading = $<SVGPathElement>('#isla-mini-heading');
   const pins = $<SVGGElement>('#jeepney-route-pins');
   const miniPins = $<SVGGElement>('#isla-mini-stops');
 
@@ -314,6 +317,10 @@ export function createJeepneyMap(
       const miniPoint=toMiniPoint(player.position.x,player.position.z);
       miniYou.setAttribute('cx', String(miniPoint.x));
       miniYou.setAttribute('cy', String(miniPoint.y));
+      // Original north-up direction cursor follows the actual player bearing.
+      const headingDegrees=player.rotation.y*180/Math.PI;
+      miniHeading.setAttribute('transform',
+        'translate('+miniPoint.x+' '+miniPoint.y+') rotate('+headingDegrees+')');
       const unlockedNow = discoverStops(player.position.x, player.position.z, unlocked);
       if (unlockedNow.length) {
         for (const id of unlockedNow) unlocked.add(id);
