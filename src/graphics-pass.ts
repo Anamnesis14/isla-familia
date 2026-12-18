@@ -203,9 +203,12 @@ export function improveWorldGraphics(scene: Scene): void {
     else if(name==='island terrain')mesh.material=grass;
     else if(name.includes('road') && !name.includes('collision'))mesh.material=cobbles;
     else if(name==='town square'||name.includes('plaza')&&name.includes('paving'))mesh.material=paving;
-    else if(name.endsWith(' walls') && !name.startsWith('family home'))mesh.material=plaster;
-    else if(name.includes('kubo walls'))mesh.material=plaster;
-    else if(name.endsWith(' roof') && !name.includes('collision'))mesh.material=roof;
+    // Preserve individually painted shop fronts and pastel houses. A broad
+    // suffix match previously flattened their distinctive color schemes.
+    else if(name.endsWith(' walls') && mesh.material?.name==='cream walls')mesh.material=plaster;
+    else if(name.includes('kubo walls') && mesh.material?.name==='cream walls')mesh.material=plaster;
+    // Keep copper church roofs, gold civic roofs and colored market roofs.
+    else if(name.endsWith(' roof') && mesh.material?.name==='terracotta roofs')mesh.material=roof;
     // Preserve the authored gold civic roofs and terracotta gable materials.
     // Replacing all peaked-roof materials flattened the town's color hierarchy.
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
@@ -215,5 +218,5 @@ export function improveWorldGraphics(scene: Scene): void {
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.0-church-materials',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.1-preserve-palette',paintedMeshes:count};
 }
