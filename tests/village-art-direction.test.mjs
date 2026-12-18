@@ -92,3 +92,17 @@ test('Festival stage and Fighting dojos include detailed original architectural 
  assert.match(outer,/fighting arena sculpted sand platform/);
  assert.match(outer,/const createDetails=function\*\(\):Generator<void,void,void>/);
 });
+
+test('Enchanted Forest cottage keeps moonstone detailing without blocking the glade',()=>{
+ const outer=read('src/outer-islands.ts');
+ for(const name of [
+  'enchanted cottage moonstone window lintel',
+  'enchanted cottage carved window shutter',
+  'enchanted cottage window flowerbox',
+  'enchanted cottage flowerbox moonblossom',
+  'enchanted cottage curved roof edge timber fascia',
+  'enchanted cottage doorway carved moonstone lintel',
+  'moonflower forest curved sanctuary arch',
+  'moonflower balete wide trunk'
+ ])assert.ok(outer.includes(name),name);
+});
