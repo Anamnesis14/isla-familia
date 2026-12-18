@@ -124,11 +124,17 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
       if(w.root.isEnabled()!==near)w.root.setEnabled(near);
       if(!near)continue;
-      if(w.role==='sakristan'&&bellTime){w.root.position.set(23,11,-90);w.root.rotation.y=0;continue;}
+      if(w.role==='sakristan'&&bellTime){
+        // Ring the rope from ground level; no floating/teleporting into the belfry.
+        w.root.position.set(23,0,-90);
+        w.root.rotation.y=Math.PI;
+        w.root.scaling.y=1+.045*Math.sin(elapsed*9);
+        continue;
+      }
       if(massActive&&w.role==='priest'){
         w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;continue;
       }
-      if(w.role==='sakristan'&&!bellTime){w.root.position.set(23,0,-90);continue;}
+      if(w.role==='sakristan'&&!bellTime){w.root.position.set(23,0,-90);w.root.scaling.y=1;continue;}
       const t=elapsed*w.speed+w.phase;
       // Small smooth loops keep vendors on public village ground and away
       // from bridges, coastlines and the church's collision walls.
