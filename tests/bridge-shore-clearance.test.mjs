@@ -28,12 +28,12 @@ test('shoreline gently rises outside railings but remains unaltered farther away
   assert.equal(bridgeShoreHeight(0,0,h,destinations),h);
 });
 
-test('the new entrance landings connect the central terrain to all bridges',()=>{
+test('bridge approaches keep feathered shorelines without opaque tile-covering slabs',()=>{
   const art=readFileSync(new URL('../src/bayanihan-art.ts',import.meta.url),'utf8');
+  const paths=readFileSync(new URL('../src/bayanihan-circular-paths.ts',import.meta.url),'utf8');
   assert.match(art,/bridgeShoreHeight\(x,z,sculpted,ISLANDS\)/);
-  assert.match(art,/for\(const island of ISLANDS\)/);
-  assert.match(art,/width:8\.4,height:\.16,depth:18/);
-  assert.match(art,/landing.position.set\(dx\*92,\.045,dz\*92\)/);
+  assert.doesNotMatch(art,/bridge stone landing/);
+  assert.match(paths,/end=95\.15/);
 });
 
 test('the mobile joystick is not covered by tutorial overlay',()=>{
