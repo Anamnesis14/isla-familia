@@ -122,3 +122,10 @@ test('mobile profile progression uses true discovered jeepney stops, not fake XP
  assert.match(css,/\.isla-explore-fill/);
  assert.match(main,/camera\.alpha = Math\.atan2\(-Math\.cos\(player\.rotation\.y\), -Math\.sin\(player\.rotation\.y\)\)/);
 });
+
+test('landscape action controls keep side-position overrides for both joystick modes',()=>{
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ assert.match(css,/html\[data-joystick-side="left"\] \.isla-hud-actions \.isla-hud-interact/);
+ assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions \.isla-hud-interact/);
+ assert.match(css,/left:auto;right:0/);
+});
