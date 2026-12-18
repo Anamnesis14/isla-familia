@@ -152,6 +152,29 @@ export function improveWorldGraphics(scene: Scene): void {
     ctx.globalAlpha=1;
   }, 2);
 
+  const marbleVeins = create('basilica warm veined marble', '#dfd0b9', (ctx,size)=>{
+    const random=rand(9241);
+    for(let i=0;i<90;i++){
+      const x=random()*size,y=random()*size;
+      ctx.strokeStyle=i%3===0?'#faf0df':'#b9a58f';ctx.globalAlpha=.06+random()*.13;
+      ctx.lineWidth=.6+random()*2;
+      ctx.beginPath();ctx.moveTo(x-45,y-22);
+      ctx.bezierCurveTo(x-10,y+18,x+18,y-25,x+80,y+28);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  },2);
+  const walnutGrain = create('basilica carved walnut grain', '#79543d', (ctx,size)=>{
+    const random=rand(621);
+    for(let i=0;i<420;i++){
+      const x=random()*size,y=random()*size;
+      ctx.strokeStyle=i%3===0?'#d2a078':'#4d352b';
+      ctx.globalAlpha=.06+random()*.18;ctx.lineWidth=.5+random()*1.8;
+      ctx.beginPath();ctx.moveTo(x,y-90);
+      ctx.bezierCurveTo(x+8,y-30,x-7,y+40,x+3,y+110);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  },2);
+
   // Reuse the ocean canvas and sampler. Paint curved, tapered wavelets once.
   const sea=scene.getMaterialByName('painted turquoise sea');
   if(sea instanceof StandardMaterial && sea.diffuseTexture instanceof DynamicTexture){
@@ -175,7 +198,9 @@ export function improveWorldGraphics(scene: Scene): void {
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
     const name=mesh.name.toLowerCase();
-    if(name==='island terrain')mesh.material=grass;
+    if(name.startsWith('basilica ') && (name.includes('marble')||name.includes('travertine')))mesh.material=marbleVeins;
+    else if(name.startsWith('basilica ') && (name.includes('walnut')||name.includes('pew trim')))mesh.material=walnutGrain;
+    else if(name==='island terrain')mesh.material=grass;
     else if(name.includes('road') && !name.includes('collision'))mesh.material=cobbles;
     else if(name==='town square'||name.includes('plaza')&&name.includes('paving'))mesh.material=paving;
     else if(name.endsWith(' walls') && !name.startsWith('family home'))mesh.material=plaster;
@@ -190,5 +215,5 @@ export function improveWorldGraphics(scene: Scene): void {
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.9-cozy-stonework',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.0-church-materials',paintedMeshes:count};
 }
