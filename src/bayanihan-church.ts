@@ -257,6 +257,15 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  for(const y of [5.2,10.4,14.4]){
   box('sakristan bell tower floor trim',6.5,.38,6.5,bellX,y,bellZ,cream);
  }
+ // A visible rope lets the sakristan ring the elevated bell from the tower floor.
+ const ropeMaterial=mat('bell rope natural hemp','#c5a47a');
+ const bellRope=tube('sakristan bell rope',[
+  new Vector3(bellX,1.1,bellZ-1.35),
+  new Vector3(bellX,7,bellZ-1.35),
+  new Vector3(bellX,12.1,bellZ-1.35)
+ ],.055,ropeMaterial);
+ // The rope is static and safe to merge; only the bell and clapper animate.
+ void bellRope;
  const towerBell=cyl('sakristan bronze swinging bell',1.7,1.9,bellX,12.45,bellZ,bronze,.95);
  const bellClapper=orb('sakristan bell clapper',.38,bellX,11.3,bellZ,gold);
  cyl('sakristan bell tower roof',7.5,2.5,bellX,16,bellZ,roof,1.1);
