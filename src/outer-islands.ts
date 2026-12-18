@@ -1341,6 +1341,132 @@ export function buildOuterIslands(scene:Scene) {
             kioskColors[j%4]);
           box('festival perya gondola canopy',1.7,.18,1.05,cx,cy+.53,wheelZ,cream);
         }
+        // The fairground occupies a larger landscaped amusement precinct.
+        // Keep the original stage, kiosks and central dance court untouched.
+        // All seven ride footprints are separated for safe queuing and access.
+        // A future interactive ride controller must keep moving parts OUT of
+        // the static material merger below.
+        const rideSites=[
+          {name:'GRAND FERRIS WHEEL',u:-65,v:12,r:13},
+          {name:'CAROUSEL',u:64,v:12,r:12},
+          {name:'PIRATE SHIP',u:-64,v:53,r:13},
+          {name:'TEACUPS',u:64,v:53,r:11},
+          {name:'BUMPER CARS',u:-64,v:-53,r:13},
+          {name:'MINI TRAIN',u:64,v:-53,r:14},
+          {name:'SWING CHAIRS',u:0,v:75,r:12}
+        ] as const;
+        const ridePalette=[skyBlue,flowers,golden,mint,lavender,roof,cream];
+        for(let i=0;i<rideSites.length;i++){
+          const site=rideSites[i],rx=x+site.u,rz=z+site.v;
+          const color=ridePalette[i];
+          // Grounded raised ride apron with a distinct ticket queue and sign.
+          cyl('festival '+site.name+' circular ride apron',site.r*2,.3,
+            rx,.14,rz,i%2?cream:sand,32);
+          const queueX=rx,queueZ=rz-site.r-3;
+          box('festival '+site.name+' public boarding queue',3.2,.12,6,
+            queueX,.17,queueZ,stone);
+          for(const side of [-1,1])
+            cyl('festival '+site.name+' ticket queue post',.25,1.5,
+              queueX+side*2.0,.8,queueZ,rails,8);
+          if(i===0){ // large second ferris wheel with eight passenger cars
+            const wheel=MeshBuilder.CreateTorus('festival grand ferris wheel',
+              {diameter:19,thickness:.42,tessellation:48},scene);
+            wheel.rotation.x=Math.PI/2;wheel.position.set(rx,13,rz);
+            wheel.material=golden;wheel.parent=group;wheel.isPickable=false;
+            for(let k=0;k<8;k++){
+              const a=k*Math.PI/4;
+              const cx=rx+Math.sin(a)*9.3,cy=13+Math.cos(a)*9.3;
+              const arm=box('festival ferris radial spoke',.25,9.3,.25,
+                rx+Math.sin(a)*4.65,13+Math.cos(a)*4.65,rz,timber);
+              arm.rotation.z=-a;
+              box('festival ferris passenger cabin',2.2,1.65,1.7,
+                cx,cy-.9,rz,ridePalette[k%7]);
+              box('festival ferris cabin canopy',2.45,.23,1.9,
+                cx,cy+.18,rz,cream);
+            }
+            for(const side of [-1,1]){
+              const leg=box('festival ferris A frame',.6,14,.6,
+                rx+side*3.0,7.1,rz,rails);
+              leg.rotation.z=side*.25;
+            }
+          }else if(i===1){ // two-level ornamental carousel
+            cyl('festival carousel circular deck',19,.65,rx,.54,rz,timber,32);
+            cyl('festival carousel center pillar',1.7,9,rx,5.1,rz,golden,16);
+            cyl('festival carousel broad canopy',21,.55,rx,9.3,rz,flowers,32);
+            for(let k=0;k<8;k++){
+              const a=k*Math.PI/4,cx=rx+Math.sin(a)*7.1,cz=rz+Math.cos(a)*7.1;
+              cyl('festival carousel brass riding pole',.18,6.5,cx,4.7,cz,golden,8);
+              const horse=sphere('festival carousel pastel riding pony',2.2,
+                cx,2.1,cz,k%2?cream:skyBlue);
+              horse.scaling.set(1.3,.72,.65);
+              sphere('festival carousel pony head',1.05,
+                cx+.85,2.65,cz,k%2?cream:skyBlue);
+            }
+          }else if(i===2){ // giant rocking ship suspended from A frames
+            for(const side of [-1,1]){
+              const beam=box('festival pirate ship support',.75,11,.75,
+                rx+side*5,5.6,rz,rails);
+              beam.rotation.z=side*.26;
+            }
+            const hull=sphere('festival pirate ship passenger hull',16,
+              rx,4.6,rz,roof);hull.scaling.set(1,.25,.37);
+            box('festival pirate ship timber seat row',12,.35,2.5,
+              rx,5.25,rz,timber);
+            box('festival pirate ship mast',.35,9,.35,rx,9,rz,rails);
+            box('festival pirate ship striped sail',6,4,.15,rx,11.4,rz,cream);
+          }else if(i===3){ // five colorful teacups on a circular turntable
+            cyl('festival teacup spinning floor',18,.42,rx,.48,rz,mint,32);
+            for(let k=0;k<5;k++){
+              const a=k*Math.PI*2/5,cx=rx+Math.sin(a)*5.5,cz=rz+Math.cos(a)*5.5;
+              cyl('festival teacup passenger bowl',3.5,1.45,
+                cx,1.48,cz,ridePalette[k],16);
+              cyl('festival teacup seating base',2.5,.3,cx,2.1,cz,cream,12);
+              cyl('festival teacup center steering wheel',.85,.16,
+                cx,2.45,cz,golden,12);
+            }
+          }else if(i===4){ // fenced bumper-car arena with six vehicles
+            box('festival bumper car rink',23,.42,19,rx,.4,rz,stone);
+            for(const side of [-1,1]){
+              box('festival bumper rink edge',.4,1.0,19,
+                rx+side*11.5,.9,rz,flowers);
+              box('festival bumper rink rail',23,1,.4,
+                rx,.9,rz+side*9.5,flowers);
+            }
+            for(let k=0;k<6;k++){
+              const cx=rx+(k%3-1)*6.7,cz=rz+(Math.floor(k/3)-.5)*8;
+              box('festival bumper car colorful body',3.5,1.0,4.2,
+                cx,1.1,cz,ridePalette[k]);
+              box('festival bumper car cushioned seat',2.1,.9,1.8,
+                cx,1.9,cz,rails);
+            }
+          }else if(i===5){ // miniature train with engine and three carriages
+            const track=MeshBuilder.CreateTorus('festival miniature railway loop',
+              {diameter:23,thickness:.45,tessellation:48},scene);
+            track.position.set(rx,.43,rz);track.material=rails;
+            track.parent=group;track.isPickable=false;
+            for(let k=0;k<4;k++){
+              const a=.2+k*.38,cx=rx+Math.sin(a)*10.8,cz=rz+Math.cos(a)*10.8;
+              const wagon=box('festival miniature passenger train wagon',
+                3.2,1.7,4.5,cx,1.25,cz,ridePalette[k]);
+              wagon.rotation.y=a;
+              box('festival miniature train roof',3.7,.24,4.8,
+                cx,2.4,cz,cream,a);
+            }
+          }else{ // suspended chair swing ride
+            cyl('festival swing chairs tower',2.2,11,rx,5.8,rz,golden,16);
+            cyl('festival swing chairs broad canopy',18,.65,
+              rx,11.5,rz,flowers,32);
+            for(let k=0;k<10;k++){
+              const a=k*Math.PI/5,cx=rx+Math.sin(a)*7.5,cz=rz+Math.cos(a)*7.5;
+              cyl('festival swing chairs suspension',.12,4.5,
+                cx,8.8,cz,rails,6);
+              box('festival swing chairs passenger seat',2.0,.32,1.3,
+                cx,6.4,cz,ridePalette[k%7]);
+              box('festival swing chairs backrest',2.0,1.4,.2,
+                cx,7.1,cz-.58,ridePalette[k%7]);
+            }
+          }
+        }
         yield; // finish fiesta skyline before static batch merge
         break;
       }
