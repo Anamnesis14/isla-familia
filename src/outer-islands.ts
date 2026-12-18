@@ -696,6 +696,22 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'forest': {
+        // Mossy flagstones link the arrival bridge to the sanctuary while
+        // preserving the existing clear eight-metre central walking lane.
+        for(let step=0;step<12;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('enchanted forest bridge-to-sanctuary mossy flagstone',
+            7.5,.08,2.56,px,.16,pz,step%4===0?mint:stone,angle);
+          if(step===3||step===9){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*6.8,sz=pz+crossZ*side*6.8;
+              cyl('forest arrival carved stone pedestal',.75,.62,sx,.39,sz,stone,10);
+              const lamp=sphere('forest arrival firefly lantern',.9,sx,1.12,sz,glow);
+              lamp.scaling.y=1.22;
+            }
+          }
+        }
         // The Enchanted Forest is a destination, not another ring of generic
         // trees: a monumental balete sanctuary, hillside moon hut and two
         // arched thresholds. All scenery is static and merged by material.
@@ -1192,6 +1208,21 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'fighting': {
+        // A compact training-ground arrival path stays aligned with the
+        // radial bridge, ending before the arena's open central sand.
+        for(let step=0;step<11;step++){
+          const along=43-step*2.5;
+          const px=x-dx*along,pz=z-dz*along;
+          box('fighting village bridge-to-arena sandstone pavement',
+            7.7,.085,2.62,px,.16,pz,step%4===0?golden:stone,angle);
+          if(step===3||step===8){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*7.1,sz=pz+crossZ*side*7.1;
+              cyl('fighting arrival timber post',.45,3.0,sx,1.55,sz,timber,8);
+              sphere('fighting arrival pennant finial',.6,sx,3.2,sz,roof);
+            }
+          }
+        }
         // Adventure training grounds only; no player combat or character systems.
         // An open ring preserves the walkable central sand area.
         cyl('fighting arena sculpted sand platform',40,.26,x,.18,z+10,sand,48);
