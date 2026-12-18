@@ -396,41 +396,59 @@ player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-const skin = material('skin', '#f5bf96');
-const shirt = material('shirt', '#3986c6');
-const pants = material('pants', '#314b76');
-const shoes = material('shoes', '#28364e');
-const hair = material('hair', '#423129');
-const eyes = material('eyes', '#1b2933');
+// Original Island Chibi: a rounded, expressive character inspired by the
+// reference's proportions, not copied from its proprietary game assets.
+// This built-in model is present on frame one and keeps the same collider.
+const skin = material('chibi peach skin', '#f3bf98');
+const shirt = material('chibi emerald jacket', '#348d80');
+const shirtTrim = material('chibi stitched cream edging', '#f8e6b2');
+const pants = material('chibi warm brown shorts', '#855944');
+const shoes = material('chibi russet boots', '#613e3c');
+const hair = material('chibi deep espresso hair', '#302b37');
+const eyes = material('chibi expressive eyes', '#27243b');
 function characterPart(name: string, shape: 'sphere' | 'box', x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial) {
   const mesh = shape === 'sphere'
-    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 12 }, scene)
+    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 18 }, scene)
     : MeshBuilder.CreateBox(name, { size: 1 }, scene);
   mesh.parent = player;
   mesh.position.set(x, y, z);
   mesh.scaling.set(sx, sy, sz);
   mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.checkCollisions = false;
   return mesh;
 }
-characterPart('torso', 'sphere', 0, -0.08, 0, 0.8, 0.92, 0.54, shirt);
-characterPart('head', 'sphere', 0, 0.8, 0, 0.75, 0.78, 0.74, skin);
-characterPart('hair', 'sphere', 0, 1.08, -0.035, 0.77, 0.32, 0.76, hair);
-const blush = material('avatar blush','#e99b87');
-const pack = material('avatar backpack','#d49a51');
-const buckle = material('avatar buckle','#f5d48b');
-characterPart('left cheek','sphere',-.23,.72,.32,.13,.065,.045,blush);
-characterPart('right cheek','sphere',.23,.72,.32,.13,.065,.045,blush);
-characterPart('backpack','sphere',0,-.04,-.34,.57,.68,.35,pack);
-for(const x of [-.24,.24])characterPart('backpack strap','sphere',x,-.02,.25,.085,.61,.075,pack);
-characterPart('backpack clasp','box',0,-.05,-.52,.15,.12,.04,buckle);
-characterPart('left eye', 'sphere', -0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
-characterPart('right eye', 'sphere', 0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
-const leftArm = characterPart('left arm', 'sphere', -0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
-const rightArm = characterPart('right arm', 'sphere', 0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
-const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
-const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
-characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
-characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
+characterPart('chibi round torso', 'sphere', 0, -.27, 0, .94, .92, .70, shirt);
+characterPart('chibi big round face', 'sphere', 0, .50, .02, 1.19, 1.15, 1.12, skin);
+characterPart('chibi swept hair cap', 'sphere', 0, .94, -.04, 1.20, .36, 1.12, hair);
+for(const [x,y] of [[-.34,.79],[-.12,.83],[.11,.83],[.34,.78]]){
+  characterPart('chibi sculpted hair fringe', 'sphere', x, y, .45, .35, .28, .26, hair);
+}
+const blush = material('chibi soft blush','#e9a090');
+const pack = material('chibi woven satchel','#ba8247');
+const buckle = material('chibi brass fastener','#f9d88d');
+const glint = material('chibi eye highlights','#fffaf0');
+characterPart('chibi left cheek','sphere',-.37,.29,.482,.15,.07,.057,blush);
+characterPart('chibi right cheek','sphere',.37,.29,.482,.15,.07,.057,blush);
+characterPart('chibi left eye','sphere',-.23,.52,.543,.16,.20,.09,eyes);
+characterPart('chibi right eye','sphere',.23,.52,.543,.16,.20,.09,eyes);
+characterPart('chibi left eye glint','sphere',-.27,.58,.621,.055,.063,.035,glint);
+characterPart('chibi right eye glint','sphere',.19,.58,.621,.055,.063,.035,glint);
+characterPart('chibi tiny smile','sphere',0,.22,.566,.14,.039,.043,eyes);
+characterPart('chibi collar','sphere',0,.054,.353,.45,.12,.14,shirtTrim);
+characterPart('chibi jacket toggle','sphere',0,-.23,.365,.11,.15,.08,buckle);
+characterPart('chibi explorer satchel','sphere',0,-.24,-.42,.65,.67,.28,pack);
+for(const x of [-.28,.28])
+  characterPart('chibi satchel strap','sphere',x,-.15,.29,.095,.57,.10,pack);
+characterPart('chibi satchel clasp','box',0,-.19,-.573,.15,.13,.05,buckle);
+for(const x of [-.55,.55])
+  characterPart('chibi jacket sleeve','sphere',x,-.17,.005,.41,.42,.40,shirt);
+const leftArm = characterPart('left arm','sphere',-.64,-.38,.095,.28,.38,.29,skin);
+const rightArm = characterPart('right arm','sphere',.64,-.38,.095,.28,.38,.29,skin);
+const leftLeg = characterPart('left leg','sphere',-.225,-.76,0,.38,.47,.42,pants);
+const rightLeg = characterPart('right leg','sphere',.225,-.76,0,.38,.47,.42,pants);
+characterPart('chibi left round boot','sphere',-.23,-.99,.11,.46,.20,.55,shoes);
+characterPart('chibi right round boot','sphere',.23,-.99,.11,.46,.20,.55,shoes);
 
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
