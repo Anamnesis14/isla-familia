@@ -134,6 +134,7 @@ export function buildFarmIsland(scene: Scene) {
   // The old flat barn roof is replaced by genuine gabled terracotta geometry.
   pitchedRoof('Farm red barn roof',-28,237,16,13,8.15,3.4);
   for(const side of [-1,1]){
+    box('Farm barn roof fascia',.27,.36,13.9,-28+side*8.1,8.02,237,wood);
     box('Farm barn front corner trim',.31,7.6,.32,-28+side*6.78,4,231.42,wood);
     box('Farm barn vertical sliding door rail',.22,5.1,.25,-28+side*2.5,2.58,231.28,wood);
   }
@@ -147,6 +148,7 @@ export function buildFarmIsland(scene: Scene) {
   box('Farm cottage',11,6,9,29,3,235,cream);
   pitchedRoof('Farm cottage roof',29,235,13,11,6.08,2.55);
   for(const side of [-1,1]){
+    box('Farm cottage painted eave',.24,.30,11.6,29+side*6.6,6.04,235,wood);
     box('Farm cottage front corner trim',.24,5.6,.24,29+side*5.30,3,230.43,wood);
     farmWindow('Farm cottage shuttered front window',29+side*3.06,3.6,230.35);
     box('Farm cottage porch post',.25,2.65,.25,29+side*2.0,1.34,228.0,wood);
