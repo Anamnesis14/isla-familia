@@ -133,6 +133,42 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  collider('facade pier',15-cursor,wallH,.95,(15+cursor)/2,-63);
  for(const s of [-1,1])for(const x of [3.5,5.7,11.3,14.0])column(s*x,-62.25,9.4,.86);
  box('facade entablature',31,.56,1.45,0,9.35,-62.7,stone);box('facade cornice',31.6,.28,1.73,0,10.05,-62.7,cream);
+ // Original facade craftsmanship: recessed rosettes, gilded roundels and
+ // layered stone quoins. These are cosmetic and never narrow the three doors.
+ // Keep them in the existing independently culled front layer.
+ for(const x of [-13.35,-7.05,7.05,13.35]){
+  for(const y of [1.15,3.25,5.35,7.45]){
+   box('facade hand-cut limestone quoin',.55,.32,.14,x,y,-62.41,
+     (Math.round(y*10)%2===0)?stone:cream);
+  }
+ }
+ for(const x of [-9.5,0,9.5]){
+  const disc=put(MeshBuilder.CreateTorus('basilica sculpted rose-window stone ring',{
+    diameter:1.72,thickness:.19,tessellation:24
+  },scene),x,7.32,-62.32,cream);
+  disc.rotation.x=Math.PI/2;
+  const inner=put(MeshBuilder.CreateTorus('basilica rose-window inner bronze filigree',{
+    diameter:1.24,thickness:.10,tessellation:24
+  },scene),x,7.32,-62.20,bronze);
+  inner.rotation.x=Math.PI/2;
+  for(let petal=0;petal<8;petal++){
+   const a=petal*Math.PI/4;
+   orb('basilica carved facade rose petal',.21,
+     x+Math.cos(a)*.49,7.32+Math.sin(a)*.49,-62.16,gold);
+  }
+  orb('basilica carved rose-window boss',.31,x,7.32,-62.13,stone);
+ }
+ // A pair of warm stone wall lanterns frames the main entrance without
+ // introducing extra real-time lights or expensive shadow casters.
+ for(const x of [-3.15,3.15]){
+  box('basilica exterior wall lantern bronze arm',.19,.16,.68,
+    x,4.05,-62.10,bronze);
+  cyl('basilica exterior lantern gilded finial',.38,.26,
+    x,4.60,-61.80,gold,.20);
+  orb('basilica exterior lantern amber glass',.54,x,4.31,-61.80,white);
+  cyl('basilica exterior lantern carved bronze base',.42,.17,
+    x,4.02,-61.80,bronze,.32);
+ }
  const textTex=new DynamicTexture('basilica carved inscription',{width:1024,height:128},scene,false);
  textTex.drawText('B A Y A N I H A N   B A S I L I C A',null,84,'bold 54px Georgia','#73583c','#f5e4c8',true);
  const inscription=mat('inscription','#ffffff',0,.2);inscription.diffuseTexture=textTex;
