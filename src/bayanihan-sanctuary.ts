@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, PointLight, Quaternion, Scene, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, PointLight, Quaternion, Scene, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 
 type Material = StandardMaterial;
 type SanctuaryKit = {
@@ -109,7 +109,7 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  arch(0,-82.76,5.65,3.55,gold,.12);
  box('reredos entablature',10.3,.36,.8,0,8.85,-82.78,ivory);
  box('reredos gold cornice',10.6,.12,.84,0,9.09,-82.78,gold);
- // Crucifix in carved walnut, with rounded anatomical corpus, draped loincloth and INRI tablet.
+ // Scale the complete crucifix as one sculptural piece, rather than leaving\n // a disproportionately large cross above the liturgical altar.\n const crucifixStart=scene.meshes.length;\n // Crucifix in carved walnut, with rounded anatomical corpus, draped loincloth and INRI tablet.
  box('crucifix tall walnut upright',.46,6.45,.38,0,5.42,-82.38,wood);
  box('crucifix broad walnut arm',4.90,.42,.38,0,6.73,-82.38,wood);
  box('crucifix gilded vertical inlay',.058,6.2,.035,0,5.42,-82.17,gold);
@@ -144,6 +144,11 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  inriTexture.drawText('INRI',null,77,'bold 68px Georgia','#694b37','#fff3db',true);
  const inri=mat('INRI lettering','#ffffff',0,.1);inri.diffuseTexture=inriTexture;
  const tablet=put(MeshBuilder.CreatePlane('basilica INRI lettering',{width:.87,height:.34,sideOrientation:Mesh.DOUBLESIDE},scene),0,7.73,-82.045,inri);tablet.rotation.y=Math.PI;
+ // Retain world positions when parenting; the pivot is centered on the cross.
+ const crucifixRoot=new TransformNode('basilica proportionate crucifix group',scene);
+ crucifixRoot.position.set(0,5.65,-82.38);
+ for(const piece of scene.meshes.slice(crucifixStart))piece.setParent(crucifixRoot);
+ crucifixRoot.scaling.setAll(.73);
  // Freestanding altar table with pillars, carved gold frontal, linen and liturgical vessels.
  box('altar platform plinth',4.8,.22,2.0,0,.37,-80.15,stone);
  box('altar marble base',4.35,.17,1.72,0,.54,-80.15,marble);
@@ -160,6 +165,24 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  box('altar white linen',4.70,.065,1.91,0,1.76,-80.15,white);
  for(const x of [-2.2,2.2]){box('altar linen drop',.22,.74,1.92,x,1.39,-80.15,white);box('altar embroidered linen trim',.23,.085,1.94,x,1.07,-80.15,gold);}
  collider('altar',4.65,1.9,1.9,0,-80.15);
+ // A dignified altar frontal: carved marble panels, Eucharistic emblem,
+ // and fine gilded edging rather than a plain solid block.
+ const panelStone=mat('altar warm alabaster relief','#e6d7bf',.25);
+ for(const side of [-1,1]){
+  box('altar carved frontal recessed panel',1.15,.56,.028,side*1.16,1.04,-79.327,panelStone);
+  box('altar frontal fine gilt upper border',1.18,.045,.038,side*1.16,1.34,-79.302,gold);
+  box('altar frontal fine gilt lower border',1.18,.045,.038,side*1.16,.75,-79.302,gold);
+ }
+ const host=put(MeshBuilder.CreateTorus('altar Eucharistic sunburst center',{
+  diameter:.49,thickness:.065,tessellation:24
+ },scene),0,1.04,-79.278,gold);
+ host.rotation.x=Math.PI/2;
+ for(let i=0;i<12;i++){
+  const a=i*Math.PI/6;
+  const ray=box('altar Eucharistic carved ray',.032,.16,.03,
+    Math.sin(a)*.36,1.04+Math.cos(a)*.36,-79.27,gold);
+  ray.rotation.z=-a;
+ }
  // Gold tabernacle sits behind the freestanding altar, under the crucifix.
  box('tabernacle plinth',2.1,.21,.93,0,1.19,-82.15,marble);
  box('tabernacle gilded body',1.5,1.02,.78,0,1.82,-82.15,bronze);
