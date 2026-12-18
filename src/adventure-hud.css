@@ -213,3 +213,10 @@ html[data-joystick-side="left"] .isla-hud-actions {
   .exploration-hud {top:92px;}
   .garden-hud {top:159px;}
 }
+
+/* Override the old single-orb side preference inside the new orb cluster.
+   Otherwise a 31px right inset shifts Interact across the Map orb. */
+html[data-joystick-side="left"] .isla-hud-actions .isla-hud-interact,
+html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
+  left:auto;right:0;
+}
