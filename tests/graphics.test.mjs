@@ -82,5 +82,5 @@ test('built-in chubby character is the default without a model download or launc
   assert.ok(avatar.includes(part),part);
  assert.match(main,/chibi big round face/);
  assert.match(main,/chibi sculpted hair fringe/);
- assert.match(main,/chibi eye glint/);
+ assert.match(main,/chibi left eye glint/);
 });
