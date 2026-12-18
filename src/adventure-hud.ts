@@ -6,21 +6,29 @@ import './adventure-hud.css';
  * All shortcuts delegate to existing gameplay controls rather than creating
  * parallel map, housing, interaction or movement systems.
  */
-export function createAdventureHud(): { update(x:number,z:number):void } {
+export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z:number):void } {
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
     <div class="isla-profile-badge" aria-label="Isla Familia explorer profile">
-      <span class="isla-profile-portrait" aria-hidden="true">✦</span>
+      <span class="isla-profile-portrait" aria-hidden="true"><span class="isla-portrait-face"><i class="isla-portrait-fringe"></i><i class="isla-portrait-eyes"></i></span></span>
       <span class="isla-profile-copy"><strong>ISLA FAMILIA</strong><small>Explorer · Family Day 2027</small></span>
     </div>
     <div class="isla-location-ribbon" aria-live="off">
       <span class="isla-ribbon-compass" aria-hidden="true">✧</span>
       <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
     </div>
-    <button type="button" class="isla-hud-interact" hidden aria-label="Interact with nearby activity">
-      <span aria-hidden="true">✦</span><small>Interact</small>
-    </button>
+    <div class="isla-hud-actions" aria-label="Explorer actions">
+      <button type="button" class="isla-hud-action-map" aria-label="Open the seven-village map">
+        <span aria-hidden="true">◈</span><small>Map</small>
+      </button>
+      <button type="button" class="isla-hud-action-look" aria-label="Recenter third-person camera">
+        <span aria-hidden="true">◎</span><small>View</small>
+      </button>
+      <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">
+        <span aria-hidden="true">✦</span><small>Explore</small>
+      </button>
+    </div>
     <nav class="isla-hud-menu" aria-label="Quick game menu">
       <button type="button" data-shortcut="map" aria-label="Open village map"><span aria-hidden="true">◈</span><small>Map</small></button>
       <button type="button" data-shortcut="plots" aria-label="Open home plot directory"><span aria-hidden="true">⌂</span><small>Homes</small></button>
@@ -37,6 +45,8 @@ export function createAdventureHud(): { update(x:number,z:number):void } {
   document.body.appendChild(root);
   const select=(query:string)=>root.querySelector<HTMLElement>(query)!;
   const interact=select('.isla-hud-interact') as HTMLButtonElement;
+  const focus=select('.isla-hud-action-look') as HTMLButtonElement;
+  const quickMap=select('.isla-hud-action-map') as HTMLButtonElement;
   const title=select('.isla-location-name');
   const distanceLabel=select('.isla-location-distance');
   const help=select('.isla-hud-help');
@@ -67,6 +77,8 @@ export function createAdventureHud(): { update(x:number,z:number):void } {
     });
   });
   interact.addEventListener('click',()=>{if(usable(target))target.click();});
+  focus.addEventListener('click',recenterCamera);
+  quickMap.addEventListener('click',()=>document.querySelector<HTMLButtonElement>('.jeepney-mini')?.click());
   let lastUpdate=-Infinity;
   return { update(x,z){
     const now=performance.now();
@@ -87,13 +99,17 @@ export function createAdventureHud(): { update(x:number,z:number):void } {
       const candidate=document.querySelector<HTMLElement>(query);
       if(usable(candidate)){target=candidate;break;}
     }
-    interact.hidden=!target;
+    interact.disabled=!target;
+    interact.setAttribute('aria-label',target ? 'Use nearby activity' : 'No nearby interaction');
     if(target){
       const caption=interact.querySelector('small');
       if(caption)caption.textContent=target.classList.contains('basilica-pray')?'Pray':
         target.classList.contains('basilica-light-candle')?'Candle':
         target.classList.contains('garden-action')?'Garden':
         target.classList.contains('guide-talk')?'Talk':'Jeepney';
+    } else {
+      const caption=interact.querySelector('small');
+      if(caption)caption.textContent='Explore';
     }
   }};
 }
