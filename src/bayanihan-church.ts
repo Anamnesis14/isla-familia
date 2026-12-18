@@ -127,6 +127,8 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   for(const z of [-87.6,-93.4]){
    box('extended chapel timber prayer bench',6,.62,1.2,side*8.7,.53,z,wood);
    box('extended chapel bench back',6,1.1,.22,side*8.7,1.1,z+.5,woodLight);
+   // Prevent players walking through rear chapel seating; preserve the 5.3m center aisle.
+   collider('extended chapel prayer bench',6,1.15,1.25,side*8.7,z);
   }
  }
  box('extended basilica sea-facing apse wall',30,wallH,.65,0,wallH/2,-97.65,ivory);
