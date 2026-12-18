@@ -57,3 +57,20 @@ test('outer villages share original painted tile, wood and foliage materials',()
  assert.match(outer,/for\(const painted of \[grass,sand,stone,soil\]\)/);
  assert.match(outer,/groups:\{ id:string;center:Vector3;node:TransformNode;built:boolean/);
 });
+
+test('Fishing houses and Market storefronts have distinct architectural joinery',()=>{
+ const outer=read('src/outer-islands.ts');
+ for(const term of [
+  'fishing carved oyster-shell nipa gable',
+  'fishing bamboo gable ventilation louver',
+  'fishing porch baluster',
+  'fishing oyster-white window lintel',
+  'fishing door painted center panel',
+  'market '+ "'+shop+'" +' rendered plaster storefront pier',
+  'hand-painted fascia',
+  'carved shop entrance threshold',
+  'painted ceramic hanging pot'
+ ])assert.ok(outer.includes(term),term);
+ assert.match(outer,/gable\.checkCollisions=false/);
+ assert.match(outer,/const storefrontCount=20/);
+});
