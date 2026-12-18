@@ -29,7 +29,27 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  };
  const cross=(x:number,y:number,z:number,s:number,m:StandardMaterial)=>{box('cross upright',.19*s,1.55*s,.17*s,x,y,z,m);box('cross arm',1.0*s,.19*s,.17*s,x,y+.2*s,z,m);};
  // Street approach, patterned piazza, and two embracing colonnades. The through-road stays unobstructed.
- box('piazza',43,.09,8,0,.09,-63,marble);
+ // Each block uses one original 256px atlas, repeated at human-sized scale.
+ // This material belongs only to the outside forecourt; the nave and altar
+ // retain their existing individually detailed marble.
+ const forecourt=mat('forecourt dressed limestone','#ffffff',.06);
+ const forecourtTex=new DynamicTexture('basilica piazza limestone joints',
+   {width:256,height:256},scene,false);
+ const fc=forecourtTex.getContext() as CanvasRenderingContext2D;
+ fc.fillStyle='#ad9a7e';fc.fillRect(0,0,256,256);
+ const tileColors=['#ecd9b7','#e7d1af','#dfc7a2','#f0ddbd'];
+ for(let row=0;row<4;row++)for(let col=-1;col<5;col++){
+   const x=col*64+(row%2)*32,y=row*64;
+   fc.fillStyle=tileColors[(row*3+col+8)%tileColors.length];
+   fc.fillRect(x+3,y+3,58,57);
+   fc.fillStyle='rgba(255,250,225,.25)';fc.fillRect(x+7,y+6,47,2);
+   fc.fillStyle='rgba(100,81,66,.08)';fc.fillRect(x+7,y+54,47,2);
+ }
+ forecourtTex.uScale=43/4;forecourtTex.vScale=8/4;
+ forecourtTex.wrapU=1;forecourtTex.wrapV=1;
+ forecourtTex.update();
+ forecourt.diffuseTexture=forecourtTex;forecourt.diffuseColor=Color3.White();
+ box('piazza',43,.09,8,0,.09,-63,forecourt);
  box('porch',32,.10,3.2,0,.12,-61.6,cream);
  for(const s of [-1,1]){
   for(let j=0;j<7;j++){
