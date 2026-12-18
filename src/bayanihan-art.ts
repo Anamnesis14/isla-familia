@@ -35,6 +35,8 @@ export function buildBayanihanCoast(scene: Scene): void {
   const sand=Color3.FromHexString('#f4d7a2');
   const wetSand=Color3.FromHexString('#d7b98e');
   const clay=Color3.FromHexString('#9d8065');
+  // Reuse the interpolation function for all shoreline vertices.
+  const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
   for(let r=0;r<=rings;r++) {
     const t=r/rings;
     for(let j=0;j<steps;j++) {
@@ -53,7 +55,6 @@ export function buildBayanihanCoast(scene: Scene): void {
       // at x=±18, z=-103, even though the movement boundary allowed walking.
       // Fade a shallow, level shelf into the natural coast instead of adding
       // another overlapping terrain slab (which would flicker on mobile).
-      const smooth=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
       const chapelWidth=1-smooth((Math.abs(x)-22)/12);
       const chapelLength=smooth((-z-78)/10)*(1-smooth((-z-108)/12));
       const chapelShelf=chapelWidth*chapelLength;
