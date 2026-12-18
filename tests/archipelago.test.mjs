@@ -304,3 +304,13 @@ test('basilica rear headland stays connected to Bayanihan without opening the se
   assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);
   assert.match(islands,/if \(!Number\.isFinite\(x\) \|\| !Number\.isFinite\(z\)\) return false/);
 });
+
+test('basilica promenade has continuous side approaches and an unobstructed rear crossing',()=>{
+  const church=read('src/bayanihan-church.ts');
+  assert.match(church,/chapel side pedestrian path/);
+  assert.match(church,/chapel rear pedestrian promenade/);
+  assert.match(church,/2\.7,\.075,28\.5,x,\.12,-89\.2/);
+  assert.match(church,/37\.2,\.075,3\.2,0,\.12,-103\.1/);
+  assert.match(church,/seaside rest bench/);
+  assert.match(church,/seaside lamp bronze post/);
+});
