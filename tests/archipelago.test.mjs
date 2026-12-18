@@ -120,11 +120,15 @@ test('Static island scenery batches by material without merging collision or gam
   assert.match(islands,/merged\.freezeWorldMatrix\(\)/);
 });
 
-test('Outer villages use richer colors and one shared procedural painterly material grain',()=>{
+test('Outer villages preserve painterly colorwash and theme-specific shared finish atlases',()=>{
   assert.match(islands,/outer islands shared painterly material grain/);
-  assert.match(islands,/for\(const painted of \[grass,sand,stone,roof,soil,leaves,darkLeaves\]\)/);
+  assert.match(islands,/for\(const painted of \[grass,sand,stone,soil\]\)/);
   assert.match(islands,/painted\.diffuseTexture=colorwash/);
   assert.match(islands,/colorwash\.anisotropicFilteringLevel=2/);
+  for(const texture of ['tileAtlas','timberAtlas','canopyAtlas'])assert.ok(islands.includes(texture));
+  assert.match(islands,/roof\.diffuseTexture=tileAtlas/);
+  assert.match(islands,/timber\.diffuseTexture=timberAtlas/);
+  assert.match(islands,/leaves\.diffuseTexture=canopyAtlas/);
 });
 
 test('Six islands have individual asymmetrical coastlines beyond the walkable boundary', async()=>{
