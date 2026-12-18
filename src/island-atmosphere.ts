@@ -13,7 +13,7 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const skyMat=new StandardMaterial('Isla Familia painted clear midday sky',scene);
   skyMat.disableLighting=true;
   // StandardMaterial multiplies vertex colors by the light contribution.
-  skyMat.emissiveColor=Color3.Black();
+  skyMat.emissiveColor=Color3.White();
   skyMat.backFaceCulling=false;
   skyMat.fogEnabled=false;
   skyMat.disableDepthWrite=true;
