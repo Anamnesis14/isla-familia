@@ -116,7 +116,7 @@ html[data-joystick-side="left"] .isla-hud-interact {
 .isla-hud-actions {
   position:absolute;right:max(13px,env(safe-area-inset-right));
   bottom:max(92px,calc(env(safe-area-inset-bottom) + 79px));
-  width:144px;height:143px;pointer-events:none;
+  width:158px;height:145px;pointer-events:none;
 }
 .isla-hud-actions button {
   position:absolute;display:flex;flex-direction:column;align-items:center;
@@ -132,7 +132,7 @@ html[data-joystick-side="left"] .isla-hud-interact {
 .isla-hud-actions button:focus-visible {outline:3px solid #ffefb0;outline-offset:2px}
 .isla-hud-actions button:active:not(:disabled) {transform:scale(.95)}
 .isla-hud-actions .isla-hud-action-map {
-  width:58px;height:58px;left:6px;bottom:19px;
+  width:58px;height:58px;left:0;bottom:16px;
 }
 .isla-hud-actions .isla-hud-action-look {
   width:57px;height:57px;right:3px;top:0;
