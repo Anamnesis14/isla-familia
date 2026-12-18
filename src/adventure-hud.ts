@@ -20,7 +20,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
     </div>
     <div class="isla-hud-actions" aria-label="Explorer actions">
       <button type="button" class="isla-hud-action-look" aria-label="Switch between follow and open-world camera">
-        <span aria-hidden="true">◎</span><small>Follow</small>
+        <span aria-hidden="true">◎</span><small>World</small>
       </button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">
         <span aria-hidden="true">✦</span><small>Explore</small>
