@@ -22,7 +22,7 @@ export function canExploreArchipelago(x:number,z:number):boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   if (Math.abs(x)<=88 && Math.abs(z)<=88) return true;
   for (const island of ISLANDS) {
-    if (distance(x-island.x,z-island.z)<=48) return true;
+    if (distance(x-island.x,z-island.z)<=(island.id==='festival'?92:48)) return true;
     const len=distance(island.x,island.z);
     const along=(x*island.x+z*island.z)/len;
     const across=Math.abs(x*island.z-z*island.x)/len;
@@ -247,7 +247,8 @@ export function buildOuterIslands(scene:Scene) {
     const coastPhases:Record<string,number>={fishing:1.47,market:2.53,forest:3.64,festival:4.52,fighting:5.71};
     buildOrganicIsland(scene,{
       name:island.id+' painted',x,z,phase:coastPhases[island.id],
-      grass:island.id==='fighting'?soil:grass,sand
+      grass:island.id==='fighting'?soil:grass,sand,
+      radiusScale:island.id==='festival'?1.8:1
     });
     // Spread village construction over frames instead of creating all meshes
     // and merging all storefronts in a single lag-inducing frame.
