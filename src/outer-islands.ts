@@ -402,6 +402,24 @@ export function buildOuterIslands(scene:Scene) {
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
+        // Fishing-village waterfront: shallow turquoise pools and painted
+        // shoreline stones frame the dock without covering its walkable deck.
+        // Low-poly decorative details share existing materials and cull with
+        // the island; no animated water shader or new texture download.
+        for(const side of [-1,1]){
+          for(let k=0;k<5;k++){
+            const bx=x+side*(10.5+k*5.4);
+            const bz=z+26+(k%3)*6.5;
+            const rock=sphere('fishing harbor smooth shoreline stone',
+              1.35+(k%2)*.45,bx,.38,bz,stone);
+            rock.scaling.set(1.25,.38,.82);
+            if(k%2===0){
+              const tide=sphere('fishing harbor turquoise tidal pool',
+                1.6,bx+side*1.5,.16,bz+1.8,teal);
+              tide.scaling.set(1.45,.09,.84);
+            }
+          }
+        }
         box('fishing pier',7,.36,33,x,0.06,z+41,timber);
         // Narrow raised pier-edge strips suggest fitted planks without
         // adding collision barriers or changing the dock's walkable width.
