@@ -430,6 +430,81 @@ export function buildOuterIslands(scene:Scene) {
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
+        // Three additional coastal homes face the sea, set back from the
+        // central footpath and lighthouse. Low stilt foundations, balconies,
+        // pitched roofs and window shutters use shared island materials.
+        for(const [i,side,shoreZ] of [[0,-1,-18],[1,1,-16],[2,-1,3]] as const){
+          const hx=x+side*35,hz=z+shoreZ;
+          for(const px of [-3.7,3.7])for(const pz of [-3,3])
+            cyl('fishing sea cottage stilt',.48,2.3,hx+px,1.15,hz+pz,timber,8);
+          box('fishing sea cottage raised floor',9.2,.35,8.8,hx,2.28,hz,timber);
+          box('fishing sea cottage pastel wall',8.1,4.1,7.6,hx,4.47,hz,
+            i===0?cream:i===1?mint:stone);
+          for(const roofSide of [-1,1]){
+            const roofPanel=box('fishing sea cottage pitched nipa roof',
+              5.35,.3,9.1,hx+roofSide*2.25,7.25,hz,
+              i===1?skyBlue:roof);
+            roofPanel.rotation.z=-roofSide*.43;
+            box('fishing cottage painted shutter',.8,1.65,.17,
+              hx+roofSide*2.65,4.9,hz-3.9,skyBlue);
+            box('fishing cottage glowing window',1.5,1.6,.2,
+              hx+roofSide*2.65,4.9,hz-3.95,golden);
+            box('fishing cottage balcony post',.24,2,.24,
+              hx+roofSide*3.5,3.5,hz-5.2,timber);
+          }
+          box('fishing sea cottage veranda',9,.25,2.1,hx,2.3,hz-4.6,timber);
+          box('fishing sea cottage entrance',1.65,2.7,.16,
+            hx,3.8,hz-3.9,rails);
+          box('fishing sea cottage veranda rail',8.4,.16,.18,
+            hx,3.3,hz-5.6,stone);
+          for(let step=0;step<4;step++)
+            box('fishing cottage timber stair',2.5,.2,.68,
+              hx,1.92-step*.48,hz-5.3-step*.7,timber);
+        }
+        // A dedicated fishing platform on the seaward island edge.
+        // The pier is separate from the harbor dock and has unobstructed
+        // standing space for a future cast-and-reel interaction.
+        const fishDeckX=x+12,fishDeckZ=z+43;
+        box('fishing edge angling platform',12,.42,10,
+          fishDeckX,.16,fishDeckZ,timber);
+        box('fishing edge platform shore gangway',4,.35,9,
+          fishDeckX,.16,z+35,timber);
+        for(const side of [-1,1]){
+          for(const end of [-1,1]){
+            const px=fishDeckX+side*5.65,pz=fishDeckZ+end*4.6;
+            cyl('fishing platform timber piling',.65,4.4,
+              px,-1.4,pz,rails,10);
+            cyl('fishing platform capped post',.85,1.2,
+              px,.83,pz,timber,10);
+          }
+          box('fishing platform safety side rail',.22,.18,9.4,
+            fishDeckX+side*5.6,1.46,fishDeckZ,rails);
+        }
+        for(let plank=0;plank<5;plank++)
+          box('fishing platform visible plank joint',11.5,.035,.08,
+            fishDeckX,.39,fishDeckZ-3.9+plank*1.9,stone);
+        // Two offshore fishing boats are distinct from the three harbor
+        // bancas, with seats, bright hulls and stabilizing outriggers.
+        for(const [index,offsetX,offsetZ] of [[0,-26,56],[1,29,58]] as const){
+          const bx=x+offsetX,bz=z+offsetZ;
+          const hull=sphere('fishing ocean excursion banca hull',8.2,
+            bx,.14,bz,index===0?skyBlue:flowers);
+          hull.scaling.set(.58,.26,1.22);
+          box('fishing excursion banca inner deck',3.4,.18,6.5,
+            bx,.57,bz,timber);
+          for(const seat of [-1,1])
+            box('fishing excursion banca passenger seat',3.5,.28,.72,
+              bx,.95,bz+seat*2.15,stone);
+          for(const side of [-1,1]){
+            box('fishing excursion outrigger arm',5.2,.18,.22,
+              bx+side*2.5,.45,bz,timber);
+            const float=sphere('fishing excursion stabilizer',3.6,
+              bx+side*5.0,.12,bz,golden);
+            float.scaling.set(.22,.2,1.75);
+          }
+          box('fishing excursion bow painted crest',1.2,.55,.55,
+            bx,.65,bz+4.5,golden);
+        }
         // Fishing-village waterfront: shallow turquoise pools and painted
         // shoreline stones frame the dock without covering its walkable deck.
         // Low-poly decorative details share existing materials and cull with
