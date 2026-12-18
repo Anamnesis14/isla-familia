@@ -223,7 +223,7 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
 
 /* V0.1 screenshot correction: one real map, one menu, two contextual actions.
    Do not obscure the village with duplicate floating menus. */
-@media (pointer:coarse) and (orientation:landscape) {
+@media (orientation:landscape) and (max-height:600px) {
   .residential-open,.settings-toggle {
     opacity:0;pointer-events:none;
   }
@@ -281,7 +281,7 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
   .isla-hud-menu button span {font-size:20px;}
   .garden-hud {top:max(137px,calc(env(safe-area-inset-top) + 131px));}
 }
-@media (pointer:coarse) and (orientation:landscape) and (max-height:380px) {
+@media (orientation:landscape) and (max-height:380px) {
   .isla-hud-actions {width:75px;height:112px;bottom:68px;}
   .isla-hud-actions .isla-hud-action-look {width:44px;height:44px;}
   .isla-hud-actions .isla-hud-interact {width:60px;height:60px;}
