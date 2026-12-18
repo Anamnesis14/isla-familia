@@ -96,3 +96,8 @@
   .online-hud {top:49px}
 }
 @media (pointer:fine) { .isla-hud-interact {display:none} }
+
+/* Keep contextual action clear when player opts into screenshot-style left stick. */
+html[data-joystick-side="left"] .isla-hud-interact {
+  left:auto;right:max(31px,env(safe-area-inset-right));
+}
