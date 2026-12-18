@@ -19,6 +19,7 @@ import { createResidentialDirectory } from './residential-directory';
 import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
+import { createMarketVendors } from './market-vendors';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
@@ -390,6 +391,7 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
+const marketVendors = safeMode ? null : createMarketVendors(scene,player);
 player.position.set(0, 1.12, 55);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
@@ -491,7 +493,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && direction.lengthSquared() > 0.012;
+  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && !marketVendors?.isOpen() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 9.5 : 5.2;
@@ -525,6 +527,7 @@ engine.runRenderLoop(() => {
   landscape.update(dt);
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
+  marketVendors?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
