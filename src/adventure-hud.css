@@ -101,3 +101,12 @@
 html[data-joystick-side="left"] .isla-hud-interact {
   left:auto;right:max(31px,env(safe-area-inset-right));
 }
+
+/* The new menu provides functional Map access; keep legacy title/link off
+   the landscape game view and use the contextual right-side action instead. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .isla-old-overlay,.isla-old-map-link { display:none!important; }
+  /* The original garden handler remains active, but only one action control
+     should be visible. Do not use display:none: HUD delegates click to it. */
+  .garden-action { opacity:0;pointer-events:none; }
+}
