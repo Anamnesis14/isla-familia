@@ -99,7 +99,20 @@ export function buildOuterIslands(scene:Scene) {
   for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
     const tx=col*32+(row%2)*16,ty=row*32;
     tileCtx.fillStyle=tonalTiles[(row*7+col+20)%tonalTiles.length];
-    tileCtx.beginPath();tileCtx.roundRect(tx+1,ty+2,30,28,[3,3,8,8]);tileCtx.fill();
+    // Quadratic path works on older iOS Safari versions where Canvas
+    // roundRect is unavailable; avoid failing the entire island generator.
+    const left=tx+1,top=ty+2,right=left+30,bottom=top+28;
+    tileCtx.beginPath();
+    tileCtx.moveTo(left+3,top);
+    tileCtx.lineTo(right-3,top);
+    tileCtx.quadraticCurveTo(right,top,right,top+3);
+    tileCtx.lineTo(right,bottom-8);
+    tileCtx.quadraticCurveTo(right,bottom,right-8,bottom);
+    tileCtx.lineTo(left+8,bottom);
+    tileCtx.quadraticCurveTo(left,bottom,left,bottom-8);
+    tileCtx.lineTo(left,top+3);
+    tileCtx.quadraticCurveTo(left,top,left+3,top);
+    tileCtx.closePath();tileCtx.fill();
     tileCtx.strokeStyle='rgba(97,56,41,.20)';tileCtx.lineWidth=1;
     tileCtx.strokeRect(tx+3,ty+4,26,22);
     tileCtx.fillStyle='rgba(255,248,216,.25)';
