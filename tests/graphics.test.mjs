@@ -79,7 +79,7 @@ test('default character uses a rigged textured GLB instead of temporary primitiv
  assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
  assert.match(avatar,/file:'isla-chibi\.glb'/);
  assert.match(avatar,/SceneLoader\.ImportMeshAsync/);
- assert.match(avatar,/\.isla-character-curtain/);
+ assert.match(avatar,/className='isla-character-curtain'/);
  assert.match(avatar,/changeMotion\(requestedMotion\)/);
  assert.doesNotMatch(main,/characterPart\(/);
  assert.doesNotMatch(main,/chibi big round face/);
