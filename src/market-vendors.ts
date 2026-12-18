@@ -1,4 +1,4 @@
-import { Color3, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
+import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 
 // Local prototype shop economy: prices and stock are deliberately isolated
 // from multiplayer identities and future server-authoritative transactions.
@@ -33,6 +33,8 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     const a=arrival+opening/2+(i+.5)*(Math.PI*2-opening)/20;
     return {x:centerX+Math.sin(a)*29.8,z:centerZ+Math.cos(a)*29.8};
   });
+  const vendorRoot=new TransformNode('market vendor NPC group',scene);
+  vendorRoot.setEnabled(false);
   const outfit=MARKET_PRODUCTS.map((_,i)=>{
     const m=new StandardMaterial('market vendor clothing '+i,scene);
     m.diffuseColor=Color3.FromHexString(['#e99a72','#74b8a5','#e9c36b','#9ba9dc','#d99bb1'][i%5]);return m;
@@ -41,17 +43,20 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   skin.diffuseColor=Color3.FromHexString('#d99c76');
   const hair=new StandardMaterial('market vendor dark hair',scene);
   hair.diffuseColor=Color3.FromHexString('#44362d');
-  // Ten distinct vendors (one for each department); mirrored storefronts
-  // have stock but no duplicate NPCs.
-  for(let i=0;i<10;i++){
-    const p=positions[i],body=MeshBuilder.CreateCapsule('market vendor '+MARKET_PRODUCTS[i].vendor,
+  // One approachable vendor for each of the twenty storefronts.
+  // The two shop rings reuse the same ten department catalogs.
+  for(let i=0;i<20;i++){
+    const p=positions[i],body=MeshBuilder.CreateCapsule('market vendor '+MARKET_PRODUCTS[i%10].vendor+' '+i,
       {height:1.85,radius:.45},scene);
-    body.position.set(p.x,1.04,p.z);body.material=outfit[i];body.isPickable=false;
+    body.position.set(p.x,1.04,p.z);body.material=outfit[i%10];body.isPickable=false;
+    body.parent=vendorRoot;
     body.checkCollisions=false;
     const head=MeshBuilder.CreateSphere('market vendor head '+i,{diameter:1.02,segments:10},scene);
     head.position.set(p.x,2.16,p.z);head.material=skin;head.isPickable=false;
+    head.parent=vendorRoot;
     const cap=MeshBuilder.CreateSphere('market vendor hair '+i,{diameter:1.04,segments:10},scene);
     cap.scaling.y=.34;cap.position.set(p.x,2.53,p.z);cap.material=hair;cap.isPickable=false;
+    cap.parent=vendorRoot;
   }
   const panel=document.createElement('section');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Market vendor');
@@ -91,8 +96,11 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   let last=0;
   return {update(dt:number){
     last+=dt;if(last<.15)return;last=0;
+    const inMarket=Math.hypot(player.position.x-176,player.position.z+115)<115;
+    if(vendorRoot.isEnabled()!==inMarket)vendorRoot.setEnabled(inMarket);
     if(open)return;
-    nearest=-1;let distance=4.2;
+    nearest=-1;
+    if(!inMarket){prompt.style.display='none';return;}let distance=4.2;
     for(let i=0;i<positions.length;i++){
       const p=positions[i],d=Math.hypot(player.position.x-p.x,player.position.z-p.z);
       if(d<distance){nearest=i;distance=d;}
