@@ -290,7 +290,17 @@ function pitchedRoof(name:string,x:number,z:number,w:number,d:number,y:number,ri
  }
 }
 pitchedRoof('store',-12,67,11,8,4.65,2.1);
+// Store roof gets dimensional timber eaves and a raised ridge cap.
+for(const side of [-1,1]){
+  box('store timber eave fascia',.24,.3,8.6,-12+side*5.45,4.57,67,timber);
+  box('store carved gable beam',5.5,.18,.22,-12+side*2.75,5.65,71.13,timber).rotation.z=-side*Math.atan2(2.1,5.5);
+}
+box('store raised ridge cap',.32,.25,8.5,-12,6.82,67,roof);
 pitchedRoof('jeepney shelter',13,67,10.5,6.5,4.05,1.4);
+for(const side of [-1,1]){
+  box('jeepney roof decorative eave',.2,.24,7.1,13+side*5.22,4.06,67,timber);
+}
+box('jeepney shelter raised roof crest',.28,.22,7.1,13,5.56,67,roof);
 const shopGlass=material('shop display glass','#6a9b9b');
 box('store display opening',6.8,1.6,.15,-12,2.05,70.15,shopGlass);
 for(const dx of [-3.5,0,3.5])box('store display timber frame',.15,1.9,.22,-12+dx,2.05,70.3,timber);
