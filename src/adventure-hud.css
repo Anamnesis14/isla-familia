@@ -220,3 +220,75 @@ html[data-joystick-side="left"] .isla-hud-actions .isla-hud-interact,
 html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
   left:auto;right:0;
 }
+
+/* V0.1 screenshot correction: one real map, one menu, two contextual actions.
+   Do not obscure the village with duplicate floating menus. */
+@media (orientation:landscape) and (max-height:600px) {
+  .residential-open,.settings-toggle {
+    opacity:0;pointer-events:none;
+  }
+  .exploration-hud {display:none!important;}
+  .guide-objective {
+    top:max(86px,calc(env(safe-area-inset-top) + 77px));
+    left:max(12px,env(safe-area-inset-left));
+    max-width:196px;padding:5px 10px;
+    font:650 10px/1.35 system-ui;border-radius:9px;
+    background:#183e47b9;color:#e9f0dd;
+    border:1px solid #b5c3a178;box-shadow:0 2px 8px #0d252755;
+  }
+  .isla-profile-badge {height:58px;width:clamp(150px,21vw,200px);padding:5px 8px;}
+  .isla-profile-portrait {width:38px;height:38px;flex:none}
+  .isla-profile-copy strong {font-size:11px}
+  .isla-profile-copy small {font-size:8px}
+  .isla-profile-copy .isla-explore-count {font-size:8px}
+  .isla-location-ribbon {min-width:158px;padding:5px 10px 5px 7px;}
+  .jeepney-mini {width:78px;height:78px;right:max(10px,env(safe-area-inset-right));}
+  .isla-hud-actions {
+    width:82px;height:132px;
+    right:max(17px,env(safe-area-inset-right));
+    bottom:max(80px,calc(env(safe-area-inset-bottom) + 71px));
+  }
+  .isla-hud-actions .isla-hud-action-look {
+    width:48px;height:48px;right:9px;top:0;
+  }
+  .isla-hud-actions .isla-hud-interact {
+    width:66px;height:66px;right:0;bottom:0;left:auto;
+  }
+  .isla-hud-actions .isla-hud-interact:disabled {
+    visibility:hidden;pointer-events:none;
+  }
+  .isla-hud-actions button span {font-size:20px;}
+  .isla-hud-actions button small {font-size:9px;}
+  .stick-base {
+    width:108px;height:108px;
+    left:max(22px,env(safe-area-inset-left));
+    bottom:max(15px,env(safe-area-inset-bottom));
+    border:2px solid #d0c6a3b0;
+    box-shadow:0 0 0 2px #29415077,inset 0 2px 14px #16374d9d;
+    background:#2545598a;
+  }
+  html[data-joystick-side="right"] .stick-base {
+    left:auto;right:max(22px,env(safe-area-inset-right));
+  }
+  .stick-run-ring span {display:none;}
+  .stick-knob {width:40px;height:40px;margin:-20px 0 0 -20px;}
+  .stick-knob::after {font-size:22px;}
+  .isla-hud-menu {
+    min-height:49px;padding:4px 7px;
+    border-radius:11px;background:#132e3edb;
+  }
+  .isla-hud-menu button {width:49px;height:42px;}
+  .isla-hud-menu button span {font-size:20px;}
+  .garden-hud {top:max(137px,calc(env(safe-area-inset-top) + 131px));}
+}
+@media (orientation:landscape) and (max-height:380px) {
+  .isla-hud-actions {width:75px;height:112px;bottom:68px;}
+  .isla-hud-actions .isla-hud-action-look {width:44px;height:44px;}
+  .isla-hud-actions .isla-hud-interact {width:60px;height:60px;}
+  .stick-base {width:94px;height:94px;bottom:12px;}
+  .jeepney-mini {width:70px;height:70px;top:9px;}
+  .isla-profile-badge {height:52px;}
+  .guide-objective {top:67px;max-width:180px;}
+  .isla-hud-menu {min-height:43px;}
+  .isla-hud-menu button {height:38px;width:43px;}
+}

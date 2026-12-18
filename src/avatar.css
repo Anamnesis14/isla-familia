@@ -1,0 +1,31 @@
+/* Original Isla Familia loading state while local rigged avatar is prepared.
+   Prevents primitive-character flashes before the first playable frame. */
+.isla-character-curtain{
+  position:fixed;inset:0;z-index:90;display:grid;place-items:center;
+  background:linear-gradient(175deg,#bbdbd2,#80bad5 64%,#a3c999);
+  font-family:system-ui,-apple-system,sans-serif;color:#1d4c4d;
+  text-align:center;touch-action:none;
+}
+.isla-character-loading{
+  width:min(320px,82vw);padding:25px 22px;border-radius:24px;
+  background:#fff9e8e8;border:2px solid #eee0b4;
+  box-shadow:0 16px 60px #33555244;
+}
+.isla-character-emblem{
+  margin:auto auto 12px;display:grid;place-items:center;
+  width:60px;height:60px;border-radius:50%;font-size:38px;
+  color:#fff8c8;background:linear-gradient(150deg,#84bca2,#43817c);
+  border:3px solid #e6cc89;
+}
+.isla-character-loading strong{display:block;font-size:20px;letter-spacing:.09em}
+.isla-character-loading p{margin:8px 0 13px;font-size:13px;color:#4c7467}
+.isla-character-pulse{
+  height:5px;width:100%;border-radius:20px;
+  background:linear-gradient(90deg,#e7cd80,#68af9d,#e7cd80);
+  background-size:200% 100%;
+  animation:isla-loading 1.5s ease-in-out infinite;
+}
+@keyframes isla-loading{to{background-position:200% 0}}
+.isla-character-retry{padding:9px 15px;border-radius:12px;border:1px solid #417b6d;
+  background:#3a8271;color:white;font-weight:700}
+@media(prefers-reduced-motion:reduce){.isla-character-pulse{animation:none}}

@@ -74,25 +74,25 @@ test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
  assert.match(main,/const adventureHud = createAdventureHud\(\(\) => \{/);
  assert.match(main,/adventureHud\.update\(player\.position\.x, player\.position\.z\)/);
 });
-test('built-in chubby character is the default without a model download or launch swap',()=>{
+test('default character uses a rigged textured GLB instead of temporary primitive parts',()=>{
  const avatar=readFileSync(new URL('../src/avatar.ts',import.meta.url),'utf8');
- for(const part of ["let choice: AvatarChoice = 'isla-chibi'",
-   "selected === 'isla-chibi'","fallbackMeshes.forEach(mesh => mesh.setEnabled(false))",
-   "Original Isla Familia chibi"])
-  assert.ok(avatar.includes(part),part);
- assert.match(main,/chibi big round face/);
- assert.match(main,/chibi sculpted hair fringe/);
- assert.match(main,/chibi left eye glint/);
+ assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
+ assert.match(avatar,/file:'isla-chibi\.glb'/);
+ assert.match(avatar,/SceneLoader\.ImportMeshAsync/);
+ assert.match(avatar,/className='isla-character-curtain'/);
+ assert.match(avatar,/changeMotion\(requestedMotion\)/);
+ assert.doesNotMatch(main,/characterPart\(/);
+ assert.doesNotMatch(main,/chibi big round face/);
+ assert.match(main,/const animatedAvatar = createAnimatedAvatar\(scene, player\)/);
 });
-
 test('landscape action cluster is functional, and reverse joystick layout stays usable',()=>{
  const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
- for(const selector of ['.isla-hud-actions','.isla-hud-action-map',
+ for(const selector of ['.isla-hud-actions',
    '.isla-hud-action-look','.isla-hud-interact'])
   assert.ok(css.includes(selector),selector);
  assert.match(hud,/focus\.addEventListener\('click',recenterCamera\)/);
- assert.match(hud,/quickMap\.addEventListener\('click'/);
+ assert.doesNotMatch(hud,/class="isla-hud-action-map"/);
  assert.match(hud,/interact\.disabled=!target/);
  assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
  assert.match(css,/\.isla-portrait-face/);
@@ -128,4 +128,13 @@ test('landscape action controls keep side-position overrides for both joystick m
  assert.match(css,/html\[data-joystick-side="left"\] \.isla-hud-actions \.isla-hud-interact/);
  assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions \.isla-hud-interact/);
  assert.match(css,/left:auto;right:0/);
+});
+
+test('screenshot feedback reduces redundant HUD panels and oversize movement thumbstick',()=>{
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ assert.match(css,/\.residential-open,\.settings-toggle/);
+ assert.match(css,/\.exploration-hud \{display:none!important;\}/);
+ assert.match(css,/width:108px;height:108px/);
+ assert.match(css,/\.isla-hud-interact:disabled \{/);
+ assert.match(css,/visibility:hidden/);
 });
