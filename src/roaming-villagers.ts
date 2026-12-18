@@ -116,7 +116,10 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         const nextX=village.x+10,nextZ=village.z+12;
         // Never visibly teleport a roaming character in front of a player.
         const visibleToPlayer=Math.hypot(player.position.x-w.root.position.x,player.position.z-w.root.position.z)<75;
-        if(!visibleToPlayer)w.origin.set(nextX,0,nextZ);
+        if(!visibleToPlayer&&Math.hypot(w.origin.x-nextX,w.origin.z-nextZ)>5){
+          w.origin.set(nextX,0,nextZ);
+          w.root.position.set(nextX,0,nextZ);
+        }
       }
       const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
       if(w.root.isEnabled()!==near)w.root.setEnabled(near);
