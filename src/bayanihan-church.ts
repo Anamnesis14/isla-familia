@@ -116,7 +116,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   collider('rear sanctuary doorway pier',12,wallH,.65,side*9,-83.65);
  }
  box('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,(wallH+5.5)/2,-83.65,ivory);
- collider('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,-83.65);
+ // Lintel stays decorative: a floor-based collider would block the doorway.
  // Twelve extra metres of walkable church floor reach toward the new sea
  // headland. Keep a 6m central aisle and clear passage through the arch.
  box('extended basilica rear chapel marble floor',30,.11,14,0,.12,-90.5,marble);
