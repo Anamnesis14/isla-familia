@@ -30,7 +30,7 @@ export function createAdventureHud(): { update(x:number,z:number):void } {
     <section class="isla-hud-help" role="dialog" aria-modal="true" aria-label="Isla Familia controls" hidden>
       <div><button type="button" class="isla-hud-help-close" aria-label="Close controls">×</button>
         <strong>Explore Isla Familia</strong>
-        <p>Use the right joystick to walk; push to the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
+        <p>Use the movement joystick to walk; push to the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
         <p>Open Map to see discovered jeepney stops, or Homes to explore the vacant lots.</p>
       </div>
     </section>`;
@@ -60,7 +60,9 @@ export function createAdventureHud(): { update(x:number,z:number):void } {
       const lookup:Record<string,string>={
         map:'.jeepney-mini',plots:'.residential-open',settings:'.settings-toggle'
       };
-      const el=document.querySelector<HTMLButtonElement>(lookup[action||'']||'');
+      const selector=lookup[action||''];
+      if(!selector)return;
+      const el=document.querySelector<HTMLButtonElement>(selector);
       if(el&&!el.disabled)el.click();
     });
   });
