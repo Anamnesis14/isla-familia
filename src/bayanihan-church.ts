@@ -327,7 +327,18 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const batches:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
  for(const k of Object.keys(layers) as Layer[]){
   const byMaterial=new Map<StandardMaterial,Mesh[]>();
-  for(const m of layers[k]){const material=m.material as StandardMaterial;const group=byMaterial.get(material)||[];group.push(m);byMaterial.set(material,group);}
+  for(const m of layers[k]){
+   // Dynamic flames and parented crucifix parts must remain individual meshes.
+   // Merging them can dispose the originals and break candle animation or
+   // the scaled Christ sculpture.
+   if(m.parent||m.name.includes('living candle flame')){
+    batches[k].push(m);
+    continue;
+   }
+   const material=m.material as StandardMaterial;
+   const group=byMaterial.get(material)||[];
+   group.push(m);byMaterial.set(material,group);
+  }
   for(const group of byMaterial.values()){
    // Merge only compatible geometry, preserving originals if a mobile GPU rejects a batch.
    let merged: Mesh | null = null;
