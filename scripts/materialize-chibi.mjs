@@ -11,7 +11,7 @@ import { join } from 'node:path';
 
 const source = join(process.cwd(), 'assets', 'kaykit-rogue-chibi.glb.base64');
 const outputDir = join(process.cwd(), 'public', 'models');
-const binary = Buffer.from(readFileSync(source, 'utf8').replace(/\\s+/g, ''), 'base64');
+const binary = Buffer.from(readFileSync(source, 'utf8').replace(/\s+/g, ''), 'base64');
 if (binary.toString('ascii', 0, 4) !== 'glTF' || binary.readUInt32LE(4) !== 2)
   throw new Error('Invalid chibi GLB header');
 if (binary.readUInt32LE(8) !== binary.length)
