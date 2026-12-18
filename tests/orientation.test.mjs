@@ -12,9 +12,10 @@ test('landscape startup is user-gesture driven and has browser fallback',()=>{
  assert.match(orientation,/Auto-rotate/);
  assert.match(main,/enableLandscapeOnStart\(\)/);
 });
-test('existing right joystick default and separate action area preserved',()=>{
+test('screenshot-like left stick remains selectable and contextual action stays separate',()=>{
  const settings=readFileSync(new URL('../src/game-settings.ts',import.meta.url),'utf8');
- assert.match(settings,/joystickSide: 'right'/);
+ assert.match(settings,/joystickSide: 'left'/);
+ assert.match(settings,/stored.joystickSide === 'right'/);
  assert.match(html,/left: auto; right: max\(16px/);
  assert.match(html,/\.garden-action/);
 });
