@@ -122,3 +122,21 @@ test('Bayanihan Basilica retains open entrances while adding crafted facade deta
  ])assert.ok(church.includes(feature),feature);
  assert.match(church,/layer='front'/);
 });
+
+test('Mobile roof atlas avoids unsupported Canvas roundRect and preserves painting',()=>{
+ const outer=read('src/outer-islands.ts');
+ assert.doesNotMatch(outer,/tileCtx\.roundRect\(/);
+ assert.match(outer,/tileCtx\.quadraticCurveTo\(/);
+ assert.match(outer,/tileCtx\.closePath\(\);tileCtx\.fill\(\)/);
+ assert.match(outer,/roof\.diffuseTexture=tileAtlas/);
+});
+
+test('Character startup defaults to local chibi without legacy selection migration',()=>{
+ const avatar=read('src/avatar.ts');
+ const main=read('src/main.ts');
+ assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
+ assert.match(avatar,/const selected=localStorage\.getItem\(STORAGE\)/);
+ assert.doesNotMatch(avatar,/LEGACY_STORAGE/);
+ assert.match(avatar,/curtain\.remove\(\)/);
+ assert.match(main,/player\.isVisible = false/);
+});
