@@ -447,6 +447,26 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'market': {
+        // A continuous stone arrival promenade leads from the bridge to the
+        // market's fountain court. Keep the central basin and trading ring free.
+        // Tile centers overlap by 0.12m to prevent visible grass seams.
+        for(let step=0;step<12;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('market bridge-to-plaza cream cobblestone walk',
+            7.7,.085,2.57,px,.16,pz,step%5===0?sand:stone,angle);
+          if(step===2||step===7){
+            for(const side of [-1,1]){
+              const edgeX=px+crossX*side*6.4;
+              const edgeZ=pz+crossZ*side*6.4;
+              cyl('market arrival terracotta planter',.83,.65,
+                edgeX,.43,edgeZ,roof,10);
+              const flower=sphere('market arrival flowering shrub',1.1,
+                edgeX,1.03,edgeZ,side===1?flowers:mint);
+              flower.scaling.y=.72;
+            }
+          }
+        }
         // A radial marketplace: twenty storefronts form one clear ring around
         // the fountain, and every entrance and counter faces inward.
         const centerX=x,centerZ=z;
