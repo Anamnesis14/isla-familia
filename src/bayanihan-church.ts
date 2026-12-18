@@ -75,6 +75,13 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   box('chapel side pedestrian path',2.7,.075,40,x,.12,-84.5,coastPavers);
   for(const edge of [-1,1])
    box('chapel side path edge',.13,.09,40,x+edge*1.30,.17,-84.5,coastEdge);
+  // Match each side portal's existing marble landing with a short threshold
+  // strip. The portal openings are at -67 and -76.5; neither is obstructed.
+  for(const doorwayZ of SIDE_DOORS){
+   box('chapel side portal threshold',2.85,.025,3.4,side*17.0,.19,doorwayZ,marble);
+   for(const trimZ of [doorwayZ-1.63,doorwayZ+1.63])
+    box('chapel portal threshold trim',2.85,.014,.09,side*17.0,.209,trimZ,bronze);
+  }
   // Fine stone expansion joints avoid z-fighting and give the path a readable scale.
   for(let z=-103;z<=-66;z+=2.5)
    box('chapel side paving seam',2.45,.009,.055,x,.165,z,stone);
