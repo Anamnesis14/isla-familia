@@ -1,6 +1,6 @@
 import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 
-type Role='balut'|'taho'|'ice cream'|'priest'|'nun';
+type Role='balut'|'taho'|'ice cream'|'priest'|'nun'|'sakristan';
 type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number};
 const DUBAI_TZ='Asia/Dubai';
 function dubaiClock(now:Date){
@@ -12,8 +12,8 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   const paint=(name:string,hex:string)=>{const m=new StandardMaterial('npc '+name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
   const skin=[paint('warm skin','#dba67e'),paint('medium skin','#ba805c'),paint('light skin','#e4b797')];
   const hair=paint('hair','#372b29'),white=paint('white habit','#eee9dd'),black=paint('black habit','#343b45');
-  const roles:Role[]=['balut','taho','ice cream','priest','nun'];
-  const outfits=[paint('balut red','#ba674a'),paint('taho amber','#d2a25c'),paint('ice cream mint','#75b9ac'),paint('priest ivory','#f3ede2'),black];
+  const roles:Role[]=['balut','taho','ice cream','priest','nun','sakristan'];
+  const outfits=[paint('balut red','#ba674a'),paint('taho amber','#d2a25c'),paint('ice cream mint','#75b9ac'),paint('priest ivory','#f3ede2'),black,paint('sakristan red','#a94f55')];
   const islands=[
     {x:0,z:0,r:36},{x:0,z:205,r:32},{x:176,z:115,r:31},
     {x:176,z:-115,r:32},{x:100,z:-205,r:31},{x:-176,z:-115,r:34},{x:-176,z:115,r:32}
@@ -62,20 +62,18 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     return w;
   }
   let id=0;
-  for(const island of islands){
-    // All seven islands have recognizable roaming Filipino street vendors.
-    for(const role of ['balut','taho','ice cream'] as const){
-      const a=id*2.399;
-      make(role,island.x+Math.cos(a)*17,island.z+Math.sin(a)*17,id++,island.r);
-    }
+  // Three roaming street vendors in total, not three in every village.
+  // Their routes cycle between the seven village centers.
+  for(const role of ['balut','taho','ice cream'] as const){
+    const island=islands[id];
+    make(role,island.x+10,island.z+12,id++,27);
   }
-  // Church staff stay around the basilica and Little Vatican; the nave's
-  // public aisle and altar are left unobstructed.
-  const priest=make('priest',0,-65,id++,5.5);
+  make('priest',0,-65,id++,5.5);
   make('nun',-18,-65,id++,7);
   make('nun',18,-65,id++,7);
   make('nun',-12,-76,id++,5);
-  let elapsed=0,massActive=false,lastDay='';
+  const sakristan=make('sakristan',23,-90,id++,2);
+  let elapsed=0,massActive=false;
   const banner=document.createElement('div');
   banner.setAttribute('role','status');
   banner.style.cssText='display:none;position:fixed;top:9%;left:50%;transform:translateX(-50%);z-index:60;background:#f9edc8;color:#493b30;padding:8px 14px;border-radius:14px;font:700 13px system-ui;pointer-events:none;text-align:center';
@@ -87,15 +85,23 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     // Daily service lasts 30 minutes, based on Dubai local time. This is an
     // in-world scheduled gathering, not a livestream or a real liturgy.
     massActive=clock.hour===18&&clock.minute<30;
+    const bellTime=clock.hour===17&&clock.minute>=45&&clock.minute<47;
     const nearChurch=Math.hypot(player.position.x,player.position.z+65)<48;
-    banner.style.display=massActive&&nearChurch?'block':'none';
+    banner.style.display=(massActive||bellTime)&&nearChurch?'block':'none';
+    banner.textContent=bellTime?'🔔 5:45 PM · Sakristan ringing the church bell':'✝ 6:00 PM · Daily Mass at Bayanihan Basilica';
     for(const w of walkers){
+      if(w.role==='balut'||w.role==='taho'||w.role==='ice cream'){
+        const village=islands[(Math.floor(elapsed/150)+w.index)%islands.length];
+        w.origin.set(village.x+10,0,village.z+12);
+      }
       const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
       if(w.root.isEnabled()!==near)w.root.setEnabled(near);
       if(!near)continue;
+      if(w.role==='sakristan'&&bellTime){w.root.position.set(23,11,-90);w.root.rotation.y=0;continue;}
       if(massActive&&w.role==='priest'){
         w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;continue;
       }
+      if(w.role==='sakristan'&&!bellTime){w.root.position.set(23,0,-90);continue;}
       const t=elapsed*w.speed+w.phase;
       // Small smooth loops keep vendors on public village ground and away
       // from bridges, coastlines and the church's collision walls.
