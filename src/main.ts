@@ -20,6 +20,7 @@ import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { createMarketVendors } from './market-vendors';
+import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
@@ -392,6 +393,7 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const marketVendors = safeMode ? null : createMarketVendors(scene,player);
+const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
 player.position.set(0, 1.12, 55);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
@@ -528,6 +530,7 @@ engine.runRenderLoop(() => {
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
   marketVendors?.update(dt);
+  roamingVillagers?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
