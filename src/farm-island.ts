@@ -78,9 +78,20 @@ export function buildFarmIsland(scene: Scene) {
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
   box('Farm red barn',14,8,11,-28,4,237,cream);
   box('Farm red barn roof',16,1.4,13,-28,8.7,237,red);
+  // Existing barn silhouette, dressed with painted timber trim and roof edging.
+  for(const side of [-1,1]){
+    box('Farm barn roof fascia',.25,.48,13.4,-28+side*7.95,8.12,237,wood);
+    box('Farm barn front corner trim',.28,7.2,.3,-28+side*6.8,4,231.42,wood);
+  }
+  box('Farm barn ridge detail',15.6,.18,.32,-28,9.49,237,red);
   box('Farm barn doorway',5,5,.22,-28,2.5,231.35,wood);
   box('Farm cottage',11,6,9,29,3,235,cream);
   box('Farm cottage roof',13,1.2,11,29,6.5,235,red);
+  for(const side of [-1,1]){
+    box('Farm cottage painted eave',.22,.32,11.3,29+side*6.42,5.96,235,wood);
+    box('Farm cottage front corner trim',.22,5.5,.22,29+side*5.25,3,230.43,wood);
+  }
+  box('Farm cottage ridge trim',12.7,.16,.3,29,7.17,235,red);
   cyl('Farm windmill tower',5,15,0,7.5,245,cream);
   const rotor=MeshBuilder.CreateSphere('Farm windmill hub',{diameter:1.5},scene);rotor.position.set(0,13,242.3);rotor.material=wood;
   for(let i=0;i<4;i++){
@@ -95,6 +106,10 @@ export function buildFarmIsland(scene: Scene) {
     cyl('Farm fruit tree trunk',.7,4,x,2,z,wood);
     const crown=MeshBuilder.CreateSphere('Farm fruit tree crown',{diameter:5.5,segments:10},scene);
     crown.position.set(x,5.1,z);crown.material=leaves;
+    // Asymmetric secondary foliage adds orchard volume without moving trees.
+    const tuft=MeshBuilder.CreateSphere('Farm orchard layered canopy',{diameter:3.35,segments:8},scene);
+    tuft.position.set(x+((i%3)-1)*1.15,6.35,z+((i%4)-1.5)*.65);
+    tuft.scaling.y=.72;tuft.material=i%3===0?crop:leaves;tuft.isPickable=false;
   }
   const tex=new DynamicTexture('Farm village sign text',{width:1024,height:256},scene,false);
   tex.drawText('FARM VILLAGE',null,174,'bold 105px Arial','#fff7df','#7a5138',true);

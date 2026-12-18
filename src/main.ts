@@ -2,6 +2,7 @@ import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vec
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
+import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
 import { createVillageShadows, dressBayanihanScene } from './bayanihan-scene-art';
@@ -239,9 +240,41 @@ building('Sari-sari Store',-12,67,9,6,4,false,homePaints[1]);
 villageSign('SARI-SARI STORE',-12,4.6,70.9,8);
 for(let i=0;i<6;i++)box('striped store awning',1.6,.18,2.3,-16+i*1.6,3.4,71.3,i%2?cream:roof);
 box('store service counter',7,1.05,.85,-12,.53,71.2,timber,true);
+// Storefront visual dressing: original low-cost meshes, no new colliders.
+// The awning is framed with timber, shelves, hanging lanterns and planters.
+const storefrontGreen=material('storefront foliage','#5c9a62');
+const storefrontClay=material('storefront terracotta','#b77d58');
+const storefrontGold=material('storefront lantern brass','#d6a65d');
+for(const dx of [-4.65,4.65]){
+  box('sari-sari awning timber bracket',.23,.24,2.8,-12+dx,3.29,71.35,timber);
+  cylinder('sari-sari planter pot',.88,.65,-12+dx,.36,71.65,storefrontClay);
+  const shrub=MeshBuilder.CreateSphere('sari-sari flowering shrub',{diameter:1.25,segments:10},scene);
+  shrub.scaling.set(1,.72,.9);shrub.position.set(-12+dx,1.02,71.65);shrub.material=storefrontGreen;
+}
+for(const dx of [-3.4,0,3.4]){
+  const lamp=MeshBuilder.CreateSphere('sari-sari hanging lantern',{diameter:.52,segments:10},scene);
+  lamp.position.set(-12+dx,2.9,72.2);lamp.material=storefrontGold;
+  box('sari-sari lantern cord',.055,.35,.055,-12+dx,3.23,72.2,timber);
+}
+for(let tier=0;tier<2;tier++){
+  box('sari-sari outdoor display shelf',5.4,.14,.62,-12,1.4+tier*.7,71.12,timber);
+}
+
 box('jeepney shelter platform',10,.18,6,13,.09,67,path);
 for(const dx of [-4,4])for(const dz of [-2,2])box('shelter timber post',.35,3.6,.35,13+dx,1.8,67+dz,timber,true);
 box('jeepney shelter roof',10,.45,6,13,3.8,67,roof);
+// Cozy Philippine jeepney stop: raised fascia, exposed timber rafters,
+// and shaded planter corners. Decorative meshes do not obstruct players.
+for(const side of [-1,1]){
+  box('jeepney stop roof fascia',.24,.52,6.8,13+side*5.1,4.02,67,timber);
+  box('jeepney stop hanging flower box',1.3,.42,.75,13+side*4.25,1.2,64.3,timber);
+  const foliage=MeshBuilder.CreateSphere('jeepney stop hanging foliage',{diameter:1.15,segments:9},scene);
+  foliage.scaling.set(1,.55,.7);foliage.position.set(13+side*4.25,1.56,64.3);foliage.material=leaves;
+}
+for(let i=0;i<5;i++){
+  box('jeepney stop exposed rafter',.15,.18,6.65,9+i*2,3.58,67,timber);
+}
+box('jeepney stop rear bench back',6,.85,.16,13,1.18,64.6,timber);
 box('waiting bench',6,.35,.9,13,.7,65,timber,true);
 villageSign('JEEPNEY STOP',13,4.25,70.1,8);
 
@@ -258,7 +291,17 @@ function pitchedRoof(name:string,x:number,z:number,w:number,d:number,y:number,ri
  }
 }
 pitchedRoof('store',-12,67,11,8,4.65,2.1);
+// Store roof gets dimensional timber eaves and a raised ridge cap.
+for(const side of [-1,1]){
+  box('store timber eave fascia',.24,.3,8.6,-12+side*5.45,4.57,67,timber);
+  box('store carved gable beam',5.5,.18,.22,-12+side*2.75,5.65,71.13,timber).rotation.z=-side*Math.atan2(2.1,5.5);
+}
+box('store raised ridge cap',.32,.25,8.5,-12,6.82,67,roof);
 pitchedRoof('jeepney shelter',13,67,10.5,6.5,4.05,1.4);
+for(const side of [-1,1]){
+  box('jeepney roof decorative eave',.2,.24,7.1,13+side*5.22,4.06,67,timber);
+}
+box('jeepney shelter raised roof crest',.28,.22,7.1,13,5.56,67,roof);
 const shopGlass=material('shop display glass','#6a9b9b');
 box('store display opening',6.8,1.6,.15,-12,2.05,70.15,shopGlass);
 for(const dx of [-3.5,0,3.5])box('store display timber frame',.15,1.9,.22,-12+dx,2.05,70.3,timber);
@@ -322,11 +365,13 @@ const landscape = createBayanihanLandscape(scene);
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
+overlay.className = 'isla-old-overlay';
 overlay.style.cssText = 'position:fixed;left:16px;top:14px;color:white;font:600 16px system-ui;text-shadow:0 2px 5px #233;pointer-events:none';
 overlay.textContent = 'ISLA FAMILIA  •  Bayanihan Village';
 document.body.appendChild(overlay);
 const islandLink = document.createElement('a');
 islandLink.href = '?view=terrain';
+islandLink.className = 'isla-old-map-link';
 islandLink.textContent = '‹ Island map';
 islandLink.style.cssText = 'position:fixed;left:max(14px,env(safe-area-inset-left));top:43px;z-index:24;padding:7px 12px;border-radius:18px;background:#17465ae8;color:white;text-decoration:none;font:700 12px system-ui;touch-action:manipulation';
 document.body.appendChild(islandLink);
@@ -354,41 +399,59 @@ player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-const skin = material('skin', '#f5bf96');
-const shirt = material('shirt', '#3986c6');
-const pants = material('pants', '#314b76');
-const shoes = material('shoes', '#28364e');
-const hair = material('hair', '#423129');
-const eyes = material('eyes', '#1b2933');
+// Original Island Chibi: a rounded, expressive character inspired by the
+// reference's proportions, not copied from its proprietary game assets.
+// This built-in model is present on frame one and keeps the same collider.
+const skin = material('chibi peach skin', '#f3bf98');
+const shirt = material('chibi emerald jacket', '#348d80');
+const shirtTrim = material('chibi stitched cream edging', '#f8e6b2');
+const pants = material('chibi warm brown shorts', '#855944');
+const shoes = material('chibi russet boots', '#613e3c');
+const hair = material('chibi deep espresso hair', '#302b37');
+const eyes = material('chibi expressive eyes', '#27243b');
 function characterPart(name: string, shape: 'sphere' | 'box', x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial) {
   const mesh = shape === 'sphere'
-    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 12 }, scene)
+    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 18 }, scene)
     : MeshBuilder.CreateBox(name, { size: 1 }, scene);
   mesh.parent = player;
   mesh.position.set(x, y, z);
   mesh.scaling.set(sx, sy, sz);
   mesh.material = mat;
+  mesh.isPickable = false;
+  mesh.checkCollisions = false;
   return mesh;
 }
-characterPart('torso', 'sphere', 0, -0.08, 0, 0.8, 0.92, 0.54, shirt);
-characterPart('head', 'sphere', 0, 0.8, 0, 0.75, 0.78, 0.74, skin);
-characterPart('hair', 'sphere', 0, 1.08, -0.035, 0.77, 0.32, 0.76, hair);
-const blush = material('avatar blush','#e99b87');
-const pack = material('avatar backpack','#d49a51');
-const buckle = material('avatar buckle','#f5d48b');
-characterPart('left cheek','sphere',-.23,.72,.32,.13,.065,.045,blush);
-characterPart('right cheek','sphere',.23,.72,.32,.13,.065,.045,blush);
-characterPart('backpack','sphere',0,-.04,-.34,.57,.68,.35,pack);
-for(const x of [-.24,.24])characterPart('backpack strap','sphere',x,-.02,.25,.085,.61,.075,pack);
-characterPart('backpack clasp','box',0,-.05,-.52,.15,.12,.04,buckle);
-characterPart('left eye', 'sphere', -0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
-characterPart('right eye', 'sphere', 0.16, 0.82, 0.345, 0.09, 0.11, 0.05, eyes);
-const leftArm = characterPart('left arm', 'sphere', -0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
-const rightArm = characterPart('right arm', 'sphere', 0.53, -0.08, 0, 0.26, 0.66, 0.27, skin);
-const leftLeg = characterPart('left leg', 'box', -0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
-const rightLeg = characterPart('right leg', 'box', 0.21, -0.73, 0, 0.32, 0.65, 0.32, pants);
-characterPart('left shoe', 'box', -0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
-characterPart('right shoe', 'box', 0.21, -1.05, 0.08, 0.36, 0.17, 0.48, shoes);
+characterPart('chibi round torso', 'sphere', 0, -.27, 0, .94, .92, .70, shirt);
+characterPart('chibi big round face', 'sphere', 0, .50, .02, 1.19, 1.15, 1.12, skin);
+characterPart('chibi swept hair cap', 'sphere', 0, .94, -.04, 1.20, .36, 1.12, hair);
+for(const [x,y] of [[-.34,.79],[-.12,.83],[.11,.83],[.34,.78]]){
+  characterPart('chibi sculpted hair fringe', 'sphere', x, y, .45, .35, .28, .26, hair);
+}
+const blush = material('chibi soft blush','#e9a090');
+const pack = material('chibi woven satchel','#ba8247');
+const buckle = material('chibi brass fastener','#f9d88d');
+const glint = material('chibi eye highlights','#fffaf0');
+characterPart('chibi left cheek','sphere',-.37,.29,.482,.15,.07,.057,blush);
+characterPart('chibi right cheek','sphere',.37,.29,.482,.15,.07,.057,blush);
+characterPart('chibi left eye','sphere',-.23,.52,.543,.16,.20,.09,eyes);
+characterPart('chibi right eye','sphere',.23,.52,.543,.16,.20,.09,eyes);
+characterPart('chibi left eye glint','sphere',-.27,.58,.621,.055,.063,.035,glint);
+characterPart('chibi right eye glint','sphere',.19,.58,.621,.055,.063,.035,glint);
+characterPart('chibi tiny smile','sphere',0,.22,.566,.14,.039,.043,eyes);
+characterPart('chibi collar','sphere',0,.054,.353,.45,.12,.14,shirtTrim);
+characterPart('chibi jacket toggle','sphere',0,-.23,.365,.11,.15,.08,buckle);
+characterPart('chibi explorer satchel','sphere',0,-.24,-.42,.65,.67,.28,pack);
+for(const x of [-.28,.28])
+  characterPart('chibi satchel strap','sphere',x,-.15,.29,.095,.57,.10,pack);
+characterPart('chibi satchel clasp','box',0,-.19,-.573,.15,.13,.05,buckle);
+for(const x of [-.55,.55])
+  characterPart('chibi jacket sleeve','sphere',x,-.17,.005,.41,.42,.40,shirt);
+const leftArm = characterPart('left arm','sphere',-.64,-.38,.095,.28,.38,.29,skin);
+const rightArm = characterPart('right arm','sphere',.64,-.38,.095,.28,.38,.29,skin);
+const leftLeg = characterPart('left leg','sphere',-.225,-.76,0,.38,.47,.42,pants);
+const rightLeg = characterPart('right leg','sphere',.225,-.76,0,.38,.47,.42,pants);
+characterPart('chibi left round boot','sphere',-.23,-.99,.11,.46,.20,.55,shoes);
+characterPart('chibi right round boot','sphere',.23,-.99,.11,.46,.20,.55,shoes);
 
 const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
@@ -434,6 +497,13 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
+const adventureHud = createAdventureHud(() => {
+  // Explicit View button follows behind the chibi, without periodic camera
+  // angle resets or changing the player's chosen zoom level.
+  camera.alpha = Math.atan2(-Math.cos(player.rotation.y), -Math.sin(player.rotation.y));
+  camera.beta = 1.15;
+  cozyCamera.snap();
+});
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -497,6 +567,7 @@ engine.runRenderLoop(() => {
   atmosphere.update(dt);
   shadows.update(dt);
   jeepneyMap.update(dt);
+  adventureHud.update(player.position.x, player.position.z);
   guide.update(dt);
   church.update(dt);
   scene.render();

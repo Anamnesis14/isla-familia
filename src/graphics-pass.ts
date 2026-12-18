@@ -128,6 +128,20 @@ export function improveWorldGraphics(scene: Scene): void {
     }
     ctx.globalAlpha=1;
   }, 2);
+  const paintedStone = create('weathered village stone', '#9e9684', (ctx,size)=>{
+    const random=rand(3019);
+    for(let row=0;row<9;row++)for(let col=-1;col<10;col++){
+      const x=col*60+(row%2)*30,y=row*60;
+      ctx.fillStyle=['#b5aa94','#978f80','#c1b39b','#a79c88'][Math.floor(random()*4)];
+      ctx.beginPath();ctx.roundRect(x+2,y+2,56,55,7);ctx.fill();
+      ctx.strokeStyle='#736d62';ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1;
+    }
+    for(let i=0;i<2200;i++){
+      ctx.fillStyle=random()>.5?'#ece1c7':'#635d52';ctx.globalAlpha=.06+random()*.14;
+      ctx.fillRect(random()*size,random()*size,1+random()*3,1+random()*2);
+    }
+    ctx.globalAlpha=1;
+  }, 3);
   const wood = create('warm bamboo grain', '#ac7d4c', (ctx,size)=>{
     const random=rand(189);
     for(let i=0;i<1100;i++){
@@ -137,6 +151,29 @@ export function improveWorldGraphics(scene: Scene): void {
     }
     ctx.globalAlpha=1;
   }, 2);
+
+  const marbleVeins = create('basilica warm veined marble', '#dfd0b9', (ctx,size)=>{
+    const random=rand(9241);
+    for(let i=0;i<90;i++){
+      const x=random()*size,y=random()*size;
+      ctx.strokeStyle=i%3===0?'#faf0df':'#b9a58f';ctx.globalAlpha=.06+random()*.13;
+      ctx.lineWidth=.6+random()*2;
+      ctx.beginPath();ctx.moveTo(x-45,y-22);
+      ctx.bezierCurveTo(x-10,y+18,x+18,y-25,x+80,y+28);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  },2);
+  const walnutGrain = create('basilica carved walnut grain', '#79543d', (ctx,size)=>{
+    const random=rand(621);
+    for(let i=0;i<420;i++){
+      const x=random()*size,y=random()*size;
+      ctx.strokeStyle=i%3===0?'#d2a078':'#4d352b';
+      ctx.globalAlpha=.06+random()*.18;ctx.lineWidth=.5+random()*1.8;
+      ctx.beginPath();ctx.moveTo(x,y-90);
+      ctx.bezierCurveTo(x+8,y-30,x-7,y+40,x+3,y+110);ctx.stroke();
+    }
+    ctx.globalAlpha=1;
+  },2);
 
   // Reuse the ocean canvas and sampler. Paint curved, tapered wavelets once.
   const sea=scene.getMaterialByName('painted turquoise sea');
@@ -161,19 +198,25 @@ export function improveWorldGraphics(scene: Scene): void {
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
     const name=mesh.name.toLowerCase();
-    if(name==='island terrain')mesh.material=grass;
+    if(name.startsWith('basilica ') && (name.includes('marble')||name.includes('travertine')))mesh.material=marbleVeins;
+    else if(name.startsWith('basilica ') && (name.includes('walnut')||name.includes('pew trim')))mesh.material=walnutGrain;
+    else if(name==='island terrain')mesh.material=grass;
     else if(name.includes('road') && !name.includes('collision'))mesh.material=cobbles;
     else if(name==='town square'||name.includes('plaza')&&name.includes('paving'))mesh.material=paving;
-    else if(name.endsWith(' walls') && !name.startsWith('family home'))mesh.material=plaster;
-    else if(name.includes('kubo walls'))mesh.material=plaster;
-    else if(name.endsWith(' roof') && !name.includes('collision'))mesh.material=roof;
+    // Preserve individually painted shop fronts and pastel houses. A broad
+    // suffix match previously flattened their distinctive color schemes.
+    else if(name.endsWith(' walls') && mesh.material?.name==='cream walls')mesh.material=plaster;
+    else if(name.includes('kubo walls') && mesh.material?.name==='cream walls')mesh.material=plaster;
+    // Keep copper church roofs, gold civic roofs and colored market roofs.
+    else if(name.endsWith(' roof') && mesh.material?.name==='terracotta roofs')mesh.material=roof;
     // Preserve the authored gold civic roofs and terracotta gable materials.
     // Replacing all peaked-roof materials flattened the town's color hierarchy.
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
+    else if(name.includes('stone wall')||name.includes('stone steps')||name.includes('stone stair'))mesh.material=paintedStone;
     else if(name.includes('wooden')||name.includes('bamboo staircase'))mesh.material=wood;
     else continue;
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.8-cozy-foliage',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.1-preserve-palette',paintedMeshes:count};
 }

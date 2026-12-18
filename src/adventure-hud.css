@@ -1,0 +1,222 @@
+/* An original Isla Familia mobile-adventure skin: compact slate panels,
+   warm metallic rims and touch-sized controls, not extracted game artwork. */
+.isla-adventure-hud { position:fixed;inset:0;z-index:19;pointer-events:none;font-family:system-ui,-apple-system,sans-serif;color:#fff8e8;user-select:none }
+.isla-profile-badge {
+  position:absolute;top:max(9px,env(safe-area-inset-top));left:max(12px,env(safe-area-inset-left));
+  width:clamp(160px,23vw,225px);height:50px;display:flex;align-items:center;gap:8px;
+  padding:6px 9px;border-radius:11px;border:1px solid #d4af75cc;
+  background:linear-gradient(115deg,#152e40f2,#1e4855ed);
+  box-shadow:0 3px 10px #05172177,inset 0 0 0 2px #8eab9d25;
+}
+.isla-profile-portrait { flex:none;width:37px;height:37px;display:grid;place-items:center;
+  color:#ffe5a8;font-size:25px;border-radius:50%;border:2px solid #e3c78b;
+  background:radial-gradient(circle at 30% 22%,#7fb19e,#244a57 76%); }
+.isla-profile-copy {min-width:0;display:flex;flex-direction:column;gap:2px}
+.isla-profile-copy strong {font:800 clamp(10px,1.55vw,12px)/1.1 system-ui;letter-spacing:.045em;white-space:nowrap}
+.isla-profile-copy small {font:600 clamp(9px,1.23vw,10px)/1.2 system-ui;color:#d1e4d8;white-space:nowrap}
+.isla-location-ribbon {
+  position:absolute;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;gap:9px;min-width:160px;max-width:34vw;
+  padding:6px 16px 6px 8px;border-radius:10px;
+  background:linear-gradient(105deg,#172e3fe8,#193e4be5);
+  border:1px solid #d2bd88a6;box-shadow:0 2px 8px #10253078;
+}
+.isla-ribbon-compass {font-size:22px;color:#e8d6a0;text-shadow:0 1px 3px #19242b}
+.isla-location-ribbon strong,.isla-location-ribbon small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.isla-location-ribbon strong {font:800 clamp(10px,1.5vw,13px)/1.2 system-ui}
+.isla-location-ribbon small {font:500 9px/1.3 system-ui;color:#d2d9ce}
+.isla-hud-menu {
+  position:absolute;bottom:max(8px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:5px 8px;min-height:55px;
+  border:1px solid #d9bb7d;border-radius:11px;
+  background:linear-gradient(#1b3946ed,#102a3bea);
+  box-shadow:inset 0 0 0 2px #8aabac22,0 4px 13px #071e278c;
+  pointer-events:auto;
+}
+.isla-hud-menu button {
+  width:52px;height:46px;border:0;border-radius:8px;color:#e8e7d4;
+  background:transparent;cursor:pointer;touch-action:manipulation;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;
+  -webkit-tap-highlight-color:transparent;
+}
+.isla-hud-menu button:active,.isla-hud-menu button:focus-visible {background:#d1ab5a43;outline:1px solid #efd394}
+.isla-hud-menu button span {font:800 23px/1 system-ui;color:#edcf8d}
+.isla-hud-menu button small {font:650 9px/1.2 system-ui}
+.isla-hud-interact {
+  position:absolute;left:max(31px,env(safe-area-inset-left));bottom:max(83px,calc(env(safe-area-inset-bottom) + 69px));
+  width:74px;height:74px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  border-radius:50%;border:3px solid #fae5b5;background:radial-gradient(circle at 30% 20%,#e7bd7f,#a87546 80%);
+  color:#173948;box-shadow:0 0 0 4px #1b4556b8,0 5px 15px #08222db0;
+  font:800 24px system-ui;pointer-events:auto;touch-action:manipulation;
+}
+.isla-hud-interact[hidden],.isla-hud-help[hidden]{display:none!important}
+.isla-hud-interact small {font:800 10px system-ui;text-transform:uppercase}
+.isla-hud-interact:active {transform:scale(.96)}
+.isla-hud-help {position:fixed;inset:0;z-index:60;display:grid;place-items:center;pointer-events:auto;background:#071925b8}
+.isla-hud-help>div {position:relative;width:min(380px,80vw);padding:22px 20px;
+  background:linear-gradient(#244c54,#163440);color:#fef8e9;border:2px solid #e6ca87;
+  border-radius:16px;box-shadow:0 10px 34px #061823b8}
+.isla-hud-help strong {display:block;font:800 17px system-ui;margin-bottom:9px}
+.isla-hud-help p {font:12px/1.5 system-ui;margin:7px 0;color:#edf1e8}
+.isla-hud-help-close {position:absolute;top:5px;right:9px;border:0;background:transparent;
+  color:#fff2d5;font:28px system-ui;cursor:pointer;touch-action:manipulation}
+/* Existing controls stay functional. Style their surfaces and reorganize
+   around the screenshot's profile/banner/map/menu hierarchy. */
+.jeepney-mini {
+  top:max(10px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right));
+  width:90px;height:90px;background:#1e3e48;border:3px solid #e4c88e;
+  box-shadow:0 0 0 3px #163646b0,inset 0 0 5px #f8e7c466,0 4px 13px #061923af;
+}
+.jeepney-mini svg {filter:saturate(.78)}
+.game-settings {top:max(31px,calc(env(safe-area-inset-top) + 19px));right:max(113px,calc(env(safe-area-inset-right) + 100px))}
+.settings-toggle {width:34px;height:34px;font-size:20px;border-color:#f5dca6;background:#153746e9}
+.online-hud {top:max(65px,calc(env(safe-area-inset-top) + 55px));left:max(13px,env(safe-area-inset-left))}
+.exploration-hud {top:max(95px,calc(env(safe-area-inset-top) + 85px));left:max(13px,env(safe-area-inset-left));max-width:min(205px,32vw);
+  border-color:#c9ab7e;color:#f5f2df;background:linear-gradient(#193c4ce6,#173646d9)}
+.garden-hud {top:max(170px,calc(env(safe-area-inset-top) + 155px));max-width:min(205px,32vw)}
+.stick-base {background:radial-gradient(circle,#15334aa0,#0a2434b9);border:3px solid #e9d3a1;
+  box-shadow:0 0 0 4px #132f3a8f,inset 0 2px 16px #0e1c28a6,0 5px 13px #07151ba1}
+.stick-run-ring {border-color:#c0a679a8}
+.stick-move-zone {border-color:#d8e5df8c}
+.stick-knob {background:radial-gradient(circle at 34% 28%,#688ba0,#243e51 83%);border-color:#e9d9b8}
+.stick-knob::after {content:'✥';position:absolute;inset:0;display:grid;place-items:center;
+  color:#f9db9d;font:29px/1 system-ui;text-shadow:0 1px 3px #15232d}
+@media (max-height:380px) {
+  .isla-profile-badge {height:43px;min-width:154px;padding:4px 7px}
+  .isla-profile-portrait {height:31px;width:31px;font-size:21px}
+  .isla-location-ribbon {padding:4px 10px 4px 7px}
+  .isla-hud-menu {min-height:45px;padding:3px 6px}
+  .isla-hud-menu button {height:40px;width:45px}
+  .isla-hud-menu button span {font-size:19px}
+  .isla-hud-interact {width:59px;height:59px;bottom:69px}
+  .jeepney-mini {width:75px;height:75px;top:max(8px,env(safe-area-inset-top))}
+  .game-settings {right:max(100px,calc(env(safe-area-inset-right) + 88px));top:22px}
+  .exploration-hud {top:77px}
+  .online-hud {top:49px}
+}
+@media (pointer:fine) { .isla-hud-interact {display:none} }
+
+/* Keep contextual action clear when player opts into screenshot-style left stick. */
+html[data-joystick-side="left"] .isla-hud-interact {
+  left:auto;right:max(31px,env(safe-area-inset-right));
+}
+
+/* The new menu provides functional Map access; keep legacy title/link off
+   the landscape game view and use the contextual right-side action instead. */
+@media (pointer: coarse) and (orientation: landscape) {
+  .isla-old-overlay,.isla-old-map-link { display:none!important; }
+  /* The original garden handler remains active, but only one action control
+     should be visible. Do not use display:none: HUD delegates click to it. */
+  .garden-action { opacity:0;pointer-events:none; }
+}
+
+/* The reference uses a right-side cluster of circular abilities. Ours are
+   actual Map, View and context-sensitive interaction controls—not fake combat. */
+.isla-hud-actions {
+  position:absolute;right:max(13px,env(safe-area-inset-right));
+  bottom:max(92px,calc(env(safe-area-inset-bottom) + 79px));
+  width:158px;height:145px;pointer-events:none;
+}
+.isla-hud-actions button {
+  position:absolute;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:0;border-radius:50%;pointer-events:auto;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  border:2px solid #e4c993;color:#f6ecd4;
+  background:radial-gradient(circle at 35% 22%,#3f6b78,#19394f 82%);
+  box-shadow:0 3px 0 #13202aaf,0 4px 12px #031a2999;
+  cursor:pointer;
+}
+.isla-hud-actions button span {font:800 25px/1.1 system-ui;color:#e0eecf}
+.isla-hud-actions button small {font:800 10px/1.1 system-ui}
+.isla-hud-actions button:focus-visible {outline:3px solid #ffefb0;outline-offset:2px}
+.isla-hud-actions button:active:not(:disabled) {transform:scale(.95)}
+.isla-hud-actions .isla-hud-action-map {
+  width:58px;height:58px;left:0;bottom:16px;
+}
+.isla-hud-actions .isla-hud-action-look {
+  width:57px;height:57px;right:3px;top:0;
+}
+.isla-hud-actions .isla-hud-interact {
+  width:78px;height:78px;right:0;left:auto;top:auto;bottom:0;
+  background:radial-gradient(circle at 35% 18%,#ffe1a5,#c38b4b 84%);
+  color:#343c3c;border:3px solid #fff1bf;
+  box-shadow:0 0 0 3px #1c4556aa,0 4px 12px #061d2a99;
+  font-size:27px;
+}
+.isla-hud-actions .isla-hud-interact span {color:#4b4943;font-size:30px}
+.isla-hud-actions .isla-hud-interact small {font-size:10px;color:#343c3c}
+.isla-hud-actions .isla-hud-interact:disabled {
+  filter:saturate(.65);opacity:.68;cursor:default;
+}
+html[data-joystick-side="right"] .isla-hud-actions {
+  left:max(13px,env(safe-area-inset-left));right:auto;
+}
+html[data-joystick-side="left"] .isla-hud-actions {
+  right:max(13px,env(safe-area-inset-right));left:auto;
+}
+/* Hand-drawn chibi portrait rather than a generic placeholder glyph. */
+.isla-profile-portrait {overflow:hidden}
+.isla-portrait-face {
+  position:relative;display:block;width:25px;height:24px;
+  border-radius:48% 48% 45% 45%;margin-top:8px;
+  background:#f3bf98;box-shadow:0 12px 0 -4px #348d80;
+}
+.isla-portrait-fringe {
+  position:absolute;display:block;width:30px;height:14px;
+  left:-3px;top:-7px;border-radius:75% 55% 35% 45%;
+  background:#302b37;transform:rotate(-6deg);
+}
+.isla-portrait-eyes {
+  position:absolute;left:5px;top:10px;
+  width:5px;height:5px;border-radius:50%;background:#302b37;
+  box-shadow:10px 0 0 #302b37,2px -1px 0 0 #fff7df;
+}
+@media (max-height:380px) {
+  .isla-hud-actions {width:123px;height:115px;bottom:69px}
+  .isla-hud-actions .isla-hud-action-map {width:48px;height:48px;bottom:10px}
+  .isla-hud-actions .isla-hud-action-look {width:48px;height:48px}
+  .isla-hud-actions .isla-hud-interact {width:66px;height:66px}
+  .isla-hud-actions button span {font-size:20px}
+  .isla-hud-actions .isla-hud-interact span {font-size:24px}
+  .isla-hud-actions button small {font-size:9px}
+}
+
+/* Progress is based on actual discovered village stops (no invented XP). */
+.isla-profile-badge { height:68px; }
+.isla-profile-portrait { width:46px;height:46px; }
+.isla-portrait-face {transform:scale(1.12);}
+.isla-profile-copy { flex:1; }
+.isla-profile-copy small {font-size:9px;line-height:1.15}
+.isla-explore-track {
+  width:100%;height:6px;border-radius:10px;overflow:hidden;
+  border:1px solid #bfb18cae;background:#091f2b;margin:2px 0 0;
+}
+.isla-explore-fill { display:block;height:100%;width:14.2857%;
+  border-radius:10px;background:linear-gradient(90deg,#87c6a0,#f7d688); }
+.isla-profile-copy .isla-explore-count { color:#f1dfae;font-size:9px; }
+.online-hud {top:max(83px,calc(env(safe-area-inset-top) + 73px));}
+.exploration-hud {top:max(111px,calc(env(safe-area-inset-top) + 101px));}
+.garden-hud {top:max(178px,calc(env(safe-area-inset-top) + 168px));}
+/* Only one active call-to-action cluster in landscape mode. Retain the
+   handlers on the real buttons for taps delegated by the on-screen orb. */
+@media (pointer:coarse) and (orientation:landscape) {
+  .guide-talk,.basilica-pray,.basilica-light-candle,.jeepney-board-nearby {
+    opacity:0;pointer-events:none;
+  }
+  .isla-hud-actions .isla-hud-interact:disabled {pointer-events:none;}
+}
+@media (max-height:380px) {
+  .isla-profile-badge {height:60px;}
+  .isla-profile-portrait {width:38px;height:38px;}
+  .online-hud {top:66px;}
+  .exploration-hud {top:92px;}
+  .garden-hud {top:159px;}
+}
+
+/* Override the old single-orb side preference inside the new orb cluster.
+   Otherwise a 31px right inset shifts Interact across the Map orb. */
+html[data-joystick-side="left"] .isla-hud-actions .isla-hud-interact,
+html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
+  left:auto;right:0;
+}

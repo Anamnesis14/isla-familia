@@ -74,6 +74,14 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
         const a=j*2.399;const rad=(.65+rng()*1.5)*s;
         ball(kind==='flower'?(j%2?'cream':'petal'):(j%2?'goldLeaf':'lightLeaf'),[x+lean+Math.cos(a)*rad,h+1.95*s+rng()*.75*s,z+Math.sin(a)*rad],[.54*s,.48*s,.56*s],a);
       }
+      // Offset miniature crown clusters break up the silhouette of each tree.
+      // These share the existing material batches, avoiding extra draw calls.
+      for(let j=0;j<4;j++){
+        const a=j*2.39996+.35,rad=(1.15+(j%2)*.4)*s;
+        const col=kind==='flower'?(j%2?'pinkDeep':'petal'):(j%2?'goldLeaf':'deepLeaf');
+        ball(col,[x+lean+Math.cos(a)*rad,h+2.65*s+(j%2)*.28*s,z+Math.sin(a)*rad],
+          [.72*s,.54*s,.67*s],a);
+      }
       if(kind==='mango')for(let i=0;i<4;i++){const a=i*1.62;ball('fruit',[x+lean+Math.cos(a)*1.83*s,h+.65*s,z+Math.sin(a)*1.83*s],[.16*s,.26*s,.16*s]);}
     }
   }

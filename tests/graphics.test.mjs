@@ -27,3 +27,105 @@ test('world defaults to balanced, softly lit daytime across all seven villages',
  assert.doesNotMatch(atmosphere,/painted dusk-to-blue sky/);
  assert.doesNotMatch(main,/DefaultRenderingPipeline|GlowLayer|BloomEffect/);
 });
+
+test('graphics pass keeps authored colorful building palettes',()=>{
+ assert.match(src,/mesh\.material\?\.name==='cream walls'/);
+ assert.match(src,/mesh\.material\?\.name==='terracotta roofs'/);
+ assert.doesNotMatch(src,/name\.endsWith\(' walls'\) && !name\.startsWith/);
+});
+test('Bayanihan storefront and station have detailed three-dimensional dressing',()=>{
+ for(const name of ['sari-sari hanging lantern','sari-sari outdoor display shelf','sari-sari planter pot','store raised ridge cap','jeepney stop exposed rafter','jeepney shelter raised roof crest'])
+  assert.ok(main.includes(name),name);
+});
+test('basilica retains distinct marble and walnut grain materials',()=>{
+ for(const name of ['basilica warm veined marble','basilica carved walnut grain'])
+  assert.ok(src.includes(name),name);
+});
+test('landscape crown details stay in the merged geometry batches',()=>{
+ const landscape=readFileSync(new URL('../src/bayanihan-landscape.ts',import.meta.url),'utf8');
+ assert.match(landscape,/Offset miniature crown clusters/);
+ assert.match(landscape,/Mesh\.MergeMeshes\(meshes,true,true\)/);
+});
+
+test('outer villages preserve original landmarks while layering vegetation',()=>{
+ const outer=readFileSync(new URL('../src/outer-islands.ts',import.meta.url),'utf8');
+ for(const landmark of ['moonflower balete wide trunk','festival raised bamboo performance stage','market fountain carved basin','fishing lighthouse tapered stone tower','fighting arena sculpted sand platform'])
+  assert.ok(outer.includes(landmark),landmark);
+ assert.match(outer,/forest layered leafy crown/);
+ assert.match(outer,/forest floor moonflower cluster/);
+});
+test('Farm graphics keep barn, cottage and orchard locations',()=>{
+ const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
+ for(const landmark of ['Farm red barn','Farm cottage','Farm windmill tower','Farm orchard layered canopy','Farm barn roof fascia','Farm cottage painted eave'])
+  assert.ok(farm.includes(landmark),landmark);
+});
+
+test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ for(const part of ['.jeepney-mini','.residential-open','.settings-toggle',
+   '.guide-talk','.garden-action','.basilica-pray','.basilica-light-candle',
+   '.jeepney-board-nearby','VILLAGE_CENTERS','aria-label="Quick game menu"'])
+  assert.ok(hud.includes(part),part);
+ assert.match(hud,/target\.click\(\)/);
+ assert.match(hud,/\.isla-hud-interact/);
+ assert.match(css,/\.isla-location-ribbon/);
+ assert.match(css,/\.stick-knob::after/);
+ assert.match(main,/const adventureHud = createAdventureHud\(\(\) => \{/);
+ assert.match(main,/adventureHud\.update\(player\.position\.x, player\.position\.z\)/);
+});
+test('built-in chubby character is the default without a model download or launch swap',()=>{
+ const avatar=readFileSync(new URL('../src/avatar.ts',import.meta.url),'utf8');
+ for(const part of ["let choice: AvatarChoice = 'isla-chibi'",
+   "selected === 'isla-chibi'","fallbackMeshes.forEach(mesh => mesh.setEnabled(false))",
+   "Original Isla Familia chibi"])
+  assert.ok(avatar.includes(part),part);
+ assert.match(main,/chibi big round face/);
+ assert.match(main,/chibi sculpted hair fringe/);
+ assert.match(main,/chibi left eye glint/);
+});
+
+test('landscape action cluster is functional, and reverse joystick layout stays usable',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ for(const selector of ['.isla-hud-actions','.isla-hud-action-map',
+   '.isla-hud-action-look','.isla-hud-interact'])
+  assert.ok(css.includes(selector),selector);
+ assert.match(hud,/focus\.addEventListener\('click',recenterCamera\)/);
+ assert.match(hud,/quickMap\.addEventListener\('click'/);
+ assert.match(hud,/interact\.disabled=!target/);
+ assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
+ assert.match(css,/\.isla-portrait-face/);
+});
+test('round minimap cursor follows player orientation without changing station discovery',()=>{
+ const map=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+ assert.match(map,/id="isla-mini-heading"/);
+ assert.match(map,/const headingDegrees=player\.rotation\.y\*180\/Math\.PI/);
+ assert.match(map,/miniHeading\.setAttribute\('transform'/);
+ assert.match(map,/discoverStops\(player\.position\.x, player\.position\.z, unlocked\)/);
+});
+
+test('mini map is centered on the player and zooms a local slice of the actual world',()=>{
+ const map=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+ assert.match(map,/id="isla-mini-camera"/);
+ assert.match(map,/const zoom=2\.25/);
+ assert.match(map,/miniCamera\.setAttribute\('transform'/);
+ assert.match(map,/miniYou\.setAttribute\('cx','50'\)/);
+ assert.match(map,/miniHeading\.setAttribute\('transform'/);
+});
+test('mobile profile progression uses true discovered jeepney stops, not fake XP',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ assert.match(hud,/safeUnlocks\(JSON\.parse\(localStorage\.getItem\(STORAGE_KEY\)/);
+ assert.match(hud,/visited\.size\/STOPS\.length/);
+ assert.match(css,/\.isla-explore-track/);
+ assert.match(css,/\.isla-explore-fill/);
+ assert.match(main,/camera\.alpha = Math\.atan2\(-Math\.cos\(player\.rotation\.y\), -Math\.sin\(player\.rotation\.y\)\)/);
+});
+
+test('landscape action controls keep side-position overrides for both joystick modes',()=>{
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ assert.match(css,/html\[data-joystick-side="left"\] \.isla-hud-actions \.isla-hud-interact/);
+ assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions \.isla-hud-interact/);
+ assert.match(css,/left:auto;right:0/);
+});

@@ -244,11 +244,26 @@ export function buildOuterIslands(scene:Scene) {
               hx+side*(.9+p*1.55),6.04+(.9+p*1.55)*.20,hz,rails);
           }
           box('fishing nipa ridge crown',.55,.40,13.1,hx,7.23,hz,roof);
+          // Painted eave edges and porch joinery keep the original hut form.
+          for(const edge of [-1,1]){
+            box('fishing nipa roof weathered eave trim',.24,.28,12.8,
+              hx+edge*6.15,4.86,hz,timber);
+            box('fishing porch carved support',.25,2.35,.25,
+              hx+edge*5.3,1.42,hz-6.5,rails);
+          }
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
         box('fishing pier',7,.36,33,x,0.06,z+41,timber);
+        // Narrow raised pier-edge strips suggest fitted planks without
+        // adding collision barriers or changing the dock's walkable width.
+        for(const edge of [-1,1])
+          box('fishing pier weathered timber edge',.18,.16,32.7,
+            x+edge*3.36,.32,z+41,rails);
+        for(let plank=0;plank<9;plank++)
+          box('fishing dock plank seam',6.55,.035,.085,
+            x,.255,z+26+plank*3.7,stone);
         for(let k=0;k<3;k++){
           const bx=x-21+k*21,bz=z+43;
           const hull=sphere('colorful fishing banca hull',7,bx,.3,bz,k===1?flowers:skyBlue);
@@ -312,6 +327,22 @@ export function buildOuterIslands(scene:Scene) {
         cyl('market fountain centerpiece',1.35,2.35,centerX,2.04,centerZ,stone,20);
         cyl('market fountain top bowl',3.2,.32,centerX,3.35,centerZ,stone,24);
         cyl('market fountain top water',2.7,.042,centerX,3.535,centerZ,teal,24);
+        // Preserve the fountain shape, add a carved floral rim and low
+        // flowering planters beyond its basin (never in the walkable center).
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          const petal=sphere('market fountain carved lotus petal',.78,
+            centerX+Math.cos(a)*3.55,1.01,centerZ+Math.sin(a)*3.55,stone);
+          petal.scaling.set(.85,.28,.55);
+          petal.rotation.y=-a;
+        }
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4,px=centerX+Math.cos(a)*13.4,pz=centerZ+Math.sin(a)*13.4;
+          cyl('market fountain garden clay planter',.95,.54,px,.34,pz,roof,10);
+          const bloom=sphere('market fountain garden flowering canopy',1.15,
+            px,.91,pz,i%2===0?flowers:mint);
+          bloom.scaling.y=.68;
+        }
         const awnings=[roof,golden,skyBlue,mint,flowers];
         const shopNames=[
           'HALAMANAN','PAMINGWIT','PANDAYAN','BAHAY KUBO',
@@ -512,11 +543,30 @@ export function buildOuterIslands(scene:Scene) {
           cyl('forest trunk',1.1,6.8,p.x,3.4,p.z,timber);
           const canopy=sphere('forest canopy',6.8,p.x,7.5,p.z,i%3?darkLeaves:mint);
           canopy.scaling.y=.88;
+          // Small offset leaf masses soften the existing round silhouette.
+          // They share the existing foliage materials and merge into the
+          // island's cullable scenery; paths and trunk locations stay fixed.
+          for(let cluster=0;cluster<3;cluster++){
+            const theta=cluster*2.094+i*.43;
+            const leaf=sphere('forest layered leafy crown',3.9,
+              p.x+Math.cos(theta)*2.1,7.1+(cluster%2)*1.35,
+              p.z+Math.sin(theta)*2.1,cluster===1?mint:i%2?leaves:darkLeaves);
+            leaf.scaling.y=.69;
+          }
           if(i%3===0){
             cyl('glowing mushroom stalk',.62,1.7,p.x+1.7,.85,p.z-1.3,stone);
             const cap=sphere('glowing mushroom crown',2.5,p.x+1.7,1.85,p.z-1.3,i%2?lavender:glow);
             cap.scaling.y=.34;
           }
+        }
+        // Low painterly flower patches around the sanctuary's outer rim.
+        // Decorative only: no collision or change to exploration routes.
+        for(let i=0;i<18;i++){
+          const a=i*2.39996,rad=32+(i%3)*2.2;
+          const p=forestAt(Math.cos(a)*rad,Math.sin(a)*rad);
+          const bloom=sphere('forest floor moonflower cluster',.82,
+            p.x,.39,p.z,i%3===0?lavender:i%3===1?flowers:glow);
+          bloom.scaling.y=.36;
         }
         // An original, walk-up moonflower balete tree with twisting exposed
         // roots, branching upper boughs and clustered painterly foliage.
@@ -671,6 +721,19 @@ export function buildOuterIslands(scene:Scene) {
           panel.parent=stageRoofRoot;panel.isPickable=false;panel.checkCollisions=false;
         }
         box('festival golden nipa roof ridge',.72,.48,14.4,x,10.0,z+32,golden);
+        // Dress the existing pavilion instead of replacing its silhouette.
+        // Exposed bamboo rafters and colored stage edging remain static scenery.
+        for(const side of [-1,1]){
+          for(const depth of [-5.5,0,5.5]){
+            const rafter=box('festival exposed bamboo stage roof rafter',11.9,.14,.18,
+              x+side*5.95,8.08,z+32+depth,timber);
+            rafter.rotation.z=-side*.27;
+          }
+          box('festival carved stage floor edging',.22,.38,11.6,
+            x+side*11.4,1.29,z+32,golden);
+        }
+        box('festival painted performance stage front fascia',22.9,.32,.24,
+          x,1.32,z+26.42,flowers);
         for(let i=-4;i<=4;i++){
           box('festival scalloped fascia painted trim',2.20,.27,.36,
             x+i*2.45,7.28,z+25, i%2===0?golden:cream);
@@ -754,6 +817,19 @@ export function buildOuterIslands(scene:Scene) {
               cyl('festival handcraft woven terracotta pot',.71,.78,itemX,1.72,itemZ,roof,12);
               sphere('festival handcraft ornamental flowers',.46,itemX,2.23,itemZ,flowers);
             }
+          }
+        }
+        // Flower pots add color to the existing kiosks without changing their
+        // positions, entrances or the open dance court.
+        for(let i=0;i<4;i++){
+          const side=i<2?-1:1,row=i%2;
+          const bx=x+side*31,bz=z-8+row*22;
+          for(const offset of [-2.15,2.15]){
+            const px=bx-side*3.0,pz=bz+offset;
+            cyl('festival kiosk painted clay flowerpot',.58,.47,px,.35,pz,roof,9);
+            const shrub=sphere('festival kiosk flowering shrub',1.1,
+              px,.89,pz,i%2===0?flowers:mint);
+            shrub.scaling.y=.72;
           }
         }
         yield; // performance-friendly pause after the four detailed stores
@@ -902,6 +978,17 @@ export function buildOuterIslands(scene:Scene) {
             panel.parent=dojoRoof;panel.isPickable=false;panel.checkCollisions=false;
           }
           box('fighting dojo curved ridge gold',.43,.43,8.5,bx,5.30,bz,golden,heading);
+          // Preserve both dojo silhouettes; add bamboo roof ends and
+          // ornamental brackets using the existing shared materials.
+          for(const roofSide of [-1,1]){
+            const fascia=box('fighting dojo painted eave fascia',.23,.28,8.6,
+              bx+roofSide*3.85,3.98,bz,timber,heading);
+            fascia.checkCollisions=false;
+          }
+          for(const depth of [-3.0,3.0]){
+            box('fighting dojo carved timber roof bracket',.35,.9,.36,
+              bx-side*3.6,3.44,bz+depth,rails,heading);
+          }
           for(const dz of [-2.9,2.9]){
             box('fighting dojo veranda column',.28,3.1,.28,
               bx-side*3.8,1.71,bz+dz,timber);
@@ -913,6 +1000,15 @@ export function buildOuterIslands(scene:Scene) {
           crest.position.set(bx-side*4.02,2.93,bz);
           crest.rotation.y=heading;crest.material=golden;crest.parent=group;
           crest.isPickable=false;crest.checkCollisions=false;
+        }
+        // Painted planters soften the spectator terraces while keeping the
+        // training ring and the bridge-side entrance completely unobstructed.
+        for(const side of [-1,1])for(const dz of [-11,0,11]){
+          const px=x+side*39,pz=z+14+dz;
+          cyl('fighting gallery terracotta planter',.9,.62,px,.39,pz,roof,10);
+          const plant=sphere('fighting gallery flowering shrub',1.2,
+            px,1.04,pz,dz===0?flowers:mint);
+          plant.scaling.y=.72;
         }
         yield; // arena, terraces and buildings can appear before small props
         for(let i=0;i<10;i++){

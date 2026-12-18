@@ -2,10 +2,12 @@ import { AbstractMesh, AnimationGroup, Scene, SceneLoader } from '@babylonjs/cor
 import '@babylonjs/loaders/glTF';
 
 type Motion = 'idle' | 'walk' | 'run';
-type AvatarChoice = 'explorer' | 'farmer' | 'hoodie' | 'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
+type AvatarChoice = 'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' | 'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
 
-const STORAGE = 'isla-familia:character-v2';
+// New default avoids the temporary primitive-to-remote-GLB character swap on launch.
+const STORAGE = 'isla-familia:character-v3';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
+  'isla-chibi': { label: 'Isla Familia Chibi (Original)', file: '' },
   explorer: { label: 'Island Explorer', file: 'Adventurer.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
   farmer: { label: 'Village Farmer', file: 'Farmer.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
   hoodie: { label: 'Casual Hoodie', file: 'Casual_Hoodie.glb', base: 'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/' },
@@ -35,7 +37,7 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
   let fadingFrom: AnimationGroup | null = null;
   let fadeProgress = 1;
   let loadId = 0;
-  let choice: AvatarChoice = 'explorer';
+  let choice: AvatarChoice = 'isla-chibi';
   let previousMotion: Motion = 'idle';
   let requestedMotion: Motion = 'idle';
   let lastLoadFailure = false;
@@ -102,6 +104,22 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     selector.disabled = true;
     status.textContent = 'Loading ' + CHARACTERS[selected].label + '…';
     try {
+      // Built-in chibi is already visible at spawn: no network request,
+      // placeholder flash, loading delay or surprise body-shape change.
+      if (selected === 'isla-chibi') {
+        stopAnimations(model);
+        model = null;
+        active = null;
+        fadingFrom = null;
+        currentMotion = 'idle';
+        fallbackMeshes.forEach(mesh => mesh.setEnabled(true));
+        choice = selected;
+        selector.value = selected;
+        try { localStorage.setItem(STORAGE, choice); } catch { /* private browsing */ }
+        status.textContent = 'Original Isla Familia chibi · Ready';
+        lastLoadFailure = false;
+        return;
+      }
       const result = await SceneLoader.ImportMeshAsync(
         '', CHARACTERS[selected].base ?? '/models/', CHARACTERS[selected].file, scene
       );
@@ -157,8 +175,17 @@ export function createAnimatedAvatar(scene: Scene, player: AbstractMesh): {
     const value = selector.value as AvatarChoice;
     if (Object.prototype.hasOwnProperty.call(CHARACTERS, value)) void load(value);
   });
-  // Quaternius CC0 Adventurer via Ducz Character Creator; skeletal animation.
-  void load(choice);
+  // Default original character is rendered immediately; optional licensed
+  // animated outfits load only when a player deliberately chooses them.
+  if (choice === 'isla-chibi') {
+    selector.value = choice;
+    status.textContent = 'Original Isla Familia chibi · Ready';
+  } else {
+    // A previously selected optional GLB should not first show the built-in
+    // chibi for a few seconds then jump to a completely different body.
+    fallbackMeshes.forEach(mesh => mesh.setEnabled(false));
+    void load(choice);
+  }
 
 
   return {
