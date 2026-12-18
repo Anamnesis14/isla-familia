@@ -15,8 +15,41 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
     const v3=vertex(Math.sin(b)*ringOuter,Math.cos(b)*ringOuter);
     indices.push(v0,v2,v1,v1,v2,v3);
   }
-  // Radial approaches begin outside the ring; each meets its own bridge landing.
+  // Tile the missing central avenue from the entrance arch (z=49), through
+  // the fountain plaza, to the basilica piazza (north edge z=-59).
+  // Match the actual polygonal ring edges so the junctions have neither
+  // coplanar overlapping triangles nor grass gaps.
+  const halfAvenue=3.8;
+  function ringEdge(radius:number,x:number):number {
+    const angle=Math.asin(Math.abs(x)/radius),step=2*Math.PI/segments;
+    const a=Math.floor(angle/step)*step,b=a+step;
+    const ax=radius*Math.sin(a),bx=radius*Math.sin(b);
+    const t=(Math.abs(x)-ax)/(bx-ax);
+    return radius*(Math.cos(a)+(Math.cos(b)-Math.cos(a))*t);
+  }
+  function avenue(radius:number,south:(x:number)=>number,north:(x:number)=>number){
+    const xs=[-halfAvenue,0,halfAvenue];
+    for(let i=1;radius*Math.sin(i*2*Math.PI/segments)<halfAvenue;i++){
+      const x=radius*Math.sin(i*2*Math.PI/segments);xs.push(-x,x);
+    }
+    xs.sort((a,b)=>a-b);
+    for(let i=0;i<xs.length-1;i++){
+      const a=xs[i],b=xs[i+1];
+      const v0=vertex(a,south(a)),v1=vertex(a,north(a));
+      const v2=vertex(b,south(b)),v3=vertex(b,north(b));
+      indices.push(v0,v2,v1,v1,v2,v3);
+    }
+  }
+  // The raised plaza covers the middle of the avenue, allowing players to
+  // walk around the existing fountain without changing its collider.
+  avenue(ringInner,x=>-ringEdge(ringInner,x),x=>ringEdge(ringInner,x));
+  // Extend just beneath the raised church piazza for a flush visual join.
+  avenue(ringOuter,()=>-59.12,x=>-ringEdge(ringOuter,x));
+  // Close the existing Farm approach's small gap at the arch-side ring join.
+  avenue(ringOuter,x=>ringEdge(ringOuter,x),()=>100);
+  // Other radial approaches begin outside the ring.
   for(const island of ISLANDS){
+    if(island.id==='farm')continue;
     const len=Math.hypot(island.x,island.z),dx=island.x/len,dz=island.z/len;
     const nx=dz,nz=-dx;
     // Start outside the boulevard: coplanar overlapping triangles caused
