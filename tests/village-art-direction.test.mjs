@@ -74,3 +74,21 @@ test('Fishing houses and Market storefronts have distinct architectural joinery'
  assert.match(outer,/gable\.checkCollisions=false/);
  assert.match(outer,/const storefrontCount=20/);
 });
+
+test('Festival stage and Fighting dojos include detailed original architectural layers',()=>{
+ const outer=read('src/outer-islands.ts');
+ for(const feature of [
+  'festival carved stage proscenium bracket',
+  'festival layered stage theater drapery',
+  'festival performance bamboo backdrop lattice',
+  'festival performance stage horizontal bamboo weaving',
+  'fighting dojo carved temple door surround',
+  'fighting dojo gold entrance lintel',
+  'fighting dojo blue-green lacquered entrance',
+  'fighting dojo shoji carved timber slat',
+  'fighting dojo upper crossbeam'
+ ])assert.ok(outer.includes(feature),feature);
+ assert.match(outer,/festival raised bamboo performance stage/);
+ assert.match(outer,/fighting arena sculpted sand platform/);
+ assert.match(outer,/const createDetails=function\*\(\):Generator<void,void,void>/);
+});
