@@ -81,4 +81,30 @@ export function buildBayanihanCircularPaths(scene:Scene):void {
   mat.diffuseTexture=tex;mat.diffuseColor=Color3.White();
   mat.specularColor=Color3.Black();mat.backFaceCulling=false;
   mesh.material=mat;mesh.isPickable=false;mesh.checkCollisions=false;mesh.freezeWorldMatrix();
+  // Narrow hand-cut sandstone edge bands give the avenue a deliberate visual
+  // boundary. One static non-colliding mesh, never hundreds of individual tiles.
+  // Keep the central 28m fountain plaza open; its own circular stone inlays
+  // form the transition between the south and north segments.
+  const edgePositions:number[]=[], edgeIndices:number[]=[], edgeUvs:number[]=[];
+  const edgeY=.139, edgeHalfWidth=.115, edgeOffset=3.86;
+  for(const side of [-1,1]) for(const [z0,z1] of [[-59,-14.2],[14.2,74]]){
+    const x=side*edgeOffset,base=edgePositions.length/3;
+    for(const [px,pz] of [[x-edgeHalfWidth,z0],[x+edgeHalfWidth,z0],
+                          [x-edgeHalfWidth,z1],[x+edgeHalfWidth,z1]]){
+      edgePositions.push(px,edgeY,pz);
+      edgeUvs.push(px/8,pz/8);
+    }
+    edgeIndices.push(base,base+2,base+1,base+1,base+2,base+3);
+  }
+  const edgeNormals:number[]=[];VertexData.ComputeNormals(edgePositions,edgeIndices,edgeNormals);
+  const edgeMesh=new Mesh('Bayanihan avenue sandstone edge bands',scene);
+  const edgeData=new VertexData();
+  edgeData.positions=edgePositions;edgeData.indices=edgeIndices;
+  edgeData.normals=edgeNormals;edgeData.uvs=edgeUvs;
+  edgeData.applyToMesh(edgeMesh);
+  const edgeMat=new StandardMaterial('Bayanihan hand-cut path border',scene);
+  edgeMat.diffuseColor=Color3.FromHexString('#ead5b0');
+  edgeMat.specularColor=Color3.Black();edgeMat.backFaceCulling=false;
+  edgeMesh.material=edgeMat;edgeMesh.isPickable=false;
+  edgeMesh.checkCollisions=false;edgeMesh.freezeWorldMatrix();
 }
