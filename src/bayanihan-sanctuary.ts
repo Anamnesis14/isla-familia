@@ -86,6 +86,14 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
    ell(name+' brow',x+sign*.076*s,y+.063*s,z+.137*s,.086*s,.018*s,.018*s,hair).rotation.z=sign*.09;
   }
   ell(name+' nose',x,y-.035*s,z+.174*s,.059*s,.107*s,.084*s,skin);
+  // Subtle sculpted anatomy adds a human face at close mobile camera range.
+  ell(name+' nose bridge',x,y+.017*s,z+.16*s,.043*s,.135*s,.055*s,skin);
+  ell(name+' nose tip',x,y-.061*s,z+.211*s,.068*s,.051*s,.056*s,skin);
+  for(const side of [-1,1]){
+   ell(name+' nostril',x+side*.035*s,y-.091*s,z+.232*s,.018*s,.009*s,.01*s,skinShade);
+   ell(name+' cheek',x+side*.113*s,y-.085*s,z+.103*s,.115*s,.09*s,.071*s,skin);
+   ell(name+' lower eyelid',x+side*.077*s,y-.014*s,z+.162*s,.064*s,.012*s,.012*s,skinShade);
+  }
   ell(name+' lips',x,y-.119*s,z+.15*s,.09*s,.021*s,.023*s,skinShade);
   if(beard){
    ell(name+' beard',x,y-.155*s,z+.067*s,.23*s,.23*s,.17*s,hair);
