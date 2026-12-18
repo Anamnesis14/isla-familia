@@ -399,7 +399,9 @@ player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-// The player collider is invisible. The visible model is the locally bundled\n// rigged chibi GLB loaded by createAnimatedAvatar, never primitive spheres.\nconst animatedAvatar = createAnimatedAvatar(scene, player);
+// The player collider is invisible. The visible model is the locally bundled
+// rigged chibi GLB loaded by createAnimatedAvatar, never primitive spheres.
+const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
