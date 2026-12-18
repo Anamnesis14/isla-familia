@@ -67,18 +67,10 @@ export function buildBayanihanCoast(scene: Scene): void {
   const coastMat=new StandardMaterial('painted coastal gradient',scene);
   coastMat.diffuseColor=Color3.White();coastMat.specularColor=Color3.Black();coastMat.backFaceCulling=false;
   coast.material=coastMat;coast.isPickable=false;coast.freezeWorldMatrix();
-  // Stone landings join each bridge deck to the central road without a gap.
-  const landingMat=new StandardMaterial('bridge stone landing',scene);
-  landingMat.diffuseColor=Color3.FromHexString('#ddc29a');
-  for(const island of ISLANDS){
-    const len=Math.hypot(island.x,island.z);
-    const dx=island.x/len,dz=island.z/len;
-    const landing=MeshBuilder.CreateBox('landing toward '+island.name,{width:8.4,height:.16,depth:18},scene);
-    landing.position.set(dx*92,.045,dz*92);
-    landing.rotation.y=Math.atan2(dx,dz);
-    landing.material=landingMat;
-    landing.isPickable=false;
-  }
+  // Do not place opaque flat-color slabs over the tiled bridge approaches.
+  // The continuous radial cobblestone mesh now reaches the bridge decks.
+  // Former 18m landing boxes hid those tiles from radius 83 to 101, creating
+  // the conspicuous beige patch and apparent missing paving in mobile views.
   const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=-1.55;
   const sea=new StandardMaterial('painted turquoise sea',scene);
   const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,false);
