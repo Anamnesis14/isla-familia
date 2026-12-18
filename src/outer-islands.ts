@@ -877,6 +877,25 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
             case 'festival': {
+        // A continuous, bridge-aligned fiesta welcome walk. Unlike a world-Z
+        // path, this follows the island's radial entrance on every coastline.
+        // Raised decorative pavers avoid z-fighting with the organic ground.
+        for(let step=0;step<16;step++){
+          const along=43-step*2.5;
+          const px=x-dx*along,pz=z-dz*along;
+          box('festival bridge-to-plaza terracotta stepping pavement',
+            7.7,.085,2.36,px,.16,pz,step%4===0?cream:stone,angle);
+          if(step%3===0){
+            for(const side of [-1,1]){
+              const edgeX=px+crossX*side*6.7;
+              const edgeZ=pz+crossZ*side*6.7;
+              cyl('festival welcome glazed planter',.67,.63,edgeX,.45,edgeZ,roof,10);
+              const bloom=sphere('festival welcome flowering topiary',1.1,
+                edgeX,1.12,edgeZ,side===-1?flowers:mint);
+              bloom.scaling.y=.83;
+            }
+          }
+        }
         // Filipino fiesta island: real dimensional banderitas, themed shops,
         // sculpted parols and a pitched-roof performance pavilion.
         // All scenery is static and will be batched by shared material.
