@@ -1356,6 +1356,22 @@ export function buildOuterIslands(scene:Scene) {
           {name:'MINI TRAIN',u:64,v:-53,r:14},
           {name:'SWING CHAIRS',u:0,v:75,r:12}
         ] as const;
+        // Continuous walkable promenade from the existing fiesta court to
+        // every attraction. Narrower than the 7m central avenue, but wide
+        // enough for mobile player navigation and queuing.
+        for(const site of rideSites){
+          const endX=x+site.u,endZ=z+site.v-site.r-3;
+          const startX=x,startZ=z+Math.sign(site.v||1)*20;
+          const length=Math.hypot(endX-startX,endZ-startZ);
+          const heading=Math.atan2(endX-startX,endZ-startZ);
+          const tiles=Math.ceil(length/3);
+          for(let step=0;step<tiles;step++){
+            const t=(step+.5)/tiles;
+            box('festival ride accessible paved connector',3.7,.09,length/tiles+.14,
+              startX+(endX-startX)*t,.16,startZ+(endZ-startZ)*t,
+              step%5===0?cream:stone,heading);
+          }
+        }
         const ridePalette=[skyBlue,flowers,golden,mint,lavender,roof,cream];
         for(let i=0;i<rideSites.length;i++){
           const site=rideSites[i],rx=x+site.u,rz=z+site.v;
