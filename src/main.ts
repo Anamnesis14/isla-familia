@@ -184,6 +184,23 @@ const gateFallback = scene.meshes.slice(gateFirst);
  // Residential sidewalks follow the space between lots.
  for(const side of [-1,1]) box('residential sidewalk',2.8,.08,106,side*14,.07,0,path);
 
+// Temporary Codespaces design marker: a large freestanding letter A near
+// the fountain, away from its collision ring. Remove after preview approval.
+{
+  const markerPaint = material('fountain preview letter A coral', '#e06d54');
+  const markerTrim = material('fountain preview letter A cream', '#fff0cf');
+  const letterX = 21, letterZ = 17;
+  for (const side of [-1, 1]) {
+    const leg = box('fountain preview A sloping leg', .78, 7.0, .72,
+      letterX + side * 1.18, 3.55, letterZ, markerPaint);
+    leg.rotation.z = side * .32;
+    leg.isPickable = false;
+  }
+  const bar = box('fountain preview A crossbar', 3.15, .70, .83,
+    letterX, 2.75, letterZ, markerTrim);
+  bar.isPickable = false;
+}
+
 // The sculpted visual fountain is in the landscape module; keep the physical blocker.
 const fountainBoundary = cylinder('fountain collision boundary', 9.2, 4, 0, 1.5, 0, stone, true);
 fountainBoundary.isVisible = false;
