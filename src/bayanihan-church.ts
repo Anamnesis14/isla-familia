@@ -367,12 +367,14 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   animateBell(dt);
   const {x,z}=player.position;sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
   if(now!==inside){
-   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=9.5;camera.beta=1.30; // Preserve player's camera orbit heading.}
+   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=Math.min(Math.max(camera.radius,6.5),12);camera.beta=Math.min(Math.max(camera.beta,1.08),1.43); // Keep the player's orbit heading and comfortable interior zoom.}
    else {camera.radius=oldRadius;camera.beta=oldBeta;if(!shade.hidden)close();}
    inside=now;show('roof',!inside);
   }
   // Keep the walls physically solid but cut away only a wall between the player and orbit camera.
   const p=camera.position;
+  // Only cut away the roof inside the nave; exterior bell tower and chapel
+  // remain visible without changing the camera's user-controlled orbit.
   show('front',!inside||p.z<CHURCH.front-.3);show('back',!inside||p.z>CHURCH.back+.3);
   show('left',!inside||p.x>-14.3);show('right',!inside||p.x<14.3);
   location.hidden=blocked()||!shade.hidden||!(Math.abs(x)<19&&z<-50);
