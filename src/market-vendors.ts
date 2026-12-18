@@ -1,4 +1,4 @@
-import { Vector3 } from '@babylonjs/core';
+import { Scene, Vector3 } from '@babylonjs/core';
 
 // Local prototype shop economy: prices and stock are deliberately isolated
 // from multiplayer identities and future server-authoritative transactions.
