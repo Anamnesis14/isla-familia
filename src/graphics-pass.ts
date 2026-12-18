@@ -24,7 +24,7 @@ export function improveWorldGraphics(scene: Scene): void {
     let n = seed >>> 0;
     return () => ((n = (Math.imul(n, 1664525) + 1013904223) >>> 0) / 4294967296);
   };
-  const grass = create('painted meadow', '#7fae69', (ctx, size) => {
+  const grass = create('painted meadow', '#6fae5a', (ctx, size) => {
     const random = rand(8317);
     // Wrap soft patches across tile edges to break up uniform grass.
     for(let i=0;i<42;i++){
@@ -32,14 +32,14 @@ export function improveWorldGraphics(scene: Scene): void {
       for(const x of [cx-size,cx,cx+size])for(const y of [cy-size,cy,cy+size]){
         if(x+r<0||y+r<0||x-r>size||y-r>size)continue;
         const wash=ctx.createRadialGradient(x,y,0,x,y,r);
-        wash.addColorStop(0,i%2?'rgba(207,227,104,.46)':'rgba(24,125,95,.36)');
+        wash.addColorStop(0,i%2?'rgba(205,229,102,.38)':'rgba(18,105,73,.32)');
         wash.addColorStop(1,'transparent');
         ctx.fillStyle=wash;ctx.fillRect(x-r,y-r,r*2,r*2);
       }
     }
     for (let i = 0; i < 10500; i++) {
       const x = random() * size, y = random() * size;
-      ctx.strokeStyle = ['#5b995a','#a0c67c','#c1d18c','#6ca765'][Math.floor(random()*4)];
+      ctx.strokeStyle = ['#347e4d','#89bf60','#b6d579','#4d9b5a'][Math.floor(random()*4)];
       ctx.globalAlpha = .18 + random() * .36;
       ctx.lineWidth = .5 + random() * 1.3;
       ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x + random()*3-1.5,y-2-random()*5);ctx.stroke();
@@ -107,10 +107,10 @@ export function improveWorldGraphics(scene: Scene): void {
       ctx.strokeStyle='#ffe2b2';ctx.globalAlpha=.15;ctx.beginPath();ctx.moveTo(x+4,y+5);ctx.lineTo(x+27,y+5);ctx.stroke();ctx.globalAlpha=1;
     }
   }, 2);
-  const leaves = create('dappled leafy canopy', '#4b8e51', (ctx,size)=>{
+  const leaves = create('dappled leafy canopy', '#438a4c', (ctx,size)=>{
     const random=rand(518);
     for(let i=0;i<3800;i++){
-      ctx.fillStyle=['#306c42','#5b9d56','#8eb86b','#38794c','#b0c87a'][Math.floor(random()*5)];
+      ctx.fillStyle=['#235e3e','#4d9d52','#a3cb69','#2e7949','#c1d878'][Math.floor(random()*5)];
       ctx.globalAlpha=.25+random()*.35;
       ctx.beginPath();ctx.ellipse(random()*size,random()*size,2+random()*9,2+random()*5,random()*6.28,0,6.28);ctx.fill();
     }
@@ -120,7 +120,7 @@ export function improveWorldGraphics(scene: Scene): void {
     for(let i=0;i<530;i++){
       const x=random()*size,y=random()*size,r=3+random()*7;
       ctx.globalAlpha=.13+random()*.22;
-      ctx.fillStyle=i%3===0?'#c5d68a':i%3===1?'#245b42':'#75b66a';
+      ctx.fillStyle=i%3===0?'#c3dc7a':i%3===1?'#205b3e':'#6bb85b';
       for(let k=0;k<3;k++){
         const a=k*Math.PI*2/3;
         ctx.beginPath();ctx.ellipse(x+Math.cos(a)*r*.35,y+Math.sin(a)*r*.35,r*.75,r*.4,a,0,Math.PI*2);ctx.fill();
@@ -218,5 +218,5 @@ export function improveWorldGraphics(scene: Scene): void {
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.1-preserve-palette',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v1.2-vibrant-cozy-palette',paintedMeshes:count};
 }
