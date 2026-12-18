@@ -110,3 +110,74 @@ html[data-joystick-side="left"] .isla-hud-interact {
      should be visible. Do not use display:none: HUD delegates click to it. */
   .garden-action { opacity:0;pointer-events:none; }
 }
+
+/* The reference uses a right-side cluster of circular abilities. Ours are
+   actual Map, View and context-sensitive interaction controls—not fake combat. */
+.isla-hud-actions {
+  position:absolute;right:max(13px,env(safe-area-inset-right));
+  bottom:max(92px,calc(env(safe-area-inset-bottom) + 79px));
+  width:144px;height:143px;pointer-events:none;
+}
+.isla-hud-actions button {
+  position:absolute;display:flex;flex-direction:column;align-items:center;
+  justify-content:center;gap:0;border-radius:50%;pointer-events:auto;
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;
+  border:2px solid #e4c993;color:#f6ecd4;
+  background:radial-gradient(circle at 35% 22%,#3f6b78,#19394f 82%);
+  box-shadow:0 3px 0 #13202aaf,0 4px 12px #031a2999;
+  cursor:pointer;
+}
+.isla-hud-actions button span {font:800 25px/1.1 system-ui;color:#e0eecf}
+.isla-hud-actions button small {font:800 10px/1.1 system-ui}
+.isla-hud-actions button:focus-visible {outline:3px solid #ffefb0;outline-offset:2px}
+.isla-hud-actions button:active:not(:disabled) {transform:scale(.95)}
+.isla-hud-actions .isla-hud-action-map {
+  width:58px;height:58px;left:6px;bottom:19px;
+}
+.isla-hud-actions .isla-hud-action-look {
+  width:57px;height:57px;right:3px;top:0;
+}
+.isla-hud-actions .isla-hud-interact {
+  width:78px;height:78px;right:0;left:auto;top:auto;bottom:0;
+  background:radial-gradient(circle at 35% 18%,#ffe1a5,#c38b4b 84%);
+  color:#343c3c;border:3px solid #fff1bf;
+  box-shadow:0 0 0 3px #1c4556aa,0 4px 12px #061d2a99;
+  font-size:27px;
+}
+.isla-hud-actions .isla-hud-interact span {color:#4b4943;font-size:30px}
+.isla-hud-actions .isla-hud-interact small {font-size:10px;color:#343c3c}
+.isla-hud-actions .isla-hud-interact:disabled {
+  filter:saturate(.65);opacity:.68;cursor:default;
+}
+html[data-joystick-side="right"] .isla-hud-actions {
+  left:max(13px,env(safe-area-inset-left));right:auto;
+}
+html[data-joystick-side="left"] .isla-hud-actions {
+  right:max(13px,env(safe-area-inset-right));left:auto;
+}
+/* Hand-drawn chibi portrait rather than a generic placeholder glyph. */
+.isla-profile-portrait {overflow:hidden}
+.isla-portrait-face {
+  position:relative;display:block;width:25px;height:24px;
+  border-radius:48% 48% 45% 45%;margin-top:8px;
+  background:#f3bf98;box-shadow:0 12px 0 -4px #348d80;
+}
+.isla-portrait-fringe {
+  position:absolute;display:block;width:30px;height:14px;
+  left:-3px;top:-7px;border-radius:75% 55% 35% 45%;
+  background:#302b37;transform:rotate(-6deg);
+}
+.isla-portrait-eyes {
+  position:absolute;left:5px;top:10px;
+  width:5px;height:5px;border-radius:50%;background:#302b37;
+  box-shadow:10px 0 0 #302b37,2px -1px 0 0 #fff7df;
+}
+@media (max-height:380px) {
+  .isla-hud-actions {width:123px;height:115px;bottom:69px}
+  .isla-hud-actions .isla-hud-action-map {width:48px;height:48px;bottom:10px}
+  .isla-hud-actions .isla-hud-action-look {width:48px;height:48px}
+  .isla-hud-actions .isla-hud-interact {width:66px;height:66px}
+  .isla-hud-actions button span {font-size:20px}
+  .isla-hud-actions .isla-hud-interact span {font-size:24px}
+  .isla-hud-actions button small {font-size:9px}
+}
