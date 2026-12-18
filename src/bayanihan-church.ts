@@ -367,7 +367,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   animateBell(dt);
   const {x,z}=player.position;sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
   if(now!==inside){
-   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=9.5;camera.beta=1.30;camera.alpha=Math.PI/2;}
+   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=9.5;camera.beta=1.30; // Preserve player's camera orbit heading.}
    else {camera.radius=oldRadius;camera.beta=oldBeta;if(!shade.hidden)close();}
    inside=now;show('roof',!inside);
   }
