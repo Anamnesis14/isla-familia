@@ -128,6 +128,20 @@ export function improveWorldGraphics(scene: Scene): void {
     }
     ctx.globalAlpha=1;
   }, 2);
+  const paintedStone = create('weathered village stone', '#9e9684', (ctx,size)=>{
+    const random=rand(3019);
+    for(let row=0;row<9;row++)for(let col=-1;col<10;col++){
+      const x=col*60+(row%2)*30,y=row*60;
+      ctx.fillStyle=['#b5aa94','#978f80','#c1b39b','#a79c88'][Math.floor(random()*4)];
+      ctx.beginPath();ctx.roundRect(x+2,y+2,56,55,7);ctx.fill();
+      ctx.strokeStyle='#736d62';ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1;
+    }
+    for(let i=0;i<2200;i++){
+      ctx.fillStyle=random()>.5?'#ece1c7':'#635d52';ctx.globalAlpha=.06+random()*.14;
+      ctx.fillRect(random()*size,random()*size,1+random()*3,1+random()*2);
+    }
+    ctx.globalAlpha=1;
+  }, 3);
   const wood = create('warm bamboo grain', '#ac7d4c', (ctx,size)=>{
     const random=rand(189);
     for(let i=0;i<1100;i++){
@@ -170,10 +184,11 @@ export function improveWorldGraphics(scene: Scene): void {
     // Preserve the authored gold civic roofs and terracotta gable materials.
     // Replacing all peaked-roof materials flattened the town's color hierarchy.
     else if(name.includes('tree canopy')||name.includes('oak canopy'))mesh.material=leaves;
+    else if(name.includes('stone wall')||name.includes('stone steps')||name.includes('stone stair'))mesh.material=paintedStone;
     else if(name.includes('wooden')||name.includes('bamboo staircase'))mesh.material=wood;
     else continue;
     count++;
   }
   // Keep rendering stable on low-memory phones; no real-time shadow-map allocations.
-  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.8-cozy-foliage',paintedMeshes:count};
+  scene.metadata = {...(scene.metadata||{}),graphicsPass:'v0.9-cozy-stonework',paintedMeshes:count};
 }
