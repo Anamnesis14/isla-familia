@@ -65,6 +65,25 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
    collider('planter',2.2,.5,1.55,s*20.4,z);
   }
  }
+ // Continuous paved public loop around the extended chapel. The narrow
+ // east passage stays clear of the freestanding bell tower at x=23.
+ // The rear cross-path connects both sides and the seaside viewing area.
+ const coastPavers=mat('chapel seaside walking pavers','#d9c4a2',.07);
+ const coastEdge=mat('chapel path sandstone edging','#f1ddbc',.08);
+ for(const side of [-1,1]){
+  const x=side*18.0;
+  box('chapel side pedestrian path',2.7,.075,28.5,x,.12,-89.2,coastPavers);
+  for(const edge of [-1,1])
+   box('chapel side path edge',.13,.09,28.5,x+edge*1.30,.17,-89.2,coastEdge);
+  // Fine stone expansion joints avoid z-fighting and give the path a readable scale.
+  for(let z=-102;z<=-76;z+=2.5)
+   box('chapel side paving seam',2.45,.009,.055,x,.165,z,stone);
+ }
+ box('chapel rear pedestrian promenade',37.2,.075,3.2,0,.12,-103.1,coastPavers);
+ for(const z of [-104.65,-101.55])
+  box('chapel rear promenade edging',37.2,.09,.14,0,.17,z,coastEdge);
+ for(let x=-17.5;x<=17.5;x+=2.5)
+  box('chapel rear paving seam',.055,.009,2.9,x,.165,-103.1,stone);
  // Decorative radial paving and flower urns outside the walking corridor.
  for(const side of [-1,1]){
   for(let i=0;i<6;i++){
