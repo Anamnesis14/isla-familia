@@ -106,3 +106,19 @@ test('Enchanted Forest cottage keeps moonstone detailing without blocking the gl
   'moonflower balete wide trunk'
  ])assert.ok(outer.includes(name),name);
 });
+
+test('Bayanihan Basilica retains open entrances while adding crafted facade detail',()=>{
+ const church=read('src/bayanihan-church.ts');
+ for(const feature of [
+  'basilica sculpted rose-window stone ring',
+  'basilica rose-window inner bronze filigree',
+  'basilica carved facade rose petal',
+  'facade hand-cut limestone quoin',
+  'basilica exterior lantern amber glass',
+  'const doorIntervals=',
+  'FRONT_SIDE_DOORS[0]',
+  'FRONT_SIDE_DOORS[1]',
+  'sculptSanctuary(scene'
+ ])assert.ok(church.includes(feature),feature);
+ assert.match(church,/layer='front'/);
+});
