@@ -312,6 +312,22 @@ export function buildOuterIslands(scene:Scene) {
         cyl('market fountain centerpiece',1.35,2.35,centerX,2.04,centerZ,stone,20);
         cyl('market fountain top bowl',3.2,.32,centerX,3.35,centerZ,stone,24);
         cyl('market fountain top water',2.7,.042,centerX,3.535,centerZ,teal,24);
+        // Preserve the fountain shape, add a carved floral rim and low
+        // flowering planters beyond its basin (never in the walkable center).
+        for(let i=0;i<12;i++){
+          const a=i*Math.PI/6;
+          const petal=sphere('market fountain carved lotus petal',.78,
+            centerX+Math.cos(a)*3.55,1.01,centerZ+Math.sin(a)*3.55,stone);
+          petal.scaling.set(.85,.28,.55);
+          petal.rotation.y=-a;
+        }
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4,px=centerX+Math.cos(a)*13.4,pz=centerZ+Math.sin(a)*13.4;
+          cyl('market fountain garden clay planter',.95,.54,px,.34,pz,roof,10);
+          const bloom=sphere('market fountain garden flowering canopy',1.15,
+            px,.91,pz,i%2===0?flowers:mint);
+          bloom.scaling.y=.68;
+        }
         const awnings=[roof,golden,skyBlue,mint,flowers];
         const shopNames=[
           'HALAMANAN','PAMINGWIT','PANDAYAN','BAHAY KUBO',
