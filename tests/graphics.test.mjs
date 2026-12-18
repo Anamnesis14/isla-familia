@@ -59,3 +59,28 @@ test('Farm graphics keep barn, cottage and orchard locations',()=>{
  for(const landmark of ['Farm red barn','Farm cottage','Farm windmill tower','Farm orchard layered canopy','Farm barn roof fascia','Farm cottage painted eave'])
   assert.ok(farm.includes(landmark),landmark);
 });
+
+test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ for(const part of ['.jeepney-mini','.residential-open','.settings-toggle',
+   '.guide-talk','.garden-action','.basilica-pray','.basilica-light-candle',
+   '.jeepney-board-nearby','VILLAGE_CENTERS','aria-label="Quick game menu"'])
+  assert.ok(hud.includes(part),part);
+ assert.match(hud,/target\.click\(\)/);
+ assert.match(hud,/\.isla-hud-interact/);
+ assert.match(css,/\.isla-location-ribbon/);
+ assert.match(css,/\.stick-knob::after/);
+ assert.match(main,/createAdventureHud\(\)/);
+ assert.match(main,/adventureHud\.update\(player\.position\.x, player\.position\.z\)/);
+});
+test('built-in chubby character is the default without a model download or launch swap',()=>{
+ const avatar=readFileSync(new URL('../src/avatar.ts',import.meta.url),'utf8');
+ for(const part of ["let choice: AvatarChoice = 'isla-chibi'",
+   "selected === 'isla-chibi'","fallbackMeshes.forEach(mesh => mesh.setEnabled(false))",
+   "Original Isla Familia chibi"])
+  assert.ok(avatar.includes(part),part);
+ assert.match(main,/chibi big round face/);
+ assert.match(main,/chibi sculpted hair fringe/);
+ assert.match(main,/chibi eye glint/);
+});
