@@ -51,7 +51,7 @@ scene.clearColor.set(0.80, 0.91, 0.97, 1);
 scene.collisionsEnabled = true;
 // Walking/camera touch moves never need mesh raycasts; taps and UI remain intact.
 scene.skipPointerMovePicking = true;
-const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.15, 12, new Vector3(0, 2.15, 55), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.22, 10, new Vector3(0, 2.15, 55), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -71,7 +71,7 @@ const gameSettings = createGameSettings(engine, camera);
  }
 
 camera.lowerRadiusLimit = 7;
-camera.upperRadiusLimit = 27;
+camera.upperRadiusLimit = 32;
 camera.lowerBetaLimit = 0.35;
 camera.upperBetaLimit = 1.48;
 camera.wheelPrecision = 38;
@@ -397,7 +397,7 @@ player.rotation.y = Math.PI;
      new URLSearchParams(window.location.search).get('qa') === 'home') {
    player.position.set(38, 1.12, 8);
    camera.alpha = Math.PI / 2;
-   camera.radius = 12;
+   camera.radius = 10;
  }
 player.isVisible = false;
 player.checkCollisions = true;
