@@ -80,16 +80,18 @@ camera.panningSensibility = 0;
 // .82 hemispheric and .86 sun made cream houses/trees appear muddy on phones.
 // Brighter ground bounce lifts shaded doorways without expensive extra lights.
 const daylight = new HemisphericLight('sky-light', new Vector3(0.25, 1, 0.15), scene);
-daylight.intensity = 0.92;
-daylight.diffuse = new Color3(1, .99, .94);
-daylight.groundColor = new Color3(.79,.82,.76);
+// Richer greens and warmer sunlight without the overexposed pale look.
+// A slightly darker sky fill lets roof and foliage colors retain depth.
+daylight.intensity = 0.82;
+daylight.diffuse = new Color3(.95, 1, .96);
+daylight.groundColor = new Color3(.66,.74,.65);
 const sun = new DirectionalLight('sun', new Vector3(-0.48, -1, 0.32), scene);
 sun.intensity = 0.88;
-sun.diffuse = new Color3(1,.98,.91);
+sun.diffuse = new Color3(1,.95,.84);
 // Mobile-friendly global correction. No bloom/post-processing passes, HDR
 // asset downloads or dynamic per-frame lighting calculations are introduced.
-scene.imageProcessingConfiguration.exposure = 0.96;
-scene.imageProcessingConfiguration.contrast = 1.01;
+scene.imageProcessingConfiguration.exposure = 0.94;
+scene.imageProcessingConfiguration.contrast = 1.08;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#7cad72');
