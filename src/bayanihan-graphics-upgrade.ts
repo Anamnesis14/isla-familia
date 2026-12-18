@@ -1,4 +1,4 @@
-import { AbstractMesh, Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, Texture } from '@babylonjs/core';
+import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
 
 /**
  * Cosmetic-only restoration polish. This module never changes navigation,
@@ -128,4 +128,66 @@ export function polishRecoveredBayanihan(scene: Scene): void {
     mesh.isPickable=false;
   }
   bushProto.setEnabled(false);bloomProto.setEnabled(false);
+  // The main church avenue gets low, layered flower borders rather than
+  // repetitive solid-color bushes. All decoration sits outside the 7.6m
+  // cobblestone walking lane, behind its stone edging, and stays non-colliding.
+  // Flowers and leaves share two tiny world-space geometry batches.
+  type PaintedBatch={vertices:number[];indices:number[];colors:number[]};
+  const leafBatch:PaintedBatch={vertices:[],indices:[],colors:[]};
+  const petalBatch:PaintedBatch={vertices:[],indices:[],colors:[]};
+  const softGreens=['#4f8d5b','#79b477','#a9cb80'].map(c=>Color3.FromHexString(c));
+  const blossomColors=['#eb9da5','#f6d2a5','#d6b4e9','#fff2d5'].map(c=>Color3.FromHexString(c));
+  function triangle(batch:PaintedBatch,points:readonly number[],color:Color3){
+    const first=batch.vertices.length/3;batch.vertices.push(...points);
+    batch.indices.push(first,first+1,first+2);
+    for(let i=0;i<3;i++)batch.colors.push(color.r,color.g,color.b,1);
+  }
+  function floweringSprig(x:number,z:number,seed:number){
+    const h=.36+(seed%4)*.055;
+    const green=softGreens[seed%softGreens.length];
+    // Crossed, tapered leaf blades: visible from both walking directions.
+    for(let j=0;j<4;j++){
+      const a=j*Math.PI/2+seed*.37,dx=Math.cos(a),dz=Math.sin(a);
+      triangle(leafBatch,[x-.12*dz,.20,z+.12*dx,
+         x+.12*dz,.20,z-.12*dx,
+         x+dx*.24,h,z+dz*.24],green);
+    }
+    // Tiny five-petal woodland blooms, with their faces angled naturally.
+    const petal=blossomColors[seed%blossomColors.length];
+    for(let j=0;j<5;j++){
+      const a=j*Math.PI*2/5, b=a+Math.PI*2/5;
+      const r=.18;
+      triangle(petalBatch,[x,h,z,
+        x+Math.cos(a)*r,h+.06,z+Math.sin(a)*r,
+        x+Math.cos(b)*r,h+.08,z+Math.sin(b)*r],petal);
+    }
+  }
+  for(const side of [-1,1]){
+    let index=0;
+    for(const [from,to] of [[-48,-19],[19,46]]){
+      for(let z=from;z<to;z+=1.55){
+        // Keep flower border outside the avenue, near but not on lamp posts.
+        const x=side*(6.25+(index%3)*.13);
+        const zz=z+(index%2)*.19;
+        if(Math.abs(zz+38)<1.5||Math.abs(zz-38)<1.5||
+           Math.abs(zz+24)<1.5||Math.abs(zz-24)<1.5) {index++;continue;}
+        floweringSprig(x,zz,index+(side>0?2:0));
+        index++;
+      }
+    }
+  }
+  function finishFlowers(name:string,geometry:PaintedBatch){
+    const normals:number[]=[];
+    VertexData.ComputeNormals(geometry.vertices,geometry.indices,normals);
+    const data=new VertexData();data.positions=geometry.vertices;
+    data.indices=geometry.indices;data.normals=normals;data.colors=geometry.colors;
+    const mesh=new Mesh(name,scene);data.applyToMesh(mesh);
+    const m=new StandardMaterial(name+' painted material',scene);
+    m.diffuseColor=Color3.White();m.specularColor=Color3.Black();
+    m.backFaceCulling=false;
+    mesh.material=m;mesh.isPickable=false;mesh.checkCollisions=false;
+    mesh.freezeWorldMatrix();
+  }
+  finishFlowers('Bayanihan low church avenue leafy border',leafBatch);
+  finishFlowers('Bayanihan colorful church avenue flower border',petalBatch);
 }
