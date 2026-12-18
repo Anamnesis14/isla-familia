@@ -92,7 +92,7 @@ test('landscape action cluster is functional, and reverse joystick layout stays 
    '.isla-hud-action-look','.isla-hud-interact'])
   assert.ok(css.includes(selector),selector);
  assert.match(hud,/focus\.addEventListener\('click',recenterCamera\)/);
- assert.match(hud,/quickMap\.addEventListener\('click'/);
+ assert.doesNotMatch(hud,/class="isla-hud-action-map"/);
  assert.match(hud,/interact\.disabled=!target/);
  assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
  assert.match(css,/\.isla-portrait-face/);
