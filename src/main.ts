@@ -465,17 +465,15 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
-let openWorldCamera = false;
+let openWorldCamera = true;
 let followCameraRadius = camera.radius;
 let followCameraBeta = camera.beta;
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
-    // Elevated exploration view: keep player centered, allow free orbit/zoom.
-    followCameraRadius = camera.radius;
-    followCameraBeta = camera.beta;
-    camera.beta = .73;
-    camera.radius = 23;
+    // Preserve the existing free-orbit camera: no forced high angle or zoom.
+    camera.radius = followCameraRadius;
+    camera.beta = followCameraBeta;
   } else {
     // Return to the player's previous close-up zoom and pitch.
     camera.radius = followCameraRadius;
@@ -530,7 +528,13 @@ engine.runRenderLoop(() => {
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   // Smoothly follow the avatar without fighting touch camera rotation.
   cozyCamera.update(dt);
-
+  if(!openWorldCamera){
+    // Follow: keep the view behind the character's current facing direction.
+    // Shortest-arc easing avoids a snap when turning across 360 degrees.
+    const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
+    const turn=Math.atan2(Math.sin(desiredAlpha-camera.alpha),Math.cos(desiredAlpha-camera.alpha));
+    camera.alpha+=turn*(1-Math.exp(-5.5*Math.max(0,dt)));
+  }
 
   residences.update(player.position.x,player.position.z,dt);
   landscape.update(dt);
