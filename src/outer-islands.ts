@@ -800,6 +800,41 @@ export function buildOuterIslands(scene:Scene) {
           box('enchanted pavilion honey window',1.1,1.22,.17,
             w.x,4.1,w.z,golden,facing);
         }
+        // Original enchanted-cottage woodwork: moonstone window surrounds,
+        // carved eaves and flower-box gardens. Keep every decoration attached
+        // to the same cullable village and outside the public path.
+        for(const offset of [-2.7,2.7]){
+          const w=forestAt(-21+offset,12.1);
+          box('enchanted cottage moonstone window lintel',1.58,.17,.26,
+            w.x,4.83,w.z-dz*.16,cream,facing);
+          box('enchanted cottage moonstone window sill',1.74,.17,.38,
+            w.x,3.42,w.z-dz*.23,cream,facing);
+          for(const edge of [-1,1]){
+            box('enchanted cottage carved window shutter',.28,1.42,.21,
+              w.x+crossX*edge*.76,4.09,w.z+crossZ*edge*.76-dz*.17,
+              mint,facing);
+          }
+          box('enchanted cottage window flowerbox',1.64,.36,.45,
+            w.x,3.24,w.z-dz*.42,timber,facing);
+          for(let flower=0;flower<3;flower++){
+            const lateral=(flower-1)*.42;
+            sphere('enchanted cottage flowerbox moonblossom',.36,
+              w.x+crossX*lateral,3.56,w.z+crossZ*lateral-dz*.45,
+              flower===1?lavender:flowers);
+          }
+        }
+        for(const side of [-1,1]){
+          box('enchanted cottage curved roof edge timber fascia',.24,.31,9.52,
+            hut.x+crossX*side*5.15,5.47,
+            hut.z+crossZ*side*5.15,timber,facing);
+          box('enchanted cottage carved porch balustrade',.22,.23,1.72,
+            porch.x+crossX*side*3.95,2.08,
+            porch.z+crossZ*side*3.95,rails,facing);
+        }
+        box('enchanted cottage doorway carved moonstone lintel',2.62,.24,.32,
+          hut.x-dx*3.86,4.51,hut.z-dz*3.86,cream,facing);
+        box('enchanted cottage crescent doorway inset',1.28,1.78,.20,
+          hut.x-dx*3.97,2.96,hut.z-dz*3.97,lavender,facing);
         // Inner welcome arch: clear eight-metre road span and high walk-through
         // height. It reinforces a fairy-tale island identity from far away.
         const archCenter=forestAt(0,-12);
