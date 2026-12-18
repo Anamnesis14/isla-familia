@@ -399,61 +399,7 @@ player.rotation.y = Math.PI;
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-// Original Island Chibi: a rounded, expressive character inspired by the
-// reference's proportions, not copied from its proprietary game assets.
-// This built-in model is present on frame one and keeps the same collider.
-const skin = material('chibi peach skin', '#f3bf98');
-const shirt = material('chibi emerald jacket', '#348d80');
-const shirtTrim = material('chibi stitched cream edging', '#f8e6b2');
-const pants = material('chibi warm brown shorts', '#855944');
-const shoes = material('chibi russet boots', '#613e3c');
-const hair = material('chibi deep espresso hair', '#302b37');
-const eyes = material('chibi expressive eyes', '#27243b');
-function characterPart(name: string, shape: 'sphere' | 'box', x: number, y: number, z: number, sx: number, sy: number, sz: number, mat: StandardMaterial) {
-  const mesh = shape === 'sphere'
-    ? MeshBuilder.CreateSphere(name, { diameter: 1, segments: 18 }, scene)
-    : MeshBuilder.CreateBox(name, { size: 1 }, scene);
-  mesh.parent = player;
-  mesh.position.set(x, y, z);
-  mesh.scaling.set(sx, sy, sz);
-  mesh.material = mat;
-  mesh.isPickable = false;
-  mesh.checkCollisions = false;
-  return mesh;
-}
-characterPart('chibi round torso', 'sphere', 0, -.27, 0, .94, .92, .70, shirt);
-characterPart('chibi big round face', 'sphere', 0, .50, .02, 1.19, 1.15, 1.12, skin);
-characterPart('chibi swept hair cap', 'sphere', 0, .94, -.04, 1.20, .36, 1.12, hair);
-for(const [x,y] of [[-.34,.79],[-.12,.83],[.11,.83],[.34,.78]]){
-  characterPart('chibi sculpted hair fringe', 'sphere', x, y, .45, .35, .28, .26, hair);
-}
-const blush = material('chibi soft blush','#e9a090');
-const pack = material('chibi woven satchel','#ba8247');
-const buckle = material('chibi brass fastener','#f9d88d');
-const glint = material('chibi eye highlights','#fffaf0');
-characterPart('chibi left cheek','sphere',-.37,.29,.482,.15,.07,.057,blush);
-characterPart('chibi right cheek','sphere',.37,.29,.482,.15,.07,.057,blush);
-characterPart('chibi left eye','sphere',-.23,.52,.543,.16,.20,.09,eyes);
-characterPart('chibi right eye','sphere',.23,.52,.543,.16,.20,.09,eyes);
-characterPart('chibi left eye glint','sphere',-.27,.58,.621,.055,.063,.035,glint);
-characterPart('chibi right eye glint','sphere',.19,.58,.621,.055,.063,.035,glint);
-characterPart('chibi tiny smile','sphere',0,.22,.566,.14,.039,.043,eyes);
-characterPart('chibi collar','sphere',0,.054,.353,.45,.12,.14,shirtTrim);
-characterPart('chibi jacket toggle','sphere',0,-.23,.365,.11,.15,.08,buckle);
-characterPart('chibi explorer satchel','sphere',0,-.24,-.42,.65,.67,.28,pack);
-for(const x of [-.28,.28])
-  characterPart('chibi satchel strap','sphere',x,-.15,.29,.095,.57,.10,pack);
-characterPart('chibi satchel clasp','box',0,-.19,-.573,.15,.13,.05,buckle);
-for(const x of [-.55,.55])
-  characterPart('chibi jacket sleeve','sphere',x,-.17,.005,.41,.42,.40,shirt);
-const leftArm = characterPart('left arm','sphere',-.64,-.38,.095,.28,.38,.29,skin);
-const rightArm = characterPart('right arm','sphere',.64,-.38,.095,.28,.38,.29,skin);
-const leftLeg = characterPart('left leg','sphere',-.225,-.76,0,.38,.47,.42,pants);
-const rightLeg = characterPart('right leg','sphere',.225,-.76,0,.38,.47,.42,pants);
-characterPart('chibi left round boot','sphere',-.23,-.99,.11,.46,.20,.55,shoes);
-characterPart('chibi right round boot','sphere',.23,-.99,.11,.46,.20,.55,shoes);
-
-const animatedAvatar = createAnimatedAvatar(scene, player);
+// The player collider is invisible. The visible model is the locally bundled\n// rigged chibi GLB loaded by createAnimatedAvatar, never primitive spheres.\nconst animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
@@ -511,7 +457,6 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
-let walkCycle = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-260, Math.min(260, n));
 engine.runRenderLoop(() => {
@@ -546,14 +491,8 @@ engine.runRenderLoop(() => {
     const targetAngle = Math.atan2(direction.x, direction.z);
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
-    walkCycle += dt * (speed > 5 ? 12 : 8);
   }
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
-  const swing = moving ? Math.sin(walkCycle) * 0.5 : 0;
-  leftLeg.rotation.x = swing;
-  rightLeg.rotation.x = -swing;
-  leftArm.rotation.x = -swing * 0.7;
-  rightArm.rotation.x = swing * 0.7;
   // Smoothly follow the avatar without fighting touch camera rotation.
   cozyCamera.update(dt);
 
