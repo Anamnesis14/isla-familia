@@ -19,9 +19,6 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
       <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
     </div>
     <div class="isla-hud-actions" aria-label="Explorer actions">
-      <button type="button" class="isla-hud-action-map" aria-label="Open the seven-village map">
-        <span aria-hidden="true">◈</span><small>Map</small>
-      </button>
       <button type="button" class="isla-hud-action-look" aria-label="Recenter third-person camera">
         <span aria-hidden="true">◎</span><small>View</small>
       </button>
@@ -46,7 +43,6 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
   const select=(query:string)=>root.querySelector<HTMLElement>(query)!;
   const interact=select('.isla-hud-interact') as HTMLButtonElement;
   const focus=select('.isla-hud-action-look') as HTMLButtonElement;
-  const quickMap=select('.isla-hud-action-map') as HTMLButtonElement;
   const title=select('.isla-location-name');
   const progressFill=select('.isla-explore-fill');
   const progressCount=select('.isla-explore-count');
@@ -80,7 +76,6 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
   });
   interact.addEventListener('click',()=>{if(usable(target))target.click();});
   focus.addEventListener('click',recenterCamera);
-  quickMap.addEventListener('click',()=>document.querySelector<HTMLButtonElement>('.jeepney-mini')?.click());
   let lastUpdate=-Infinity;
   let lastProgress=-Infinity;
   return { update(x,z){
