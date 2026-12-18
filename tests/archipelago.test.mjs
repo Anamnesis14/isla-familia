@@ -309,7 +309,7 @@ test('basilica promenade has continuous side approaches and an unobstructed rear
   const church=read('src/bayanihan-church.ts');
   assert.match(church,/chapel side pedestrian path/);
   assert.match(church,/chapel rear pedestrian promenade/);
-  assert.match(church,/2\.7,\.075,28\.5,x,\.12,-89\.2/);
+  assert.match(church,/2\.7,\.075,40,x,\.12,-84\.5/);
   assert.match(church,/37\.2,\.075,3\.2,0,\.12,-103\.1/);
   assert.match(church,/seaside rest bench/);
   assert.match(church,/seaside lamp bronze post/);
