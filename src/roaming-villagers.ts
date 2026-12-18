@@ -72,8 +72,28 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   make('nun',-18,-65,id++,7);
   make('nun',18,-65,id++,7);
   make('nun',-12,-76,id++,5);
-  const sakristan=make('sakristan',23,-90,id++,2);
+  make('sakristan',23,-90,id++,2);
   let elapsed=0,massActive=false;
+  let bellAudio:AudioContext|null=null,lastChime=-10;
+  // Audio can start only after a real user gesture on mobile browsers.
+  const unlockAudio=()=>{
+    if(!bellAudio){try{bellAudio=new AudioContext();}catch{/* no audio device */}}
+    if(bellAudio?.state==='suspended')void bellAudio.resume();
+  };
+  window.addEventListener('pointerdown',unlockAudio,{passive:true});
+  window.addEventListener('keydown',unlockAudio);
+  function ringBell(){
+    if(!bellAudio||bellAudio.state!=='running')return;
+    const now=bellAudio.currentTime;
+    for(const [freq,volume,decay] of [[392,.09,2.4],[587.3,.045,1.8],[783.99,.025,1.4]] as const){
+      const oscillator=bellAudio.createOscillator(),gain=bellAudio.createGain();
+      oscillator.type='sine';oscillator.frequency.value=freq;
+      gain.gain.setValueAtTime(volume,now);
+      gain.gain.exponentialRampToValueAtTime(.0001,now+decay);
+      oscillator.connect(gain);gain.connect(bellAudio.destination);
+      oscillator.start(now);oscillator.stop(now+decay+.02);
+    }
+  }
   const banner=document.createElement('div');
   banner.setAttribute('role','status');
   banner.style.cssText='display:none;position:fixed;top:9%;left:50%;transform:translateX(-50%);z-index:60;background:#f9edc8;color:#493b30;padding:8px 14px;border-radius:14px;font:700 13px system-ui;pointer-events:none;text-align:center';
@@ -88,11 +108,15 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     const bellTime=clock.hour===17&&clock.minute>=45&&clock.minute<47;
     const nearChurch=Math.hypot(player.position.x,player.position.z+65)<48;
     banner.style.display=(massActive||bellTime)&&nearChurch?'block':'none';
+    if(bellTime&&nearChurch&&elapsed-lastChime>4.5){ringBell();lastChime=elapsed;}
     banner.textContent=bellTime?'🔔 5:45 PM · Sakristan ringing the church bell':'✝ 6:00 PM · Daily Mass at Bayanihan Basilica';
     for(const w of walkers){
       if(w.role==='balut'||w.role==='taho'||w.role==='ice cream'){
         const village=islands[(Math.floor(elapsed/150)+w.index)%islands.length];
-        w.origin.set(village.x+10,0,village.z+12);
+        const nextX=village.x+10,nextZ=village.z+12;
+        // Never visibly teleport a roaming character in front of a player.
+        const visibleToPlayer=Math.hypot(player.position.x-w.root.position.x,player.position.z-w.root.position.z)<75;
+        if(!visibleToPlayer)w.origin.set(nextX,0,nextZ);
       }
       const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
       if(w.root.isEnabled()!==near)w.root.setEnabled(near);
