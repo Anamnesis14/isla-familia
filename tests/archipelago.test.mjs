@@ -298,3 +298,9 @@ test('Fighting Village has an open arena, ceremonial training pavilions, accessi
   assert.match(fight,/yield; \/\/ training props await their static rendering batches/);
   assert.doesNotMatch(fight,/SceneLoader|new PointLight|ShadowGenerator|addEventListener/);
 });
+
+test('basilica rear headland stays connected to Bayanihan without opening the sea',()=>{
+  assert.match(islands,/Math\.abs\(x\)<=33 && z>=-112 && z< -88/);
+  assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);
+  assert.match(islands,/if \(!Number\.isFinite\(x\) \|\| !Number\.isFinite\(z\)\) return false/);
+});
