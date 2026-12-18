@@ -40,8 +40,12 @@ export function buildBayanihanCoast(scene: Scene): void {
     for(let j=0;j<steps;j++) {
       const a=j*2*Math.PI/steps;
       const edge=106/Math.pow(Math.pow(Math.abs(Math.cos(a)),5)+Math.pow(Math.abs(Math.sin(a)),5),.2);
+      // Extend only the basilica-facing southern coast (world -Z),
+      // leaving all bridge approaches and the rest of the island intact.
+      const churchBump=20*Math.pow(Math.max(0,-Math.sin(a)),12);
+      const extendedEdge=edge+churchBump;
       const drift=2.3*Math.sin(a*5)+1.2*Math.cos(a*9);
-      const radius=89/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))*(1-t)+(edge+drift)*t;
+      const radius=89/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)))*(1-t)+(extendedEdge+drift)*t;
       const x=radius*Math.cos(a),z=radius*Math.sin(a);
       const sculpted=-.05-2.1*t*t+4.1*Math.sin(t*Math.PI)*Math.pow(.5+.5*Math.sin(a*4+1),2);
       const y=bridgeShoreHeight(x,z,sculpted,ISLANDS);
