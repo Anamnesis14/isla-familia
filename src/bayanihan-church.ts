@@ -245,6 +245,38 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   orb('tower finial',.36,x,17.12,z,gold);
   cross(x,17.85,z,.65,gold);
  }
+ // Freestanding bell tower beside the extended church. Positioned on the
+ // expanded headland, clear of the two open side-door approaches.
+ layer='fixed';
+ const bellX=23,bellZ=-90;
+ box('sakristan bell tower stone footing',7,.55,7,bellX,.28,bellZ,stone);
+ for(const dx of [-2.4,2.4])for(const dz of [-2.4,2.4]){
+  box('sakristan bell tower pillar',.9,14,.9,bellX+dx,7.3,bellZ+dz,ivory);
+  collider('sakristan tower pillar',.9,14,.9,bellX+dx,bellZ+dz);
+ }
+ for(const y of [5.2,10.4,14.4]){
+  box('sakristan bell tower floor trim',6.5,.38,6.5,bellX,y,bellZ,cream);
+ }
+ const towerBell=cyl('sakristan bronze swinging bell',1.7,1.9,bellX,12.45,bellZ,bronze,.95);
+ const bellClapper=orb('sakristan bell clapper',.38,bellX,11.3,bellZ,gold);
+ cyl('sakristan bell tower roof',7.5,2.5,bellX,16,bellZ,roof,1.1);
+ cross(bellX,18.2,bellZ,.85,gold);
+ // Visible ringing motion is driven by Dubai time in the render loop.
+ const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ let bellClock=0,bellActive=false;
+ const animateBell=(dt:number)=>{
+  bellClock+=dt;
+  if(bellClock>.4){
+   const parts=clockFormat.formatToParts(new Date());
+   const h=Number(parts.find(p=>p.type==='hour')?.value);
+   const m=Number(parts.find(p=>p.type==='minute')?.value);
+   bellActive=h===17&&m>=45&&m<47;
+   bellClock=0;
+  }
+  towerBell.rotation.z=bellActive?Math.sin(performance.now()*.007)*.32:0;
+  bellClapper.position.x=bellX+(bellActive?Math.sin(performance.now()*.007+.8)*.3:0);
+ };
+ layer='front';
  // Front classical triangular pediment, sculpted with stepped stone bands.
  for(let k=0;k<12;k++)box('pediment stone course',30.5*(1-k/12),.27,1.03,0,10.38+k*.30,-62.65,ivory);
  const gable=[new Vector3(-15.4,10.45,-62.04),new Vector3(0,13.95,-62.04),new Vector3(15.4,10.45,-62.04)];
@@ -309,6 +341,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  shade.addEventListener('click',e=>{if(e.target===shade)close();});ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close();});
  let inside=false,oldRadius=camera.radius,oldBeta=camera.beta;
  return {isPraying:()=>!shade.hidden,update(dt:number){
+  animateBell(dt);
   const {x,z}=player.position;sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
   if(now!==inside){
    if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=9.5;camera.beta=1.30;camera.alpha=Math.PI/2;}
