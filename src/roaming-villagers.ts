@@ -1,0 +1,109 @@
+import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+
+type Role='balut'|'taho'|'ice cream'|'priest'|'nun';
+type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number};
+const DUBAI_TZ='Asia/Dubai';
+function dubaiClock(now:Date){
+  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:DUBAI_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
+  return {hour:Number(parts.find(p=>p.type==='hour')?.value),minute:Number(parts.find(p=>p.type==='minute')?.value)};
+}
+/** Original, rounded human NPCs; no copied faces or proprietary characters. */
+export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
+  const paint=(name:string,hex:string)=>{const m=new StandardMaterial('npc '+name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
+  const skin=[paint('warm skin','#dba67e'),paint('medium skin','#ba805c'),paint('light skin','#e4b797')];
+  const hair=paint('hair','#372b29'),white=paint('white habit','#eee9dd'),black=paint('black habit','#343b45');
+  const roles:Role[]=['balut','taho','ice cream','priest','nun'];
+  const outfits=[paint('balut red','#ba674a'),paint('taho amber','#d2a25c'),paint('ice cream mint','#75b9ac'),paint('priest ivory','#f3ede2'),black];
+  const islands=[
+    {x:0,z:0,r:36},{x:0,z:205,r:32},{x:176,z:115,r:31},
+    {x:176,z:-115,r:32},{x:100,z:-205,r:31},{x:-176,z:-115,r:34},{x:-176,z:115,r:32}
+  ];
+  const walkers:Walker[]=[];
+  function make(role:Role,x:number,z:number,index:number,radius:number){
+    const root=new TransformNode('npc '+role+' '+index,scene);
+    root.position.set(x,0,z);
+    const mesh=(name:string,diameter:number,y:number,material:StandardMaterial)=>{
+      const m=MeshBuilder.CreateSphere('npc '+role+' '+name+' '+index,{diameter,segments:10},scene);
+      m.position.y=y;m.material=material;m.parent=root;m.isPickable=false;m.checkCollisions=false;return m;
+    };
+    const body=mesh('rounded torso',1.65,1.16,outfits[roles.indexOf(role)]);
+    body.scaling.set(.75,.95,.59);
+    const head=mesh('face',.92,2.27,skin[index%skin.length]);
+    head.scaling.set(.95,1.04,.87);
+    const cap=mesh('hair or veil',.96,2.65,role==='nun'?black:role==='priest'?white:hair);
+    cap.scaling.set(1,.32,.96);
+    for(const side of [-1,1]){
+      const arm=mesh('arm',.48,1.37,role==='nun'?black:outfits[roles.indexOf(role)]);
+      arm.position.x=side*.76;arm.scaling.y=1.5;
+      const foot=mesh('foot',.55,.34,black);foot.position.x=side*.38;foot.scaling.z=1.35;
+    }
+    if(role==='nun'){
+      const veil=mesh('veil',1.18,2.29,black);veil.scaling.set(1.02,1.20,.72);
+      veil.position.z=.23;
+      const face=mesh('visible face',.75,2.28,skin[index%skin.length]);face.position.z=-.43;
+      const bib=mesh('white collar',.8,1.77,white);bib.scaling.set(1,.3,.7);bib.position.z=-.35;
+    }
+    if(role==='priest'){
+      const stole=MeshBuilder.CreateBox('npc priest stole',{width:.35,height:1.25,depth:.12},scene);
+      stole.position.set(0,1.32,-.62);stole.material=paint('priest stole '+index,'#c8a85d');stole.parent=root;
+    }
+    if(role==='balut'||role==='taho'||role==='ice cream'){
+      const pack=mesh('street vendor basket',.87,1.14,role==='ice cream'?outfits[2]:paint('basket '+index,'#a87849'));
+      pack.position.set(0,-.02,-.78);pack.scaling.set(1.3,.8,.7);
+      if(role==='taho'){
+        for(const side of [-1,1]){
+          const bucket=MeshBuilder.CreateCylinder('npc taho container',{diameter:.48,height:.9,tessellation:10},scene);
+          bucket.position.set(side*.91,.87,0);bucket.material=white;bucket.parent=root;
+        }
+      }
+    }
+    const w:Walker={root,role,origin:new Vector3(x,0,z),radius,speed:.36+index%3*.14,phase:index*2.37,index,heading:0};
+    walkers.push(w);
+    return w;
+  }
+  let id=0;
+  for(const island of islands){
+    // All seven islands have recognizable roaming Filipino street vendors.
+    for(const role of ['balut','taho','ice cream'] as const){
+      const a=id*2.399;
+      make(role,island.x+Math.cos(a)*17,island.z+Math.sin(a)*17,id++,island.r);
+    }
+  }
+  // Church staff stay around the basilica and Little Vatican; the nave's
+  // public aisle and altar are left unobstructed.
+  const priest=make('priest',0,-65,id++,5.5);
+  make('nun',-18,-65,id++,7);
+  make('nun',18,-65,id++,7);
+  make('nun',-12,-76,id++,5);
+  let elapsed=0,massActive=false,lastDay='';
+  const banner=document.createElement('div');
+  banner.setAttribute('role','status');
+  banner.style.cssText='display:none;position:fixed;top:9%;left:50%;transform:translateX(-50%);z-index:60;background:#f9edc8;color:#493b30;padding:8px 14px;border-radius:14px;font:700 13px system-ui;pointer-events:none;text-align:center';
+  banner.textContent='✝ 6:00 PM · Daily Mass at Bayanihan Basilica';
+  document.body.append(banner);
+  return {update(dt:number){
+    elapsed+=dt;
+    const clock=dubaiClock(new Date());
+    // Daily service lasts 30 minutes, based on Dubai local time. This is an
+    // in-world scheduled gathering, not a livestream or a real liturgy.
+    massActive=clock.hour===18&&clock.minute<30;
+    const nearChurch=Math.hypot(player.position.x,player.position.z+65)<48;
+    banner.style.display=massActive&&nearChurch?'block':'none';
+    for(const w of walkers){
+      const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
+      if(w.root.isEnabled()!==near)w.root.setEnabled(near);
+      if(!near)continue;
+      if(massActive&&w.role==='priest'){
+        w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;continue;
+      }
+      const t=elapsed*w.speed+w.phase;
+      // Small smooth loops keep vendors on public village ground and away
+      // from bridges, coastlines and the church's collision walls.
+      const r=w.radius*(.48+.16*Math.sin(t*.33));
+      const xx=w.origin.x+Math.cos(t)*r*.35,zz=w.origin.z+Math.sin(t)*r*.35;
+      const vx=xx-w.root.position.x,vz=zz-w.root.position.z;
+      w.root.position.set(xx,0,zz);
+      if(Math.hypot(vx,vz)>.0001)w.root.rotation.y=Math.atan2(vx,vz);
+    }
+  },isMassActive:()=>massActive};
+}
