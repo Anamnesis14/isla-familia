@@ -46,3 +46,16 @@ test('landscape crown details stay in the merged geometry batches',()=>{
  assert.match(landscape,/Offset miniature crown clusters/);
  assert.match(landscape,/Mesh\.MergeMeshes\(meshes,true,true\)/);
 });
+
+test('outer villages preserve original landmarks while layering vegetation',()=>{
+ const outer=readFileSync(new URL('../src/outer-islands.ts',import.meta.url),'utf8');
+ for(const landmark of ['moonflower balete wide trunk','festival raised bamboo performance stage','market fountain carved basin','fishing lighthouse tapered stone tower','fighting arena sculpted sand platform'])
+  assert.ok(outer.includes(landmark),landmark);
+ assert.match(outer,/forest layered leafy crown/);
+ assert.match(outer,/forest floor moonflower cluster/);
+});
+test('Farm graphics keep barn, cottage and orchard locations',()=>{
+ const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
+ for(const landmark of ['Farm red barn','Farm cottage','Farm windmill tower','Farm orchard layered canopy','Farm barn roof fascia','Farm cottage painted eave'])
+  assert.ok(farm.includes(landmark),landmark);
+});
