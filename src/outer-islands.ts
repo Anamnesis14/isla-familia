@@ -542,6 +542,33 @@ export function buildOuterIslands(scene:Scene) {
           }
           const counter=at(0,1.30);
           box('market '+shop+' counter',5.8,1.03,.85,counter.x,.93,counter.z,timber,faceAngle);
+          // Distinct painted pilasters and shopfront craftwork, all located
+          // behind the public fountain walkway. Uses the existing shared
+          // materials and culling; there are no invisible collision walls.
+          const shopPaint=i%3===0?mint:i%3===1?skyBlue:flowers;
+          for(const side of [-1,1]){
+            const end=at(side*3.25,-.45);
+            box('market '+shop+' rendered plaster storefront pier',
+              .26,2.35,.35,end.x,2.08,end.z,stone,faceAngle);
+            const cornice=at(side*2.95,-2.5);
+            box('market '+shop+' upper decorative timber bracket',
+              .65,.22,.55,cornice.x,3.34,cornice.z,rails,faceAngle);
+            const hanging=at(side*2.4,1.42);
+            cyl('market '+shop+' painted ceramic hanging pot',
+              .40,.32,hanging.x,2.20,hanging.z,roof,8);
+            sphere('market '+shop+' flower in hanging pot',
+              .55,hanging.x,2.54,hanging.z,side===1?mint:flowers);
+          }
+          // Colored strips line the eaves, instead of replacing the roof
+          // with an unrelated uniform shader or extra downloaded asset.
+          for(const side of [-1,1]){
+            const eave=at(side*3.52,0);
+            box('market '+shop+' hand-painted fascia',
+              .18,.30,6.65,eave.x,3.63,eave.z,shopPaint,faceAngle);
+          }
+          const threshold=at(0,2.58);
+          box('market '+shop+' carved shop entrance threshold',
+            5.4,.13,.44,threshold.x,.32,threshold.z,stone,faceAngle);
           // Small, distinct 3D merchandise for the ten departments. All use
           // shared materials and geometries, not downloaded proprietary assets.
           for(let j=-1;j<=1;j++){
