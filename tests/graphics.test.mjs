@@ -71,7 +71,7 @@ test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
  assert.match(hud,/\.isla-hud-interact/);
  assert.match(css,/\.isla-location-ribbon/);
  assert.match(css,/\.stick-knob::after/);
- assert.match(main,/createAdventureHud\(\(\) => cozyCamera\.snap\(\)\)/);
+ assert.match(main,/const adventureHud = createAdventureHud\(\(\) => \{/);
  assert.match(main,/adventureHud\.update\(player\.position\.x, player\.position\.z\)/);
 });
 test('built-in chubby character is the default without a model download or launch swap',()=>{
