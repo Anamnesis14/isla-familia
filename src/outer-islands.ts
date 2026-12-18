@@ -690,6 +690,19 @@ export function buildOuterIslands(scene:Scene) {
           panel.parent=stageRoofRoot;panel.isPickable=false;panel.checkCollisions=false;
         }
         box('festival golden nipa roof ridge',.72,.48,14.4,x,10.0,z+32,golden);
+        // Dress the existing pavilion instead of replacing its silhouette.
+        // Exposed bamboo rafters and colored stage edging remain static scenery.
+        for(const side of [-1,1]){
+          for(const depth of [-5.5,0,5.5]){
+            const rafter=box('festival exposed bamboo stage roof rafter',11.9,.14,.18,
+              x+side*5.95,8.08,z+32+depth,timber);
+            rafter.rotation.z=-side*.27;
+          }
+          box('festival carved stage floor edging',.22,.38,11.6,
+            x+side*11.4,1.29,z+32,golden);
+        }
+        box('festival painted performance stage front fascia',22.9,.32,.24,
+          x,1.32,z+26.42,flowers);
         for(let i=-4;i<=4;i++){
           box('festival scalloped fascia painted trim',2.20,.27,.36,
             x+i*2.45,7.28,z+25, i%2===0?golden:cream);
@@ -773,6 +786,19 @@ export function buildOuterIslands(scene:Scene) {
               cyl('festival handcraft woven terracotta pot',.71,.78,itemX,1.72,itemZ,roof,12);
               sphere('festival handcraft ornamental flowers',.46,itemX,2.23,itemZ,flowers);
             }
+          }
+        }
+        // Flower pots add color to the existing kiosks without changing their
+        // positions, entrances or the open dance court.
+        for(let i=0;i<4;i++){
+          const side=i<2?-1:1,row=i%2;
+          const bx=x+side*31,bz=z-8+row*22;
+          for(const offset of [-2.15,2.15]){
+            const px=bx-side*3.0,pz=bz+offset;
+            cyl('festival kiosk painted clay flowerpot',.58,.47,px,.35,pz,roof,9);
+            const shrub=sphere('festival kiosk flowering shrub',1.1,
+              px,.89,pz,i%2===0?flowers:mint);
+            shrub.scaling.y=.72;
           }
         }
         yield; // performance-friendly pause after the four detailed stores
