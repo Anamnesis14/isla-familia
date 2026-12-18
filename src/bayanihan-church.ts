@@ -74,7 +74,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   const x=side*18.0;
   box('chapel side pedestrian path',2.7,.075,40,x,.12,-84.5,coastPavers);
   for(const edge of [-1,1])
-   box('chapel side path edge',.13,.09,28.5,x+edge*1.30,.17,-89.2,coastEdge);
+   box('chapel side path edge',.13,.09,40,x+edge*1.30,.17,-84.5,coastEdge);
   // Fine stone expansion joints avoid z-fighting and give the path a readable scale.
   for(let z=-103;z<=-66;z+=2.5)
    box('chapel side paving seam',2.45,.009,.055,x,.165,z,stone);
