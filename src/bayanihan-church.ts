@@ -88,7 +88,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const sideX=CHURCH.halfWidth-.33;
  for(const s of [-1,1]){
   layer=s<0?'left':'right';
-  for(const span of wallSpans(CHURCH.back,CHURCH.front,SIDE_DOORS,SIDE_DOOR_WIDTH)){
+  for(const span of wallSpans(-84,CHURCH.front,SIDE_DOORS,SIDE_DOOR_WIDTH)){
    box('side nave wall',.65,wallH,span.length,s*sideX,wallH/2,span.center,ivory);
    box('side wall base',.92,.48,span.length,s*sideX,.35,span.center,stone);
    collider('side wall segment',.65,wallH,span.length,s*sideX,span.center);
