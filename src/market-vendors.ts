@@ -20,7 +20,7 @@ type Save={coins:number;items:Record<string,number>};
 const initial=():Save=>{
   try{
     const data=JSON.parse(localStorage.getItem(KEY)||'null') as Partial<Save>|null;
-    if(data&&Number.isFinite(data.coins)&&data.coins!>=0&&data.items&&typeof data.items==='object')
+    if(data&&typeof data.coins==='number'&&Number.isFinite(data.coins)&&data.coins>=0&&data.items&&typeof data.items==='object')
       return {coins:Math.floor(data.coins),items:data.items};
   }catch{/* private browsing or invalid save */}
   return {coins:200,items:{}};
