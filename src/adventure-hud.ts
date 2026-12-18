@@ -6,7 +6,7 @@ import './adventure-hud.css';
  * All shortcuts delegate to existing gameplay controls rather than creating
  * parallel map, housing, interaction or movement systems.
  */
-export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z:number):void } {
+export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:number,z:number):void } {
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
@@ -19,8 +19,8 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
       <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
     </div>
     <div class="isla-hud-actions" aria-label="Explorer actions">
-      <button type="button" class="isla-hud-action-look" aria-label="Recenter third-person camera">
-        <span aria-hidden="true">◎</span><small>View</small>
+      <button type="button" class="isla-hud-action-look" aria-label="Switch between follow and open-world camera">
+        <span aria-hidden="true">◎</span><small>Follow</small>
       </button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">
         <span aria-hidden="true">✦</span><small>Explore</small>
@@ -75,7 +75,13 @@ export function createAdventureHud(recenterCamera:()=>void): { update(x:number,z
     });
   });
   interact.addEventListener('click',()=>{if(usable(target))target.click();});
-  focus.addEventListener('click',recenterCamera);
+  focus.addEventListener('click',()=>{
+    const openWorld=toggleCameraMode();
+    const label=focus.querySelector('small');
+    if(label)label.textContent=openWorld?'World':'Follow';
+    focus.setAttribute('aria-pressed',String(openWorld));
+    focus.setAttribute('title',openWorld?'Open-world camera; tap for Follow':'Follow camera; tap for Open World');
+  });
   let lastUpdate=-Infinity;
   let lastProgress=-Infinity;
   return { update(x,z){
