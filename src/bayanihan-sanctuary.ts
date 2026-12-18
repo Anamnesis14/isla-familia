@@ -100,6 +100,12 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
    ell(name+' moustache',x,y-.098*s,z+.168*s,.145*s,.034*s,.043*s,hair);
   }
  }
+ // Carved limestone finish: restrained variation helps the figures read as
+ // sculpture instead of glossy cartoon characters on mobile screens.
+ skin.specularColor=Color3.FromHexString('#29231e');
+ skinShade.specularColor=Color3.FromHexString('#1b1715');
+ robe.specularColor=Color3.FromHexString('#25221d');
+ blue.specularColor=Color3.FromHexString('#272b30');
  const sanctuaryVeil=mat('altar rose marble','#c6998c',.32);
  const plaque=mat('rich sanctuary recess','#426968',.13);
  // Layered altar dais and carved reredos, pilasters, arches and gilded detailing.
@@ -117,7 +123,10 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  arch(0,-82.76,5.65,3.55,gold,.12);
  box('reredos entablature',10.3,.36,.8,0,8.85,-82.78,ivory);
  box('reredos gold cornice',10.6,.12,.84,0,9.09,-82.78,gold);
- // Scale the complete crucifix as one sculptural piece, rather than leaving\n // a disproportionately large cross above the liturgical altar.\n const crucifixStart=scene.meshes.length;\n // Crucifix in carved walnut, with rounded anatomical corpus, draped loincloth and INRI tablet.
+ // Scale the complete crucifix as one sculptural piece, rather than leaving
+ // a disproportionately large cross above the liturgical altar.
+ const crucifixStart=scene.meshes.length;
+ // Crucifix in carved walnut, with rounded anatomical corpus, draped loincloth and INRI tablet.
  box('crucifix tall walnut upright',.46,6.45,.38,0,5.42,-82.38,wood);
  box('crucifix broad walnut arm',4.90,.42,.38,0,6.73,-82.38,wood);
  box('crucifix gilded vertical inlay',.058,6.2,.035,0,5.42,-82.17,gold);
