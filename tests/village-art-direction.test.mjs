@@ -26,3 +26,19 @@ test('art does not pre-place homes or alter established gameplay navigation',()=
  assert.doesNotMatch(art,/HOME_PLOTS|checkCollisions=true|canExploreArchipelago|player\.position\.set/);
  assert.match(art,/purely decorative/);
 });
+
+test('Farm architecture keeps an original pitched tile roof, dormer detailing, and playable paths',()=>{
+ const farm=read('src/farm-island.ts');
+ for(const detail of [
+  'Farm hand-painted terracotta tile atlas',
+  'Farm red barn roof','Farm cottage roof',
+  'tiled sloping roof','handmade triangular gable',
+  'Farm cottage shuttered front window',
+  'Farm cottage porch decking','Farm barn cross-braced door slat',
+  'Farm village main path','Farm village cross path',
+  'captureFarmMeshes()'
+ ])assert.ok(farm.includes(detail),detail);
+ assert.match(farm,/roof\.rotation\.z=-side\*slope/);
+ assert.match(farm,/box\('Farm cottage',11,6,9,29,3,235,cream\)/);
+ assert.match(farm,/box\('Farm red barn',14,8,11,-28,4,237,cream\)/);
+});
