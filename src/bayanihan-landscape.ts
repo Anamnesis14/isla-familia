@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
 import { installTexturedNature, type NatureFallback } from './bayanihan-nature';
 import { TREE_PLAN, GARDEN_PLAN, BENCH_PLAN, landscapeRand, overlapsHome } from './bayanihan-landscape-layout';
 
@@ -6,7 +6,7 @@ type Shape = [number,number,number];
 /** Original painted miniature-garden geometry, merged into small material batches. */
 export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void} {
   const rng=landscapeRand(2027);
-  const colors:Record<string,string>={bark:'#8b6244',darkBark:'#6a4939',leaf:'#559b68',lightLeaf:'#82bc72',goldLeaf:'#a8ca74',deepLeaf:'#428760',pink:'#ed9d9f',pinkDeep:'#d96e8c',cream:'#fff0c6',yellow:'#f9c865',purple:'#ae91cc',petal:'#ffe4bf',soil:'#9b7654',hedge:'#6eaa6c',rim:'#ceb994',paving:'#ead9b1',gravel:'#d4bf98',wood:'#aa754b',teal:'#538d8e',stone:'#e1d8bd',stoneShade:'#bcb5a4',water:'#6accd4',foam:'#e4ffff',fruit:'#f5be58',grass:'#7caf68'};
+  const colors:Record<string,string>={bark:'#8b6244',darkBark:'#6a4939',leaf:'#559b68',lightLeaf:'#82bc72',goldLeaf:'#a8ca74',deepLeaf:'#428760',pink:'#ed9d9f',pinkDeep:'#d96e8c',cream:'#fff0c6',yellow:'#f9c865',purple:'#ae91cc',petal:'#ffe4bf',soil:'#9b7654',hedge:'#6eaa6c',rim:'#ceb994',paving:'#ead9b1',plazaTiles:'#ead9b1',gravel:'#d4bf98',wood:'#aa754b',teal:'#538d8e',stone:'#e1d8bd',stoneShade:'#bcb5a4',water:'#6accd4',foam:'#e4ffff',fruit:'#f5be58',grass:'#7caf68'};
   const mats=new Map<string,StandardMaterial>();
   const batches=new Map<StandardMaterial,Mesh[]>();
   const natureFallbacks:NatureFallback[]=[];
@@ -142,7 +142,41 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     shadow(b.x,b.z,2);
   }
   // Rounded plaza paving and low radial inlays; every route remains flush and walkable.
-  const plaza=MeshBuilder.CreateCylinder('round plaza foundation',{diameter:28,height:.06,tessellation:64},scene);plaza.position.y=.12;batch(plaza,'paving');
+  // Give the landmark plaza its own original miniature-flagstone finish.
+  // World-space UVs keep the pattern at true paving scale instead of
+  // stretching it across a single cylinder cap or surrounding footpaths.
+  const plaza=MeshBuilder.CreateCylinder('round plaza foundation',{diameter:28,height:.06,tessellation:64},scene);
+  plaza.position.y=.12;
+  const plazaUV:number[]=[];
+  const plazaVerts=plaza.getVerticesData(VertexBuffer.PositionKind);
+  if(plazaVerts)for(let i=0;i<plazaVerts.length;i+=3)
+    plazaUV.push(plazaVerts[i]/7+.5,plazaVerts[i+2]/7+.5);
+  if(plazaUV.length)plaza.setVerticesData(VertexBuffer.UVKind,plazaUV);
+  const flagstones=new DynamicTexture('Bayanihan plaza hand-painted limestone slabs',
+    {width:512,height:512},scene,false);
+  const pavingCtx=flagstones.getContext() as CanvasRenderingContext2D;
+  pavingCtx.fillStyle='#bea98a';pavingCtx.fillRect(0,0,512,512);
+  const flagstoneColors=['#e8d6b5','#eadaba','#dfc9a7','#f1dfc0','#d9c4a3'];
+  for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
+    const shift=(row%2)*32;
+    const x=col*64+shift,y=row*64;
+    pavingCtx.fillStyle=flagstoneColors[(row*13+col*7+40)%flagstoneColors.length];
+    pavingCtx.beginPath();pavingCtx.roundRect(x+3,y+3,58,58,4);pavingCtx.fill();
+    pavingCtx.strokeStyle='rgba(122,93,67,.15)';pavingCtx.lineWidth=1;
+    pavingCtx.strokeRect(x+6,y+6,52,52);
+    pavingCtx.fillStyle='rgba(255,251,224,.20)';pavingCtx.fillRect(x+9,y+8,42,2);
+  }
+  // Soft mineral grain in the texture rather than 3D pebbles or extra draw calls.
+  for(let i=0;i<900;i++){
+    const px=rng()*512,py=rng()*512;
+    pavingCtx.fillStyle=i%2?'rgba(103,82,61,.10)':'rgba(255,248,215,.28)';
+    pavingCtx.fillRect(px,py,1+(i%3),1+(i%2));
+  }
+  flagstones.wrapU=Texture.WRAP_ADDRESSMODE;flagstones.wrapV=Texture.WRAP_ADDRESSMODE;
+  flagstones.anisotropicFilteringLevel=4;flagstones.update();
+  const plazaMat=mat('plazaTiles');plazaMat.diffuseTexture=flagstones;
+  plazaMat.diffuseColor=Color3.White();plazaMat.specularColor=new Color3(.05,.05,.04);
+  batch(plaza,'plazaTiles');
   for(const r of [5.35,8.5,13.2]) {const ring=MeshBuilder.CreateTorus('plaza circular stone inlay',{diameter:r*2,thickness:.14,tessellation:64},scene);ring.position.y=.16;ring.scaling.y=.22;batch(ring,'gravel');}
   for(let i=0;i<16;i++){const a=i*2*Math.PI/16;const r=11.4;block('gravel',[Math.cos(a)*r,.157,Math.sin(a)*r],[.9,.035,.24],-a);}
   // Gentle curved ribbons from the central avenue to the village stalls, clear of housing.
