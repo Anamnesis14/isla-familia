@@ -292,3 +292,39 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
   .isla-hud-menu {min-height:43px;}
   .isla-hud-menu button {height:38px;width:43px;}
 }
+
+/* Screenshot-inspired information hierarchy. Only discovered villages are
+   shown: no fictional health, currency, level or combat abilities. */
+.isla-discovery-strip {
+  position:absolute;top:max(78px,calc(env(safe-area-inset-top) + 69px));
+  left:max(12px,env(safe-area-inset-left));height:26px;
+  display:flex;align-items:center;gap:8px;padding:3px 11px;
+  border:1px solid #c9a66e;border-radius:8px;
+  background:linear-gradient(105deg,#122c3bef,#1a414ce8);
+  box-shadow:0 3px 8px #07192366;
+  font:700 10px/1 system-ui;letter-spacing:.045em;color:#f1e2b9;
+}
+.isla-discovery-emblem {color:#f4c36b;font-size:15px}
+.isla-discovery-total {font-size:12px;color:#fff5db}
+.isla-profile-badge,.isla-location-ribbon,.isla-hud-menu,
+.isla-hud-actions button,.isla-discovery-strip {
+  backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);
+}
+@media (pointer:coarse) and (orientation:landscape) {
+  /* Keep the established right-hand joystick and left-hand actions;
+     the reference screenshot uses the opposite arrangement. */
+  html[data-joystick-side="right"] .isla-hud-actions {
+    left:max(15px,env(safe-area-inset-left));right:auto;
+  }
+}
+@media (orientation:landscape) and (max-height:600px) {
+  .isla-discovery-strip {top:max(67px,calc(env(safe-area-inset-top) + 58px));height:22px;font-size:9px}
+  .guide-objective {top:max(99px,calc(env(safe-area-inset-top) + 90px));}
+  html[data-joystick-side="right"] .isla-hud-actions {
+    left:max(17px,env(safe-area-inset-left));right:auto;
+  }
+}
+@media (orientation:landscape) and (max-height:380px) {
+  .isla-discovery-strip {top:61px;height:20px;padding:2px 8px}
+  .guide-objective {top:88px;}
+}
