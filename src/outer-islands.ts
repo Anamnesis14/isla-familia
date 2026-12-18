@@ -512,11 +512,30 @@ export function buildOuterIslands(scene:Scene) {
           cyl('forest trunk',1.1,6.8,p.x,3.4,p.z,timber);
           const canopy=sphere('forest canopy',6.8,p.x,7.5,p.z,i%3?darkLeaves:mint);
           canopy.scaling.y=.88;
+          // Small offset leaf masses soften the existing round silhouette.
+          // They share the existing foliage materials and merge into the
+          // island's cullable scenery; paths and trunk locations stay fixed.
+          for(let cluster=0;cluster<3;cluster++){
+            const theta=cluster*2.094+i*.43;
+            const leaf=sphere('forest layered leafy crown',3.9,
+              p.x+Math.cos(theta)*2.1,7.1+(cluster%2)*1.35,
+              p.z+Math.sin(theta)*2.1,cluster===1?mint:i%2?leaves:darkLeaves);
+            leaf.scaling.y=.69;
+          }
           if(i%3===0){
             cyl('glowing mushroom stalk',.62,1.7,p.x+1.7,.85,p.z-1.3,stone);
             const cap=sphere('glowing mushroom crown',2.5,p.x+1.7,1.85,p.z-1.3,i%2?lavender:glow);
             cap.scaling.y=.34;
           }
+        }
+        // Low painterly flower patches around the sanctuary's outer rim.
+        // Decorative only: no collision or change to exploration routes.
+        for(let i=0;i<18;i++){
+          const a=i*2.39996,rad=32+(i%3)*2.2;
+          const p=forestAt(Math.cos(a)*rad,Math.sin(a)*rad);
+          const bloom=sphere('forest floor moonflower cluster',.82,
+            p.x,.39,p.z,i%3===0?lavender:i%3===1?flowers:glow);
+          bloom.scaling.y=.36;
         }
         // An original, walk-up moonflower balete tree with twisting exposed
         // roots, branching upper boughs and clustered painterly foliage.
