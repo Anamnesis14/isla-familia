@@ -314,3 +314,17 @@ test('basilica promenade has continuous side approaches and an unobstructed rear
   assert.match(church,/seaside rest bench/);
   assert.match(church,/seaside lamp bronze post/);
 });
+
+test('basilica coastal access remains grounded and its side entrances stay open',()=>{
+  const art=read('src/bayanihan-art.ts');
+  const church=read('src/bayanihan-church.ts');
+  const state=read('src/bayanihan-church-state.ts');
+  assert.match(art,/const chapelShelf=chapelWidth\*chapelLength/);
+  assert.match(art,/const coastHeight=sculpted\*\(1-chapelShelf\)\+\(-\.07\)\*chapelShelf/);
+  assert.match(art,/bridgeShoreHeight\(x,z,coastHeight,ISLANDS\)/);
+  assert.match(state,/SIDE_DOORS = \[-67\.0,-76\.5\]/);
+  assert.match(church,/wallSpans\(-84,CHURCH\.front,SIDE_DOORS,SIDE_DOOR_WIDTH\)/);
+  assert.match(church,/for\(const doorwayZ of SIDE_DOORS\)/);
+  assert.match(church,/chapel side path edge',\.13,\.09,40/);
+  assert.match(church,/chapel side portal threshold/);
+});
