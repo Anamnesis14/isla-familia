@@ -877,7 +877,32 @@ export function buildOuterIslands(scene:Scene) {
           box('festival carved stage floor edging',.22,.38,11.6,
             x+side*11.4,1.29,z+32,golden);
         }
-        box('festival painted performance stage front fascia',22.9,.32,.24,
+        // A complete original stage façade: decorative beamwork, woven
+        // bamboo backdrop and draped theater wings. No player barriers.
+        for(const side of [-1,1]){
+          const bx=x+side*10.4;
+          box('festival carved stage proscenium bracket',.76,.35,.53,
+            bx,6.92,z+26.80,golden);
+          box('festival layered stage theater drapery',1.40,4.30,.18,
+            bx,4.33,z+26.58,side===-1?flowers:skyBlue);
+          for(let fold=0;fold<3;fold++)
+            box('festival festival-cloth drapery fold',.16,3.78,.23,
+              bx+side*(fold-1)*.30,4.24,z+26.42,cream);
+        }
+        // Contrasting wood lattice behind performers instead of flat plaster.
+        for(let stripe=0;stripe<9;stripe++){
+          box('festival performance bamboo backdrop lattice',
+            .12,3.40,.16,x+(stripe-4)*2.4,4.48,z+36.73,timber);
+        }
+        for(const level of [3.00,4.18,5.40])
+          box('festival performance stage horizontal bamboo weaving',
+            20.8,.12,.19,x,level,z+36.55,rails);
+        for(let ornament=0;ornament<7;ornament++){
+          const px=x+(ornament-3)*2.95;
+          sphere('festival stage floral crest ornament',.45,
+            px,7.31,z+26.29,ornament%2?golden:flowers);
+        }
+                box('festival painted performance stage front fascia',22.9,.32,.24,
           x,1.32,z+26.42,flowers);
         for(let i=-4;i<=4;i++){
           box('festival scalloped fascia painted trim',2.20,.27,.36,
@@ -1138,7 +1163,30 @@ export function buildOuterIslands(scene:Scene) {
             box('fighting dojo veranda column',.28,3.1,.28,
               bx-side*3.8,1.71,bz+dz,timber);
           }
-          // Dojo crest sits above the inward-facing entrance, no reflected letters.
+          // A painted geometric gable and timber lattice distinguish these
+          // pavilions from the village's market kiosks. They stay attached to
+          // the cullable detail group, with no new collision barriers.
+          const frontX=bx-side*3.64;
+          box('fighting dojo carved temple door surround',.28,2.73,.28,
+            frontX,2.15,bz-1.38,timber,heading);
+          box('fighting dojo carved temple door surround',.28,2.73,.28,
+            frontX,2.15,bz+1.38,timber,heading);
+          box('fighting dojo gold entrance lintel',.24,.32,3.08,
+            frontX,3.56,bz,golden,heading);
+          box('fighting dojo blue-green lacquered entrance',.19,2.39,2.18,
+            frontX,1.79,bz,mint,heading);
+          for(const offset of [-2.43,2.43]){
+            box('fighting dojo shoji lattice backing',.19,1.54,.94,
+              frontX,2.42,bz+offset,cream,heading);
+            for(let pane=0;pane<3;pane++)
+              box('fighting dojo shoji carved timber slat',.22,.085,1.04,
+                frontX,1.87+pane*.49,bz+offset,rails,heading);
+          }
+          // Two-tone cedar crossbars complement the existing roof.
+          for(const elevation of [3.75,4.08])
+            box('fighting dojo upper crossbeam',.26,.14,7.70,
+              frontX,elevation,bz,roof,heading);
+                    // Dojo crest sits above the inward-facing entrance, no reflected letters.
           const crest=MeshBuilder.CreateTorus('fighting ceremonial challenge shield crest',{
             diameter:1.42,thickness:.20,tessellation:16
           },scene);
