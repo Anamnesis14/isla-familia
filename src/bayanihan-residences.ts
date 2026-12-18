@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, VertexBuffer, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexBuffer, VertexData } from '@babylonjs/core';
 import { HOME_PLOTS, plotNumber, plotEntrance } from './bayanihan-landscape-layout';
 
 /** The physical home parcels use the shared reservation plan; all are empty. */
@@ -6,6 +6,49 @@ export function buildResidentialPlots(scene:Scene):void {
   function material(name:string,color:string) {const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(.05,.05,.04);return m;}
   const lawn=material('residential soft lawn','#a8c98b'),edge=material('residential curved stone curb','#e3cfaa');
   const oak=material('lot carved wood','#986445'),trim=material('lot sea-green trim','#51827a'),walk=material('lot entrance stone','#ddc7a5');
+  // Thirty buildable parcels must remain vacant, but their lawns should feel
+  // cultivated rather than uniformly flat. One original procedural atlas is
+  // reused by all lots; no models, downloads, or extra draw calls are added.
+  const lawnTex=new DynamicTexture('Bayanihan residential botanical lawn',
+    {width:512,height:512},scene,false);
+  const lawnCtx=lawnTex.getContext() as CanvasRenderingContext2D;
+  lawnCtx.fillStyle='#95bd77';lawnCtx.fillRect(0,0,512,512);
+  let seed=2027;
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296);
+  for(let i=0;i<110;i++){
+    const x=random()*512,y=random()*512,r=18+random()*65;
+    const wash=lawnCtx.createRadialGradient(x,y,0,x,y,r);
+    wash.addColorStop(0,i%2?'rgba(58,126,77,.14)':'rgba(218,233,148,.23)');
+    wash.addColorStop(1,'rgba(112,163,96,0)');
+    lawnCtx.fillStyle=wash;lawnCtx.fillRect(x-r,y-r,r*2,r*2);
+  }
+  // Paint small clover rosettes and grass strokes directly into the lawn.
+  // A relatively clear center leaves plenty of visual space for future houses.
+  const lawnColors=['#598f58','#6da868','#b2ce7b','#d1dea0'];
+  for(let i=0;i<2600;i++){
+    const x=random()*512,y=random()*512;
+    lawnCtx.strokeStyle=lawnColors[i%lawnColors.length];
+    lawnCtx.globalAlpha=.18+random()*.27;lawnCtx.lineWidth=.6+random()*1.3;
+    lawnCtx.beginPath();lawnCtx.moveTo(x,y);
+    lawnCtx.quadraticCurveTo(x+2,y-3,x+(random()-.5)*5,y-3-random()*5);
+    lawnCtx.stroke();
+  }
+  lawnCtx.globalAlpha=1;
+  for(let i=0;i<100;i++){
+    const x=random()*512,y=random()*512,r=1.2+random()*1.5;
+    lawnCtx.fillStyle=i%4===0?'#efe8c6':'#d0de9b';
+    lawnCtx.globalAlpha=.45;
+    for(let j=0;j<3;j++){
+      const a=j*Math.PI*2/3;
+      lawnCtx.beginPath();lawnCtx.ellipse(x+Math.cos(a)*r,
+        y+Math.sin(a)*r,r*.75,r*.55,a,0,Math.PI*2);lawnCtx.fill();
+    }
+  }
+  lawnCtx.globalAlpha=1;
+  lawnTex.wrapU=Texture.WRAP_ADDRESSMODE;lawnTex.wrapV=Texture.WRAP_ADDRESSMODE;
+  lawnTex.anisotropicFilteringLevel=4;lawnTex.update();
+  lawn.diffuseTexture=lawnTex;lawn.diffuseColor=Color3.White();
+
   const tex=new DynamicTexture('all thirty plot signs',{width:1024,height:1024},scene,false);
   const ctx=tex.getContext() as CanvasRenderingContext2D;
   const tile=170,cols=6,rows=5;
