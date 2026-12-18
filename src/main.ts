@@ -497,7 +497,13 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
-const adventureHud = createAdventureHud(() => cozyCamera.snap());
+const adventureHud = createAdventureHud(() => {
+  // Explicit View button follows behind the chibi, without periodic camera
+  // angle resets or changing the player's chosen zoom level.
+  camera.alpha = Math.atan2(-Math.cos(player.rotation.y), -Math.sin(player.rotation.y));
+  camera.beta = 1.15;
+  cozyCamera.snap();
+});
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
