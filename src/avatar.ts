@@ -8,7 +8,6 @@ type AvatarChoice =
   'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
 type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup> };
 const STORAGE = 'isla-familia:character-v4';
-const LEGACY_STORAGE = 'isla-familia:character-v3';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
   'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'isla-chibi.glb'},
   explorer: {label:'Island Explorer',file:'Adventurer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
@@ -29,9 +28,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
 }{
   let choice:AvatarChoice='isla-chibi';
   try{
-    const stored=localStorage.getItem(STORAGE);
-    const prior=localStorage.getItem(LEGACY_STORAGE);
-    const selected=stored || (prior && prior!=='isla-chibi' ? prior : '');
+    // Do not silently migrate an old character choice: a previous build
+    // could show a round prototype before swapping to the intended chibi.
+    // Only explicit choices made in this character picker are persisted.
+    const selected=localStorage.getItem(STORAGE);
     if(selected && Object.prototype.hasOwnProperty.call(CHARACTERS,selected))
       choice=selected as AvatarChoice;
   }catch{/* Storage is optional. */}
