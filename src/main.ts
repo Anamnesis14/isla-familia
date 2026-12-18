@@ -498,7 +498,7 @@ engine.runRenderLoop(() => {
   const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
-    const speed = running ? 7.5 : 4.2;
+    const speed = running ? 9.5 : 5.2;
     direction.normalize();
     const oldX = player.position.x, oldZ = player.position.z;
     player.moveWithCollisions(direction.scale(speed * dt));
