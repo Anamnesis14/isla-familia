@@ -84,6 +84,22 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   box('chapel rear promenade edging',37.2,.09,.14,0,.17,z,coastEdge);
  for(let x=-17.5;x<=17.5;x+=2.5)
   box('chapel rear paving seam',.055,.009,2.9,x,.165,-103.1,stone);
+ // Two small seaside rest areas flank the unobstructed center of the promenade.
+ // Place seating on the landward side so visitors can still walk along the water.
+ for(const side of [-1,1]){
+  const x=side*13.2;
+  box('seaside rest bench seat',3.2,.24,.78,x,.58,-100.0,woodLight);
+  box('seaside rest bench back',3.2,.88,.18,x,1.08,-99.62,wood);
+  for(const offset of [-1.35,1.35])
+   box('seaside rest bench support',.2,.49,.74,x+offset,.32,-100.0,stone);
+  collider('seaside rest bench',3.3,1.3,1.12,x,-100.0);
+  const lampX=side*19.5,lampZ=-103.2;
+  cyl('seaside lamp stone footing',.55,.28,lampX,.23,lampZ,stone);
+  cyl('seaside lamp bronze post',.14,2.7,lampX,1.62,lampZ,bronze);
+  orb('seaside lamp warm lantern',.52,lampX,3.12,lampZ,white);
+  cyl('seaside lamp copper cap',.62,.14,lampX,3.44,lampZ,roof,.3);
+  collider('seaside lamp',.6,3.55,.6,lampX,lampZ);
+ }
  // Decorative radial paving and flower urns outside the walking corridor.
  for(const side of [-1,1]){
   for(let i=0;i<6;i++){
