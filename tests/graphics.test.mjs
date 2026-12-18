@@ -71,7 +71,7 @@ test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
  assert.match(hud,/\.isla-hud-interact/);
  assert.match(css,/\.isla-location-ribbon/);
  assert.match(css,/\.stick-knob::after/);
- assert.match(main,/createAdventureHud\(\)/);
+ assert.match(main,/createAdventureHud\(\(\) => cozyCamera\.snap\(\)\)/);
  assert.match(main,/adventureHud\.update\(player\.position\.x, player\.position\.z\)/);
 });
 test('built-in chubby character is the default without a model download or launch swap',()=>{
@@ -83,4 +83,24 @@ test('built-in chubby character is the default without a model download or launc
  assert.match(main,/chibi big round face/);
  assert.match(main,/chibi sculpted hair fringe/);
  assert.match(main,/chibi left eye glint/);
+});
+
+test('landscape action cluster is functional, and reverse joystick layout stays usable',()=>{
+ const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
+ for(const selector of ['.isla-hud-actions','.isla-hud-action-map',
+   '.isla-hud-action-look','.isla-hud-interact'])
+  assert.ok(css.includes(selector),selector);
+ assert.match(hud,/focus\.addEventListener\('click',recenterCamera\)/);
+ assert.match(hud,/quickMap\.addEventListener\('click'/);
+ assert.match(hud,/interact\.disabled=!target/);
+ assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
+ assert.match(css,/\.isla-portrait-face/);
+});
+test('round minimap cursor follows player orientation without changing station discovery',()=>{
+ const map=readFileSync(new URL('../src/jeepney-map.ts',import.meta.url),'utf8');
+ assert.match(map,/id="isla-mini-heading"/);
+ assert.match(map,/const headingDegrees=player\.rotation\.y\*180\/Math\.PI/);
+ assert.match(map,/miniHeading\.setAttribute\('transform'/);
+ assert.match(map,/discoverStops\(player\.position\.x, player\.position\.z, unlocked\)/);
 });
