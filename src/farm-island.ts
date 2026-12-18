@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode } from '@babylonjs/core';
+import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
@@ -76,22 +76,90 @@ export function buildFarmIsland(scene: Scene) {
   captureFarmMeshes();
   yield; // crop field geometry/168 instanced vegetables ready
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
+  // Farm's farmhouse and barn use pitched, tiled roofs instead of flat caps.
+  // Original positions and playable paths remain unchanged. Cosmetic meshes
+  // enter the existing material merger and are culled as one island detail.
+  const farmTrim=mat('Farm buttery ivory window framing','#f7e9cf');
+  const farmGlass=mat('Farm soft teal window glazing','#7eafac');
+  const farmShutter=mat('Farm sea-green timber shutters','#729981');
+  const farmGable=mat('Farm warm gingerbread gable','#e8c69b');
+  const roofTiles=new DynamicTexture('Farm hand-painted terracotta tile atlas',
+    {width:256,height:256},scene,false);
+  const tileCtx=roofTiles.getContext() as CanvasRenderingContext2D;
+  tileCtx.fillStyle='#844939';tileCtx.fillRect(0,0,256,256);
+  const terracotta=['#b85c46','#c16c50','#cb7953','#a95443'];
+  for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
+    const xx=col*32+(row%2)*16,yy=row*32;
+    tileCtx.fillStyle=terracotta[(row*5+col+12)%terracotta.length];
+    tileCtx.beginPath();tileCtx.roundRect(xx+1,yy+2,30,28,[3,3,8,8]);tileCtx.fill();
+    tileCtx.strokeStyle='rgba(90,48,38,.22)';tileCtx.lineWidth=1;
+    tileCtx.strokeRect(xx+3,yy+4,26,23);
+    tileCtx.fillStyle='rgba(255,229,180,.17)';tileCtx.fillRect(xx+5,yy+5,21,2);
+  }
+  roofTiles.update();
+  const tileMat=mat('Farm sculpted terracotta tiled roofs','#ffffff');
+  tileMat.diffuseTexture=roofTiles;tileMat.specularColor=new Color3(.06,.05,.04);
+  function pitchedRoof(name:string,x:number,z:number,w:number,d:number,y:number,rise:number){
+    // Eave height is y; each pitched roof panel climbs toward the ridge.
+    const slope=Math.atan2(rise,w/2),length=Math.hypot(w/2,rise);
+    for(const side of [-1,1]){
+      const roof=box(name+' tiled sloping roof',length+.6,.23,d+1.0,
+        x+side*w/4,y+rise/2,z,tileMat);
+      roof.rotation.z=-side*slope;
+      box(name+' timber eave',.25,.31,d+1.13,x+side*(w/2+.15),
+        y-.12,z,wood);
+    }
+    box(name+' terracotta ridge crest',.42,.25,d+1.12,x,y+rise+.07,z,tileMat);
+    // The triangular front gable is a single material-matched solid mesh.
+    const positions=[x-w/2,y,z-d/2-.02, x+w/2,y,z-d/2-.02,
+      x,y+rise,z-d/2-.02];
+    const normals:number[]=[];const indices=[0,1,2];
+    const data=new VertexData();VertexData.ComputeNormals(positions,indices,normals);
+    data.positions=positions;data.indices=indices;data.normals=normals;
+    const gable=new Mesh(name+' handmade triangular gable',scene);
+    data.applyToMesh(gable);gable.material=farmGable;
+    gable.isPickable=false;gable.checkCollisions=false;
+  }
+  function farmWindow(name:string,x:number,y:number,z:number){
+    box(name+' shaded glass',1.33,1.38,.10,x,y,z,farmGlass);
+    for(const side of [-1,1]){
+      box(name+' painted shutter',.48,1.52,.17,x+side*.98,y,z-.14,farmShutter);
+      box(name+' vertical frame',.13,1.54,.22,x+side*.68,y,z-.19,farmTrim);
+    }
+    box(name+' wooden lintel',2.25,.19,.27,x,y+.84,z-.19,farmTrim);
+    box(name+' sandstone sill',2.38,.17,.36,x,y-.84,z-.22,farmTrim);
+    box(name+' center mullion',.10,1.27,.14,x,y,z-.24,farmTrim);
+  }
   box('Farm red barn',14,8,11,-28,4,237,cream);
-  box('Farm red barn roof',16,1.4,13,-28,8.7,237,red);
-  // Existing barn silhouette, dressed with painted timber trim and roof edging.
+  // The old flat barn roof is replaced by genuine gabled terracotta geometry.
+  pitchedRoof('Farm red barn roof',-28,237,16,13,8.15,3.4);
   for(const side of [-1,1]){
-    box('Farm barn roof fascia',.25,.48,13.4,-28+side*7.95,8.12,237,wood);
-    box('Farm barn front corner trim',.28,7.2,.3,-28+side*6.8,4,231.42,wood);
+    box('Farm barn roof fascia',.27,.36,13.9,-28+side*8.1,8.02,237,wood);
+    box('Farm barn front corner trim',.31,7.6,.32,-28+side*6.78,4,231.42,wood);
+    box('Farm barn vertical sliding door rail',.22,5.1,.25,-28+side*2.5,2.58,231.28,wood);
   }
-  box('Farm barn ridge detail',15.6,.18,.32,-28,9.49,237,red);
   box('Farm barn doorway',5,5,.22,-28,2.5,231.35,wood);
+  for(let i=0;i<4;i++)box('Farm barn cross-braced door slat',.15,4.75,.12,
+    -30+i*1.33,2.54,231.17,farmGable);
+  box('Farm barn upper round ventilation trim',2.3,.28,.19,-28,7.23,231.33,farmTrim);
+  box('Farm barn hayloft shutter',2.6,1.0,.15,-28,6.39,231.24,farmShutter);
+  farmWindow('Farm barn side daylight window',-33.2,4.45,231.37);
+
   box('Farm cottage',11,6,9,29,3,235,cream);
-  box('Farm cottage roof',13,1.2,11,29,6.5,235,red);
+  pitchedRoof('Farm cottage roof',29,235,13,11,6.08,2.55);
   for(const side of [-1,1]){
-    box('Farm cottage painted eave',.22,.32,11.3,29+side*6.42,5.96,235,wood);
-    box('Farm cottage front corner trim',.22,5.5,.22,29+side*5.25,3,230.43,wood);
+    box('Farm cottage painted eave',.24,.30,11.6,29+side*6.6,6.04,235,wood);
+    box('Farm cottage front corner trim',.24,5.6,.24,29+side*5.30,3,230.43,wood);
+    farmWindow('Farm cottage shuttered front window',29+side*3.06,3.6,230.35);
+    box('Farm cottage porch post',.25,2.65,.25,29+side*2.0,1.34,228.0,wood);
   }
-  box('Farm cottage ridge trim',12.7,.16,.3,29,7.17,235,red);
+  box('Farm cottage porch decking',6.3,.22,2.35,29,.22,228.8,farmGable);
+  box('Farm cottage porch cedar awning',6.75,.21,2.55,29,2.79,228.8,tileMat);
+  box('Farm cottage paneled front door',1.65,2.8,.18,29,1.42,230.32,wood);
+  box('Farm cottage carved doorway lintel',2.1,.20,.32,29,2.93,230.28,farmTrim);
+  box('Farm cottage painted entry step',2.35,.15,1.1,29,.16,227.7,farmGable);
+  box('Farm cottage chimney',1.35,2.2,1.3,32.6,8.5,237.2,cream);
+  box('Farm cottage chimney crown',1.7,.22,1.63,32.6,9.7,237.2,farmTrim);
   cyl('Farm windmill tower',5,15,0,7.5,245,cream);
   const rotor=MeshBuilder.CreateSphere('Farm windmill hub',{diameter:1.5},scene);rotor.position.set(0,13,242.3);rotor.material=wood;
   for(let i=0;i<4;i++){

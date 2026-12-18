@@ -88,7 +88,96 @@ export function buildOuterIslands(scene:Scene) {
   colorwash.update();
   colorwash.wrapU=Texture.WRAP_ADDRESSMODE;colorwash.wrapV=Texture.WRAP_ADDRESSMODE;
   colorwash.anisotropicFilteringLevel=2;
-  for(const painted of [grass,sand,stone,roof,soil,leaves,darkLeaves]){
+  // Materials for every outer village use original tiled paint atlases.
+  // This improves roof and timber detail without changing any scene geometry,
+  // adding models, or increasing mesh counts across the archipelago.
+  const tileAtlas=new DynamicTexture('Isla villages hand-painted terracotta roof tiles',
+    {width:256,height:256},scene,false);
+  const tileCtx=tileAtlas.getContext() as CanvasRenderingContext2D;
+  tileCtx.fillStyle='#dddddd';tileCtx.fillRect(0,0,256,256);
+  const tonalTiles=['#f3ded3','#e9c1ab','#ffd6b6','#dcb19f'];
+  for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
+    const tx=col*32+(row%2)*16,ty=row*32;
+    tileCtx.fillStyle=tonalTiles[(row*7+col+20)%tonalTiles.length];
+    // Quadratic path works on older iOS Safari versions where Canvas
+    // roundRect is unavailable; avoid failing the entire island generator.
+    const left=tx+1,top=ty+2,right=left+30,bottom=top+28;
+    tileCtx.beginPath();
+    tileCtx.moveTo(left+3,top);
+    tileCtx.lineTo(right-3,top);
+    tileCtx.quadraticCurveTo(right,top,right,top+3);
+    tileCtx.lineTo(right,bottom-8);
+    tileCtx.quadraticCurveTo(right,bottom,right-8,bottom);
+    tileCtx.lineTo(left+8,bottom);
+    tileCtx.quadraticCurveTo(left,bottom,left,bottom-8);
+    tileCtx.lineTo(left,top+3);
+    tileCtx.quadraticCurveTo(left,top,left+3,top);
+    tileCtx.closePath();tileCtx.fill();
+    tileCtx.strokeStyle='rgba(97,56,41,.20)';tileCtx.lineWidth=1;
+    tileCtx.strokeRect(tx+3,ty+4,26,22);
+    tileCtx.fillStyle='rgba(255,248,216,.25)';
+    tileCtx.fillRect(tx+6,ty+6,20,2);
+  }
+  tileAtlas.wrapU=Texture.WRAP_ADDRESSMODE;tileAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  tileAtlas.anisotropicFilteringLevel=4;tileAtlas.update();
+
+  const timberAtlas=new DynamicTexture('Isla villages weathered honey timber grain',
+    {width:256,height:256},scene,false);
+  const timberCtx=timberAtlas.getContext() as CanvasRenderingContext2D;
+  timberCtx.fillStyle='#f1dfc1';timberCtx.fillRect(0,0,256,256);
+  for(let row=0;row<8;row++){
+    const yy=row*32;
+    timberCtx.fillStyle=row%3===0?'#e4be92':row%3===1?'#efcda3':'#dbb48a';
+    timberCtx.fillRect(0,yy+2,256,29);
+    timberCtx.strokeStyle='rgba(112,74,43,.25)';timberCtx.lineWidth=1;
+    timberCtx.beginPath();timberCtx.moveTo(0,yy+3);timberCtx.lineTo(256,yy+3);timberCtx.stroke();
+    for(let stripe=0;stripe<10;stripe++){
+      timberCtx.strokeStyle=stripe%2?'rgba(255,245,216,.23)':'rgba(99,65,47,.12)';
+      const sx=(stripe*37+row*13)%256;
+      timberCtx.beginPath();timberCtx.moveTo(sx,yy+7);
+      timberCtx.bezierCurveTo(sx+13,yy+13,sx-7,yy+21,sx+18,yy+28);
+      timberCtx.stroke();
+    }
+  }
+  timberAtlas.wrapU=Texture.WRAP_ADDRESSMODE;timberAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  timberAtlas.anisotropicFilteringLevel=4;timberAtlas.update();
+  // Keep the existing clay/roof palette: the atlas supplies tonal variation
+  // instead of recoloring all villages to the same generic brown.
+  roof.diffuseTexture=tileAtlas;
+  roof.specularColor=new Color3(.045,.036,.031);
+  timber.diffuseTexture=timberAtlas;
+  timber.specularColor=new Color3(.035,.031,.026);
+  // Shared forest pigment: irregular translucent leaf rosettes create rich
+  // dappled crowns on Fishing palms, Market greenery, Forest balete, Festival
+  // borders and Fighting village trees, without new draw calls or materials.
+  const canopyAtlas=new DynamicTexture('Isla villages painterly foliage pigment',
+    {width:256,height:256},scene,false);
+  const canopyCtx=canopyAtlas.getContext() as CanvasRenderingContext2D;
+  canopyCtx.fillStyle='#f1f1ec';canopyCtx.fillRect(0,0,256,256);
+  const pigments=['rgba(54,113,83,.34)','rgba(148,191,111,.36)',
+    'rgba(224,239,171,.38)','rgba(39,94,68,.22)','rgba(255,250,213,.30)'];
+  for(let i=0;i<1250;i++){
+    const px=random()*256,py=random()*256,rx=1.5+random()*7,ry=1+random()*4;
+    canopyCtx.fillStyle=pigments[i%pigments.length];
+    canopyCtx.beginPath();canopyCtx.ellipse(px,py,rx,ry,
+      random()*Math.PI*2,0,Math.PI*2);canopyCtx.fill();
+  }
+  for(let i=0;i<150;i++){
+    const px=random()*256,py=random()*256;
+    canopyCtx.fillStyle=i%3===0?'rgba(255,243,203,.39)':'rgba(51,114,71,.18)';
+    for(let petal=0;petal<3;petal++){
+      const a=petal*Math.PI*2/3;
+      canopyCtx.beginPath();canopyCtx.ellipse(px+Math.cos(a)*3,
+        py+Math.sin(a)*3,3.6,1.7,a,0,Math.PI*2);canopyCtx.fill();
+    }
+  }
+  canopyAtlas.wrapU=Texture.WRAP_ADDRESSMODE;canopyAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  canopyAtlas.anisotropicFilteringLevel=2;canopyAtlas.update();
+  leaves.diffuseTexture=canopyAtlas;
+  darkLeaves.diffuseTexture=canopyAtlas;
+  leaves.specularColor=Color3.Black();
+  darkLeaves.specularColor=Color3.Black();
+  for(const painted of [grass,sand,stone,soil]){
     painted.diffuseTexture=colorwash;
     painted.specularColor=new Color3(.028,.028,.026);
   }
@@ -251,7 +340,49 @@ export function buildOuterIslands(scene:Scene) {
             box('fishing porch carved support',.25,2.35,.25,
               hx+edge*5.3,1.42,hz-6.5,rails);
           }
+          // Original waterside vernacular details. All meshes use existing
+          // shared materials and enter the Fishing village's cullable batch.
+          // The hut entrance stays clear; only the side porch has low rails.
+          for(const side of [-1,1]){
+            const wx=hx+side*3.65;
+            box('fishing oyster-white window lintel',2.10,.20,.30,
+              wx,4.17,hz-5.45,stone);
+            box('fishing oyster-white window sill',2.20,.20,.40,
+              wx,2.12,hz-5.45,stone);
+            box('fishing carved vertical window trim',.14,1.88,.25,
+              wx+side*.86,3.16,hz-5.5,stone);
+            box('fishing carved center mullion',.095,1.52,.25,
+              wx,3.17,hz-5.52,timber);
+            // Decorative side railing is outside the central doorway.
+            box('fishing balustrade top handrail',2.95,.16,.19,
+              hx+side*4.72,1.33,hz-7.27,rails);
+            for(let rail=0;rail<3;rail++)
+              box('fishing porch baluster',.13,.75,.15,
+                hx+side*(3.55+rail*.65),.92,hz-7.27,stone);
+          }
+          // A carved nipa gable triangle and contrasting sunburst louvers
+          // make the houses read as homes rather than simple roof boxes.
+          const facePositions=[hx-5.85,5.05,hz-5.18,
+            hx+5.85,5.05,hz-5.18,hx,7.20,hz-5.18];
+          const faceIndices=[0,1,2],faceNormals:number[]=[];
+          VertexData.ComputeNormals(facePositions,faceIndices,faceNormals);
+          const gableData=new VertexData();gableData.positions=facePositions;
+          gableData.indices=faceIndices;gableData.normals=faceNormals;
+          const gable=new Mesh('fishing carved oyster-shell nipa gable',scene);
+          gableData.applyToMesh(gable);gable.material=stone;
+          gable.parent=group;gable.isPickable=false;gable.checkCollisions=false;
+          for(let slit=0;slit<5;slit++){
+            const span=3.65-slit*.48;
+            box('fishing bamboo gable ventilation louver',
+              span,.13,.18,hx,5.35+slit*.29,hz-5.26,rails);
+          }
+          box('fishing front doorway carved lintel',3.0,.24,.31,
+            hx,3.39,hz-5.30,stone);
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
+          box('fishing door painted center panel',1.67,2.45,.12,
+            hx,1.69,hz-5.27,skyBlue);
+          box('fishing door warm brass knob',.18,.18,.22,
+            hx+.72,1.76,hz-5.43,golden);
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
@@ -424,6 +555,33 @@ export function buildOuterIslands(scene:Scene) {
           }
           const counter=at(0,1.30);
           box('market '+shop+' counter',5.8,1.03,.85,counter.x,.93,counter.z,timber,faceAngle);
+          // Distinct painted pilasters and shopfront craftwork, all located
+          // behind the public fountain walkway. Uses the existing shared
+          // materials and culling; there are no invisible collision walls.
+          const shopPaint=i%3===0?mint:i%3===1?skyBlue:flowers;
+          for(const side of [-1,1]){
+            const end=at(side*3.25,-.45);
+            box('market '+shop+' rendered plaster storefront pier',
+              .26,2.35,.35,end.x,2.08,end.z,stone,faceAngle);
+            const cornice=at(side*2.95,-2.5);
+            box('market '+shop+' upper decorative timber bracket',
+              .65,.22,.55,cornice.x,3.34,cornice.z,rails,faceAngle);
+            const hanging=at(side*2.4,1.42);
+            cyl('market '+shop+' painted ceramic hanging pot',
+              .40,.32,hanging.x,2.20,hanging.z,roof,8);
+            sphere('market '+shop+' flower in hanging pot',
+              .55,hanging.x,2.54,hanging.z,side===1?mint:flowers);
+          }
+          // Colored strips line the eaves, instead of replacing the roof
+          // with an unrelated uniform shader or extra downloaded asset.
+          for(const side of [-1,1]){
+            const eave=at(side*3.52,0);
+            box('market '+shop+' hand-painted fascia',
+              .18,.30,6.65,eave.x,3.63,eave.z,shopPaint,faceAngle);
+          }
+          const threshold=at(0,2.58);
+          box('market '+shop+' carved shop entrance threshold',
+            5.4,.13,.44,threshold.x,.32,threshold.z,stone,faceAngle);
           // Small, distinct 3D merchandise for the ten departments. All use
           // shared materials and geometries, not downloaded proprietary assets.
           for(let j=-1;j<=1;j++){
@@ -655,6 +813,41 @@ export function buildOuterIslands(scene:Scene) {
           box('enchanted pavilion honey window',1.1,1.22,.17,
             w.x,4.1,w.z,golden,facing);
         }
+        // Original enchanted-cottage woodwork: moonstone window surrounds,
+        // carved eaves and flower-box gardens. Keep every decoration attached
+        // to the same cullable village and outside the public path.
+        for(const offset of [-2.7,2.7]){
+          const w=forestAt(-21+offset,12.1);
+          box('enchanted cottage moonstone window lintel',1.58,.17,.26,
+            w.x,4.83,w.z-dz*.16,cream,facing);
+          box('enchanted cottage moonstone window sill',1.74,.17,.38,
+            w.x,3.42,w.z-dz*.23,cream,facing);
+          for(const edge of [-1,1]){
+            box('enchanted cottage carved window shutter',.28,1.42,.21,
+              w.x+crossX*edge*.76,4.09,w.z+crossZ*edge*.76-dz*.17,
+              mint,facing);
+          }
+          box('enchanted cottage window flowerbox',1.64,.36,.45,
+            w.x,3.24,w.z-dz*.42,timber,facing);
+          for(let flower=0;flower<3;flower++){
+            const lateral=(flower-1)*.42;
+            sphere('enchanted cottage flowerbox moonblossom',.36,
+              w.x+crossX*lateral,3.56,w.z+crossZ*lateral-dz*.45,
+              flower===1?lavender:flowers);
+          }
+        }
+        for(const side of [-1,1]){
+          box('enchanted cottage curved roof edge timber fascia',.24,.31,9.52,
+            hut.x+crossX*side*5.15,5.47,
+            hut.z+crossZ*side*5.15,timber,facing);
+          box('enchanted cottage carved porch balustrade',.22,.23,1.72,
+            porch.x+crossX*side*3.95,2.08,
+            porch.z+crossZ*side*3.95,rails,facing);
+        }
+        box('enchanted cottage doorway carved moonstone lintel',2.62,.24,.32,
+          hut.x-dx*3.86,4.51,hut.z-dz*3.86,cream,facing);
+        box('enchanted cottage crescent doorway inset',1.28,1.78,.20,
+          hut.x-dx*3.97,2.96,hut.z-dz*3.97,lavender,facing);
         // Inner welcome arch: clear eight-metre road span and high walk-through
         // height. It reinforces a fairy-tale island identity from far away.
         const archCenter=forestAt(0,-12);
@@ -732,7 +925,32 @@ export function buildOuterIslands(scene:Scene) {
           box('festival carved stage floor edging',.22,.38,11.6,
             x+side*11.4,1.29,z+32,golden);
         }
-        box('festival painted performance stage front fascia',22.9,.32,.24,
+        // A complete original stage façade: decorative beamwork, woven
+        // bamboo backdrop and draped theater wings. No player barriers.
+        for(const side of [-1,1]){
+          const bx=x+side*10.4;
+          box('festival carved stage proscenium bracket',.76,.35,.53,
+            bx,6.92,z+26.80,golden);
+          box('festival layered stage theater drapery',1.40,4.30,.18,
+            bx,4.33,z+26.58,side===-1?flowers:skyBlue);
+          for(let fold=0;fold<3;fold++)
+            box('festival festival-cloth drapery fold',.16,3.78,.23,
+              bx+side*(fold-1)*.30,4.24,z+26.42,cream);
+        }
+        // Contrasting wood lattice behind performers instead of flat plaster.
+        for(let stripe=0;stripe<9;stripe++){
+          box('festival performance bamboo backdrop lattice',
+            .12,3.40,.16,x+(stripe-4)*2.4,4.48,z+36.73,timber);
+        }
+        for(const level of [3.00,4.18,5.40])
+          box('festival performance stage horizontal bamboo weaving',
+            20.8,.12,.19,x,level,z+36.55,rails);
+        for(let ornament=0;ornament<7;ornament++){
+          const px=x+(ornament-3)*2.95;
+          sphere('festival stage floral crest ornament',.45,
+            px,7.31,z+26.29,ornament%2?golden:flowers);
+        }
+                box('festival painted performance stage front fascia',22.9,.32,.24,
           x,1.32,z+26.42,flowers);
         for(let i=-4;i<=4;i++){
           box('festival scalloped fascia painted trim',2.20,.27,.36,
@@ -993,7 +1211,30 @@ export function buildOuterIslands(scene:Scene) {
             box('fighting dojo veranda column',.28,3.1,.28,
               bx-side*3.8,1.71,bz+dz,timber);
           }
-          // Dojo crest sits above the inward-facing entrance, no reflected letters.
+          // A painted geometric gable and timber lattice distinguish these
+          // pavilions from the village's market kiosks. They stay attached to
+          // the cullable detail group, with no new collision barriers.
+          const frontX=bx-side*3.64;
+          box('fighting dojo carved temple door surround',.28,2.73,.28,
+            frontX,2.15,bz-1.38,timber,heading);
+          box('fighting dojo carved temple door surround',.28,2.73,.28,
+            frontX,2.15,bz+1.38,timber,heading);
+          box('fighting dojo gold entrance lintel',.24,.32,3.08,
+            frontX,3.56,bz,golden,heading);
+          box('fighting dojo blue-green lacquered entrance',.19,2.39,2.18,
+            frontX,1.79,bz,mint,heading);
+          for(const offset of [-2.43,2.43]){
+            box('fighting dojo shoji lattice backing',.19,1.54,.94,
+              frontX,2.42,bz+offset,cream,heading);
+            for(let pane=0;pane<3;pane++)
+              box('fighting dojo shoji carved timber slat',.22,.085,1.04,
+                frontX,1.87+pane*.49,bz+offset,rails,heading);
+          }
+          // Two-tone cedar crossbars complement the existing roof.
+          for(const elevation of [3.75,4.08])
+            box('fighting dojo upper crossbeam',.26,.14,7.70,
+              frontX,elevation,bz,roof,heading);
+                    // Dojo crest sits above the inward-facing entrance, no reflected letters.
           const crest=MeshBuilder.CreateTorus('fighting ceremonial challenge shield crest',{
             diameter:1.42,thickness:.20,tessellation:16
           },scene);

@@ -21,6 +21,7 @@ import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
+import { createVillageArtDirection } from './village-art-direction';
 enableLandscapeOnStart();
 
 
@@ -362,6 +363,8 @@ for(let i=0;i<3;i++){
  }
 }
 const landscape = createBayanihanLandscape(scene);
+// A unique batch of decorative art per village, loaded only when nearby.
+const villageArt = safeMode ? null : createVillageArtDirection(scene);
 // Lightweight visual markers and an accessible world title.
 const overlay = document.createElement('div');
 overlay.setAttribute('aria-label','Isla Familia world information');
@@ -503,6 +506,7 @@ engine.runRenderLoop(() => {
   landscape.update(dt);
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
+  villageArt?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
   atmosphere.update(dt);
