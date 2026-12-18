@@ -1,4 +1,4 @@
-import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Vector3 } from '@babylonjs/core';
 
 // Local prototype shop economy: prices and stock are deliberately isolated
 // from multiplayer identities and future server-authoritative transactions.
@@ -33,32 +33,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     const a=arrival+opening/2+(i+.5)*(Math.PI*2-opening)/20;
     return {x:centerX+Math.sin(a)*29.8,z:centerZ+Math.cos(a)*29.8};
   });
-  const vendorRoot=new TransformNode('market vendor NPC group',scene);
-  vendorRoot.setEnabled(false);
-  const outfit=MARKET_PRODUCTS.map((_,i)=>{
-    const m=new StandardMaterial('market vendor clothing '+i,scene);
-    m.diffuseColor=Color3.FromHexString(['#e99a72','#74b8a5','#e9c36b','#9ba9dc','#d99bb1'][i%5]);return m;
-  });
-  const skin=new StandardMaterial('market vendor warm skin',scene);
-  skin.diffuseColor=Color3.FromHexString('#d99c76');
-  const hair=new StandardMaterial('market vendor dark hair',scene);
-  hair.diffuseColor=Color3.FromHexString('#44362d');
-  // One approachable vendor for each of the twenty storefronts.
-  // The two shop rings reuse the same ten department catalogs.
-  for(let i=0;i<20;i++){
-    const p=positions[i],body=MeshBuilder.CreateCapsule('market vendor '+MARKET_PRODUCTS[i%10].vendor+' '+i,
-      {height:1.85,radius:.45},scene);
-    body.position.set(p.x,1.04,p.z);body.material=outfit[i%10];body.isPickable=false;
-    body.parent=vendorRoot;
-    body.checkCollisions=false;
-    const head=MeshBuilder.CreateSphere('market vendor head '+i,{diameter:1.02,segments:10},scene);
-    head.position.set(p.x,2.16,p.z);head.material=skin;head.isPickable=false;
-    head.parent=vendorRoot;
-    const cap=MeshBuilder.CreateSphere('market vendor hair '+i,{diameter:1.04,segments:10},scene);
-    cap.scaling.y=.34;cap.position.set(p.x,2.53,p.z);cap.material=hair;cap.isPickable=false;
-    cap.parent=vendorRoot;
-  }
-  const panel=document.createElement('section');
+  // Storefront interaction points remain; no stationary vendor NPC crowd.\n  const panel=document.createElement('section');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Market vendor');
   panel.style.cssText='display:none;position:fixed;z-index:900;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,86vw);max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border:2px solid #e9c987;border-radius:18px;background:#183d43f2;color:#fff8e9;font:15px system-ui;box-shadow:0 12px 40px #0007';
   const title=document.createElement('h3'),speech=document.createElement('p'),balance=document.createElement('p'),buy=document.createElement('button'),close=document.createElement('button');
