@@ -62,10 +62,10 @@ test('A second bridge directly joins Farm to Fishing without removing radial bri
   assert.match(islands,/Direct Farm/);
   assert.match(islands,/across<=4\.4/);
 });
-test('Circular boulevard and radial spokes no longer overlap at the same height',()=>{
+test('Radial tiles cover the ring junction without coplanar flicker',()=>{
   const circular=read('src/bayanihan-circular-paths.ts');
-  assert.match(circular,/const begin=ringOuter\+\.035/);
-  assert.doesNotMatch(circular,/const begin=ringOuter-\.25/);
+  assert.match(circular,/const begin=ringOuter-\.35,end=95\.15,width=4\.15/);
+  assert.match(circular,/positions\[v\*3\+1\]=\.114/);
 });
 
 test('Market central fountain is not blocked by generic village roads',()=>{
