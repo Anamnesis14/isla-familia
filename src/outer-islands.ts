@@ -88,7 +88,53 @@ export function buildOuterIslands(scene:Scene) {
   colorwash.update();
   colorwash.wrapU=Texture.WRAP_ADDRESSMODE;colorwash.wrapV=Texture.WRAP_ADDRESSMODE;
   colorwash.anisotropicFilteringLevel=2;
-  for(const painted of [grass,sand,stone,roof,soil,leaves,darkLeaves]){
+  // Materials for every outer village use original tiled paint atlases.
+  // This improves roof and timber detail without changing any scene geometry,
+  // adding models, or increasing mesh counts across the archipelago.
+  const tileAtlas=new DynamicTexture('Isla villages hand-painted terracotta roof tiles',
+    {width:256,height:256},scene,false);
+  const tileCtx=tileAtlas.getContext() as CanvasRenderingContext2D;
+  tileCtx.fillStyle='#dddddd';tileCtx.fillRect(0,0,256,256);
+  const tonalTiles=['#f3ded3','#e9c1ab','#ffd6b6','#dcb19f'];
+  for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
+    const tx=col*32+(row%2)*16,ty=row*32;
+    tileCtx.fillStyle=tonalTiles[(row*7+col+20)%tonalTiles.length];
+    tileCtx.beginPath();tileCtx.roundRect(tx+1,ty+2,30,28,[3,3,8,8]);tileCtx.fill();
+    tileCtx.strokeStyle='rgba(97,56,41,.20)';tileCtx.lineWidth=1;
+    tileCtx.strokeRect(tx+3,ty+4,26,22);
+    tileCtx.fillStyle='rgba(255,248,216,.25)';
+    tileCtx.fillRect(tx+6,ty+6,20,2);
+  }
+  tileAtlas.wrapU=Texture.WRAP_ADDRESSMODE;tileAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  tileAtlas.anisotropicFilteringLevel=4;tileAtlas.update();
+
+  const timberAtlas=new DynamicTexture('Isla villages weathered honey timber grain',
+    {width:256,height:256},scene,false);
+  const timberCtx=timberAtlas.getContext() as CanvasRenderingContext2D;
+  timberCtx.fillStyle='#f1dfc1';timberCtx.fillRect(0,0,256,256);
+  for(let row=0;row<8;row++){
+    const yy=row*32;
+    timberCtx.fillStyle=row%3===0?'#e4be92':row%3===1?'#efcda3':'#dbb48a';
+    timberCtx.fillRect(0,yy+2,256,29);
+    timberCtx.strokeStyle='rgba(112,74,43,.25)';timberCtx.lineWidth=1;
+    timberCtx.beginPath();timberCtx.moveTo(0,yy+3);timberCtx.lineTo(256,yy+3);timberCtx.stroke();
+    for(let stripe=0;stripe<10;stripe++){
+      timberCtx.strokeStyle=stripe%2?'rgba(255,245,216,.23)':'rgba(99,65,47,.12)';
+      const sx=(stripe*37+row*13)%256;
+      timberCtx.beginPath();timberCtx.moveTo(sx,yy+7);
+      timberCtx.bezierCurveTo(sx+13,yy+13,sx-7,yy+21,sx+18,yy+28);
+      timberCtx.stroke();
+    }
+  }
+  timberAtlas.wrapU=Texture.WRAP_ADDRESSMODE;timberAtlas.wrapV=Texture.WRAP_ADDRESSMODE;
+  timberAtlas.anisotropicFilteringLevel=4;timberAtlas.update();
+  // Keep the existing clay/roof palette: the atlas supplies tonal variation
+  // instead of recoloring all villages to the same generic brown.
+  roof.diffuseTexture=tileAtlas;
+  roof.specularColor=new Color3(.045,.036,.031);
+  timber.diffuseTexture=timberAtlas;
+  timber.specularColor=new Color3(.035,.031,.026);
+  for(const painted of [grass,sand,stone,soil,leaves,darkLeaves]){
     painted.diffuseTexture=colorwash;
     painted.specularColor=new Color3(.028,.028,.026);
   }
