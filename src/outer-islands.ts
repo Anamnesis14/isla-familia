@@ -305,7 +305,35 @@ export function buildOuterIslands(scene:Scene) {
       board.rotation.y=angle+(side===1?Math.PI:0);
       board.material=signMat;board.parent=group;board.isPickable=false;
     }
-    yield; // roads, arch and lettering ready
+    // Shared handcrafted arrival landscaping: all five destinations get a
+    // recognizable flower-lined threshold without obstructing the 8m road.
+    // Use existing shared materials so static geometry can still be batched.
+    const arrivalFlower=island.id==='forest'?lavender:
+      island.id==='fighting'?golden:island.id==='fishing'?skyBlue:flowers;
+    for(const side of [-1,1]){
+      for(let row=0;row<5;row++){
+        const along=-29+row*11.5;
+        const lateral=side*(9.5+(row%2)*1.4);
+        const px=x+dx*along+crossX*lateral;
+        const pz=z+dz*along+crossZ*lateral;
+        // Low clustered shrubs avoid hiding shops, landmarks or the arch text.
+        const mound=sphere('arrival flowering shrub canopy',2.5,
+          px,.95,pz,row%3===0?mint:leaves);
+        mound.scaling.set(1.1,.55,.92);
+        for(let petal=0;petal<3;petal++){
+          const a=(petal*2.399+row*.8);
+          const bloom=sphere('arrival flower blossom',.46,
+            px+Math.cos(a)*.76,1.28,pz+Math.sin(a)*.64,arrivalFlower);
+          bloom.scaling.y=.65;
+        }
+        if(row===1||row===4){
+          const pebble=sphere('arrival warm shoreline stone',1.45,
+            px+side*1.9,.32,pz+.65,sand);
+          pebble.scaling.set(1.3,.34,.82);
+        }
+      }
+    }
+    yield; // roads, arch, lettering and garden threshold ready
     // A recognisable silhouette for each island; details are deliberately modular.
     switch(island.id) {
       case 'fishing': {
