@@ -76,6 +76,7 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   make('sakristan',23,-90,id++,2);
   let elapsed=0,massActive=false;
   let nextClockCheck=0,bellTime=false;
+  let lastBannerText='';
   let bellAudio:AudioContext|null=null,lastChime=-10;
   // Audio can start only after a real user gesture on mobile browsers.
   const unlockAudio=()=>{
@@ -112,10 +113,16 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       massActive=clock.hour===18&&clock.minute<30;
       bellTime=clock.hour===17&&clock.minute>=45&&clock.minute<47;
     }
-    const nearChurch=Math.hypot(player.position.x,player.position.z+65)<48;
-    banner.style.display=(massActive||bellTime)&&nearChurch?'block':'none';
+    const px=player.position.x,pz=player.position.z+65;
+    const nearChurch=px*px+pz*pz<48*48;
+    const showBanner=(massActive||bellTime)&&nearChurch;
+    const display=showBanner?'block':'none';
+    if(banner.style.display!==display)banner.style.display=display;
     if(bellTime&&nearChurch&&elapsed-lastChime>4.5){ringBell();lastChime=elapsed;}
-    banner.textContent=bellTime?'🔔 5:45 PM · Sakristan ringing the church bell':'✝ 6:00 PM · Daily Mass at Bayanihan Basilica';
+    if(showBanner){
+      const message=bellTime?'🔔 5:45 PM · Sakristan ringing the church bell':'✝ 6:00 PM · Daily Mass at Bayanihan Basilica';
+      if(message!==lastBannerText){banner.textContent=message;lastBannerText=message;}
+    }
     for(const w of walkers){
       if(w.role==='balut'||w.role==='taho'||w.role==='ice cream'){
         const village=islands[(Math.floor(elapsed/150)+w.index)%islands.length];
