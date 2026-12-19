@@ -121,13 +121,17 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         const village=islands[(Math.floor(elapsed/150)+w.index)%islands.length];
         const nextX=village.x+10,nextZ=village.z+12;
         // Never visibly teleport a roaming character in front of a player.
-        const visibleToPlayer=Math.hypot(player.position.x-w.root.position.x,player.position.z-w.root.position.z)<75;
+        const vx=player.position.x-w.root.position.x,vz=player.position.z-w.root.position.z;
+        const visibleToPlayer=vx*vx+vz*vz<75*75;
         if(!visibleToPlayer&&Math.hypot(w.origin.x-nextX,w.origin.z-nextZ)>5){
           w.origin.set(nextX,0,nextZ);
           w.root.position.set(nextX,0,nextZ);
         }
       }
-      const near=Math.hypot(player.position.x-w.origin.x,player.position.z-w.origin.z)<110;
+      // Keep decorative NPC meshes out of the GPU scene when far away.
+      // Update their route only when nearby; re-entering range restores motion.
+      const dx=player.position.x-w.origin.x,dz=player.position.z-w.origin.z;
+      const near=dx*dx+dz*dz<110*110;
       if(w.root.isEnabled()!==near)w.root.setEnabled(near);
       if(!near)continue;
       if(w.role==='sakristan'&&bellTime){
