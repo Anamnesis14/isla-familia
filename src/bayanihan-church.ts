@@ -11,13 +11,14 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const ivory=mat('travertine','#f5e4c8'), cream=mat('cream molding','#fff3db'), stone=mat('warm stone','#d5b995'), dark=mat('carved stone','#927c64'), roof=mat('copper blue','#478a98',.42), bronze=mat('bronze','#b18b49',.45), gold=mat('gilding','#ebbf6d',.48), wood=mat('polished walnut','#775139',.24), woodLight=mat('pew trim','#a6754b'), marble=mat('marble','#e9d8b9',.3), red=mat('sanctuary carpet','#9c454e'), white=mat('altar linen','#fffae7'), green=mat('garden hedge','#497c53'), pink=mat('garden roses','#eaa19d'), glass=mat('stained glass','#fff',.1,.55);
  type Layer='fixed'|'roof'|'front'|'left'|'right'|'back';
  const layers:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
+ const churchColliders:Mesh[]=[];
  let layer:Layer='fixed';
  const put=(m:Mesh,x:number,y:number,z:number,material:StandardMaterial)=>{m.position.set(x,y,z);m.material=material;m.isPickable=false;layers[layer].push(m);return m;};
  const box=(n:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateBox('basilica '+n,{width:w,height:h,depth:d},scene),x,y,z,m);
  const cyl=(n:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial,top=d)=>put(MeshBuilder.CreateCylinder('basilica '+n,{diameterBottom:d,diameterTop:top,height:h,tessellation:24},scene),x,y,z,m);
  const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:12},scene),x,y,z,m);
  const tube=(n:string,points:Vector3[],r:number,m:StandardMaterial)=>put(MeshBuilder.CreateTube('basilica '+n,{path:points,radius:r,tessellation:8},scene),0,0,0,m);
- const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;};
+ const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;churchColliders.push(m);};
  const column=(x:number,z:number,h:number,d:number=1.05)=>{
   box('column plinth',d*1.5,.24,d*1.5,x,.14,z,stone);cyl('column foot',d*1.24,.24,x,.38,z,cream);
   cyl('tapered shaft',d,h-.92,x,h/2-.05,z,ivory,d*.86);
@@ -407,9 +408,34 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  amen.addEventListener('click',close);ui.querySelector('.basilica-close')!.addEventListener('click',close);
  shade.addEventListener('click',e=>{if(e.target===shade)close();});ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close();});
  let inside=false,oldRadius=camera.radius,oldBeta=camera.beta;
+ let churchVisible=true;
  return {isPraying:()=>!shade.hidden,update(dt:number){
+  const {x,z}=player.position;
+  // The basilica's silhouette should remain visible from the entrance, but
+  // there is no reason to draw its interior from another island. Two-radius
+  // hysteresis stops flicker while crossing the visibility boundary.
+  const d2=x*x+(z+80)*(z+80);
+  const threshold=churchVisible?174:158;
+  const nearby=d2<threshold*threshold;
+  if(nearby!==churchVisible){
+    churchVisible=nearby;
+    show('fixed',nearby);
+    for(const k of ['roof','front','left','right','back'] as const)show(k,false);
+    // Invisible physical boundaries are restored well before someone could
+    // reach the piazza or side entrances. No public route is closed.
+    for(const collision of churchColliders)collision.setEnabled(nearby);
+  }
+  if(!nearby){
+    if(inside){
+      camera.radius=oldRadius;camera.beta=oldBeta;
+      if(!shade.hidden)close();
+      inside=false;
+    }
+    location.hidden=true;pray.hidden=true;lightCandle.hidden=true;
+    return;
+  }
   animateBell(dt);
-  const {x,z}=player.position;sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
+  sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
   if(now!==inside){
    if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=Math.min(Math.max(camera.radius,6.5),12);camera.beta=Math.min(Math.max(camera.beta,1.08),1.43); // Preserve the player's orbit heading.
    }

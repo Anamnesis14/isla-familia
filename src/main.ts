@@ -234,7 +234,7 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   return group;
 }
 
-buildResidentialPlots(scene);
+const residentialScenery=buildResidentialPlots(scene);
 // House lots are now oriented toward the circular boulevard.
 const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
@@ -552,6 +552,7 @@ engine.runRenderLoop(() => {
   }
 
   residences.update(player.position.x,player.position.z,dt);
+  residentialScenery.update(player.position.x,player.position.z);
   landscape.update(dt);
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);

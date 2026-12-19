@@ -28,8 +28,13 @@ export const HOME_PLOTS = circularAngles.map((originalAngle,i)=>{
   const angle=nearChurchOrForest?relocatedAngles[relocated++]:originalAngle;
   // Keep the established residential ring unchanged. Plot 01 has a separate
   // lateral access marker so the jeepney bay stays clear without moving homes.
-  const radius=nearChurchOrForest?63:79;
-  return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:11,d:12,
+  // The original 11m tangential parcels geometrically overlapped at the
+  // closely spaced east/west ring sectors. A 10m frontage leaves clearance
+  // while keeping the 12m building depth and all thirty empty properties.
+  // The first two lots shift slightly outward to clear the jeepney boarding
+  // bay; their entrance guides remain on the pedestrian side.
+  const radius=nearChurchOrForest?63:i===0?81:i===1?80:79;
+  return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:10,d:12,
     angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
 });
 export const TREE_PLAN: readonly VillageTree[] = [

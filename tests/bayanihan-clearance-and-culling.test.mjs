@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance} from '../src/bayanihan-landscape-layout.ts';
+
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const residences=read('src/bayanihan-residences.ts');
+const church=read('src/bayanihan-church.ts');
+const main=read('src/main.ts');
+
+function corners(p){
+ const {x,z,w,d,angle}=p;
+ return [[-w/2,-d/2],[w/2,-d/2],[w/2,d/2],[-w/2,d/2]]
+  .map(([u,v])=>[x+u*Math.cos(angle)+v*Math.sin(angle),
+    z-u*Math.sin(angle)+v*Math.cos(angle)]);
+}
+function collide(a,b,gap=0){
+ const ca=corners(a),cb=corners(b);
+ for(const polygon of [ca,cb])for(let i=0;i<4;i++){
+   const u=polygon[i],v=polygon[(i+1)%4];
+   const ax=-(v[1]-u[1]),az=v[0]-u[0];
+   const p=ca.map(q=>q[0]*ax+q[1]*az);
+   const q=cb.map(q=>q[0]*ax+q[1]*az);
+   const pad=gap*Math.hypot(ax,az);
+   if(Math.max(...p)+pad<Math.min(...q)||
+      Math.max(...q)+pad<Math.min(...p))return false;
+ }
+ return true;
+}
+test('all 30 reserved 10-by-12m rotated parcels have clearance and remain buildable',()=>{
+ assert.equal(HOME_PLOTS.length,30);
+ for(let i=0;i<HOME_PLOTS.length;i++){
+   const p=HOME_PLOTS[i];
+   assert.equal(p.w,10);
+   assert.equal(p.d,12);
+   for(let j=i+1;j<HOME_PLOTS.length;j++){
+     assert.equal(collide(p,HOME_PLOTS[j],.3),false,
+       'Plot '+p.id+' overlaps Plot '+HOME_PLOTS[j].id);
+   }
+ }
+});
+test('home footprints and first two reserved lots avoid the parked jeepney and bridge lanes',()=>{
+ const bay={...JEEPNEY_BAY,angle:0,w:JEEPNEY_BAY.width,d:JEEPNEY_BAY.length};
+ for(const p of HOME_PLOTS)assert.equal(collide(p,bay,1.2),false,
+   'Plot '+p.id+' touches jeepney parking');
+ assert.ok(plotEntrance(HOME_PLOTS[0]).z>75);
+ assert.ok(Math.hypot(plotEntrance(HOME_PLOTS[0]).x,
+   plotEntrance(HOME_PLOTS[0]).z)<Math.hypot(HOME_PLOTS[0].x,HOME_PLOTS[0].z));
+});
+test('empty home lots cull only when the player is away from Bayanihan',()=>{
+ assert.match(residences,/const parcelMeshes=scene\.meshes\.slice\(firstParcelMesh\)/);
+ assert.match(residences,/const range=parcelsEnabled\?163:149/);
+ assert.match(residences,/mesh\.setEnabled\(visible\)/);
+ assert.match(main,/const residentialScenery=buildResidentialPlots\(scene\)/);
+ assert.match(main,/residentialScenery\.update\(player\.position\.x,player\.position\.z\)/);
+ assert.match(residences,/for\(const p of HOME_PLOTS\)/);
+});
+test('church remains accessible while distant church visuals and collision proxies unload',()=>{
+ assert.match(church,/let churchVisible=true/);
+ assert.match(church,/const threshold=churchVisible\?174:158/);
+ assert.match(church,/show\('fixed',nearby\)/);
+ assert.match(church,/churchColliders\)collision\.setEnabled\(nearby\)/);
+ assert.match(church,/if\(!nearby\)/);
+ assert.match(church,/camera\.radius=oldRadius;camera\.beta=oldBeta/);
+ assert.match(church,/show\('roof',!inside\)/);
+});
