@@ -97,8 +97,19 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       stole.position.set(0,1.32,-.62);stole.material=paint('priest stole '+index,'#c8a85d');stole.parent=root;
     }
     if(role==='balut'||role==='taho'||role==='ice cream'){
-      const pack=mesh('street vendor basket',.87,1.14,role==='ice cream'?outfits[2]:paint('basket '+index,'#a87849'));
-      pack.position.set(0,-.02,-.78);pack.scaling.set(1.3,.8,.7);
+      const cargoMat=role==='ice cream'?outfits[2]:paint('basket '+index,'#a87849');
+      const cargo=MeshBuilder.CreateCylinder('npc '+role+' carrying case '+index,
+        {diameterTop:role==='ice cream'?.7:1.02,diameterBottom:role==='ice cream'?.8:.84,height:role==='ice cream'?1.1:.58,tessellation:14},scene);
+      cargo.parent=root;cargo.position.set(0,role==='ice cream'?1.14:1.02,-.83);
+      cargo.material=cargoMat;cargo.isPickable=false;cargo.checkCollisions=false;
+      if(role==='balut'){
+        const lid=MeshBuilder.CreateCylinder('npc balut basket lid '+index,{diameter:1.05,height:.10,tessellation:14},scene);
+        lid.parent=root;lid.position.set(0,1.36,-.83);lid.material=straw;lid.isPickable=false;lid.checkCollisions=false;
+      }
+      if(role==='ice cream'){
+        const lid=MeshBuilder.CreateSphere('npc ice cream cooler lid '+index,{diameter:.82,segments:12},scene);
+        lid.parent=root;lid.position.set(0,1.73,-.83);lid.scaling.y=.24;lid.material=white;lid.isPickable=false;lid.checkCollisions=false;
+      }
       if(role==='taho'){
         for(const side of [-1,1]){
           const bucket=MeshBuilder.CreateCylinder('npc taho container',{diameter:.48,height:.9,tessellation:10},scene);
