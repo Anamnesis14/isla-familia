@@ -75,9 +75,14 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   prompt.onclick=show;
   const key=(e:KeyboardEvent)=>{
     if(e.code==='Tab'&&open){
-      const first=buy,last=close;
-      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
-      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+      // A disabled purchase button is not tabbable; keep the modal usable
+      // when coins run out and when focus initially sits on the dialog.
+      const first=buy.disabled?close:buy,last=close;
+      if(e.shiftKey&&(document.activeElement===first||document.activeElement===panel)){
+        e.preventDefault();last.focus();
+      }else if(!e.shiftKey&&(document.activeElement===last||document.activeElement===panel)){
+        e.preventDefault();first.focus();
+      }
     }
     if(e.code==='KeyE'&&!e.repeat&&!open&&nearest>=0)show();
     else if(e.code==='Escape'&&open)close.click();
