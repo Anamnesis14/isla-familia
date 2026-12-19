@@ -55,9 +55,9 @@ test('Seven-village travel has one Bayanihan station at the entrance, not T-pole
  assert.match(m,/Seven-village Isla Familia world map/);
  assert.doesNotMatch(m,/stop\.id === 'residences'|stop\.id === 'town-plaza'/);
 });
-test('Plot 01 remains on the original residential ring, not on the shifted outer strip',async()=>{
+test('Plot 01 shifts only 2m outward to clear the jeepney bay without leaving Bayanihan',async()=>{
  const {HOME_PLOTS}=await import('../src/bayanihan-landscape-layout.ts');
  const plot=HOME_PLOTS.find(p=>p.id===1);
  assert.ok(plot);
- assert.ok(Math.abs(Math.hypot(plot.x,plot.z)-79)<0.01);
+ assert.ok(Math.abs(Math.hypot(plot.x,plot.z)-81)<0.01);
 });
