@@ -68,16 +68,12 @@ export class MultiplayerWorld {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(protocol + '//' + location.host + '/api/world?name=' + encodeURIComponent(this.name));
     this.socket = ws;
+    this.connected = false;
     this.show('CONNECTING · Guest preview');
 
     ws.addEventListener('open', () => {
       if (this.socket !== ws) return;
-      this.connected = true;
-      this.retryMs = 1000;
-      this.lastSentAt = 0;
-      this.lastX = NaN;
-      this.sendPosition(true);
-      this.show('CONNECTED · Guest preview');
+      this.show('CONNECTED · Waiting for world');
     });
 
     ws.addEventListener('message', event => {
@@ -89,6 +85,11 @@ export class MultiplayerWorld {
       switch (packet.t) {
         case 'welcome':
           this.localId = packet.id;
+          this.connected = true;
+          this.retryMs = 1000;
+          this.lastSentAt = 0;
+          this.lastX = NaN;
+          this.sendPosition(true);
           this.removeEveryone();
           if (Array.isArray(packet.players)) packet.players.forEach(p => this.add(p));
           this.capacity = packet.limit;
