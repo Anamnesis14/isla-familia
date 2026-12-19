@@ -42,7 +42,7 @@ export class WorldRoom extends DurableObject {
     const url = new URL(request.url);
     const name = (url.searchParams.get("name") || "Guest")
       .replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Guest";
-    const player = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, last: 0, discovered: [0], lastTravel: 0 };
+    const player = { id: crypto.randomUUID(), name, x: 0, z: 55, rot: 0, last: 0, discovered: [0], lastTravel: 0 };
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -81,7 +81,7 @@ export class WorldRoom extends DurableObject {
       if (!previous.last || station < 0 || !discovered.has(station) || now-lastTravel < 2200) return;
       lastTravel = now;
     } else {
-      if (previous.last && distance > elapsed * 10.5 + 1) return;
+      if (distance > elapsed * 10.5 + (previous.last ? 1 : 3)) return;
       STATIONS.forEach(([sx,sz],i) => { if (Math.hypot(x-sx,z-sz) <= (i===0?10:12)) discovered.add(i); });
     }
     const next = {
