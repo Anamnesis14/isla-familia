@@ -6,7 +6,7 @@ import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vect
  */
 export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const sky=MeshBuilder.CreateSphere('Isla Familia watercolor sky dome',{
-    diameter:1200,segments:48
+    diameter:1200,segments:26
   },scene);
   sky.infiniteDistance=true;
   sky.isPickable=false;sky.checkCollisions=false;
@@ -23,9 +23,9 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   const colors:number[]=[];
   const horizon=Color3.FromHexString('#dfd9c8');
   const nearSky=Color3.FromHexString('#a9cbdc');
-  const upperSky=Color3.FromHexString('#679fc5');
+  const upperSky=Color3.FromHexString('#45a8e1');
   for(let i=0;i<positions.length;i+=3){
-    const h=Math.max(0,Math.min(1,(positions[i+1]/600+.03)*3.5));
+    const h=Math.max(0,Math.min(1,(positions[i+1]/600+.01)*3.35));
     const c=h<.45?Color3.Lerp(horizon,nearSky,h/.45):
       Color3.Lerp(nearSky,upperSky,Math.pow((h-.45)/.55,.78));
     // Periodic ridges wrap across the UV seam. Blend toward fog at sea level.
@@ -39,6 +39,29 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   sky.setVerticesData(VertexBuffer.ColorKind,colors);
   sky.useVertexColors=true;
   sky.material=skyMat;
+  // Two distant, haze-softened ridgelines. Their winding repeats at 2π,
+  // keeping the horizon continuous as the player turns a full circle.
+  const hills=new Mesh('Distant island silhouettes',scene);
+  const points:number[]=[],rgb:number[]=[],faces:number[]=[];
+  for(let layer=0;layer<2;layer++){
+    const n=230,dist=layer?374:424;
+    const base=Color3.FromHexString(layer?'#91cad0':'#bedce1');
+    for(let j=0;j<=n;j++){
+      const a=2*Math.PI*j/n,i=points.length/3;
+      const t=a+layer*.37;
+      const v=.51+.24*Math.cos(9*t)+.14*Math.cos(16*t)+.11*Math.cos(28*t)+.04*Math.cos(53*t);
+      const height=layer?.009+.085*v:.05+.17*v;
+      const summit=Color3.Lerp(base,Color3.FromHexString(layer?'#4da29e':'#749ec1'),.42+v*.47);
+      const x=dist*Math.cos(a),z=dist*Math.sin(a);
+      points.push(x,-.014*dist,z,x,height*dist,z);
+      rgb.push(base.r,base.g,base.b,1,summit.r,summit.g,summit.b,1);
+      if(j>0)faces.push(i-2,i-1,i,i,i-1,i+1);
+    }
+  }
+  const ridgeData=new VertexData();
+  ridgeData.positions=points;ridgeData.colors=rgb;ridgeData.indices=faces;
+  ridgeData.applyToMesh(hills);hills.material=skyMat;
+  hills.infiniteDistance=true;hills.isPickable=false;hills.checkCollisions=false;
 
   // Faceted cotton clouds use a single tiny shared material, not PNG skies,
   // alpha-blended particle storms or expensive weather post-processing.

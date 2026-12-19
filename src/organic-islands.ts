@@ -72,13 +72,13 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
     if(center)put(center);
     for(const ring of rings)for(const p of ring)put(p);
     if(center){
-      for(let i=0;i<steps;i++)indices.push(0,1+i,1+(i+1)%steps);
+      for(let i=0;i<steps;i++)indices.push(0,1+(i+1)%steps,1+i);
       first=1;
     }
     for(let r=0;r<rings.length-1;r++)for(let i=0;i<steps;i++){
       const a=first+r*steps+i,b=first+r*steps+(i+1)%steps;
       const c=a+steps,d=b+steps;
-      indices.push(a,c,b,b,c,d);
+      indices.push(a,b,c,b,d,c);
     }
     const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
     const mesh=new Mesh(name,scene);

@@ -80,7 +80,10 @@ test('Market awnings have alternate shaded fabric strips without external textur
 });
 
 test('Bridges reuse one lightweight painted wood texture instead of flat timber decks',()=>{
-  assert.match(islands,/outer islands handpainted bridge plank texture/);
+  assert.match(islands,/const bridgeDeckMat=narraDeck\(scene\)/);
+  assert.match(islands,/mapBoardwalk\(crossing,bridgeDeckMat\)/);
+  assert.match(islands,/mapBoardwalk\(deck,bridgeDeckMat\)/);
+  assert.match(read('src/island-surfaces.ts'),/surface\(scene,name,'deck'/);
   assert.match(islands,/bridgeDeckMat,angle/);
   assert.match(islands,/deck\.material=bridgeDeckMat/);
 });

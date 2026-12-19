@@ -1,3 +1,4 @@
+import { roundedPath } from './paint-path';
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
 import { installTexturedNature, type NatureFallback } from './bayanihan-nature';
 import { TREE_PLAN, GARDEN_PLAN, BENCH_PLAN, landscapeRand, overlapsHome } from './bayanihan-landscape-layout';
@@ -30,6 +31,15 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
   function lathe(key:string,name:string,profile:readonly [number,number][]) {
     return batch(MeshBuilder.CreateLathe(name,{shape:profile.map(([r,y])=>new Vector3(r,y,0)),tessellation:48,sideOrientation:Mesh.DOUBLESIDE},scene),key);
   }
+  // Give long rings a smooth outline without using the same high segment
+  // count on the tiny cross section. Keep the original radius and thickness.
+  function fineRing(name:string,r:number,width:number,tessellation:number){
+    const shape=Array.from({length:7},(_,j)=>{
+      const a=Math.PI*j/3;
+      return new Vector3(r+Math.cos(a)*width*.5,Math.sin(a)*width*.5,0);
+    });
+    return MeshBuilder.CreateLathe(name,{shape,tessellation,closed:false},scene);
+  }
   const shadowTex=new DynamicTexture('garden feathered tree shade',{width:64,height:64},scene,false);
   const ctx=shadowTex.getContext() as CanvasRenderingContext2D;const shade=ctx.createRadialGradient(32,32,1,32,32,31);
   shade.addColorStop(0,'rgba(36,63,39,.42)');shade.addColorStop(.55,'rgba(36,63,39,.23)');shade.addColorStop(1,'rgba(36,63,39,0)');ctx.fillStyle=shade;ctx.fillRect(0,0,64,64);shadowTex.hasAlpha=true;shadowTex.update();
@@ -50,7 +60,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     if(kind==='palm') {
       const h=6.3*s;const curve=[new Vector3(x,.03,z),new Vector3(x+lean*.4,h*.36,z),new Vector3(x+lean,h*.78,z),new Vector3(x+lean*1.5,h,z)];
       tube('bark',curve,.25*s);trunkCollider(x,z,.36*s,h*.76);
-      for(let k=1;k<9;k++){const y=h*k/9;const r=.27*s;const ring=MeshBuilder.CreateTorus('palm bark growth ring',{diameter:r*2,thickness:.045*s,tessellation:12},scene);ring.position.set(x+lean*y/h*1.3,y,z);batch(ring,'darkBark');}
+      for(let k=1;k<9;k++){const y=h*k/9;const r=.27*s;const ring=fineRing('palm bark growth ring',r,.045*s,12);ring.position.set(x+lean*y/h*1.3,y,z);batch(ring,'darkBark');}
       for(let i=0;i<8;i++){
         const a=i*Math.PI/4+rng()*.18,len=(2.65+rng()*.45)*s,positions:number[]=[],indices:number[]=[],uvs:number[]=[];
         for(let j=0;j<=10;j++) {const t=j/10, w=Math.sin(Math.PI*t)*.54*s;const xx=x+lean*1.5+Math.cos(a)*len*t,zz=z+Math.sin(a)*len*t,yy=h+Math.sin(t*Math.PI)*.85*s-t*t*.95*s;
@@ -113,7 +123,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     if(overlapsHome(bed))continue;
     const {x,z,r}=bed;
     const base=MeshBuilder.CreateCylinder('raised oval garden bed',{diameter:r*2,height:.18,tessellation:24},scene);base.scaling.z=.7;base.position.set(x,.13,z);batch(base,'soil');
-    const rim=MeshBuilder.CreateTorus('garden sandstone border',{diameter:r*2,thickness:.16,tessellation:24},scene);rim.scaling.z=.7;rim.position.set(x,.2,z);batch(rim,'rim');
+    const rim=fineRing('garden sandstone border',r,.16,24);rim.scaling.z=.7;rim.position.set(x,.2,z);batch(rim,'rim');
     for(let i=0;i<8;i++){
       const a=i*2.399;const rr=r*(.24+.5*rng());const xx=x+Math.cos(a)*rr,zz=z+Math.sin(a)*rr*.66;
       const h=.32+rng()*.3;ball(i%2?'hedge':'leaf',[xx,.29,zz],[.45,.32,.4],a);
@@ -161,7 +171,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     const shift=(row%2)*32;
     const x=col*64+shift,y=row*64;
     pavingCtx.fillStyle=flagstoneColors[(row*13+col*7+40)%flagstoneColors.length];
-    pavingCtx.beginPath();pavingCtx.roundRect(x+3,y+3,58,58,4);pavingCtx.fill();
+    pavingCtx.beginPath();roundedPath(pavingCtx,x+3,y+3,58,58,4);pavingCtx.fill();
     pavingCtx.strokeStyle='rgba(122,93,67,.15)';pavingCtx.lineWidth=1;
     pavingCtx.strokeRect(x+6,y+6,52,52);
     pavingCtx.fillStyle='rgba(255,251,224,.20)';pavingCtx.fillRect(x+9,y+8,42,2);
@@ -177,7 +187,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
   const plazaMat=mat('plazaTiles');plazaMat.diffuseTexture=flagstones;
   plazaMat.diffuseColor=Color3.White();plazaMat.specularColor=new Color3(.05,.05,.04);
   batch(plaza,'plazaTiles');
-  for(const r of [5.35,8.5,13.2]) {const ring=MeshBuilder.CreateTorus('plaza circular stone inlay',{diameter:r*2,thickness:.14,tessellation:64},scene);ring.position.y=.16;ring.scaling.y=.22;batch(ring,'gravel');}
+  for(const r of [5.35,8.5,13.2]) {const ring=fineRing('plaza circular stone inlay',r,.14,64);ring.position.y=.16;ring.scaling.y=.22;batch(ring,'gravel');}
   for(let i=0;i<16;i++){const a=i*2*Math.PI/16;const r=11.4;block('gravel',[Math.cos(a)*r,.157,Math.sin(a)*r],[.9,.035,.24],-a);}
   // Gentle curved ribbons from the central avenue to the village stalls, clear of housing.
   function ribbon(side:number) {
@@ -204,7 +214,7 @@ export function createBayanihanLandscape(scene:Scene):{update:(dt:number)=>void}
     const drop=MeshBuilder.CreateSphere('animated fountain water bead',{diameter:.19,segments:6},scene);drop.material=aqua;drop.isPickable=false;droplets.push({mesh:drop,angle:a,offset:i/8});
   }
   const ripples:Mesh[]=[];
-  for(let i=0;i<3;i++){const ring=MeshBuilder.CreateTorus('animated fountain ripple',{diameter:2,thickness:.035,tessellation:32},scene);ring.material=aqua;ring.position.y=.51;ring.isPickable=false;ripples.push(ring);}
+  for(let i=0;i<3;i++){const ring=fineRing('animated fountain ripple',1,.035,32);ring.material=aqua;ring.position.y=.51;ring.isPickable=false;ripples.push(ring);}
   // Consolidate each mango fallback by material, but keep its own visibility
   // so a successfully loaded model can replace just that tree.
   for(const item of natureFallbacks){

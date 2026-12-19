@@ -1,3 +1,4 @@
+import { compatibleBatches } from './static-batches';
 import { AbstractMesh, ArcRotateCamera, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
 import { CHURCH, CHURCH_PRAYER, SIDE_DOORS, SIDE_DOOR_WIDTH, FRONT_SIDE_DOORS, FRONT_SIDE_DOOR_WIDTH, wallSpans, isInsideChurch, canPrayAtChurch, canLightCandle } from './bayanihan-church-state';
 import './bayanihan-church.css';
@@ -9,14 +10,14 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   const m=new StandardMaterial('basilica '+name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(gloss,gloss,gloss);m.emissiveColor=m.diffuseColor.scale(emissive);return m;
  };
  const ivory=mat('travertine','#f5e4c8'), cream=mat('cream molding','#fff3db'), stone=mat('warm stone','#d5b995'), dark=mat('carved stone','#927c64'), roof=mat('copper blue','#478a98',.42), bronze=mat('bronze','#b18b49',.45), gold=mat('gilding','#ebbf6d',.48), wood=mat('polished walnut','#775139',.24), woodLight=mat('pew trim','#a6754b'), marble=mat('marble','#e9d8b9',.3), red=mat('sanctuary carpet','#9c454e'), white=mat('altar linen','#fffae7'), green=mat('garden hedge','#497c53'), pink=mat('garden roses','#eaa19d'), glass=mat('stained glass','#fff',.1,.55);
- type Layer='fixed'|'roof'|'front'|'left'|'right'|'back';
- const layers:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
+ type Layer='fixed'|'sanctuary'|'roof'|'front'|'left'|'right'|'back';
+ const layers:Record<Layer,Mesh[]>={fixed:[],sanctuary:[],roof:[],front:[],left:[],right:[],back:[]};
  const churchColliders:Mesh[]=[];
  let layer:Layer='fixed';
  const put=(m:Mesh,x:number,y:number,z:number,material:StandardMaterial)=>{m.position.set(x,y,z);m.material=material;m.isPickable=false;layers[layer].push(m);return m;};
  const box=(n:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateBox('basilica '+n,{width:w,height:h,depth:d},scene),x,y,z,m);
  const cyl=(n:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial,top=d)=>put(MeshBuilder.CreateCylinder('basilica '+n,{diameterBottom:d,diameterTop:top,height:h,tessellation:24},scene),x,y,z,m);
- const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:12},scene),x,y,z,m);
+ const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:d<.3?4:d<.88?6:10},scene),x,y,z,m);
  const tube=(n:string,points:Vector3[],r:number,m:StandardMaterial)=>put(MeshBuilder.CreateTube('basilica '+n,{path:points,radius:r,tessellation:8},scene),0,0,0,m);
  const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;churchColliders.push(m);};
  const column=(x:number,z:number,h:number,d:number=1.05)=>{
@@ -35,7 +36,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  // retain their existing individually detailed marble.
  const forecourt=mat('forecourt dressed limestone','#ffffff',.06);
  const forecourtTex=new DynamicTexture('basilica piazza limestone joints',
-   {width:256,height:256},scene,false);
+   {width:256,height:256},scene,true);
  const fc=forecourtTex.getContext() as CanvasRenderingContext2D;
  fc.fillStyle='#ad9a7e';fc.fillRect(0,0,256,256);
  const tileColors=['#ecd9b7','#e7d1af','#dfc7a2','#f0ddbd'];
@@ -249,7 +250,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const inscription=mat('inscription','#ffffff',0,.2);inscription.diffuseTexture=textTex;
  const sign=put(MeshBuilder.CreatePlane('basilica inscription',{width:13.5,height:.72,sideOrientation:Mesh.DOUBLESIDE},scene),0,8.84,-62.07,inscription);sign.rotation.y=Math.PI;
  // Tall stained windows, visible from both nave and gardens.
- const tex=new DynamicTexture('basilica stained rose glass',{width:128,height:256},scene,false);
+ const tex=new DynamicTexture('basilica stained rose glass',{width:128,height:256},scene,true);
  const ctx=tex.getContext() as CanvasRenderingContext2D;
  ctx.fillStyle='#57496c';ctx.fillRect(0,0,128,256);
  const panes=['#f4c95f','#6eb9cd','#c7728b','#90caa0','#a596dc'];
@@ -367,9 +368,11 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   tube('nave vault rib',Array.from({length:41},(_,i)=>{const a=i*Math.PI/40;return new Vector3(11.75*Math.cos(a),8.05+2.4*Math.sin(a),z);}),.23,cream);
   tube('nave vault gold molding',Array.from({length:41},(_,i)=>{const a=i*Math.PI/40;return new Vector3(11.75*Math.cos(a),8.05+2.4*Math.sin(a),z+.21);}),.055,gold);
  }
+ // Keep fine carvings separate from exterior stone and gold that share their materials.
+ layer='sanctuary';
  const sanctuary=sculptSanctuary(scene,{put,box,cyl,orb,tube,collider,arch,mat,materials:{ivory,cream,stone,bronze,gold,wood,marble,white,red}});
  // Batch static geometry by material and visibility layer for mobile performance.
- const batches:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
+ const batches:Record<Layer,Mesh[]>={fixed:[],sanctuary:[],roof:[],front:[],left:[],right:[],back:[]};
  for(const k of Object.keys(layers) as Layer[]){
   const byMaterial=new Map<StandardMaterial,Mesh[]>();
   for(const m of layers[k]){
@@ -384,7 +387,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
    const group=byMaterial.get(material)||[];
    group.push(m);byMaterial.set(material,group);
   }
-  for(const group of byMaterial.values()){
+  for(const [,group] of compatibleBatches(byMaterial)){
    // Merge only compatible geometry, preserving originals if a mobile GPU rejects a batch.
    let merged: Mesh | null = null;
    try {
@@ -409,6 +412,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  shade.addEventListener('click',e=>{if(e.target===shade)close();});ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close();});
  let inside=false,oldRadius=camera.radius,oldBeta=camera.beta;
  let churchVisible=true;
+ let altarVisible=true;
  return {isPraying:()=>!shade.hidden,update(dt:number){
   const {x,z}=player.position;
   // The basilica's silhouette should remain visible from the entrance, but
@@ -421,9 +425,17 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
     churchVisible=nearby;
     show('fixed',nearby);
     for(const k of ['roof','front','left','right','back'] as const)show(k,false);
+    if(nearby)show('roof',true);
     // Invisible physical boundaries are restored well before someone could
     // reach the piazza or side entrances. No public route is closed.
     for(const collision of churchColliders)collision.setEnabled(nearby);
+  }
+  // Show the sanctuary well before the forecourt, including a zoomed-in
+  // approach from the street. The two radii prevent boundary flicker.
+  const seeAltar=d2<(altarVisible?64:54)**2;
+  if(seeAltar!==altarVisible){
+    altarVisible=seeAltar;
+    show('sanctuary',seeAltar);
   }
   if(!nearby){
     if(inside){
@@ -431,11 +443,12 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
       if(!shade.hidden)close();
       inside=false;
     }
+    sanctuary.update(dt,false,false);
     location.hidden=true;pray.hidden=true;lightCandle.hidden=true;
     return;
   }
   animateBell(dt);
-  sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
+  sanctuary.update(dt,Math.abs(x)<27&&z<-49,altarVisible);const now=isInsideChurch(x,z);
   if(now!==inside){
    if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=Math.min(Math.max(camera.radius,6.5),12);camera.beta=Math.min(Math.max(camera.beta,1.08),1.43); // Preserve the player's orbit heading.
    }
