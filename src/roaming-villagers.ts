@@ -156,8 +156,13 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const idle=result.animationGroups.find(g=>g.name.toLowerCase()==='idle');
       result.animationGroups.forEach(g=>g.stop());
       (walk??idle)?.start(true);
+      // Keep role-specific hats, baskets, coolers and priest vestments.
+      // Only hide the original body geometry; do not erase NPC identity.
+      const costumeParts=['woven vendor sunhat','vendor hat painted band','carrying case','basket lid','cooler lid','taho container','priest stole'];
       for(const child of w.root.getChildren()){
-        if(child!==modelRoot)child.setEnabled(false);
+        if(child===modelRoot)continue;
+        const keep=costumeParts.some(part=>child.name.includes(part));
+        if(!keep)child.setEnabled(false);
       }
     }).catch(error=>console.warn('NPC model failed; keeping fallback',w.role,error));
   }
