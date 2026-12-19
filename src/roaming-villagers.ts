@@ -1,7 +1,7 @@
 import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 
 type Role='balut'|'taho'|'ice cream'|'priest'|'nun'|'sakristan';
-type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number};
+type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number;arms:ReturnType<typeof MeshBuilder.CreateSphere>[];feet:ReturnType<typeof MeshBuilder.CreateSphere>[]};
 const DUBAI_TZ='Asia/Dubai';
 const clockFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:DUBAI_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function dubaiClock(now:Date){
@@ -33,10 +33,11 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     head.scaling.set(.95,1.04,.87);
     const cap=mesh('hair or veil',.96,2.65,role==='nun'?black:role==='priest'?white:hair);
     cap.scaling.set(1,.32,.96);
+    const arms:ReturnType<typeof mesh>[]=[],feet:ReturnType<typeof mesh>[]=[];
     for(const side of [-1,1]){
       const arm=mesh('arm',.48,1.37,role==='nun'?black:outfits[roles.indexOf(role)]);
-      arm.position.x=side*.76;arm.scaling.y=1.5;
-      const foot=mesh('foot',.55,.34,black);foot.position.x=side*.38;foot.scaling.z=1.35;
+      arm.position.x=side*.76;arm.scaling.y=1.5;arms.push(arm);
+      const foot=mesh('foot',.55,.34,black);foot.position.x=side*.38;foot.scaling.z=1.35;feet.push(foot);
     }
     if(role==='nun'){
       const veil=mesh('veil',1.18,2.29,black);veil.scaling.set(1.02,1.20,.72);
@@ -58,7 +59,7 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         }
       }
     }
-    const w:Walker={root,role,origin:new Vector3(x,0,z),radius,speed:.36+index%3*.14,phase:index*2.37,index,heading:0};
+    const w:Walker={root,role,origin:new Vector3(x,0,z),radius,speed:.36+index%3*.14,phase:index*2.37,index,heading:0,arms,feet};
     walkers.push(w);
     return w;
   }
@@ -159,7 +160,12 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const xx=w.origin.x+Math.cos(t)*r*.35,zz=w.origin.z+Math.sin(t)*r*.35;
       const vx=xx-w.root.position.x,vz=zz-w.root.position.z;
       w.root.position.set(xx,0,zz);
-      if(Math.hypot(vx,vz)>.0001)w.root.rotation.y=Math.atan2(vx,vz);
+      if(vx*vx+vz*vz>.00000001)w.root.rotation.y=Math.atan2(vx,vz);
+      // Small opposing arm/foot swings make the chubby villagers visibly walk
+      // rather than slide over the ground. Animation stays local to each NPC.
+      const stride=Math.sin(t*2.8)*.22;
+      w.arms[0].rotation.x=stride;w.arms[1].rotation.x=-stride;
+      w.feet[0].position.z=stride*.45;w.feet[1].position.z=-stride*.45;
     }
   },isMassActive:()=>massActive};
 }
