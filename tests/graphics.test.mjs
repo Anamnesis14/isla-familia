@@ -19,7 +19,7 @@ test('world defaults to balanced, softly lit daytime across all seven villages',
  assert.ok(hemispheric>=0.8&&hemispheric<=1.1,'shaded buildings need adequate ambient daylight');
  assert.ok(directional>=0.8&&directional<=1.1,'main sunlight must remain vivid but not overexposed');
  assert.ok(exposure>=0.9&&exposure<=1.05,'daylight exposure should preserve bright surface details');
- assert.match(main,/daylight\.groundColor = new Color3\(\.79,\.82,\.76\)/);
+ assert.match(main,/daylight\.groundColor = new Color3\(\.66,\.74,\.65\)/);
  assert.match(atmosphere,/Isla Familia painted clear midday sky/);
  assert.match(atmosphere,/#dfd9c8/);
  assert.match(atmosphere,/#a9cbdc/);
@@ -94,7 +94,8 @@ test('landscape action cluster is functional, and reverse joystick layout stays 
  assert.match(hud,/focus\.addEventListener\('click',\(\)=>\{/);
  assert.match(hud,/const openWorld=toggleCameraMode\(\)/);
  assert.match(hud,/focus\.setAttribute\('aria-pressed',String\(openWorld\)\)/);
- assert.doesNotMatch(hud,/class="isla-hud-action-map"/);
+ assert.match(hud,/class="isla-hud-action-map"/);
+ assert.match(hud,/aria-label="Open world map"/);
  assert.match(hud,/interact\.disabled=!target/);
  assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
  assert.match(css,/\.isla-portrait-face/);
