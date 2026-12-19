@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
-import { buildOrganicIsland } from './organic-islands';
+import { buildOrganicIsland, organicIslandRadius } from './organic-islands';
 import { installIslandNature } from './island-nature';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
@@ -24,7 +24,16 @@ export function canExploreArchipelago(x:number,z:number):boolean {
   // Extended basilica, seaside chapel, bell tower and accessible headland.
   if(Math.abs(x)<=33 && z>=-112 && z< -88)return true;
   for (const island of ISLANDS) {
-    if (distance(x-island.x,z-island.z)<=(island.id==='festival'?92:48)) return true;
+    const localX=x-island.x,localZ=z-island.z;
+    const radialDistance=distance(localX,localZ);
+    // Festival's larger shore is a wavy coastline, not a perfect circle.
+    // The old 92m circular collision allowance crossed into the sea wherever
+    // the organic island narrows. Keep feet landward of the visible beach.
+    if(island.id==='festival'){
+      const a=Math.atan2(localX,localZ);
+      const coastRadius=organicIslandRadius(a,4.52)*1.8;
+      if(radialDistance<=Math.min(92,coastRadius-3.5))return true;
+    }else if(radialDistance<=48)return true;
     const len=distance(island.x,island.z);
     const along=(x*island.x+z*island.z)/len;
     const across=Math.abs(x*island.z-z*island.x)/len;

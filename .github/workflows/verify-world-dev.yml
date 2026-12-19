@@ -11,7 +11,7 @@ permissions:
 jobs:
   test-and-build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - name: Checkout development branch
         uses: actions/checkout@v4
@@ -24,3 +24,24 @@ jobs:
         run: npm ci
       - name: Run asset tests, game tests, TypeScript and production Vite build
         run: npm run build
+      - name: Install headless mobile-browser test runner
+        run: |
+          npm install --no-save --no-package-lock playwright@1.58.2
+          npx playwright install --with-deps chromium
+      - name: Launch development preview and capture seven world screenshots
+        run: |
+          mkdir -p artifacts
+          npm run preview -- --host 127.0.0.1 > /tmp/isla-preview.log 2>&1 &
+          for i in $(seq 1 60); do
+            if curl -fsS http://127.0.0.1:4173/ > /dev/null; then break; fi
+            sleep 1
+          done
+          node scripts/verify-mobile-world.mjs
+      - name: Save browser screenshots and verification report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isla-familia-seven-village-browser-qa
+          path: artifacts/
+          if-no-files-found: ignore
+          retention-days: 7

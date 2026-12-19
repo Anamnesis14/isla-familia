@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {organicIslandRadius} from '../src/organic-islands.ts';
+
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+const bounds=read('src/outer-islands.ts');
+const settings=read('src/game-settings.ts');
+const game=read('src/main.ts');
+
+test('right-hand movement is the default while a saved left-handed choice is respected',()=>{
+ assert.match(settings,/joystickSide: 'right' \}/);
+ assert.match(settings,/stored\.joystickSide === 'left' \|\| stored\.joystickSide === 'right'/);
+ assert.match(settings,/defaults\.joystickSide/);
+ assert.match(settings,/document\.documentElement\.dataset\.joystickSide = options\.joystickSide/);
+});
+test('Festival island walking boundary stays landward of the entire wavy coast',()=>{
+ assert.match(bounds,/organicIslandRadius\(a,4\.52\)\*1\.8/);
+ assert.match(bounds,/radialDistance<=Math\.min\(92,coastRadius-3\.5\)/);
+ for(let i=0;i<720;i++){
+   const angle=i*2*Math.PI/720;
+   const coastRadius=organicIslandRadius(angle,4.52)*1.8;
+   const walkingRadius=Math.min(92,coastRadius-3.5);
+   assert.ok(walkingRadius<=coastRadius-3.49);
+   assert.ok(walkingRadius>80,'keep Festival activities reachable');
+ }
+});
+test('visual QA teleport fixtures are strictly localhost only and cannot touch player saves',()=>{
+ assert.match(game,/location\.hostname==='127\.0\.0\.1'\|\|location\.hostname==='localhost'/);
+ assert.match(game,/STOPS\.find\(s=>s\.id===qaVillage\)/);
+ assert.match(game,/farmIsland\?\.preload\(stop\.x,stop\.z\)/);
+ assert.match(game,/outerIslands\?\.preload\(stop\.x,stop\.z\)/);
+ assert.doesNotMatch(game,/localStorage\.setItem\('qaVillage'/);
+});

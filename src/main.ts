@@ -24,6 +24,7 @@ import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
+import { STOPS } from './travel-routes';
 enableLandscapeOnStart();
 
 
@@ -414,6 +415,21 @@ const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
+// LOCAL-ONLY rendering fixture for real browser screenshots. This never
+// activates on public Cloudflare URLs and cannot unlock jeepney destinations.
+const qaVillage=new URLSearchParams(location.search).get('qaVillage');
+if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage){
+  const stop=STOPS.find(s=>s.id===qaVillage);
+  if(stop){
+    player.position.set(stop.x,1.12,stop.z);
+    cozyCamera.snap();
+    farmIsland?.preload(stop.x,stop.z);
+    outerIslands?.preload(stop.x,stop.z);
+  }else if(qaVillage==='church'){
+    player.position.set(0,1.12,-54);
+    cozyCamera.snap();
+  }
+}
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 

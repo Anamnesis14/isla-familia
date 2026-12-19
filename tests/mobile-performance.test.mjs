@@ -12,8 +12,8 @@ test('mobile render pixel budget protects high DPI phones',()=>{
 test('sustained low FPS lowers quality while preserving selectable joystick side',()=>{
  assert.match(settings,/slowIntervals >= 2/);
  assert.match(settings,/fps < 24/);
- assert.match(settings,/joystickSide: 'left'/);
- assert.match(settings,/stored.joystickSide === 'right'/);
+ assert.match(settings,/joystickSide: 'right'/);
+ assert.match(settings,/stored.joystickSide === 'right' \? stored.joystickSide : defaults.joystickSide/);
  assert.match(main,/gameSettings.adaptiveResolution\(\)/);
 });
 test('animated avatars do not intercept picking or collide',()=>{
