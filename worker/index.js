@@ -108,11 +108,16 @@ export class WorldRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    // Multiplayer service is intentionally dormant while the solo world is built.
-    if (url.pathname === "/api/world")
-      return new Response("Multiplayer preview paused for single-player development", {
-        status: 503, headers: { "Cache-Control": "no-store" }
-      });
+    // Explicit deployment flag keeps guest multiplayer disabled by default.
+    if (url.pathname === "/api/world") {
+      if (env.ENABLE_GUEST_MULTIPLAYER !== "1")
+        return new Response("Multiplayer preview disabled", {status:503, headers:{"Cache-Control":"no-store"}});
+      if (request.headers.get("Origin") !== url.origin)
+        return new Response("Forbidden origin", {status:403});
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+        return new Response("WebSocket upgrade required", {status:426});
+      return env.WORLD_ROOM.get(env.WORLD_ROOM.idFromName(ROOM_NAME)).fetch(request);
+    }
     if (url.pathname.startsWith("/api/")) return new Response("Not Found", { status: 404 });
     return env.ASSETS.fetch(request);
   }
