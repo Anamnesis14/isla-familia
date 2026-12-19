@@ -73,7 +73,7 @@ export class WorldRoom extends DurableObject {
     // Sanity check anti-teleport rule. Full server authority comes in a later phase.
     const elapsed = Math.max(.18, Math.min(1.5, (now - previous.last) / 1000));
     const distance = Math.hypot(x - previous.x, z - previous.z);
-    if (previous.last && distance > elapsed * 8.5 + 1) return;
+    if (previous.last && distance > elapsed * 10.5 + 1) return;
     const next = {
       ...previous, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100,
       rot: Math.round(rot * 1000) / 1000, last: now
