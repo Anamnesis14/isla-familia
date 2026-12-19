@@ -182,7 +182,11 @@ export class MultiplayerWorld {
     this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot });
   }
 
-  private sendPosition(force: boolean) {
+  public notifyTravel() {
+    this.sendPosition(true, 'travel');
+  }
+
+  private sendPosition(force: boolean, type: 'move' | 'travel' = 'move') {
     const ws = this.socket;
     if (!this.connected || !ws || ws.readyState !== WebSocket.OPEN) return;
     const now = performance.now();
@@ -191,7 +195,7 @@ export class MultiplayerWorld {
     const yaw = this.player.rotation.y;
     if (!force && Math.hypot(p.x - this.lastX, p.z - this.lastZ) < .06 &&
       Math.abs(yaw - this.lastYaw) < .035) return;
-    ws.send(JSON.stringify({ t: 'move', x: p.x, z: p.z, rot: yaw }));
+    ws.send(JSON.stringify({ t: type, x: p.x, z: p.z, rot: yaw }));
     this.lastX = p.x;
     this.lastZ = p.z;
     this.lastYaw = yaw;
