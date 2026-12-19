@@ -26,6 +26,7 @@ import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
 import { batchBayanihanStreet, createBayanihanDetailLod } from './mobile-scenery-optimization';
 import { STOPS } from './travel-routes';
+import { MultiplayerWorld } from './multiplayer';
 enableLandscapeOnStart();
 
 
@@ -465,9 +466,13 @@ buildBayanihanJeepney(scene);
 
 
 
+// Opt-in guest preview; keep ordinary solo gameplay unchanged.
+const multiplayer = !safeMode && new URLSearchParams(location.search).get('multiplayer') === '1'
+  ? new MultiplayerWorld(scene, player) : null;
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // Arrival points are on village approach roads; snap the camera to avoid reset.
   player.position.set(x, 1.12, z);
+  multiplayer?.notifyTravel();
   cozyCamera.snap();
 }, (x, z) => {
   // The whole 3D village is staged while the map's jeepney animation runs.
@@ -541,6 +546,7 @@ engine.runRenderLoop(() => {
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
   }
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
+  multiplayer?.update(dt);
   // Smoothly follow the avatar without fighting touch camera rotation.
   cozyCamera.update(dt);
   if(!openWorldCamera){

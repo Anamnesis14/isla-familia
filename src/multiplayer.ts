@@ -31,6 +31,7 @@ export class MultiplayerWorld {
   private readonly avatarMaterial: StandardMaterial;
   private localId = '';
   private connected = false;
+  private capacity = 30;
   private lastSentAt = 0;
   private lastX = NaN;
   private lastZ = NaN;
@@ -67,16 +68,12 @@ export class MultiplayerWorld {
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const ws = new WebSocket(protocol + '//' + location.host + '/api/world?name=' + encodeURIComponent(this.name));
     this.socket = ws;
+    this.connected = false;
     this.show('CONNECTING · Guest preview');
 
     ws.addEventListener('open', () => {
       if (this.socket !== ws) return;
-      this.connected = true;
-      this.retryMs = 1000;
-      this.lastSentAt = 0;
-      this.lastX = NaN;
-      this.sendPosition(true);
-      this.show('CONNECTED · Guest preview');
+      this.show('CONNECTED · Waiting for world');
     });
 
     ws.addEventListener('message', event => {
@@ -88,9 +85,15 @@ export class MultiplayerWorld {
       switch (packet.t) {
         case 'welcome':
           this.localId = packet.id;
+          this.connected = true;
+          this.retryMs = 1000;
+          this.lastSentAt = 0;
+          this.lastX = NaN;
+          this.sendPosition(true);
           this.removeEveryone();
           if (Array.isArray(packet.players)) packet.players.forEach(p => this.add(p));
-          this.setOnlineCount(packet.limit);
+          this.capacity = packet.limit;
+          this.setOnlineCount();
           break;
         case 'join':
           this.add(packet.player);
@@ -139,7 +142,7 @@ export class MultiplayerWorld {
     this.show('OFFLINE · Return to reconnect');
   }
 
-  private setOnlineCount(limit = 30) {
+  private setOnlineCount(limit = this.capacity) {
     this.show('ONLINE ' + (this.others.size + 1) + '/' + limit + ' · ' + this.name + ' (guest)');
   }
 
@@ -180,7 +183,11 @@ export class MultiplayerWorld {
     this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot });
   }
 
-  private sendPosition(force: boolean) {
+  public notifyTravel() {
+    this.sendPosition(true, 'travel');
+  }
+
+  private sendPosition(force: boolean, type: 'move' | 'travel' = 'move') {
     const ws = this.socket;
     if (!this.connected || !ws || ws.readyState !== WebSocket.OPEN) return;
     const now = performance.now();
@@ -189,7 +196,7 @@ export class MultiplayerWorld {
     const yaw = this.player.rotation.y;
     if (!force && Math.hypot(p.x - this.lastX, p.z - this.lastZ) < .06 &&
       Math.abs(yaw - this.lastYaw) < .035) return;
-    ws.send(JSON.stringify({ t: 'move', x: p.x, z: p.z, rot: yaw }));
+    ws.send(JSON.stringify({ t: type, x: p.x, z: p.z, rot: yaw }));
     this.lastX = p.x;
     this.lastZ = p.z;
     this.lastYaw = yaw;
@@ -200,6 +207,8 @@ export class MultiplayerWorld {
     this.sendPosition(false);
     const amount = Math.min(1, dt * 8);
     for (const other of this.others.values()) {
+      const distance = Math.hypot(other.target.x - this.player.position.x, other.target.z - this.player.position.z);
+      other.root.setEnabled(distance < 110);
       other.root.position.copyFrom(Vector3.Lerp(other.root.position, other.target, amount));
       const yawDelta = other.yaw - other.root.rotation.y;
       other.root.rotation.y += Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * amount;
