@@ -231,6 +231,17 @@ export function buildOuterIslands(scene:Scene) {
       o.position.set(x,y,z);o.rotation.y=rot;o.material=m;
       o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
     };
+    // Invisible, SIMPLE collision proxies: hundreds of decorative roof tiles,
+    // lanterns and small props stay non-colliding, but major structures are
+    // solid. Proxies cull with their village and are excluded from batching.
+    const obstacle=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,rot=0)=>{
+      const mesh=MeshBuilder.CreateBox(island.id+' solid '+name,
+        {width:w,height:h,depth:d},scene);
+      mesh.position.set(x,y,z);mesh.rotation.y=rot;
+      mesh.parent=group;mesh.isPickable=false;
+      mesh.isVisible=false;mesh.checkCollisions=true;
+      return mesh;
+    };
     const cyl=(name:string,r:number,h:number,x:number,y:number,z:number,m:StandardMaterial,segments=12)=>{
       const o=MeshBuilder.CreateCylinder(island.id+' '+name,{diameter:r,height:h,tessellation:segments},scene);
       o.position.set(x,y,z);o.material=m;o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
@@ -369,6 +380,7 @@ export function buildOuterIslands(scene:Scene) {
         for(const s of [-1,1]) {
           const hx=x+s*23,hz=z+13;
           box('fishermen hut',12,5,10,hx,2.5,hz,stone);
+          obstacle('fishing hut main solid shell',11.6,4.85,9.6,hx,2.52,hz);
           // Distinct gabled blue nipa roofs; depth, eaves and a carved ridge.
           // The former floating, flat roof box made both cabins look identical.
           const nipaRoof=new TransformNode('fishing raised nipa gable '+s,scene);
@@ -692,6 +704,14 @@ export function buildOuterIslands(scene:Scene) {
           });
           const stall=box('market '+shop+' shop '+i+' wooden base',7,.55,6,xx,.34,zz,timber,faceAngle);
           stall.checkCollisions=false;
+          // The plaza-facing customer lane remains open. Only the counter
+          // and rear panel block walking through stock and shop interiors.
+          const rearBarrier=at(0,-2.6);
+          obstacle('market '+shop+' rear barrier',6.7,2.7,.25,
+            rearBarrier.x,1.83,rearBarrier.z,faceAngle);
+          const counterBarrier=at(0,1.3);
+          obstacle('market '+shop+' customer counter',5.55,1.0,.83,
+            counterBarrier.x,.92,counterBarrier.z,faceAngle);
           // Stylized pitched roof with a raised central crest, layered awning,
           // back panel and fabric trim instead of a bare floating rectangular box.
           box('market '+shop+' shop '+i+' back wall',7,2.8,.26,
@@ -975,6 +995,8 @@ export function buildOuterIslands(scene:Scene) {
         const facing=angle;
         box('enchanted nipa pavilion stilts',10,1.1,8,hut.x,.74,hut.z,timber,facing);
         box('enchanted nipa pavilion cream walls',9,4.1,7.4,hut.x,3.4,hut.z,stone,facing);
+        obstacle('enchanted nipa pavilion solid house',8.6,4.9,7.0,
+          hut.x,2.70,hut.z,facing);
         const hutRoot=new TransformNode('Enchanted nipa hut gabled roof',scene);
         hutRoot.position.set(hut.x,0,hut.z);hutRoot.rotation.y=facing;hutRoot.parent=group;
         for(const side of [-1,1]){
@@ -1103,6 +1125,7 @@ export function buildOuterIslands(scene:Scene) {
         }
         box('festival raised bamboo performance stage',23,1.2,11,x,.7,z+32,timber);
         box('festival bamboo stage proscenium wall',22,5.3,.38,x,4.08,z+37.0,stone);
+        obstacle('festival stage rear wall',21.7,5.2,.35,x,4.08,z+37.0);
         for(const side of [-1,1])for(const dep of [-1,1]){
           box('festival stage carved timber post',.52,7,.52,x+side*11.1,4.7,z+32+dep*5,timber);
           box('festival stage golden column foot',.86,.46,.86,x+side*11.1,1.6,z+32+dep*5,golden);
@@ -1554,6 +1577,8 @@ export function buildOuterIslands(scene:Scene) {
           const bx=x+side*33,bz=z-21,heading=side*Math.PI/2;
           box('fighting dojo training hut warm plaster',7.8,3.1,7.0,
             bx,2.0,bz,stone,heading);
+          obstacle('fighting dojo solid training pavilion',7.35,3.0,6.65,
+            bx,1.98,bz,heading);
           const veranda=box('fighting shaded bamboo dojo veranda',.7,.28,7.0,
             bx-side*4.1,.48,bz,timber,heading);
           veranda.checkCollisions=false;
