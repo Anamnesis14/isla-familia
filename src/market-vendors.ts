@@ -20,8 +20,14 @@ type Save={coins:number;items:Record<string,number>};
 const initial=():Save=>{
   try{
     const data=JSON.parse(localStorage.getItem(KEY)||'null') as Partial<Save>|null;
-    if(data&&typeof data.coins==='number'&&Number.isFinite(data.coins)&&data.coins>=0&&data.items&&typeof data.items==='object')
-      return {coins:Math.floor(data.coins),items:data.items};
+    if(data&&typeof data.coins==='number'&&Number.isSafeInteger(data.coins)&&data.coins>=0&&data.items&&typeof data.items==='object'&&!Array.isArray(data.items)){
+      const items:Record<string,number>={};
+      for(const product of MARKET_PRODUCTS){
+        const count=(data.items as Record<string,unknown>)[product.item];
+        if(typeof count==='number'&&Number.isSafeInteger(count)&&count>0)items[product.item]=count;
+      }
+      return {coins:data.coins,items};
+    }
   }catch{/* private browsing or invalid save */}
   return {coins:200,items:{}};
 };
@@ -57,10 +63,12 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     speech.textContent='Kumusta! '+p.description+' Would you like to buy '+p.item+'?';
     const refresh=()=>{balance.textContent='Your coins: '+save.coins+' · '+p.item+' owned: '+(save.items[p.item]||0);};
     refresh();buy.textContent='Buy '+p.item+' · '+p.price+' coins';
+    buy.disabled=save.coins<p.price;
     buy.onclick=()=>{
       if(save.coins<p.price){speech.textContent='You need more coins for this item.';return;}
       save.coins-=p.price;save.items[p.item]=(save.items[p.item]||0)+1;
       persist();speech.textContent='Salamat! You bought '+p.item+'.';refresh();
+      buy.disabled=save.coins<p.price;
     };
   }
   prompt.onclick=show;
