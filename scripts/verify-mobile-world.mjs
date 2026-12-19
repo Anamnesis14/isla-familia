@@ -16,6 +16,12 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
+  // A failed scenery merge can leave an empty island while the HUD still works.
+  page.on('console',message=>{
+    if(/Island visual load could not complete|Farm scenery could not be completed|Basilica batch fallback/.test(message.text())){
+      errors.push(message.text());
+    }
+  });
   try{
     await page.goto('http://127.0.0.1:4173/?perf=1&qaVillage='+village,
       {waitUntil:'domcontentloaded',timeout:60000});

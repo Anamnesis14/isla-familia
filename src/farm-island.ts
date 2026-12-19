@@ -1,4 +1,9 @@
+import { roundedPath } from './paint-path';
+import { growProduce, tillField } from './farm-produce';
+import { compatibleBatches } from './static-batches';
 import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
+import { dressVillageGardens } from './island-gardens';
+import { dressVisit } from './island-surfaces';
 import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
@@ -65,6 +70,10 @@ export function buildFarmIsland(scene: Scene) {
   // Eight distinct planting fields, but all 168 vegetables share three GPU
   // meshes. Thin-instance matrices avoid creating hundreds of meshes before
   // the visitor even sees the farm; planting positions and colors stay intact.
+  tillField(scene,soil);
+  const produce=mat('Farm leafy and golden harvest','#ffffff');
+  produce.backFaceCulling=false;produce.specularColor=Color3.Black();
+  produce.disableLighting=true;produce.emissiveColor=Color3.White();
   const cropPositions={stems:[] as number[],golden:[] as number[],leafy:[] as number[]};
   const place=(target:number[],x:number,y:number,z:number)=>{
     const matrix=Matrix.Translation(x,y,z).m;
@@ -87,13 +96,15 @@ export function buildFarmIsland(scene: Scene) {
     ['Farm golden vegetable',gold,cropPositions.golden],
     ['Farm leafy vegetable',leaves,cropPositions.leafy]
   ] as const){
-    const head=MeshBuilder.CreateSphere(name,{diameter:.95,segments:8},scene);
-    head.material=material;head.isPickable=false;head.checkCollisions=false;
+    const head=growProduce(scene,name,material===gold);
+    head.material=produce;head.isPickable=false;head.checkCollisions=false;
     head.thinInstanceSetBuffer('matrix',Float32Array.from(transforms),16);
     head.thinInstanceRefreshBoundingInfo();
   }
   captureFarmMeshes();
   yield; // crop field geometry/168 instanced vegetables ready
+  // Async imports can add meshes while the generator sleeps.
+  originalMeshCount=scene.meshes.length;
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
   // Farm's farmhouse and barn use pitched, tiled roofs instead of flat caps.
   // Original positions and playable paths remain unchanged. Cosmetic meshes
@@ -110,7 +121,7 @@ export function buildFarmIsland(scene: Scene) {
   for(let row=0;row<8;row++)for(let col=-1;col<9;col++){
     const xx=col*32+(row%2)*16,yy=row*32;
     tileCtx.fillStyle=terracotta[(row*5+col+12)%terracotta.length];
-    tileCtx.beginPath();tileCtx.roundRect(xx+1,yy+2,30,28,[3,3,8,8]);tileCtx.fill();
+    tileCtx.beginPath();roundedPath(tileCtx,xx+1,yy+2,30,28,[3,3,8,8]);tileCtx.fill();
     tileCtx.strokeStyle='rgba(90,48,38,.22)';tileCtx.lineWidth=1;
     tileCtx.strokeRect(xx+3,yy+4,26,23);
     tileCtx.fillStyle='rgba(255,229,180,.17)';tileCtx.fillRect(xx+5,yy+5,21,2);
@@ -209,6 +220,9 @@ export function buildFarmIsland(scene: Scene) {
   captureFarmMeshes();
   yield; // barn, orchard, windmill, arch and pond ready
   // All captured farm details are already children of the disabled farm node.
+  dressVisit(scene,'farm',0,205,createdMeshes);
+  dressVillageGardens(scene,'farm',decor,createdMeshes);
+  yield;
   const batches=new Map<StandardMaterial,Mesh[]>();
   for(const mesh of createdMeshes){
     if(mesh.thinInstanceCount>0)continue;
@@ -218,7 +232,7 @@ export function buildFarmIsland(scene: Scene) {
       batches.set(mesh.material,list);
     }
   }
-  for(const [material,meshes] of batches){
+  for(const [material,meshes] of compatibleBatches(batches)){
     if(meshes.length<2)continue;
     const merged=Mesh.MergeMeshes(meshes,true,true);
     if(merged){

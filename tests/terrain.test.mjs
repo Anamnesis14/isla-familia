@@ -160,7 +160,7 @@ test('CC0 textured nature assets have complete glTF headers, provenance and boun
 });
 test('outdoor art is render-only and keeps residential parcels and navigation intact', () => {
  const art=read('src/bayanihan-visual-upgrade.ts'),main=read('src/main.ts');
- assert.match(art,/overlapsHome/);assert.match(art,/bladeMesh.checkCollisions=false/);assert.match(art,/VertexBuffer.UVKind/);assert.match(art,/player moving soft shadow/);
+ assert.match(art,/overlapsHome/);assert.match(art,/bladeMesh.checkCollisions=false/);assert.match(read('src/island-surfaces.ts'),/mesh.setVerticesData\(VertexBuffer.UVKind,uv\)/);assert.match(art,/player moving soft shadow/);
  assert.match(main,/enhanceBayanihanOutdoors\(scene,player\)/);assert.match(main,/outdoorArt.update\(dt\)/);
 });
 

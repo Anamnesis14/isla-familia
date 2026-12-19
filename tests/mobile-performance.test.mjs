@@ -44,10 +44,11 @@ test('Bayanihan keeps sculpted flowers but builds one geometry buffer per color'
 });
 test('Painted meadow uses batched watercolor strokes rather than 42k separate draw calls',()=>{
   const art=readFileSync(new URL('../src/bayanihan-visual-upgrade.ts',import.meta.url),'utf8');
-  assert.match(art,/for\(const \[shade,color\] of /);
-  assert.match(art,/for\(let layer=0;layer<3;layer\+\+\)/);
-  assert.match(art,/for\(let i=0;i<1600;i\+\+\)/);
-  assert.doesNotMatch(art,/for\(let i=0;i<42000;i\+\+\)/);
+  const surfaces=readFileSync(new URL('../src/island-surfaces.ts',import.meta.url),'utf8');
+  assert.match(surfaces,/for\(const \[shade,color\] of /);
+  assert.match(surfaces,/for\(let layer=0;layer<3;layer\+\+\)/);
+  assert.match(surfaces,/for\(let i=0;i<1600;i\+\+\)/);
+  assert.doesNotMatch(art+surfaces,/for\(let i=0;i<42000;i\+\+\)/);
   assert.match(art,/grassBladeCount/);
 });
 
@@ -80,4 +81,30 @@ test('Opt-in mobile telemetry reports CPU frame hitches without collecting exter
   assert.match(main,/perfPeakCpuFrame=Math\.max\(perfPeakCpuFrame,now-perfCpuStart\)/);
   assert.match(main,/Math\.round\(perfPeakCpuFrame\)\+'ms CPU/);
   assert.match(main,/perfPeakCpuFrame=0/);
+});
+
+test('Farm gables and textured porches sharing paint stay in compatible merge batches',async()=>{
+  const {compatibleBatches}=await import('../src/static-batches.ts');
+  const mesh=(...kinds)=>({getVerticesDataKinds:()=>kinds.slice()});
+  const red={},white={};
+  const gable=mesh('position','normal'),porch=mesh('position','normal','uv');
+  const beam=mesh('normal','uv','position'),trim=mesh('normal','position','uv');
+  const batches=new Map([[red,[porch,gable,beam]],[white,[trim]]]);
+  const groups=[...compatibleBatches(batches)];
+  assert.deepEqual(groups,[[red,[porch,beam]],[red,[gable]],[white,[trim]]]);
+  for(const file of ['farm-island','outer-islands','bayanihan-church']){
+    const code=readFileSync(new URL('../src/'+file+'.ts',import.meta.url),'utf8');
+    assert.match(code,/of compatibleBatches\(/);
+  }
+});
+
+test('ground and crop paint paths work without native rounded rectangles',async()=>{
+  const {roundedPath}=await import('../src/paint-path.ts');
+  const calls=[];
+  const canvas={rect:(...args)=>calls.push(args)};
+  roundedPath(canvas,3,4,21,26,[2,2,5,5]);
+  assert.deepEqual(calls,[[3,4,21,26]]);
+  canvas.roundRect=(...args)=>calls.push(args);
+  roundedPath(canvas,3,4,21,26,6);
+  assert.deepEqual(calls[1],[3,4,21,26,6]);
 });

@@ -1,3 +1,4 @@
+import { roundedPath } from './paint-path';
 import { Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture } from '@babylonjs/core';
 
 /**
@@ -80,7 +81,7 @@ export function improveWorldGraphics(scene: Scene): void {
     for(let row=0;row<16;row++)for(let col=-1;col<17;col++){
       const x=col*32+(row%2)*16,y=row*32;
       ctx.fillStyle=['#b4a28a','#c3b29b','#a99a84','#d0bda0'][Math.floor(random()*4)];
-      ctx.beginPath();ctx.roundRect(x+1,y+2,30,28,4);ctx.fill();
+      ctx.beginPath();roundedPath(ctx,x+1,y+2,30,28,4);ctx.fill();
       ctx.strokeStyle='#897f70';ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1;
     }
   }, 6);
@@ -102,7 +103,7 @@ export function improveWorldGraphics(scene: Scene): void {
     for(let row=0;row<16;row++)for(let col=-1;col<17;col++){
       const x=col*32+(row%2)*16,y=row*32;
       ctx.fillStyle=['#ad503c','#c86b50','#d47c57','#aa5744'][Math.floor(random()*4)];
-      ctx.beginPath();ctx.roundRect(x+1,y+1,30,30,[2,2,9,9]);ctx.fill();
+      ctx.beginPath();roundedPath(ctx,x+1,y+1,30,30,[2,2,9,9]);ctx.fill();
       ctx.strokeStyle='#753d33';ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1;
       ctx.strokeStyle='#ffe2b2';ctx.globalAlpha=.15;ctx.beginPath();ctx.moveTo(x+4,y+5);ctx.lineTo(x+27,y+5);ctx.stroke();ctx.globalAlpha=1;
     }
@@ -133,7 +134,7 @@ export function improveWorldGraphics(scene: Scene): void {
     for(let row=0;row<9;row++)for(let col=-1;col<10;col++){
       const x=col*60+(row%2)*30,y=row*60;
       ctx.fillStyle=['#b5aa94','#978f80','#c1b39b','#a79c88'][Math.floor(random()*4)];
-      ctx.beginPath();ctx.roundRect(x+2,y+2,56,55,7);ctx.fill();
+      ctx.beginPath();roundedPath(ctx,x+2,y+2,56,55,7);ctx.fill();
       ctx.strokeStyle='#736d62';ctx.globalAlpha=.32;ctx.stroke();ctx.globalAlpha=1;
     }
     for(let i=0;i<2200;i++){

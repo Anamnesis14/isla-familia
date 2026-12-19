@@ -54,7 +54,7 @@ export function createJeepneyMap(
       add('Jeepney '+stop.name+' brass foot',.47,.23,.47,
         x+side*1.75,.12,z,trim);
       add('Jeepney '+stop.name+' veranda roof slope',2.16,.19,2.15,
-        x+side*.94,3.57,z,nipa,side*.18);
+        x+side*.94,3.57,z,nipa,-side*.18);
       add('Jeepney '+stop.name+' painted roof edge',.16,.15,2.22,
         x+side*1.99,3.37,z,teak);
     }

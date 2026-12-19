@@ -1,4 +1,7 @@
+import { compatibleBatches } from './static-batches';
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
+import { dressVillageGardens } from './island-gardens';
+import { dressVisit, mapBoardwalk, narraDeck } from './island-surfaces';
 import { buildOrganicIsland, organicIslandRadius } from './organic-islands';
 import { installIslandNature } from './island-nature';
 
@@ -193,30 +196,8 @@ export function buildOuterIslands(scene:Scene) {
     painted.specularColor=new Color3(.028,.028,.026);
   }
 
-  // Painted timber decking replaces flat, stretched one-color bridge surfaces.
-  // Shared across destinations: a single 256px texture, no new asset download.
-  const deckTexture=new DynamicTexture('outer islands handpainted bridge plank texture',{width:256,height:256},scene,false);
-  const deckCtx=deckTexture.getContext();
-  deckCtx.fillStyle='#856047';deckCtx.fillRect(0,0,256,256);
-  for(let i=0;i<8;i++){
-    const y=i*32;
-    deckCtx.fillStyle=i%3===0?'#c2996b':i%3===1?'#af8158':'#b88b61';
-    deckCtx.fillRect(3,y+3,250,27);
-    deckCtx.fillStyle='#f2c99a';deckCtx.fillRect(3,y+4,250,2);
-    deckCtx.fillStyle='#73513d';deckCtx.fillRect(3,y+28,250,3);
-    for(let j=0;j<9;j++){
-      const xx=12+j*28+(i%2)*6;
-      deckCtx.fillStyle='rgba(91,60,42,.21)';
-      deckCtx.fillRect(xx,y+11,12+(j%3)*3,1);
-    }
-  }
-  deckTexture.update();
-  deckTexture.wrapU=Texture.WRAP_ADDRESSMODE;
-  deckTexture.wrapV=Texture.WRAP_ADDRESSMODE;
-  deckTexture.uScale=1.5;deckTexture.vScale=1.5;
-  const bridgeDeckMat=new StandardMaterial('outer islands textured timber boardwalk',scene);
-  bridgeDeckMat.diffuseTexture=deckTexture;
-  bridgeDeckMat.specularColor=new Color3(.05,.04,.03);
+  // Share the plank texture with the main pier.
+  const bridgeDeckMat=narraDeck(scene);
   // The six shoreline silhouettes and bridge approaches stay visible.
   // Detailed stalls, props and vegetation are cullable as separate islands.
   const bridgeRoot=new TransformNode('outer always-visible bridge approaches',scene);
@@ -226,10 +207,16 @@ export function buildOuterIslands(scene:Scene) {
     const group=new TransformNode(island.id+' destination',scene);
     const center=new Vector3(island.x,0,island.z);
     // Defer costly village meshes until a traveler actually approaches.
+    function parentFor(name:string){
+      // A bridge-to-plaza path is local paving. Only actual bridges and
+      // handrails stay visible between visits.
+      if(name.includes('bridge-to-'))return group;
+      return name.includes('bridge')?bridgeRoot:group;
+    }
     const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial,rot=0)=>{
       const o=MeshBuilder.CreateBox(island.id+' '+name,{width:w,height:h,depth:d},scene);
       o.position.set(x,y,z);o.rotation.y=rot;o.material=m;
-      o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
+      o.parent=parentFor(name);o.isPickable=false;return o;
     };
     // Invisible, SIMPLE collision proxies: hundreds of decorative roof tiles,
     // lanterns and small props stay non-colliding, but major structures are
@@ -244,7 +231,7 @@ export function buildOuterIslands(scene:Scene) {
     };
     const cyl=(name:string,r:number,h:number,x:number,y:number,z:number,m:StandardMaterial,segments=12)=>{
       const o=MeshBuilder.CreateCylinder(island.id+' '+name,{diameter:r,height:h,tessellation:segments},scene);
-      o.position.set(x,y,z);o.material=m;o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
+      o.position.set(x,y,z);o.material=m;o.parent=parentFor(name);o.isPickable=false;return o;
     };
     const sphere=(name:string,r:number,x:number,y:number,z:number,m:StandardMaterial)=>{
       const o=MeshBuilder.CreateSphere(island.id+' '+name,{diameter:r,segments:9},scene);
@@ -254,7 +241,8 @@ export function buildOuterIslands(scene:Scene) {
     const crossX=dz,crossZ=-dx,angle=Math.atan2(dx,dz);
     // The center village shoreline ends around radius 100; the next island begins at len-49.
     const start=95,end=len-48,middle=(start+end)*.5;
-    box('walkable bridge deck',9.5,.34,end-start,dx*middle,-.08,dz*middle,bridgeDeckMat,angle);
+    const crossing=box('walkable bridge deck',9.5,.34,end-start,dx*middle,-.08,dz*middle,bridgeDeckMat,angle);
+    mapBoardwalk(crossing,bridgeDeckMat);
     for(const sign of [-1,1]){
       const sx=sign*4.55*crossX,sz=sign*4.55*crossZ;
       box('bridge edge',.35,.4,end-start,dx*middle+sx,.31,dz*middle+sz,rails,angle);
@@ -1703,6 +1691,10 @@ export function buildOuterIslands(scene:Scene) {
     // Batch stationary decorative meshes by shared material, not by village
     // category. This keeps all painted detail while reducing WebGL draw calls
     // on phones. No collision or gameplay meshes are merged.
+    const originals=group.getChildMeshes();
+    dressVisit(scene,island.id,x,z,originals);
+    dressVillageGardens(scene,island.id,group,originals);
+    yield;
     const materialBatches=new Map<StandardMaterial,Mesh[]>();
     for(const child of group.getChildMeshes()){
       if(!(child instanceof Mesh) || !(child.material instanceof StandardMaterial) ||
@@ -1711,7 +1703,7 @@ export function buildOuterIslands(scene:Scene) {
       meshes.push(child);
       materialBatches.set(child.material,meshes);
     }
-    for(const [sharedMaterial,meshes] of materialBatches){
+    for(const [sharedMaterial,meshes] of compatibleBatches(materialBatches)){
       if(meshes.length<2)continue;
       // Preserve each object's world-space transform and individual UVs,
       // including the ten-department sign atlas and curved gateway details.
@@ -1760,6 +1752,7 @@ export function buildOuterIslands(scene:Scene) {
     const heading=Math.atan2(ux,uz);
     const deck=MeshBuilder.CreateBox('Farm Fishing connecting bridge deck',{width:8.5,height:.34,depth:bridgeLength},scene);
     deck.position.set(cx,-.06,cz);deck.rotation.y=heading;deck.material=bridgeDeckMat;
+    mapBoardwalk(deck,bridgeDeckMat);
     for(const side of [-1,1]){
       const offset=side*4.1;
       const rail=MeshBuilder.CreateBox('Farm Fishing bridge handrail',{width:.3,height:.28,depth:bridgeLength},scene);

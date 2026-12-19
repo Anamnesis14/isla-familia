@@ -37,10 +37,10 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  const flame=mat('candle glow','#ffd78b',.1,.9);
  const livingFlames:Mesh[]=[];const votives:Mesh[]=[];
  const light=new PointLight('basilica warm altar candlelight',new Vector3(0,2.9,-79.7),scene);light.diffuse=Color3.FromHexString('#ffb765');light.range=7;light.intensity=.48;
- const liveFlame=(x:number,y:number,z:number)=>{const f=MeshBuilder.CreateSphere('basilica living candle flame',{diameter:1,segments:12},scene);f.position.set(x,y,z);f.scaling.set(.115,.22,.115);f.material=flame;f.isPickable=false;livingFlames.push(f);return f;};
+ const liveFlame=(x:number,y:number,z:number)=>{const f=MeshBuilder.CreateSphere('basilica living candle flame',{diameter:1,segments:5},scene);f.position.set(x,y,z);f.scaling.set(.115,.22,.115);f.material=flame;f.isPickable=false;livingFlames.push(f);return f;};
  const vec=(x:number,y:number,z:number)=>new Vector3(x,y,z);
  const ell=(n:string,x:number,y:number,z:number,w:number,h:number,d:number,m:Material)=>{
-  const mesh=put(MeshBuilder.CreateSphere('basilica '+n,{diameter:1,segments:20},scene),x,y,z,m);
+  const mesh=put(MeshBuilder.CreateSphere('basilica '+n,{diameter:1,segments:Math.max(w,h,d)<.2?5:12},scene),x,y,z,m);
   mesh.scaling.set(w,h,d);return mesh;
  };
  const limb=(n:string,a:Vector3,b:Vector3,w:number,d:number,m:Material)=>{
@@ -69,7 +69,7 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
   return put(mesh,x,y,z,m);
  }
  const halo=(name:string,x:number,y:number,z:number,d:number)=>{
-  const ring=put(MeshBuilder.CreateTorus('basilica '+name,{diameter:d,thickness:.055,tessellation:48},scene),x,y,z,gold);ring.rotation.x=Math.PI/2;
+  const ring=put(MeshBuilder.CreateTorus('basilica '+name,{diameter:d,thickness:.055,tessellation:24},scene),x,y,z,gold);ring.rotation.x=Math.PI/2;
   for(let i=0;i<12;i++){const a=i*Math.PI/6;orb('halo gold bead',.055,x+Math.cos(a)*d*.50,y+Math.sin(a)*d*.50,z,gold);}
  };
  // Carved head with human proportions, rather than a featureless sphere.
@@ -317,11 +317,16 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
   cyl('votive wax',.16,.13,x,1.48,z,white);
   const f=liveFlame(x,1.70,z);f.scaling.set(.08,.15,.08);votives.push(f);f.setEnabled(i<2&&row===0);
  }
- let clock=0, lit=2;
+ let clock=0, lit=2, flamesVisible=true;
  const votiveLight=new PointLight('basilica votive candlelight',new Vector3(standX,1.95,standZ),scene);
  votiveLight.diffuse=Color3.FromHexString('#ffc17d');votiveLight.range=4;votiveLight.intensity=.28;
  return {lightVotive(){if(lit>=votives.length)return false;votives[lit++].setEnabled(true);return true;},isFull:()=>lit>=votives.length,
-  update(dt:number,near:boolean){light.setEnabled(near);votiveLight.setEnabled(near);if(!near)return;clock+=dt;for(let i=0;i<livingFlames.length;i++){const f=livingFlames[i];if(!f.isEnabled())continue;
+  update(dt:number,near:boolean,visible=true){
+   if(flamesVisible!==visible){
+    flamesVisible=visible;
+    for(const f of livingFlames)f.isVisible=visible;
+   }
+   light.setEnabled(near);votiveLight.setEnabled(near);if(!near)return;clock+=dt;for(let i=0;i<livingFlames.length;i++){const f=livingFlames[i];if(!f.isEnabled())continue;
    const pulse=1+.10*Math.sin(clock*9+i*1.9)+.05*Math.sin(clock*17+i*2.7);
    const base=votives.includes(f)?.15:.22;f.scaling.y=base*pulse;f.rotation.z=.14*Math.sin(clock*5+i);
   }light.intensity=.45+.035*Math.sin(clock*7)+.022*Math.sin(clock*13);votiveLight.intensity=.18+lit*.04+.024*Math.sin(clock*6);

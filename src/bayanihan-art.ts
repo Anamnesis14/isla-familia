@@ -1,4 +1,4 @@
-import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Quaternion, Scene, SceneLoader, StandardMaterial, VertexData } from '@babylonjs/core';
+import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, Quaternion, Scene, SceneLoader, StandardMaterial, VertexData } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import { ISLANDS } from './outer-islands';
 import { bridgeShoreHeight } from './bridge-shore-clearance';
@@ -14,6 +14,15 @@ export async function installBayanihanLandmarks(scene: Scene, fallback: readonly
     root.rotationQuaternion = Quaternion.Identity();
     root.scaling.set(1, 1, -1);
     root.computeWorldMatrix(true);
+    // Deepen the shared wood, clay and leaf paints under the daylight fill.
+    // Leave the stone, lamp and ivory highlights alone.
+    const paints=new Set(model.meshes.map(mesh=>mesh.material));
+    for(const paint of paints){
+      if(!(paint instanceof PBRMaterial))continue;
+      if(/^(roof|roofLight|roofDark|wood|dark|teal|red|rose|mint|green|leaf|blue|soil)$/.test(paint.name)){
+        paint.albedoColor=paint.albedoColor.toLinearSpace();
+      }
+    }
     for (const mesh of model.meshes) { mesh.isPickable = false; mesh.checkCollisions = false; }
     for (const mesh of fallback) mesh.isVisible = false;
     scene.metadata = {...scene.metadata, landmarkAsset: 'bayanihan-landmarks-v1'};
@@ -74,7 +83,7 @@ export function buildBayanihanCoast(scene: Scene): void {
   }
   for(let r=0;r<rings;r++)for(let j=0;j<steps;j++){
     const a=r*steps+j,b=r*steps+(j+1)%steps,c=(r+1)*steps+j,d=(r+1)*steps+(j+1)%steps;
-    indices.push(a,b,c,b,d,c);
+    indices.push(a,c,b,b,c,d);
   }
   const normals:number[]=[];VertexData.ComputeNormals(points,indices,normals);
   const coast=new Mesh('sculpted island shoreline',scene);
@@ -88,7 +97,7 @@ export function buildBayanihanCoast(scene: Scene): void {
   // the conspicuous beige patch and apparent missing paving in mobile views.
   const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=-1.55;
   const sea=new StandardMaterial('painted turquoise sea',scene);
-  const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,false);
+  const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,true);
   const ctx=seaTexture.getContext() as CanvasRenderingContext2D;
   ctx.fillStyle='#69bdc9';ctx.fillRect(0,0,512,512);
   for(let j=0;j<90;j++){
@@ -104,7 +113,7 @@ export function buildBayanihanCoast(scene: Scene): void {
   ocean.material=sea;ocean.isPickable=false;ocean.freezeWorldMatrix();
   // Use the same pale daylight tone as the sky, so distant islands fade gently
   // instead of shifting toward the old dark teal haze.
-  scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.81,.91,.94);scene.fogStart=135;scene.fogEnd=350;
+  scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.81,.91,.94);scene.fogStart=40;scene.fogEnd=252;
 }
 
 /** One small alpha texture, reused as feathered contact shadows instead of expensive mobile shadow maps. */
