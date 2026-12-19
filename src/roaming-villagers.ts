@@ -13,6 +13,11 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   const paint=(name:string,hex:string)=>{const m=new StandardMaterial('npc '+name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
   const skin=[paint('warm skin','#dba67e'),paint('medium skin','#ba805c'),paint('light skin','#e4b797')];
   const hair=paint('hair','#372b29'),white=paint('white habit','#eee9dd'),black=paint('black habit','#343b45');
+  const eyes=paint('soft espresso eyes','#322d35'),
+    blush=paint('warm smiling cheeks','#d48d8c'),
+    smile=paint('subtle smile','#955f5c'),
+    straw=paint('handwoven vendor straw','#e6c080'),
+    hatBand=paint('vendor hat band','#b87e5d');
   const roles:Role[]=['balut','taho','ice cream','priest','nun','sakristan'];
   const outfits=[paint('balut red','#ba674a'),paint('taho amber','#d2a25c'),paint('ice cream mint','#75b9ac'),paint('priest ivory','#f3ede2'),black,paint('sakristan red','#a94f55')];
   const islands=[
@@ -38,6 +43,38 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const arm=mesh('arm',.48,1.37,role==='nun'?black:outfits[roles.indexOf(role)]);
       arm.position.x=side*.76;arm.scaling.y=1.5;arms.push(arm);
       const foot=mesh('foot',.55,.34,black);foot.position.x=side*.38;foot.scaling.z=1.35;feet.push(foot);
+    }
+    // Render facial features on the actual visible face (the nun has a
+    // foreground face panel). Rounded cheeks and highlights read at a
+    // third-person mobile camera distance without realistic face copies.
+    const faceZ=role==='nun'?-.79:-.41;
+    for(const side of [-1,1]){
+      const eye=mesh('expressive dark eye',.16,2.33,eyes);
+      eye.position.x=side*.185;eye.position.z=faceZ;
+      eye.scaling.set(.78,1.15,.60);
+      const glint=mesh('eye highlight',.048,2.365,white);
+      glint.position.x=side*.17-.028;glint.position.z=faceZ-.064;
+      const cheek=mesh('rosy cheek',.16,2.16,blush);
+      cheek.position.x=side*.31;cheek.position.z=faceZ+.055;
+      cheek.scaling.set(.85,.52,.40);
+    }
+    const nose=mesh('sculpted round nose',.16,2.235,skin[index%skin.length]);
+    nose.position.z=faceZ-.02;nose.scaling.set(.76,.88,.80);
+    const mouth=mesh('gentle friendly smile',.16,2.085,smile);
+    mouth.position.z=faceZ-.01;mouth.scaling.set(1.20,.30,.35);
+    if(role==='balut'||role==='taho'||role==='ice cream'){
+      const brim=MeshBuilder.CreateCylinder('npc woven vendor sunhat brim '+index,
+        {diameter:1.35,height:.11,tessellation:12},scene);
+      brim.position.set(0,2.68,0);brim.material=straw;brim.parent=root;
+      brim.isPickable=false;brim.checkCollisions=false;
+      const crown=MeshBuilder.CreateCylinder('npc woven vendor sunhat crown '+index,
+        {diameterTop:.73,diameterBottom:.84,height:.42,tessellation:12},scene);
+      crown.position.set(0,2.89,0);crown.material=straw;crown.parent=root;
+      crown.isPickable=false;crown.checkCollisions=false;
+      const band=MeshBuilder.CreateCylinder('npc vendor hat painted band '+index,
+        {diameter:.86,height:.065,tessellation:12},scene);
+      band.position.set(0,2.76,0);band.material=hatBand;band.parent=root;
+      band.isPickable=false;band.checkCollisions=false;
     }
     if(role==='nun'){
       const veil=mesh('veil',1.18,2.29,black);veil.scaling.set(1.02,1.20,.72);
@@ -155,7 +192,10 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         continue;
       }
       if(massActive&&w.role==='priest'){
-        w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;continue;
+        w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;
+        for(const arm of w.arms){arm.rotation.x=0;arm.position.z=0;}
+        for(const foot of w.feet)foot.position.z=0;
+        continue;
       }
       if(w.role==='sakristan'&&!bellTime){w.root.position.set(23,0,-90);w.root.scaling.y=1;continue;}
       const t=elapsed*w.speed+w.phase;
@@ -171,6 +211,8 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const stride=Math.sin(t*2.8)*.22;
       w.arms[0].rotation.x=stride;w.arms[1].rotation.x=-stride;
       w.feet[0].position.z=stride*.45;w.feet[1].position.z=-stride*.45;
+      w.root.position.y=.025*Math.abs(Math.sin(t*2.8));
+      w.arms[0].position.z=stride*.26;w.arms[1].position.z=-stride*.26;
     }
   },isMassActive:()=>massActive};
 }

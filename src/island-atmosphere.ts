@@ -40,6 +40,60 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
   sky.useVertexColors=true;
   sky.material=skyMat;
 
+  // Faceted cotton clouds use a single tiny shared material, not PNG skies,
+  // alpha-blended particle storms or expensive weather post-processing.
+  // Their irregular lobes are combined into one draw call per cloud.
+  const cloudMat=new StandardMaterial('original watercolor cotton cloud',scene);
+  cloudMat.diffuseColor=Color3.White();
+  cloudMat.specularColor=Color3.Black();
+  cloudMat.emissiveColor=new Color3(.16,.16,.16);
+  cloudMat.fogEnabled=false;
+  type Cloud={mesh:Mesh;x:number;y:number;z:number;phase:number};
+  const clouds:Cloud[]=[];
+  const cloudSites=[
+    [0,0],[0,205],[176,115],[176,-115],[100,-205],[-176,-115],[-176,115]
+  ] as const;
+  for(let i=0;i<14;i++){
+    const site=cloudSites[Math.floor(i/2)];
+    const phase=i*2.3999632297;
+    const x=site[0]+Math.cos(phase)*58,z=site[1]+Math.sin(phase)*55,y=47+i%5*3.2;
+    const vertices:number[]=[],indices:number[]=[],colors:number[]=[];
+    // A layered arrangement of softly rounded puffs. The base of every
+    // cloud is gently blue-grey, the upper arcs warm ivory.
+    const lobes=[
+      [-8,0,0,8.2,3.2,4.8],[-3,2.0,0,6.2,5.0,5.4],
+      [3,2.2,0,7.4,5.6,5.0],[9,.5,0,6.8,3.6,4.8],
+      [0,-.8,1.3,11.2,2.4,4.6]
+    ] as const;
+    for(const [cx,cy,cz,rx,ry,rz] of lobes){
+      const start=vertices.length/3;
+      for(let lat=0;lat<=6;lat++){
+        const v=-Math.PI/2+Math.PI*lat/6;
+        for(let lon=0;lon<=10;lon++){
+          const u=Math.PI*2*lon/10;
+          vertices.push(cx+Math.cos(v)*Math.cos(u)*rx,
+            cy+Math.sin(v)*ry,cz+Math.cos(v)*Math.sin(u)*rz);
+          const shade=(lat/6)*.13;
+          colors.push(.80+shade,.84+shade,.86+shade,1);
+        }
+      }
+      for(let lat=0;lat<6;lat++)for(let lon=0;lon<10;lon++){
+        const a=start+lat*11+lon,b=a+1,c=a+11,d=c+1;
+        indices.push(a,c,b,b,c,d);
+      }
+    }
+    const geometry=new VertexData();
+    const normals:number[]=[];VertexData.ComputeNormals(vertices,indices,normals);
+    geometry.positions=vertices;geometry.indices=indices;
+    geometry.normals=normals;geometry.colors=colors;
+    const cloud=new Mesh('soft hand-sculpted sky cloud '+i,scene);
+    geometry.applyToMesh(cloud);cloud.material=cloudMat;
+    cloud.position.set(x,y,z);
+    cloud.isPickable=false;cloud.checkCollisions=false;
+    cloud.receiveShadows=false;
+    clouds.push({mesh:cloud,x,y,z,phase});
+  }
+
   const ivory=new StandardMaterial('ambient bird warm feather',scene);
   ivory.diffuseColor=Color3.FromHexString('#fcf6ea');ivory.disableLighting=true;ivory.backFaceCulling=false;
   const dusk=new StandardMaterial('ambient bird ocean silver feather',scene);
@@ -85,7 +139,8 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
     // Battery mode keeps clouds and sky but updates wildlife only 8 times/s.
     if(accum<(quality()==='battery'?.12:.055))return;
     accum=0;
-    for(const [i,b] of birds.entries()){
+    for(let i=0;i<birds.length;i++){
+      const b=birds[i];
       const a=b.angle+clock*b.speed;
       b.root.position.set(
         b.flock.x+Math.cos(a)*b.flock.r,
@@ -96,6 +151,11 @@ export function createIslandAtmosphere(scene:Scene,quality:()=>string) {
       const phase=Math.sin(clock*4.8+b.flap);
       b.wings[0].rotation.z=.15+.27*phase;
       b.wings[1].rotation.z=-.15-.27*phase;
+    }
+    for(const cloud of clouds){
+      cloud.mesh.position.x=cloud.x+Math.sin(clock*.027+cloud.phase)*5;
+      cloud.mesh.position.z=cloud.z+Math.cos(clock*.022+cloud.phase)*4;
+      cloud.mesh.position.y=cloud.y+Math.sin(clock*.13+cloud.phase)*.35;
     }
   }};
 }

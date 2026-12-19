@@ -41,21 +41,126 @@ function tri(batch:Batch,a:readonly number[],b:readonly number[],c:readonly numb
 function quad(batch:Batch,a:readonly number[],b:readonly number[],c:readonly number[],d:readonly number[],color:Color3){
   tri(batch,a,b,c,color);tri(batch,b,d,c,color);
 }
+/** Curved botanical rosettes, built as color-batched geometry rather than
+ * flat X-shaped placeholder grass. Each leaf has a raised midrib and shoulder.
+ */
 function plant(leaves:Batch,flowers:Batch,x:number,z:number,size:number,seed:number,colors:Palette){
   const green=hex(seed%3===0?colors.light:colors.leaf);
+  const second=hex(seed%3===0?colors.leaf:colors.light);
   const petal=hex(seed%4===0?colors.accent:colors.flower);
-  const h=.36+size*.45;
-  for(let i=0;i<5;i++){
-    const angle=i*Math.PI*2/5+seed*.23;
-    const dx=Math.cos(angle),dz=Math.sin(angle);
-    tri(leaves,[x-.07*dz,.11,z+.07*dx],[x+.07*dz,.11,z-.07*dx],
-      [x+dx*.31*size,h*.66,z+dz*.31*size],green);
+  const h=.39+size*.47;
+  for(let i=0;i<7;i++){
+    const angle=i*Math.PI*2/7+seed*.23;
+    const dx=Math.cos(angle),dz=Math.sin(angle),px=-dz,pz=dx;
+    const tip:[number,number,number]=[x+dx*.48*size,.18+size*.32,z+dz*.48*size];
+    const shoulder:[number,number,number]=[x+dx*.24*size,.25+size*.27,z+dz*.24*size];
+    const width=.13*size;
+    tri(leaves,[x,.15,z],[shoulder[0]+px*width,shoulder[1]-.07,shoulder[2]+pz*width],shoulder,green);
+    tri(leaves,[x,.15,z],shoulder,[shoulder[0]-px*width,shoulder[1]-.07,shoulder[2]-pz*width],second);
+    tri(leaves,[shoulder[0]+px*width,shoulder[1]-.07,shoulder[2]+pz*width],tip,shoulder,second);
+    tri(leaves,[shoulder[0]-px*width,shoulder[1]-.07,shoulder[2]-pz*width],shoulder,tip,green);
   }
+  // Cup-shaped flower petals turn towards the light from any camera angle.
+  for(let i=0;i<7;i++){
+    const a=i*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx;
+    const r=.26*size;
+    const inner:[number,number,number]=[x+dx*.07,h+.01,z+dz*.07];
+    const peak:[number,number,number]=[x+dx*r*.64,h+.16,z+dz*r*.64];
+    tri(flowers,inner,[peak[0]+px*r*.27,peak[1]-.07,peak[2]+pz*r*.27],peak,petal);
+    tri(flowers,inner,peak,[peak[0]-px*r*.27,peak[1]-.07,peak[2]-pz*r*.27],petal);
+  }
+  // A visible golden heart, not a flat billboard.
   for(let i=0;i<6;i++){
-    const a=i*Math.PI/3,b=a+Math.PI/3,r=.19*size;
-    tri(flowers,[x,h,z],[x+Math.cos(a)*r,h+.06,z+Math.sin(a)*r],
-      [x+Math.cos(b)*r,h+.07,z+Math.sin(b)*r],petal);
+    const a=i*Math.PI/3,b=(i+1)*Math.PI/3;
+    tri(flowers,[x,h+.11,z],[x+Math.cos(a)*.065,h+.035,z+Math.sin(a)*.065],
+      [x+Math.cos(b)*.065,h+.035,z+Math.sin(b)*.065],hex(colors.accent));
   }
+}
+
+/** Tiny original 3D ornament primitives: authored directly into four batches.
+ * No extra draw calls, no texture downloads, no physics obstacles.
+ */
+function smallBox(b:Batch,x:number,y:number,z:number,w:number,h:number,d:number,c:Color3){
+  const xl=x-w/2,xr=x+w/2,yd=y,yu=y+h,zf=z-d/2,zb=z+d/2;
+  quad(b,[xl,yd,zf],[xr,yd,zf],[xl,yu,zf],[xr,yu,zf],c);
+  quad(b,[xr,yd,zb],[xl,yd,zb],[xr,yu,zb],[xl,yu,zb],c);
+  quad(b,[xl,yd,zb],[xl,yd,zf],[xl,yu,zb],[xl,yu,zf],c);
+  quad(b,[xr,yd,zf],[xr,yd,zb],[xr,yu,zf],[xr,yu,zb],c);
+  quad(b,[xl,yu,zf],[xr,yu,zf],[xl,yu,zb],[xr,yu,zb],c);
+}
+function rounded(b:Batch,x:number,y:number,z:number,rx:number,ry:number,rz:number,c:Color3){
+  const segments=8,bands=4;
+  for(let j=0;j<bands;j++)for(let k=0;k<segments;k++){
+    const ring=(i:number,n:number)=>{
+      const lat=-Math.PI/2+Math.PI*i/bands,lon=Math.PI*2*n/segments;
+      return [x+Math.cos(lat)*Math.cos(lon)*rx,
+        y+Math.sin(lat)*ry,
+        z+Math.cos(lat)*Math.sin(lon)*rz] as const;
+    };
+    const a=ring(j,k),b0=ring(j,k+1),c0=ring(j+1,k),d=ring(j+1,k+1);
+    tri(b,a,b0,c0,c);tri(b,b0,d,c0,c);
+  }
+}
+function cone(b:Batch,x:number,y:number,z:number,r:number,h:number,c:Color3){
+  for(let i=0;i<9;i++){
+    const a=i*Math.PI*2/9,d=(i+1)*Math.PI*2/9;
+    tri(b,[x+Math.cos(a)*r,y,z+Math.sin(a)*r],
+      [x+Math.cos(d)*r,y,z+Math.sin(d)*r],[x,y+h,z],c);
+  }
+}
+function themedOrnament(kind:VillageArt['motifs'],x:number,z:number,seed:number,
+  palette:Palette,leaves:Batch,petals:Batch,stone:Batch,fabric:Batch){
+  const cream=hex(palette.neutral),accent=hex(palette.accent),green=hex(palette.light),
+    flower=hex(palette.flower);
+  if(kind==='home'){
+    // Carved garden lantern and flower urn, beside rather than on a house lot.
+    smallBox(stone,x,.14,z,.38,.77,.38,cream);
+    rounded(fabric,x,1.11,z,.28,.32,.28,accent);
+    cone(stone,x,1.39,z,.37,.25,cream);
+    rounded(petals,x+.65,.31,z+.12,.28,.23,.27,flower);
+  }else if(kind==='farm'){
+    // Wind-swept ripe rice sheaves with sculpted grain heads.
+    for(let j=0;j<5;j++){
+      const a=(j-2)*.32,xx=x+Math.sin(a)*.4,zz=z+Math.cos(a)*.2;
+      smallBox(leaves,xx,.13,zz,.06,.92+(j%2)*.25,.06,green);
+      rounded(petals,xx+Math.sin(a)*.18,1.05+(j%2)*.25,zz,.13,.33,.13,accent);
+    }
+  }else if(kind==='fishing'){
+    // Iridescent fan shell and a pearl: no fake dock collision.
+    for(let j=0;j<7;j++){
+      const a=-.9+j*.3;
+      tri(stone,[x,.18,z],[x+Math.sin(a)*.8,.19,z+.38],
+        [x+Math.sin(a)*.6,.52,z+.14],j%2?cream:accent);
+    }
+    rounded(petals,x,.3,z,.20,.19,.19,cream);
+  }else if(kind==='market'){
+    // Woven produce basket, with individual bright tropical fruits.
+    smallBox(stone,x,.16,z,.95,.5,.78,accent);
+    for(let j=0;j<3;j++)rounded(petals,x+(j-1)*.28,.77,z+(j%2)*.15,
+      .22,.23,.22,j%2?flower:green);
+    smallBox(fabric,x,.34,z-.41,1.05,.08,.08,cream);
+  }else if(kind==='forest'){
+    // Enchanted mushrooms with rounded, sculpted pastel caps.
+    for(const [dx,scale] of [[-.32,.72],[.33,1]] as const){
+      smallBox(stone,x+dx,.15,z,.15,.57*scale,.15,cream);
+      rounded(petals,x+dx,.72*scale+.14,z,.44*scale,.24*scale,.44*scale,flower);
+      rounded(fabric,x+dx,.74*scale+.21,z-.27*scale,.08,.08,.05,accent);
+    }
+  }else if(kind==='festival'){
+    // Ground-anchored miniature fiesta lantern with silk tassels.
+    smallBox(stone,x,.14,z,.14,2.0,.14,cream);
+    rounded(fabric,x,2.19,z,.38,.5,.38,flower);
+    cone(fabric,x,1.63,z,.25,.27,accent);
+    smallBox(petals,x,1.44,z,.045,.29,.045,accent);
+  }else{
+    // Training-village heraldic banner and stone dedication marker.
+    smallBox(stone,x,.14,z,.43,.78,.43,cream);
+    smallBox(stone,x,.92,z,.13,1.35,.13,accent);
+    quad(fabric,[x,2.26,z],[x+.8,2.1,z],[x,1.4,z],[x+.68,1.54,z],flower);
+    tri(fabric,[x,1.4,z],[x+.68,1.54,z],[x+.24,1.13,z],accent);
+  }
+  // Seed determines a tiny color variation without randomness or extra meshes.
+  if(seed%3===0)rounded(leaves,x-.55,.17,z-.45,.22,.14,.22,green);
 }
 function flag(b:Batch,x:number,y:number,z:number,w:number,h:number,color:Color3){
   quad(b,[x-w/2,y,z],[x+w/2,y,z],[x-w/2,y-h,z],[x+w/2,y-h,z],color);
@@ -90,6 +195,9 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
       if(site.motifs==='home'&&Math.abs(z)<16)continue;
       if(site.motifs!=='home'&&Math.abs(z)<8)continue;
       plant(leaves,petals,x,z,.74+(i%5)*.075,i,p);
+      // Distinct sculpted vernacular accents tucked into the existing garden
+      // strips, never across the village boulevard or the central fountain.
+      if(i%13===0)themedOrnament(site.motifs,x+side*.95,z,i,p,leaves,petals,stone,fabric);
       // A small broken-stone garden edge: deliberately outside public roads.
       if(i%3===0)pebble(stone,x+side*1.1,z,(i%9)*.35,.48,muted);
     }
