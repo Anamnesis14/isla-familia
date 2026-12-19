@@ -30,6 +30,10 @@ jobs:
           npm install --no-save --no-package-lock playwright@1.58.2
           npx playwright install --with-deps chromium
       - name: Launch development preview and capture seven world screenshots
+        # Known Playwright headless font-ready stall on software-rendered CI:
+        # text is loaded by the app before we capture; skip the flaky wait.
+        env:
+          PW_TEST_SCREENSHOT_NO_FONTS_READY: "1"
         run: |
           mkdir -p artifacts
           npm run preview -- --host 127.0.0.1 > /tmp/isla-preview.log 2>&1 &
