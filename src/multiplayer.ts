@@ -31,6 +31,7 @@ export class MultiplayerWorld {
   private readonly avatarMaterial: StandardMaterial;
   private localId = '';
   private connected = false;
+  private capacity = 30;
   private lastSentAt = 0;
   private lastX = NaN;
   private lastZ = NaN;
@@ -90,7 +91,8 @@ export class MultiplayerWorld {
           this.localId = packet.id;
           this.removeEveryone();
           if (Array.isArray(packet.players)) packet.players.forEach(p => this.add(p));
-          this.setOnlineCount(packet.limit);
+          this.capacity = packet.limit;
+          this.setOnlineCount();
           break;
         case 'join':
           this.add(packet.player);
@@ -139,7 +141,7 @@ export class MultiplayerWorld {
     this.show('OFFLINE · Return to reconnect');
   }
 
-  private setOnlineCount(limit = 30) {
+  private setOnlineCount(limit = this.capacity) {
     this.show('ONLINE ' + (this.others.size + 1) + '/' + limit + ' · ' + this.name + ' (guest)');
   }
 
@@ -200,6 +202,8 @@ export class MultiplayerWorld {
     this.sendPosition(false);
     const amount = Math.min(1, dt * 8);
     for (const other of this.others.values()) {
+      const distance = Math.hypot(other.target.x - this.player.position.x, other.target.z - this.player.position.z);
+      other.root.setEnabled(distance < 110);
       other.root.position.copyFrom(Vector3.Lerp(other.root.position, other.target, amount));
       const yawDelta = other.yaw - other.root.rotation.y;
       other.root.rotation.y += Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * amount;
