@@ -3,8 +3,9 @@ import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } 
 type Role='balut'|'taho'|'ice cream'|'priest'|'nun'|'sakristan';
 type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number};
 const DUBAI_TZ='Asia/Dubai';
+const clockFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:DUBAI_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function dubaiClock(now:Date){
-  const parts=new Intl.DateTimeFormat('en-GB',{timeZone:DUBAI_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(now);
+  const parts=clockFormatter.formatToParts(now);
   return {hour:Number(parts.find(p=>p.type==='hour')?.value),minute:Number(parts.find(p=>p.type==='minute')?.value)};
 }
 /** Original, rounded human NPCs; no copied faces or proprietary characters. */
@@ -74,6 +75,7 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   make('nun',-12,-76,id++,5);
   make('sakristan',23,-90,id++,2);
   let elapsed=0,massActive=false;
+  let nextClockCheck=0,bellTime=false;
   let bellAudio:AudioContext|null=null,lastChime=-10;
   // Audio can start only after a real user gesture on mobile browsers.
   const unlockAudio=()=>{
@@ -101,11 +103,15 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   document.body.append(banner);
   return {update(dt:number){
     elapsed+=dt;
-    const clock=dubaiClock(new Date());
-    // Daily service lasts 30 minutes, based on Dubai local time. This is an
-    // in-world scheduled gathering, not a livestream or a real liturgy.
-    massActive=clock.hour===18&&clock.minute<30;
-    const bellTime=clock.hour===17&&clock.minute>=45&&clock.minute<47;
+    // Clock formatting is expensive on mobile; check once per second, not
+    // every animation frame. Keep walking animation at full frame rate.
+    if(elapsed>=nextClockCheck){
+      nextClockCheck=elapsed+1;
+      const clock=dubaiClock(new Date());
+      // In-world gathering, not a livestream or a real liturgy.
+      massActive=clock.hour===18&&clock.minute<30;
+      bellTime=clock.hour===17&&clock.minute>=45&&clock.minute<47;
+    }
     const nearChurch=Math.hypot(player.position.x,player.position.z+65)<48;
     banner.style.display=(massActive||bellTime)&&nearChurch?'block':'none';
     if(bellTime&&nearChurch&&elapsed-lastChime>4.5){ringBell();lastChime=elapsed;}
