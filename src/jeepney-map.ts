@@ -6,6 +6,7 @@ import {
   canTravel, closestStop, routePosition, toMapPoint, toMiniPoint, VILLAGE_CENTERS, type Stop, type StopId
 } from './travel-routes';
 
+import { keepPlayerVisible } from './clear-view';
 import { isNearJeepneyBoardingPoint } from './bayanihan-landscape-layout';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -38,14 +39,17 @@ export function createJeepneyMap(
   const trim=new StandardMaterial('jeepney stop brass-painted roof trim',scene);
   trim.diffuseColor=Color3.FromHexString('#ebbd75');
   trim.specularColor=Color3.Black();
+  let shelter:AbstractMesh[]=[];
   const add=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,material:StandardMaterial,rz=0)=>{
     const mesh=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
     mesh.position.set(x,y,z);
     mesh.rotation.z=rz;
     mesh.material=material;mesh.isPickable=false;mesh.checkCollisions=false;
+    shelter.push(mesh);
     return mesh;
   };
   for(const stop of STOPS){
+    shelter=[];
     // Offset from center of approach road so the boarding area stays clear.
     const x=stop.x+2.7,z=stop.z+2.5;
     for(const side of [-1,1]){
@@ -91,7 +95,9 @@ export function createJeepneyMap(
       face.position.set(x,2.29,z+side*.131);
       face.rotation.y=side===1?Math.PI:0;
       face.material=board;face.isPickable=false;face.checkCollisions=false;
+      shelter.push(face);
     }
+    keepPlayerVisible(scene,shelter,{x,z,halfWidth:2.1,halfDepth:1.1,bottom:1.58,top:3.91});
   }
 
   const root = document.createElement('div');

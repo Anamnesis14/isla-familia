@@ -1,5 +1,7 @@
+import { cutaways, keepPlayerVisible } from './clear-view';
+import { fishingMat } from './fishing-racks';
 import { compatibleBatches } from './static-batches';
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, Vector4, VertexBuffer, VertexData } from '@babylonjs/core';
 import { dressVillageGardens } from './island-gardens';
 import { dressVisit, mapBoardwalk, narraDeck } from './island-surfaces';
 import { buildOrganicIsland, organicIslandRadius } from './organic-islands';
@@ -291,7 +293,8 @@ export function buildOuterIslands(scene:Scene) {
         sphere('market entry lantern',.85,xx,4.55,zz-dz*.65,golden);
       }
     }
-    box('entrance gateway lintel',12.6,1.5,.65,x-dx*34,6,z-dz*34,gateMaterial,angle);
+    const lintel=box('entrance gateway lintel',12.6,1.5,.65,x-dx*34,6,z-dz*34,gateMaterial,angle);
+    const overhead=[lintel];
     if(island.id==='market'){
       const archPath=Array.from({length:17},(_,j)=>{
         const t=j/16*Math.PI,span=6.0*Math.cos(t),height=6.86+2.1*Math.sin(t);
@@ -315,7 +318,9 @@ export function buildOuterIslands(scene:Scene) {
       // Babylon's plane FRONT normal is local -Z; point each face outward/inward.
       board.rotation.y=angle+(side===1?Math.PI:0);
       board.material=signMat;board.parent=group;board.isPickable=false;
+      overhead.push(board);
     }
+    keepPlayerVisible(scene,overhead,{x:x-dx*34,z:z-dz*34,halfWidth:6.3,halfDepth:.4,bottom:5.25,top:6.75,angle});
     // Shared handcrafted arrival landscaping: all five destinations get a
     // recognizable flower-lined threshold without obstructing the 8m road.
     // Use existing shared materials so static geometry can still be batched.
@@ -565,10 +570,27 @@ export function buildOuterIslands(scene:Scene) {
           sailData.applyToMesh(sail);sail.material=k===1?stone:mint;
           sail.parent=group;sail.isPickable=false;
         }
+        const mats=fishingMat(scene);
+        const binding=new Vector4(0,0,1,.01);
         for(let i=0;i<7;i++){
           const px=x-31+i*10,pz=z-20+(i%2)*6;
-          cyl('fish drying rack',.22,2.5,px,1.25,pz,timber);
-          box('woven fishing rack',5,.15,1.8,px,2.2,pz,sand);
+          // Keep each rack's center and footprint. Only its upper face shows
+          // fish. Narrow bamboo trestles leave the center visually open.
+          const frame:Mesh[]=[];
+          for(const side of [-1,1]){
+            for(const end of [-1,1]){
+              frame.push(cyl('fish drying rack',.14,2.2,px+end*2.23,1.11,pz+side*.72,timber,8));
+            }
+            frame.push(box('fish drying rack binding',5,.16,.13,px,2.19,pz+side*.85,timber));
+          }
+          const top=MeshBuilder.CreateBox('woven fishing rack',{width:5,height:.15,depth:1.8,
+            faceUV:[binding,binding,binding,binding,new Vector4(0,0,1,1),binding]},scene);
+          top.position.set(px,2.2,pz);top.parent=group;top.material=mats;top.isPickable=false;
+          const support=Mesh.MergeMeshes(frame,true,true);
+          if(support){support.parent=group;support.material=timber;support.isPickable=false;}
+          keepPlayerVisible(scene,support?[top,support]:[top,...frame],{
+            x:px,z:pz,halfWidth:2.5,halfDepth:.91,bottom:2.08,top:2.3
+          });
         }
         // A recognizable coastal lantern tower anchors the horizon without
         // extra real-time point lights, reflections, or imported textures.
@@ -1698,7 +1720,7 @@ export function buildOuterIslands(scene:Scene) {
     const materialBatches=new Map<StandardMaterial,Mesh[]>();
     for(const child of group.getChildMeshes()){
       if(!(child instanceof Mesh) || !(child.material instanceof StandardMaterial) ||
-         child.checkCollisions || child.skeleton || child.morphTargetManager)continue;
+         child.checkCollisions || child.skeleton || child.morphTargetManager || cutaways.has(child))continue;
       const meshes=materialBatches.get(child.material)??[];
       meshes.push(child);
       materialBatches.set(child.material,meshes);

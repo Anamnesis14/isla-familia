@@ -108,3 +108,16 @@ test('ground and crop paint paths work without native rounded rectangles',async(
   roundedPath(canvas,3,4,21,26,6);
   assert.deepEqual(calls[1],[3,4,21,26,6]);
 });
+
+test('only scenery between the camera and player obstructs the view',async()=>{
+  const {crossesView}=await import('../src/clear-view.ts');
+  const target={x:0,y:2.15,z:0};
+  const roof={x:2.7,z:2.5,halfWidth:2.1,halfDepth:1.1,bottom:1.58,top:3.91};
+  assert.equal(crossesView({x:6.13,y:5.56,z:3.84},target,roof),true);
+  assert.equal(crossesView({x:0,y:5.56,z:9.4},target,roof),false);
+  assert.equal(crossesView({x:-6,y:5.56,z:-4},target,roof),false);
+  assert.equal(crossesView({x:6,y:5.56,z:4},target,{...roof,x:11,z:7}),false);
+  const gate={x:0,z:8,halfWidth:6.3,halfDepth:.4,bottom:5.25,top:6.75,angle:0};
+  assert.equal(crossesView({x:0,y:7,z:10},target,gate),true);
+  assert.equal(crossesView({x:0,y:3,z:10},target,gate),false);
+});
