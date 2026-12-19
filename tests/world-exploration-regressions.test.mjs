@@ -48,3 +48,29 @@ test('Bayanihan welcome objective disappears when visiting another island',()=>{
  assert.match(guide,/player\.position\.z\*player\.position\.z<92\*92/);
  assert.match(guide,/objective\.hidden=progress\.completed\|\|!shade\.hidden\|\|blocked\(\)\|\|!inHomeVillage/);
 });
+
+test('sculpted coast bluffs stay outside every village and bridge walking boundary',async()=>{
+ const {scenicCoastElevation}=await import('../src/organic-islands.ts');
+ const approaches=[0,Math.PI];
+ for(let i=0;i<360;i++){
+   const a=i*2*Math.PI/360;
+   assert.equal(scenicCoastElevation(a,47.95,48,1.47,approaches),0);
+   assert.equal(scenicCoastElevation(a,47,48,1.47,approaches),0);
+   assert.ok(scenicCoastElevation(a,55,48,1.47,approaches)>=0);
+   assert.ok(scenicCoastElevation(a,55,48,1.47,approaches)<1.4);
+ }
+ assert.equal(scenicCoastElevation(0,58,48,1.47,approaches),0);
+ assert.ok(scenicCoastElevation(1.2,58,48,1.47,approaches)>.3);
+ const geography=read('src/organic-islands.ts');
+ assert.match(geography,/walkRadius\(i\),opt\.phase,approaches/);
+ assert.match(geography,/vertexData\.colors=colors/);
+});
+test('landscape HUD keeps playable controls and removes duplicated Map and progress surfaces',()=>{
+ const css=read('src/adventure-hud.css');
+ const hud=read('src/adventure-hud.ts');
+ assert.match(css,/\.isla-hud-actions \.isla-hud-action-map \{display:none;\}/);
+ assert.match(css,/\.isla-discovery-strip \{display:none;\}/);
+ assert.match(hud,/\.jeepney-mini/);
+ assert.match(hud,/\.isla-hud-action-look/);
+ assert.match(hud,/\.isla-hud-interact/);
+});

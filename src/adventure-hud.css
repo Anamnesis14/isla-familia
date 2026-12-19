@@ -363,3 +363,19 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
     width:60px;height:60px;right:0;bottom:0;
   }
 }
+
+/* Landscape clarity pass: the top-right minimap and quick-menu Map already
+   open the same world map. Hide the third floating Map duplicate, not its
+   gameplay handler. Keep Follow/Open World and Interact within LEFT actions. */
+@media (pointer:coarse) and (orientation:landscape) {
+  .isla-hud-actions .isla-hud-action-map {display:none;}
+  .isla-hud-actions {width:78px;height:132px;}
+  .isla-hud-actions .isla-hud-action-look {right:0;top:0;left:auto;}
+  .isla-hud-actions .isla-hud-interact {right:0;left:auto;bottom:0;}
+  /* Exploration progress already appears in the profile badge; leave
+     more of the 3D world visible on landscape phones. */
+  .isla-discovery-strip {display:none;}
+}
+@media (pointer:coarse) and (orientation:landscape) and (max-height:380px) {
+  .isla-hud-actions {width:68px;height:112px;}
+}

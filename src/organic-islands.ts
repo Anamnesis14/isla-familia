@@ -17,21 +17,57 @@ type CoastOptions = {
   radiusScale?:number;
 };
 
+/** Painterly shore bluffs start OUTSIDE the walkable edge. They are not
+ * invisible collision hills: every player route remains at the old ground
+ * level while the island silhouette gains height and an organic profile.
+ */
+export function scenicCoastElevation(angle:number,radius:number,walkRadius:number,phase:number,approaches:readonly number[]):number {
+  if(![angle,radius,walkRadius,phase].every(Number.isFinite))return 0;
+  const ramp=Math.max(0,Math.min(1,(radius-walkRadius-.5)/5));
+  if(ramp<=0)return 0;
+  const access=approaches.reduce((nearest,direction)=>{
+    const arc=Math.abs(Math.atan2(Math.sin(angle-direction),Math.cos(angle-direction)));
+    return Math.min(nearest,arc);
+  },Math.PI);
+  // Keep every radial bridge landing and the Fishing harbour at ground level.
+  const clearing=Math.max(0,Math.min(1,(access-.19)/.22));
+  const rise=.8+.30*Math.sin(angle*5+phase)+.16*Math.cos(angle*9-phase);
+  return ramp*ramp*(3-2*ramp)*clearing*clearing*(3-2*clearing)*Math.max(.24,rise);
+}
+
+
 /** 64 segments, ~480 vertices per island, one meadow mesh and one beach mesh. */
 export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
   const steps=64;
   const angles=Array.from({length:steps},(_,i)=>i*2*Math.PI/steps);
   const radii=angles.map(a=>organicIslandRadius(a,opt.phase)*(opt.radiusScale??1));
+  // Separate footpaths remain level. The two Farm/Fishing connector ends
+  // and the Fishing harbour also receive low, unobstructed shore corridors.
+  const approaches=[Math.atan2(-opt.x,-opt.z)];
+  if(opt.name==='Farm Island')approaches.push(Math.atan2(176,-90));
+  if(opt.name==='fishing painted')approaches.push(Math.atan2(-176,90),0);
+  const walkRadius=(i:number)=>opt.name==='festival painted'
+    ?Math.min(92,radii[i]-3.5):48;
   // With a small wave in the meadow, larger places remain subtly elevated.
   const meadowRing=(fraction:number)=>angles.map((a,i)=>({
     x:opt.x+Math.sin(a)*radii[i]*fraction,
-    y:.095+.018*fraction*Math.sin(a*4+opt.phase),
+    y:.095+.018*fraction*Math.sin(a*4+opt.phase)+
+      scenicCoastElevation(a,radii[i]*fraction,walkRadius(i),opt.phase,approaches),
     z:opt.z+Math.cos(a)*radii[i]*fraction
   }));
   type Point={x:number;y:number;z:number};
   function sculpt(name:string,rings:Point[][],material:StandardMaterial,center?:Point){
-    const positions:number[]=[],uvs:number[]=[],indices:number[]=[];
-    const put=(p:Point)=>{positions.push(p.x,p.y,p.z);uvs.push(p.x/14,p.z/14);return positions.length/3-1;};
+    const positions:number[]=[],uvs:number[]=[],indices:number[]=[],colors:number[]=[];
+    const put=(p:Point)=>{
+      positions.push(p.x,p.y,p.z);uvs.push(p.x/14,p.z/14);
+      // Subtle deterministic warm/cool flecks break the previous flat-color
+      // shoreline without generating hundreds of separate decorations.
+      const variation=.96+.04*Math.sin(p.x*.23+opt.phase)*Math.cos(p.z*.19-opt.phase)
+        +.02*Math.sin((p.x-p.z)*.41);
+      const shade=Math.max(.87,Math.min(1.06,variation));
+      colors.push(shade,shade*(material===opt.sand?.98:1),shade,1);
+      return positions.length/3-1;
+    };
     let first=0;
     if(center)put(center);
     for(const ring of rings)for(const p of ring)put(p);
@@ -48,8 +84,9 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
     const mesh=new Mesh(name,scene);
     const vertexData=new VertexData();
     vertexData.positions=positions;vertexData.indices=indices;
-    vertexData.normals=normals;vertexData.uvs=uvs;
+    vertexData.normals=normals;vertexData.uvs=uvs;vertexData.colors=colors;
     vertexData.applyToMesh(mesh);
+    mesh.useVertexColors=true;
     mesh.material=material;mesh.isPickable=false;mesh.checkCollisions=false;
     if(opt.parent)mesh.parent=opt.parent;
     return mesh;
