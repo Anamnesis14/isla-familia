@@ -130,8 +130,13 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         const nextX=village.x+10,nextZ=village.z+12;
         // Never visibly teleport a roaming character in front of a player.
         const vx=player.position.x-w.root.position.x,vz=player.position.z-w.root.position.z;
-        const visibleToPlayer=vx*vx+vz*vz<75*75;
-        if(!visibleToPlayer&&Math.hypot(w.origin.x-nextX,w.origin.z-nextZ)>5){
+        const destinationX=player.position.x-nextX,destinationZ=player.position.z-nextZ;
+        // Never despawn a vendor beside the player OR spawn one into view
+        // at a destination village. Defer travel until both ends are unseen.
+        const originUnseen=vx*vx+vz*vz>=75*75;
+        const destinationUnseen=destinationX*destinationX+destinationZ*destinationZ>=75*75;
+        const routeX=w.origin.x-nextX,routeZ=w.origin.z-nextZ;
+        if(originUnseen&&destinationUnseen&&routeX*routeX+routeZ*routeZ>5*5){
           w.origin.set(nextX,0,nextZ);
           w.root.position.set(nextX,0,nextZ);
         }
