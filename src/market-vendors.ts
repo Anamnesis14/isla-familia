@@ -42,6 +42,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   // Storefront interaction points remain; no stationary vendor NPC crowd.
   const panel=document.createElement('section');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Market vendor');
+  panel.setAttribute('aria-modal','true');panel.tabIndex=-1;
   panel.style.cssText='display:none;position:fixed;z-index:900;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,86vw);max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border:2px solid #e9c987;border-radius:18px;background:#183d43f2;color:#fff8e9;font:15px system-ui;box-shadow:0 12px 40px #0007';
   const title=document.createElement('h3'),speech=document.createElement('p'),balance=document.createElement('p'),buy=document.createElement('button'),close=document.createElement('button');
   title.style.margin='0 0 8px';speech.style.lineHeight='1.5';
@@ -49,7 +50,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     button.style.cssText='padding:10px 14px;margin:5px;border:0;border-radius:10px;font:700 14px system-ui;touch-action:manipulation;cursor:pointer';
   }
   buy.style.background='#f1c66c';close.style.background='#e7eee8';
-  close.textContent='Close';close.onclick=()=>{open=false;panel.style.display='none';};
+  close.textContent='Close';close.onclick=()=>{open=false;panel.style.display='none';prompt.focus();};
   panel.append(title,speech,balance,buy,close);document.body.append(panel);
   const prompt=document.createElement('button');
   prompt.style.cssText='display:none;position:fixed;z-index:890;left:50%;bottom:15%;transform:translateX(-50%);border:2px solid #f4d487;border-radius:22px;padding:10px 18px;background:#16464b;color:white;font:700 14px system-ui;touch-action:manipulation';
@@ -57,7 +58,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{/* local-only fallback */}};
   function show(){
     if(nearest<0)return;
-    open=true;panel.style.display='block';prompt.style.display='none';
+    open=true;panel.style.display='block';prompt.style.display='none';panel.focus();
     const p=MARKET_PRODUCTS[nearest%10];
     title.textContent=p.vendor+' · '+p.name;
     speech.textContent='Kumusta! '+p.description+' Would you like to buy '+p.item+'?';
@@ -73,6 +74,11 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   }
   prompt.onclick=show;
   const key=(e:KeyboardEvent)=>{
+    if(e.code==='Tab'&&open){
+      const first=buy,last=close;
+      if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+      else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    }
     if(e.code==='KeyE'&&!e.repeat&&!open&&nearest>=0)show();
     else if(e.code==='Escape'&&open)close.click();
   };
