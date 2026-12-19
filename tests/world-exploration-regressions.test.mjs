@@ -32,3 +32,19 @@ test('visual QA teleport fixtures are strictly localhost only and cannot touch p
  assert.match(game,/outerIslands\?\.preload\(stop\.x,stop\.z\)/);
  assert.doesNotMatch(game,/localStorage\.setItem\('qaVillage'/);
 });
+
+test('jeepney stops use mounted, double-sided readable boards and a pitched local roof',()=>{
+ const stations=read('src/jeepney-map.ts');
+ for(const name of ['cedar upright','veranda roof slope','painted roof edge',
+   'carved boarding panel','readable mounted face','JEEPNEY STOP'])
+   assert.ok(stations.includes(name),name);
+ assert.match(stations,/board\.backFaceCulling=true/);
+ assert.match(stations,/face\.rotation\.y=side===1\?Math\.PI:0/);
+ assert.match(stations,/face\.checkCollisions=false/);
+});
+test('Bayanihan welcome objective disappears when visiting another island',()=>{
+ const guide=read('src/bayanihan-guide.ts');
+ assert.match(guide,/const inHomeVillage=player\.position\.x\*player\.position\.x\+/);
+ assert.match(guide,/player\.position\.z\*player\.position\.z<92\*92/);
+ assert.match(guide,/objective\.hidden=progress\.completed\|\|!shade\.hidden\|\|blocked\(\)\|\|!inHomeVillage/);
+});
