@@ -93,6 +93,8 @@ test('landscape action cluster is functional, and reverse joystick layout stays 
   assert.ok(css.includes(selector),selector);
  assert.match(hud,/focus\.addEventListener\('click',\(\)=>\{/);
  assert.match(hud,/const openWorld=toggleCameraMode\(\)/);
+ assert.match(hud,/label\.textContent=openWorld\?'World':'Follow'/);
+ assert.match(main,/const adventureHud = createAdventureHud\(\(\) => \{\s*openWorldCamera = !openWorldCamera;/);
  assert.match(hud,/focus\.setAttribute\('aria-pressed',String\(openWorld\)\)/);
  assert.match(hud,/class="isla-hud-action-map"/);
  assert.match(hud,/aria-label="Open world map"/);
