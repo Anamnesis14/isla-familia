@@ -44,12 +44,37 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
     await page.evaluate(()=>{const meter=document.querySelector('[aria-label="3D rendering performance"]');if(meter instanceof HTMLElement)meter.style.display='none';});
-    await page.screenshot({path:'artifacts/'+village+'-mobile.png',timeout:20000});
-    report.push({village,result,status:'PASS'});
-    process.stdout.write('PASS '+village+' '+result.fps+'\\n');
+    // CDP captures the painted surface directly. Playwright's high-level
+    // screenshot sometimes waits indefinitely for fonts or animation frames
+    // in GitHub's software-only Chromium, despite the game running correctly.
+    let screenshot='unavailable',captureWarning='';
+    try{
+      const session=await context.newCDPSession(page);
+      try{
+        const capture=await Promise.race([
+          session.send('Page.captureScreenshot',{
+            format:'jpeg',quality:78,fromSurface:true,captureBeyondViewport:false
+          }),
+          new Promise((_,reject)=>setTimeout(()=>reject(Error('CDP capture deadline exceeded')),9000))
+        ]);
+        writeFileSync('artifacts/'+village+'-mobile.jpg',
+          Buffer.from(capture.data,'base64'));
+        screenshot='captured';
+      }finally{await session.detach().catch(()=>{});}
+    }catch(error){
+      captureWarning=String(error);
+      // A failed capture is a reporting limitation, not a broken 3D world.
+      try{
+        await page.screenshot({path:'artifacts/'+village+'-mobile.png',timeout:5000});
+        screenshot='captured';
+      }catch(fallback){captureWarning+='; '+String(fallback);}
+    }
+    report.push({village,result,status:'PASS',screenshot,captureWarning});
+    process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+'\\n');
   }catch(error){
     failure=true;
-    await page.screenshot({path:'artifacts/'+village+'-failure.png',timeout:6000}).catch(()=>{});
+    // Save state even if the browser is too overloaded to capture pixels.
+    await page.screenshot({path:'artifacts/'+village+'-failure.png',timeout:4000}).catch(()=>{});
     report.push({village,status:'FAIL',message:String(error),errors});
     process.stderr.write('FAIL '+village+' '+String(error)+'\\n');
   }finally{await page.close();}
