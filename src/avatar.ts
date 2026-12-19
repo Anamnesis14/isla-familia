@@ -9,7 +9,7 @@ type AvatarChoice =
 type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup> };
 const STORAGE = 'isla-familia:character-v4';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
-  'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'isla-chibi.glb'},
+  'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'avatar-skater.glb'},
   explorer: {label:'Island Explorer',file:'Adventurer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
   farmer: {label:'Village Farmer',file:'Farmer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
   hoodie: {label:'Casual Hoodie',file:'Casual_Hoodie.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
