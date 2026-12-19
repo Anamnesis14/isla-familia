@@ -34,6 +34,16 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     };
     const body=mesh('rounded torso',1.65,1.16,outfits[roles.indexOf(role)]);
     body.scaling.set(.75,.95,.59);
+    // A tailored robe silhouette makes clergy readable from the mobile camera,
+    // instead of giving every villager the same stack-of-spheres body.
+    if(role==='priest'||role==='nun'||role==='sakristan'){
+      body.setEnabled(false);
+      const robe=MeshBuilder.CreateCylinder('npc '+role+' tailored robe '+index,
+        {height:1.62,diameterTop:.86,diameterBottom:1.38,tessellation:16},scene);
+      robe.parent=root;robe.position.y=.94;
+      robe.material=outfits[roles.indexOf(role)];
+      robe.isPickable=false;robe.checkCollisions=false;
+    }
     const head=mesh('face',.92,2.27,skin[index%skin.length]);
     head.scaling.set(.95,1.04,.87);
     const cap=mesh('hair or veil',.96,2.65,role==='nun'?black:role==='priest'?white:hair);
