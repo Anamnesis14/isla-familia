@@ -229,7 +229,12 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const xx=w.origin.x+Math.cos(t)*r*.35,zz=w.origin.z+Math.sin(t)*r*.35;
       const vx=xx-w.root.position.x,vz=zz-w.root.position.z;
       w.root.position.set(xx,0,zz);
-      if(vx*vx+vz*vz>.00000001)w.root.rotation.y=Math.atan2(vx,vz);
+      if(vx*vx+vz*vz>.00000001){
+        const target=Math.atan2(vx,vz);
+        // Shortest-arc smoothing prevents sudden 180-degree snaps on turns.
+        const delta=Math.atan2(Math.sin(target-w.root.rotation.y),Math.cos(target-w.root.rotation.y));
+        w.root.rotation.y+=delta*Math.min(1,Math.max(0,dt)*7);
+      }
       // Small opposing arm/foot swings make the chubby villagers visibly walk
       // rather than slide over the ground. Animation stays local to each NPC.
       const stride=Math.sin(t*2.8)*.22;
