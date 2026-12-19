@@ -9,6 +9,7 @@ function roomCapacity(value) {
 }
 const ROOM_NAME = "main-island-v0.2";
 const MAX_UPDATE_LENGTH = 300;
+const STATIONS = [[13,74],[0,179],[154,101],[155,-101],[89,-182],[-154,-101],[-154,101]];
 
 export class WorldRoom extends DurableObject {
   active() {
@@ -41,7 +42,7 @@ export class WorldRoom extends DurableObject {
     const url = new URL(request.url);
     const name = (url.searchParams.get("name") || "Guest")
       .replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Guest";
-    const player = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, last: 0 };
+    const player = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, last: 0, discovered: [0], lastTravel: 0 };
     const pair = new WebSocketPair();
     const [client, server] = Object.values(pair);
     this.ctx.acceptWebSocket(server);
@@ -64,7 +65,7 @@ export class WorldRoom extends DurableObject {
     if (!previous) return;
     let data;
     try { data = JSON.parse(message); } catch { return; }
-    if (!data || data.t !== "move") return;
+    if (!data || !["move", "travel"].includes(data.t)) return;
     const { x, z, rot } = data;
     if (![x, z, rot].every(n => typeof n === "number" && Number.isFinite(n))) return;
     if (Math.abs(x) > WORLD_LIMIT || Math.abs(z) > WORLD_LIMIT || Math.abs(rot) > 100) return;
@@ -73,10 +74,19 @@ export class WorldRoom extends DurableObject {
     // Sanity check anti-teleport rule. Full server authority comes in a later phase.
     const elapsed = Math.max(.18, Math.min(1.5, (now - previous.last) / 1000));
     const distance = Math.hypot(x - previous.x, z - previous.z);
-    if (previous.last && distance > elapsed * 10.5 + 1) return;
+    const discovered = new Set(previous.discovered || [0]);
+    let lastTravel = previous.lastTravel || 0;
+    if (data.t === "travel") {
+      const station = STATIONS.findIndex(([sx,sz]) => Math.hypot(x-sx,z-sz) < 0.5);
+      if (!previous.last || station < 0 || !discovered.has(station) || now-lastTravel < 2200) return;
+      lastTravel = now;
+    } else {
+      if (previous.last && distance > elapsed * 10.5 + 1) return;
+      STATIONS.forEach(([sx,sz],i) => { if (Math.hypot(x-sx,z-sz) <= (i===0?10:12)) discovered.add(i); });
+    }
     const next = {
       ...previous, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100,
-      rot: Math.round(rot * 1000) / 1000, last: now
+      rot: Math.round(rot * 1000) / 1000, last: now, discovered: [...discovered], lastTravel
     };
     ws.serializeAttachment(next);
     this.broadcast({ t: "move", id: next.id, x: next.x, z: next.z, rot: next.rot }, ws);
