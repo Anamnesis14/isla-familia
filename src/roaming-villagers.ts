@@ -57,7 +57,9 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     // Render facial features on the actual visible face (the nun has a
     // foreground face panel). Rounded cheeks and highlights read at a
     // third-person mobile camera distance without realistic face copies.
-    const faceZ=role==='nun'?-.79:-.41;
+    // All facial details face forward (-Z). The nun's extra face panel is
+    // in front of the head, so its features must sit on that panel.
+    const faceZ=role==='nun'?-.82:-.41;
     for(const side of [-1,1]){
       const eye=mesh('expressive dark eye',.16,2.33,eyes);
       eye.position.x=side*.185;eye.position.z=faceZ;
@@ -87,6 +89,7 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       band.isPickable=false;band.checkCollisions=false;
     }
     if(role==='nun'){
+      // Hair/veil frames the face without covering the expression.
       const veil=mesh('veil',1.18,2.29,black);veil.scaling.set(1.02,1.20,.72);
       veil.position.z=.23;
       const face=mesh('visible face',.75,2.28,skin[index%skin.length]);face.position.z=-.43;
