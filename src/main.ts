@@ -24,6 +24,7 @@ import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
+import { batchBayanihanStreet, createBayanihanDetailLod } from './mobile-scenery-optimization';
 import { STOPS } from './travel-routes';
 enableLandscapeOnStart();
 
@@ -326,6 +327,9 @@ for(const x of [-17.5,-6.5,7.5,18.5]){
 }
 
 const landmarkFallback = [...gateFallback, ...scene.meshes.slice(shopFirst)];
+// Only static street ornaments are captured; their original meshes remain
+// intact until the material and lighting passes have finished.
+const streetArtFirst=scene.meshes.length;
 
 // Village streetscape batch: original low-poly props, shared materials.
 const streetIron=material('street iron','#304c50');
@@ -367,6 +371,7 @@ for(let i=0;i<3;i++){
   fruit.material=flowerColors[(i+j)%4];
  }
 }
+const streetArt=scene.meshes.slice(streetArtFirst).filter((mesh):mesh is Mesh=>mesh instanceof Mesh);
 const landscape = createBayanihanLandscape(scene);
 // A unique batch of decorative art per village, loaded only when nearby.
 const villageArt = safeMode ? null : createVillageArtDirection(scene);
@@ -488,6 +493,11 @@ const adventureHud = createAdventureHud(() => {
   cozyCamera.snap();
   return openWorldCamera;
 });
+// Batch the established handmade avenue props after all material passes have
+// read their original names. Optional GLB landmarks and home plots are untouched.
+if(!safeMode)batchBayanihanStreet(scene,streetArt);
+const sceneryLod=safeMode?null:createBayanihanDetailLod(scene);
+sceneryLod?.update(player.position.x,player.position.z);
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -548,6 +558,7 @@ engine.runRenderLoop(() => {
   marketVendors?.update(dt);
   roamingVillagers?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
+  sceneryLod?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
   atmosphere.update(dt);
@@ -565,7 +576,7 @@ engine.runRenderLoop(() => {
       const fps=Math.round(perfFrames*1000/(now-perfLast));
       perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
         ' visible meshes | peak '+Math.round(perfPeakCpuFrame)+'ms CPU | '+
-        gameSettings.getQuality();
+        gameSettings.getQuality()+' | '+(sceneryLod?.stats().hidden??0)+' details hidden';
       perfLast=now;perfFrames=0;perfPeakCpuFrame=0;
     }
   }

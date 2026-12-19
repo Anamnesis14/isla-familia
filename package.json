@@ -8,7 +8,7 @@
     "build": "npm run test:assets && npm run test:game && tsc && vite build",
     "preview": "vite preview",
     "test:assets": "node --test tests/avatar-assets.test.mjs tests/chibi-assets.test.mjs",
-    "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/terrain.test.mjs tests/archipelago.test.mjs tests/bridge-shore-clearance.test.mjs tests/forest-access-polish.test.mjs tests/bayanihan-coast-art.test.mjs tests/village-art-direction.test.mjs tests/market-vendors.test.mjs tests/roaming-villagers.test.mjs tests/world-visual-batch.test.mjs tests/world-exploration-regressions.test.mjs tests/structural-collisions.test.mjs",
+    "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/terrain.test.mjs tests/archipelago.test.mjs tests/bridge-shore-clearance.test.mjs tests/forest-access-polish.test.mjs tests/bayanihan-coast-art.test.mjs tests/village-art-direction.test.mjs tests/market-vendors.test.mjs tests/roaming-villagers.test.mjs tests/world-visual-batch.test.mjs tests/world-exploration-regressions.test.mjs tests/structural-collisions.test.mjs tests/mobile-scenery-optimization.test.mjs",
     "predev": "node scripts/materialize-chibi.mjs",
     "prebuild": "node scripts/materialize-chibi.mjs"
   },
