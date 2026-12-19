@@ -1,4 +1,5 @@
-import { Color3, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 
 type Role='balut'|'taho'|'ice cream'|'priest'|'nun'|'sakristan';
 type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number;arms:ReturnType<typeof MeshBuilder.CreateSphere>[];feet:ReturnType<typeof MeshBuilder.CreateSphere>[]};
@@ -136,6 +137,30 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   make('nun',18,-65,id++,7);
   make('nun',-12,-76,id++,5);
   make('sakristan',23,-90,id++,2);
+  // Use bundled skinned characters, retaining procedural models if loading fails.
+  for(const w of walkers){
+    const file=w.role==='nun'?'avatar-skater-female.glb':'avatar-skater.glb';
+    void SceneLoader.ImportMeshAsync('','/models/',file,scene).then(result=>{
+      const modelRoot=result.meshes[0];
+      if(!modelRoot)throw Error('Missing NPC model root');
+      const bounds=modelRoot.getHierarchyBoundingVectors();
+      const height=Math.max(.01,bounds.max.y-bounds.min.y);
+      const factor=2.7/height;
+      modelRoot.scaling.scaleInPlace(factor);
+      modelRoot.position.y=-bounds.min.y*factor;
+      modelRoot.parent=w.root;
+      for(const mesh of modelRoot.getChildMeshes()){
+        mesh.isPickable=false;mesh.checkCollisions=false;
+      }
+      const walk=result.animationGroups.find(g=>g.name.toLowerCase()==='walk');
+      const idle=result.animationGroups.find(g=>g.name.toLowerCase()==='idle');
+      result.animationGroups.forEach(g=>g.stop());
+      (walk??idle)?.start(true);
+      for(const child of w.root.getChildren()){
+        if(child!==modelRoot)child.setEnabled(false);
+      }
+    }).catch(error=>console.warn('NPC model failed; keeping fallback',w.role,error));
+  }
   let elapsed=0,massActive=false;
   let nextClockCheck=0,bellTime=false;
   let lastBannerText='';
