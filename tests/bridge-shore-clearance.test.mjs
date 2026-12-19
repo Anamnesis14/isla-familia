@@ -31,7 +31,7 @@ test('shoreline gently rises outside railings but remains unaltered farther away
 test('bridge approaches keep feathered shorelines without opaque tile-covering slabs',()=>{
   const art=readFileSync(new URL('../src/bayanihan-art.ts',import.meta.url),'utf8');
   const paths=readFileSync(new URL('../src/bayanihan-circular-paths.ts',import.meta.url),'utf8');
-  assert.match(art,/bridgeShoreHeight\(x,z,sculpted,ISLANDS\)/);
+  assert.match(art,/bridgeShoreHeight\(x,z,coastHeight,ISLANDS\)/);
   assert.doesNotMatch(art,/bridge stone landing/);
   assert.match(paths,/end=95\.15/);
 });
