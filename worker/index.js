@@ -1,7 +1,12 @@
 import { DurableObject } from "cloudflare:workers";
 
 // Guest multiplayer preview. Accounts and progress are not authenticated or persistent.
-const CAPACITY = 30;
+const DEFAULT_CAPACITY = 30;
+const WORLD_LIMIT = 260;
+function roomCapacity(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 1 && n <= 200 ? n : DEFAULT_CAPACITY;
+}
 const ROOM_NAME = "main-island-v0.2";
 const MAX_UPDATE_LENGTH = 300;
 
@@ -28,9 +33,10 @@ export class WorldRoom extends DurableObject {
   async fetch(request) {
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("WebSocket upgrade required", { status: 426 });
+    const capacity = roomCapacity(this.env.WORLD_CAPACITY);
     const existing = this.active();
-    if (existing.length >= CAPACITY)
-      return new Response("Island is full (30 players)", { status: 503 });
+    if (existing.length >= capacity)
+      return new Response(`Island is full (${capacity} players)`, { status: 503 });
 
     const url = new URL(request.url);
     const name = (url.searchParams.get("name") || "Guest")
@@ -41,7 +47,7 @@ export class WorldRoom extends DurableObject {
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment(player);
     this.send(server, {
-      t: "welcome", id: player.id, limit: CAPACITY,
+      t: "welcome", id: player.id, limit: capacity,
       players: existing.map(({ player: p }) => ({
         id: p.id, name: p.name, x: p.x, z: p.z, rot: p.rot
       }))
@@ -61,7 +67,7 @@ export class WorldRoom extends DurableObject {
     if (!data || data.t !== "move") return;
     const { x, z, rot } = data;
     if (![x, z, rot].every(n => typeof n === "number" && Number.isFinite(n))) return;
-    if (Math.abs(x) > 85 || Math.abs(z) > 85 || Math.abs(rot) > 100) return;
+    if (Math.abs(x) > WORLD_LIMIT || Math.abs(z) > WORLD_LIMIT || Math.abs(rot) > 100) return;
     const now = Date.now();
     if (now - previous.last < 180) return;
     // Sanity check anti-teleport rule. Full server authority comes in a later phase.
