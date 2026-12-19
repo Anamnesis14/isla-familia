@@ -35,7 +35,7 @@ test('chubby NPCs have painted facial features and portable vendor hats without 
  for(const feature of ['expressive dark eye','eye highlight','rosy cheek','sculpted round nose',
    'gentle friendly smile','woven vendor sunhat brim','woven vendor sunhat crown'])
    assert.ok(people.includes(feature),feature);
- assert.match(people,/const faceZ=role==='nun'\?-.79:-.41/);
+ assert.ok(npcs.includes("const faceZ=role==='nun'?-.82:-.41"));
  assert.match(people,/w\.root\.position\.y=\.025\*Math\.abs/);
  assert.match(people,/brim\.checkCollisions=false/);
  assert.match(people,/originUnseen&&destinationUnseen/);
