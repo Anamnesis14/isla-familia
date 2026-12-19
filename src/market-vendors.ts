@@ -33,7 +33,8 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     const a=arrival+opening/2+(i+.5)*(Math.PI*2-opening)/20;
     return {x:centerX+Math.sin(a)*29.8,z:centerZ+Math.cos(a)*29.8};
   });
-  // Storefront interaction points remain; no stationary vendor NPC crowd.\n  const panel=document.createElement('section');
+  // Storefront interaction points remain; no stationary vendor NPC crowd.
+  const panel=document.createElement('section');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Market vendor');
   panel.style.cssText='display:none;position:fixed;z-index:900;left:50%;top:50%;transform:translate(-50%,-50%);width:min(360px,86vw);max-height:80vh;overflow:auto;box-sizing:border-box;padding:18px;border:2px solid #e9c987;border-radius:18px;background:#183d43f2;color:#fff8e9;font:15px system-ui;box-shadow:0 12px 40px #0007';
   const title=document.createElement('h3'),speech=document.createElement('p'),balance=document.createElement('p'),buy=document.createElement('button'),close=document.createElement('button');
@@ -72,7 +73,6 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   return {update(dt:number){
     last+=dt;if(last<.15)return;last=0;
     const inMarket=Math.hypot(player.position.x-176,player.position.z+115)<115;
-    if(vendorRoot.isEnabled()!==inMarket)vendorRoot.setEnabled(inMarket);
     if(open)return;
     nearest=-1;
     if(!inMarket){prompt.style.display='none';return;}let distance=4.2;
