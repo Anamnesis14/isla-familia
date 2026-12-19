@@ -25,6 +25,8 @@ export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMoveme
   orb('guide leg',s*.18,.42,0,.28,.59,.3,apron);
   orb('guide shoe',s*.18,.13,.06,.34,.21,.43,shoe);
  }
+ // Keep the primitive fallback hidden while the bundled detailed guide loads.
+ for(const mesh of fallback)mesh.setEnabled(false);
  const collider=MeshBuilder.CreateCylinder('guide collision',{diameter:.85,height:2.2,tessellation:12},scene);
  collider.position.set(GUIDE.x,1.1,GUIDE.z);collider.isVisible=false;collider.isPickable=false;collider.checkCollisions=true;
  const shadowTex=new DynamicTexture('guide soft contact shade',{width:64,height:64},scene,false);
@@ -38,7 +40,7 @@ export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMoveme
   for(const mesh of result.meshes){mesh.isPickable=false;mesh.checkCollisions=false;}
   for(const mesh of fallback)mesh.setEnabled(false);
   scene.metadata={...scene.metadata,guideAsset:'bayanihan-guide-v1'};
- }).catch(error=>console.warn('Guide uses offline visual fallback',error));
+ }).catch(error=>{for(const mesh of fallback)mesh.setEnabled(true);console.warn('Guide uses offline visual fallback',error);});
  const labelTexture=new DynamicTexture('Aling Nena name label',{width:512,height:128},scene,false);
  labelTexture.drawText('ALING NENA',null,83,'bold 53px Arial','#fff6d9','#356d66',true);
  const labelMat=makeMat('guide name tag','#ffffff');labelMat.diffuseTexture=labelTexture;labelMat.emissiveColor=new Color3(.62,.62,.62);labelMat.disableLighting=true;labelMat.backFaceCulling=false;
