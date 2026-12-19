@@ -24,7 +24,7 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
       return c instanceof HTMLCanvasElement && c.width>0&&c.height>0
         &&document.querySelector('.stick-base')!==null
         &&document.querySelector('.isla-character-curtain')===null;
-    },{timeout:60000});
+    },null,{timeout:60000});
     // Allow streamed village scenery to complete on the simulated mobile GPU.
     await page.waitForTimeout(3800);
     const result=await page.evaluate(()=>{
@@ -43,12 +43,13 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.equal(result.error,'','The game reported a rendering error');
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
-    await page.screenshot({path:'artifacts/'+village+'-mobile.png'});
+    await page.evaluate(()=>{const meter=document.querySelector('[aria-label="3D rendering performance"]');if(meter instanceof HTMLElement)meter.style.display='none';});
+    await page.screenshot({path:'artifacts/'+village+'-mobile.png',timeout:20000});
     report.push({village,result,status:'PASS'});
     process.stdout.write('PASS '+village+' '+result.fps+'\\n');
   }catch(error){
     failure=true;
-    await page.screenshot({path:'artifacts/'+village+'-failure.png'}).catch(()=>{});
+    await page.screenshot({path:'artifacts/'+village+'-failure.png',timeout:6000}).catch(()=>{});
     report.push({village,status:'FAIL',message:String(error),errors});
     process.stderr.write('FAIL '+village+' '+String(error)+'\\n');
   }finally{await page.close();}
