@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance} from '../src/bayanihan-landscape-layout.ts';
+import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const residences=read('src/bayanihan-residences.ts');
@@ -63,4 +63,18 @@ test('church remains accessible while distant church visuals and collision proxi
  assert.match(church,/if\(!nearby\)/);
  assert.match(church,/camera\.radius=oldRadius;camera\.beta=oldBeta/);
  assert.match(church,/show\('roof',!inside\)/);
+});
+
+test('rotated home footprints remain clear of trees and garden beds',()=>{
+ for(const node of [...TREE_PLAN,...GARDEN_PLAN])
+   assert.equal(overlapsHome(node),false,'garden intersects rotated plot');
+ const p=HOME_PLOTS.find(p=>p.id===6);
+ assert.ok(p);
+ // Local-corner point is inside the rotated plot despite lying outside its
+ // old axis-aligned rectangle. Do not plant a tree here.
+ const u=p.w*.4,v=p.d*.38;
+ const x=p.x+u*Math.cos(p.angle)+v*Math.sin(p.angle);
+ const z=p.z-u*Math.sin(p.angle)+v*Math.cos(p.angle);
+ assert.equal(overlapsHome({x,z,r:.15}),true);
+ assert.equal(overlapsHome({x:Infinity,z:0,r:1}),false);
 });
