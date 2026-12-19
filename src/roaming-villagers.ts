@@ -237,6 +237,9 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       w.feet[0].position.z=stride*.45;w.feet[1].position.z=-stride*.45;
       w.root.position.y=.025*Math.abs(Math.sin(t*2.8));
       w.arms[0].position.z=stride*.26;w.arms[1].position.z=-stride*.26;
+      // Restore the upright pose when a scheduled church activity ends.
+      // Avoid accumulating scale changes between bell and walking states.
+      w.root.scaling.y=1;
     }
   },isMassActive:()=>massActive};
 }
