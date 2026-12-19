@@ -4,15 +4,15 @@ type Quality = 'battery' | 'balanced' | 'sharp';
 type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean; joystickSide: 'right' | 'left' };
 const STORAGE_KEY = 'isla-familia:graphics-v2';
 const LEGACY_STORAGE_KEY = 'isla-familia:graphics-v1';
-const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'left' };
+const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
 const MAX_RENDER_PIXELS: Record<Quality, number> = { battery: 650_000, balanced: 1_000_000, sharp: 1_750_000 };
 const MIN_RENDER_SCALE = 0.65;
 
 function readOptions(): Options {
   try {
-    // Keep camera and graphics preferences, but transition the original
-    // right-stick default to the left-stick screenshot layout once.
+    // Landscape gameplay defaults to the RIGHT movement joystick and LEFT
+    // actions. Preserve an explicitly saved left-side player preference.
     const current = window.localStorage.getItem(STORAGE_KEY);
     const stored = JSON.parse(current || window.localStorage.getItem(LEGACY_STORAGE_KEY) || '{}') as Partial<Options>;
     return {
@@ -21,7 +21,7 @@ function readOptions(): Options {
       invertY: stored.invertY === true,
       invertMoveX: stored.invertMoveX === true,
       invertMoveY: stored.invertMoveY === true,
-      joystickSide: current ? (stored.joystickSide === 'right' ? 'right' : 'left') : 'left'
+      joystickSide: stored.joystickSide === 'left' || stored.joystickSide === 'right' ? stored.joystickSide : defaults.joystickSide
     };
   } catch { return { ...defaults }; }
 }

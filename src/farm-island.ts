@@ -43,6 +43,25 @@ export function buildFarmIsland(scene: Scene) {
   };
   box('Farm village main path',8,.12,76,0,.06,198,sand);
   box('Farm village cross path',67,.12,5,0,.07,202,sand);
+  // The bridge finishes at z=159 and the path starts at z=160.
+  // Slightly overlapping raised stones cover the shore seam without z-fighting.
+  for(let step=0;step<8;step++){
+    const zz=155.5+step*2.45;
+    box('Farm bridge-to-orchard sandstone flagstone',7.7,.075,2.57,
+      0,.165,zz,step%4===0?cream:sand);
+  }
+  // Keep the public route clear: planters stand outside its eight-metre width.
+  for(const side of [-1,1]){
+    for(const zz of [163,170]){
+      cyl('Farm arrival terracotta flower planter',1.18,.58,
+        side*6.4,.4,zz,red);
+      const flower=MeshBuilder.CreateSphere('Farm arrival flowering shrub',
+        {diameter:1.55,segments:8},scene);
+      flower.position.set(side*6.4,1.02,zz);
+      flower.material=side===1?gold:crop;
+      flower.isPickable=false;flower.checkCollisions=false;
+    }
+  }
   // Eight distinct planting fields, but all 168 vegetables share three GPU
   // meshes. Thin-instance matrices avoid creating hundreds of meshes before
   // the visitor even sees the farm; planting positions and colors stay intact.

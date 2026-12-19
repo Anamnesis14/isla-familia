@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, VertexBuffer, VertexData } from '@babylonjs/core';
-import { buildOrganicIsland } from './organic-islands';
+import { buildOrganicIsland, organicIslandRadius } from './organic-islands';
 import { installIslandNature } from './island-nature';
 
 /** The six surrounding destinations of Isla Familia. Farm is built separately. */
@@ -21,8 +21,19 @@ const distance = (a:number,b:number) => Math.hypot(a,b);
 export function canExploreArchipelago(x:number,z:number):boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   if (Math.abs(x)<=88 && Math.abs(z)<=88) return true;
+  // Extended basilica, seaside chapel, bell tower and accessible headland.
+  if(Math.abs(x)<=33 && z>=-112 && z< -88)return true;
   for (const island of ISLANDS) {
-    if (distance(x-island.x,z-island.z)<=48) return true;
+    const localX=x-island.x,localZ=z-island.z;
+    const radialDistance=distance(localX,localZ);
+    // Festival's larger shore is a wavy coastline, not a perfect circle.
+    // The old 92m circular collision allowance crossed into the sea wherever
+    // the organic island narrows. Keep feet landward of the visible beach.
+    if(island.id==='festival'){
+      const a=Math.atan2(localX,localZ);
+      const coastRadius=organicIslandRadius(a,4.52)*1.8;
+      if(radialDistance<=Math.min(92,coastRadius-3.5))return true;
+    }else if(radialDistance<=48)return true;
     const len=distance(island.x,island.z);
     const along=(x*island.x+z*island.z)/len;
     const across=Math.abs(x*island.z-z*island.x)/len;
@@ -220,6 +231,17 @@ export function buildOuterIslands(scene:Scene) {
       o.position.set(x,y,z);o.rotation.y=rot;o.material=m;
       o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
     };
+    // Invisible, SIMPLE collision proxies: hundreds of decorative roof tiles,
+    // lanterns and small props stay non-colliding, but major structures are
+    // solid. Proxies cull with their village and are excluded from batching.
+    const obstacle=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,rot=0)=>{
+      const mesh=MeshBuilder.CreateBox(island.id+' solid '+name,
+        {width:w,height:h,depth:d},scene);
+      mesh.position.set(x,y,z);mesh.rotation.y=rot;
+      mesh.parent=group;mesh.isPickable=false;
+      mesh.isVisible=false;mesh.checkCollisions=true;
+      return mesh;
+    };
     const cyl=(name:string,r:number,h:number,x:number,y:number,z:number,m:StandardMaterial,segments=12)=>{
       const o=MeshBuilder.CreateCylinder(island.id+' '+name,{diameter:r,height:h,tessellation:segments},scene);
       o.position.set(x,y,z);o.material=m;o.parent=name.includes('bridge')?bridgeRoot:group;o.isPickable=false;return o;
@@ -247,7 +269,8 @@ export function buildOuterIslands(scene:Scene) {
     const coastPhases:Record<string,number>={fishing:1.47,market:2.53,forest:3.64,festival:4.52,fighting:5.71};
     buildOrganicIsland(scene,{
       name:island.id+' painted',x,z,phase:coastPhases[island.id],
-      grass:island.id==='fighting'?soil:grass,sand
+      grass:island.id==='fighting'?soil:grass,sand,
+      radiusScale:island.id==='festival'?1.8:1
     });
     // Spread village construction over frames instead of creating all meshes
     // and merging all storefronts in a single lag-inducing frame.
@@ -305,14 +328,59 @@ export function buildOuterIslands(scene:Scene) {
       board.rotation.y=angle+(side===1?Math.PI:0);
       board.material=signMat;board.parent=group;board.isPickable=false;
     }
-    yield; // roads, arch and lettering ready
+    // Shared handcrafted arrival landscaping: all five destinations get a
+    // recognizable flower-lined threshold without obstructing the 8m road.
+    // Use existing shared materials so static geometry can still be batched.
+    const arrivalFlower=island.id==='forest'?lavender:
+      island.id==='fighting'?golden:island.id==='fishing'?skyBlue:flowers;
+    for(const side of [-1,1]){
+      for(let row=0;row<5;row++){
+        const along=-29+row*11.5;
+        const lateral=side*(9.5+(row%2)*1.4);
+        const px=x+dx*along+crossX*lateral;
+        const pz=z+dz*along+crossZ*lateral;
+        // Low clustered shrubs avoid hiding shops, landmarks or the arch text.
+        const mound=sphere('arrival flowering shrub canopy',2.5,
+          px,.95,pz,row%3===0?mint:leaves);
+        mound.scaling.set(1.1,.55,.92);
+        for(let petal=0;petal<3;petal++){
+          const a=(petal*2.399+row*.8);
+          const bloom=sphere('arrival flower blossom',.46,
+            px+Math.cos(a)*.76,1.28,pz+Math.sin(a)*.64,arrivalFlower);
+          bloom.scaling.y=.65;
+        }
+        if(row===1||row===4){
+          const pebble=sphere('arrival warm shoreline stone',1.45,
+            px+side*1.9,.32,pz+.65,sand);
+          pebble.scaling.set(1.3,.34,.82);
+        }
+      }
+    }
+    yield; // roads, arch, lettering and garden threshold ready
     // A recognisable silhouette for each island; details are deliberately modular.
     switch(island.id) {
       case 'fishing': {
+        // The shore arrival uses the same radial coordinate system as the
+        // bridge and arch, so the paved route does not stop on bare grass.
+        // Shared stone/timber materials keep this mobile-friendly.
+        for(let step=0;step<13;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('fishing bridge-to-harbor shellstone footpath',
+            7.7,.085,2.56,px,.16,pz,step%4===0?sand:stone,angle);
+          if(step===4||step===10){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*6.3,sz=pz+crossZ*side*6.3;
+              cyl('fishing harbor rope bollard',.46,1.15,sx,.66,sz,timber,10);
+              cyl('fishing harbor bollard brass cap',.57,.14,sx,1.28,sz,golden,10);
+            }
+          }
+        }
         // Waterfront huts and a timber pier with three tiny outriggers.
         for(const s of [-1,1]) {
           const hx=x+s*23,hz=z+13;
           box('fishermen hut',12,5,10,hx,2.5,hz,stone);
+          obstacle('fishing hut main solid shell',11.6,4.85,9.6,hx,2.52,hz);
           // Distinct gabled blue nipa roofs; depth, eaves and a carved ridge.
           // The former floating, flat roof box made both cabins look identical.
           const nipaRoof=new TransformNode('fishing raised nipa gable '+s,scene);
@@ -386,6 +454,99 @@ export function buildOuterIslands(scene:Scene) {
           box('fishing porch veranda',12.7,.25,2.4,hx,.43,hz-6.2,timber);
           for(let k=0;k<4;k++)cyl('stilt foot',.5,2,hx+(k%2?4:-4),.2,hz+(k<2?3:-3),timber);
         }
+        // Three additional coastal homes face the sea, set back from the
+        // central footpath and lighthouse. Low stilt foundations, balconies,
+        // pitched roofs and window shutters use shared island materials.
+        for(const [i,side,shoreZ] of [[0,-1,-18],[1,1,-16],[2,-1,3]] as const){
+          const hx=x+side*35,hz=z+shoreZ;
+          for(const px of [-3.7,3.7])for(const pz of [-3,3])
+            cyl('fishing sea cottage stilt',.48,2.3,hx+px,1.15,hz+pz,timber,8);
+          box('fishing sea cottage raised floor',9.2,.35,8.8,hx,2.28,hz,timber);
+          box('fishing sea cottage pastel wall',8.1,4.1,7.6,hx,4.47,hz,
+            i===0?cream:i===1?mint:stone);
+          for(const roofSide of [-1,1]){
+            const roofPanel=box('fishing sea cottage pitched nipa roof',
+              5.35,.3,9.1,hx+roofSide*2.25,7.25,hz,
+              i===1?skyBlue:roof);
+            roofPanel.rotation.z=-roofSide*.43;
+            box('fishing cottage painted shutter',.8,1.65,.17,
+              hx+roofSide*2.65,4.9,hz-3.9,skyBlue);
+            box('fishing cottage glowing window',1.5,1.6,.2,
+              hx+roofSide*2.65,4.9,hz-3.95,golden);
+            box('fishing cottage balcony post',.24,2,.24,
+              hx+roofSide*3.5,3.5,hz-5.2,timber);
+          }
+          box('fishing sea cottage veranda',9,.25,2.1,hx,2.3,hz-4.6,timber);
+          box('fishing sea cottage entrance',1.65,2.7,.16,
+            hx,3.8,hz-3.9,rails);
+          box('fishing sea cottage veranda rail',8.4,.16,.18,
+            hx,3.3,hz-5.6,stone);
+          for(let step=0;step<4;step++)
+            box('fishing cottage timber stair',2.5,.2,.68,
+              hx,1.92-step*.48,hz-5.3-step*.7,timber);
+        }
+        // A dedicated fishing platform on the seaward island edge.
+        // The pier is separate from the harbor dock and has unobstructed
+        // standing space for a future cast-and-reel interaction.
+        const fishDeckX=x+12,fishDeckZ=z+43;
+        box('fishing edge angling platform',12,.42,10,
+          fishDeckX,.16,fishDeckZ,timber);
+        box('fishing edge platform shore gangway',4,.35,9,
+          fishDeckX,.16,z+35,timber);
+        for(const side of [-1,1]){
+          for(const end of [-1,1]){
+            const px=fishDeckX+side*5.65,pz=fishDeckZ+end*4.6;
+            cyl('fishing platform timber piling',.65,4.4,
+              px,-1.4,pz,rails,10);
+            cyl('fishing platform capped post',.85,1.2,
+              px,.83,pz,timber,10);
+          }
+          box('fishing platform safety side rail',.22,.18,9.4,
+            fishDeckX+side*5.6,1.46,fishDeckZ,rails);
+        }
+        for(let plank=0;plank<5;plank++)
+          box('fishing platform visible plank joint',11.5,.035,.08,
+            fishDeckX,.39,fishDeckZ-3.9+plank*1.9,stone);
+        // Two offshore fishing boats are distinct from the three harbor
+        // bancas, with seats, bright hulls and stabilizing outriggers.
+        for(const [index,offsetX,offsetZ] of [[0,-26,56],[1,29,58]] as const){
+          const bx=x+offsetX,bz=z+offsetZ;
+          const hull=sphere('fishing ocean excursion banca hull',8.2,
+            bx,.14,bz,index===0?skyBlue:flowers);
+          hull.scaling.set(.58,.26,1.22);
+          box('fishing excursion banca inner deck',3.4,.18,6.5,
+            bx,.57,bz,timber);
+          for(const seat of [-1,1])
+            box('fishing excursion banca passenger seat',3.5,.28,.72,
+              bx,.95,bz+seat*2.15,stone);
+          for(const side of [-1,1]){
+            box('fishing excursion outrigger arm',5.2,.18,.22,
+              bx+side*2.5,.45,bz,timber);
+            const float=sphere('fishing excursion stabilizer',3.6,
+              bx+side*5.0,.12,bz,golden);
+            float.scaling.set(.22,.2,1.75);
+          }
+          box('fishing excursion bow painted crest',1.2,.55,.55,
+            bx,.65,bz+4.5,golden);
+        }
+        // Fishing-village waterfront: shallow turquoise pools and painted
+        // shoreline stones frame the dock without covering its walkable deck.
+        // Low-poly decorative details share existing materials and cull with
+        // the island; no animated water shader or new texture download.
+        for(const side of [-1,1]){
+          for(let k=0;k<5;k++){
+            const bx=x+side*(10.5+k*5.4);
+            const bz=z+26+(k%3)*6.5;
+            const rock=sphere('fishing harbor smooth shoreline stone',
+              1.35+(k%2)*.45,bx,.38,bz,stone);
+            rock.scaling.set(1.25,.38,.82);
+            if(k%2===0){
+              const tide=sphere('fishing harbor turquoise tidal pool',
+                1.6,bx+side*1.5,.16,bz+1.8,teal);
+              tide.scaling.set(1.45,.09,.84);
+            }
+          }
+        }
         box('fishing pier',7,.36,33,x,0.06,z+41,timber);
         // Narrow raised pier-edge strips suggest fitted planks without
         // adding collision barriers or changing the dock's walkable width.
@@ -447,6 +608,26 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'market': {
+        // A continuous stone arrival promenade leads from the bridge to the
+        // market's fountain court. Keep the central basin and trading ring free.
+        // Tile centers overlap by 0.12m to prevent visible grass seams.
+        for(let step=0;step<12;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('market bridge-to-plaza cream cobblestone walk',
+            7.7,.085,2.57,px,.16,pz,step%5===0?sand:stone,angle);
+          if(step===2||step===7){
+            for(const side of [-1,1]){
+              const edgeX=px+crossX*side*6.4;
+              const edgeZ=pz+crossZ*side*6.4;
+              cyl('market arrival terracotta planter',.83,.65,
+                edgeX,.43,edgeZ,roof,10);
+              const flower=sphere('market arrival flowering shrub',1.1,
+                edgeX,1.03,edgeZ,side===1?flowers:mint);
+              flower.scaling.y=.72;
+            }
+          }
+        }
         // A radial marketplace: twenty storefronts form one clear ring around
         // the fountain, and every entrance and counter faces inward.
         const centerX=x,centerZ=z;
@@ -523,6 +704,14 @@ export function buildOuterIslands(scene:Scene) {
           });
           const stall=box('market '+shop+' shop '+i+' wooden base',7,.55,6,xx,.34,zz,timber,faceAngle);
           stall.checkCollisions=false;
+          // The plaza-facing customer lane remains open. Only the counter
+          // and rear panel block walking through stock and shop interiors.
+          const rearBarrier=at(0,-2.6);
+          obstacle('market '+shop+' rear barrier',6.7,2.7,.25,
+            rearBarrier.x,1.83,rearBarrier.z,faceAngle);
+          const counterBarrier=at(0,1.3);
+          obstacle('market '+shop+' customer counter',5.55,1.0,.83,
+            counterBarrier.x,.92,counterBarrier.z,faceAngle);
           // Stylized pitched roof with a raised central crest, layered awning,
           // back panel and fabric trim instead of a bare floating rectangular box.
           box('market '+shop+' shop '+i+' back wall',7,2.8,.26,
@@ -676,6 +865,22 @@ export function buildOuterIslands(scene:Scene) {
         break;
       }
       case 'forest': {
+        // Mossy flagstones link the arrival bridge to the sanctuary while
+        // preserving the existing clear eight-metre central walking lane.
+        for(let step=0;step<12;step++){
+          const along=43-step*2.45;
+          const px=x-dx*along,pz=z-dz*along;
+          box('enchanted forest bridge-to-sanctuary mossy flagstone',
+            7.5,.08,2.56,px,.16,pz,step%4===0?mint:stone,angle);
+          if(step===3||step===9){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*6.8,sz=pz+crossZ*side*6.8;
+              cyl('forest arrival carved stone pedestal',.75,.62,sx,.39,sz,stone,10);
+              const lamp=sphere('forest arrival firefly lantern',.9,sx,1.12,sz,glow);
+              lamp.scaling.y=1.22;
+            }
+          }
+        }
         // The Enchanted Forest is a destination, not another ring of generic
         // trees: a monumental balete sanctuary, hillside moon hut and two
         // arched thresholds. All scenery is static and merged by material.
@@ -790,6 +995,8 @@ export function buildOuterIslands(scene:Scene) {
         const facing=angle;
         box('enchanted nipa pavilion stilts',10,1.1,8,hut.x,.74,hut.z,timber,facing);
         box('enchanted nipa pavilion cream walls',9,4.1,7.4,hut.x,3.4,hut.z,stone,facing);
+        obstacle('enchanted nipa pavilion solid house',8.6,4.9,7.0,
+          hut.x,2.70,hut.z,facing);
         const hutRoot=new TransformNode('Enchanted nipa hut gabled roof',scene);
         hutRoot.position.set(hut.x,0,hut.z);hutRoot.rotation.y=facing;hutRoot.parent=group;
         for(const side of [-1,1]){
@@ -918,6 +1125,7 @@ export function buildOuterIslands(scene:Scene) {
         }
         box('festival raised bamboo performance stage',23,1.2,11,x,.7,z+32,timber);
         box('festival bamboo stage proscenium wall',22,5.3,.38,x,4.08,z+37.0,stone);
+        obstacle('festival stage rear wall',21.7,5.2,.35,x,4.08,z+37.0);
         for(const side of [-1,1])for(const dep of [-1,1]){
           box('festival stage carved timber post',.52,7,.52,x+side*11.1,4.7,z+32+dep*5,timber);
           box('festival stage golden column foot',.86,.46,.86,x+side*11.1,1.6,z+32+dep*5,golden);
@@ -1168,10 +1376,167 @@ export function buildOuterIslands(scene:Scene) {
             kioskColors[j%4]);
           box('festival perya gondola canopy',1.7,.18,1.05,cx,cy+.53,wheelZ,cream);
         }
+        // The fairground occupies a larger landscaped amusement precinct.
+        // Keep the original stage, kiosks and central dance court untouched.
+        // All seven ride footprints are separated for safe queuing and access.
+        // A future interactive ride controller must keep moving parts OUT of
+        // the static material merger below.
+        const rideSites=[
+          {name:'GRAND FERRIS WHEEL',u:-65,v:12,r:13},
+          {name:'CAROUSEL',u:64,v:12,r:12},
+          {name:'PIRATE SHIP',u:-64,v:53,r:13},
+          {name:'TEACUPS',u:64,v:53,r:11},
+          {name:'BUMPER CARS',u:-64,v:-53,r:13},
+          {name:'MINI TRAIN',u:64,v:-53,r:14},
+          {name:'SWING CHAIRS',u:0,v:75,r:12}
+        ] as const;
+        // Continuous walkable promenade from the existing fiesta court to
+        // every attraction. Narrower than the 7m central avenue, but wide
+        // enough for mobile player navigation and queuing.
+        for(const site of rideSites){
+          const endX=x+site.u,endZ=z+site.v-site.r-3;
+          const startX=x,startZ=z+Math.sign(site.v||1)*20;
+          const length=Math.hypot(endX-startX,endZ-startZ);
+          const heading=Math.atan2(endX-startX,endZ-startZ);
+          const tiles=Math.ceil(length/3);
+          for(let step=0;step<tiles;step++){
+            const t=(step+.5)/tiles;
+            box('festival ride accessible paved connector',3.7,.09,length/tiles+.14,
+              startX+(endX-startX)*t,.16,startZ+(endZ-startZ)*t,
+              step%5===0?cream:stone,heading);
+          }
+        }
+        const ridePalette=[skyBlue,flowers,golden,mint,lavender,roof,cream];
+        for(let i=0;i<rideSites.length;i++){
+          const site=rideSites[i],rx=x+site.u,rz=z+site.v;
+          const color=ridePalette[i];
+          // Grounded raised ride apron with a distinct ticket queue and sign.
+          cyl('festival '+site.name+' circular ride apron',site.r*2,.3,
+            rx,.14,rz,i%2?cream:sand,32);
+          const queueX=rx,queueZ=rz-site.r-3;
+          box('festival '+site.name+' public boarding queue',3.2,.12,6,
+            queueX,.17,queueZ,stone);
+          for(const side of [-1,1])
+            cyl('festival '+site.name+' ticket queue post',.25,1.5,
+              queueX+side*2.0,.8,queueZ,rails,8);
+          if(i===0){ // large second ferris wheel with eight passenger cars
+            const wheel=MeshBuilder.CreateTorus('festival grand ferris wheel',
+              {diameter:19,thickness:.42,tessellation:48},scene);
+            wheel.rotation.x=Math.PI/2;wheel.position.set(rx,13,rz);
+            wheel.material=golden;wheel.parent=group;wheel.isPickable=false;
+            for(let k=0;k<8;k++){
+              const a=k*Math.PI/4;
+              const cx=rx+Math.sin(a)*9.3,cy=13+Math.cos(a)*9.3;
+              const arm=box('festival ferris radial spoke',.25,9.3,.25,
+                rx+Math.sin(a)*4.65,13+Math.cos(a)*4.65,rz,timber);
+              arm.rotation.z=-a;
+              box('festival ferris passenger cabin',2.2,1.65,1.7,
+                cx,cy-.9,rz,ridePalette[k%7]);
+              box('festival ferris cabin canopy',2.45,.23,1.9,
+                cx,cy+.18,rz,cream);
+            }
+            for(const side of [-1,1]){
+              const leg=box('festival ferris A frame',.6,14,.6,
+                rx+side*3.0,7.1,rz,rails);
+              leg.rotation.z=side*.25;
+            }
+          }else if(i===1){ // two-level ornamental carousel
+            cyl('festival carousel circular deck',19,.65,rx,.54,rz,timber,32);
+            cyl('festival carousel center pillar',1.7,9,rx,5.1,rz,golden,16);
+            cyl('festival carousel broad canopy',21,.55,rx,9.3,rz,flowers,32);
+            for(let k=0;k<8;k++){
+              const a=k*Math.PI/4,cx=rx+Math.sin(a)*7.1,cz=rz+Math.cos(a)*7.1;
+              cyl('festival carousel brass riding pole',.18,6.5,cx,4.7,cz,golden,8);
+              const horse=sphere('festival carousel pastel riding pony',2.2,
+                cx,2.1,cz,k%2?cream:skyBlue);
+              horse.scaling.set(1.3,.72,.65);
+              sphere('festival carousel pony head',1.05,
+                cx+.85,2.65,cz,k%2?cream:skyBlue);
+            }
+          }else if(i===2){ // giant rocking ship suspended from A frames
+            for(const side of [-1,1]){
+              const beam=box('festival pirate ship support',.75,11,.75,
+                rx+side*5,5.6,rz,rails);
+              beam.rotation.z=side*.26;
+            }
+            const hull=sphere('festival pirate ship passenger hull',16,
+              rx,4.6,rz,roof);hull.scaling.set(1,.25,.37);
+            box('festival pirate ship timber seat row',12,.35,2.5,
+              rx,5.25,rz,timber);
+            box('festival pirate ship mast',.35,9,.35,rx,9,rz,rails);
+            box('festival pirate ship striped sail',6,4,.15,rx,11.4,rz,cream);
+          }else if(i===3){ // five colorful teacups on a circular turntable
+            cyl('festival teacup spinning floor',18,.42,rx,.48,rz,mint,32);
+            for(let k=0;k<5;k++){
+              const a=k*Math.PI*2/5,cx=rx+Math.sin(a)*5.5,cz=rz+Math.cos(a)*5.5;
+              cyl('festival teacup passenger bowl',3.5,1.45,
+                cx,1.48,cz,ridePalette[k],16);
+              cyl('festival teacup seating base',2.5,.3,cx,2.1,cz,cream,12);
+              cyl('festival teacup center steering wheel',.85,.16,
+                cx,2.45,cz,golden,12);
+            }
+          }else if(i===4){ // fenced bumper-car arena with six vehicles
+            box('festival bumper car rink',23,.42,19,rx,.4,rz,stone);
+            for(const side of [-1,1]){
+              box('festival bumper rink edge',.4,1.0,19,
+                rx+side*11.5,.9,rz,flowers);
+              box('festival bumper rink rail',23,1,.4,
+                rx,.9,rz+side*9.5,flowers);
+            }
+            for(let k=0;k<6;k++){
+              const cx=rx+(k%3-1)*6.7,cz=rz+(Math.floor(k/3)-.5)*8;
+              box('festival bumper car colorful body',3.5,1.0,4.2,
+                cx,1.1,cz,ridePalette[k]);
+              box('festival bumper car cushioned seat',2.1,.9,1.8,
+                cx,1.9,cz,rails);
+            }
+          }else if(i===5){ // miniature train with engine and three carriages
+            const track=MeshBuilder.CreateTorus('festival miniature railway loop',
+              {diameter:23,thickness:.45,tessellation:48},scene);
+            track.position.set(rx,.43,rz);track.material=rails;
+            track.parent=group;track.isPickable=false;
+            for(let k=0;k<4;k++){
+              const a=.2+k*.38,cx=rx+Math.sin(a)*10.8,cz=rz+Math.cos(a)*10.8;
+              const wagon=box('festival miniature passenger train wagon',
+                3.2,1.7,4.5,cx,1.25,cz,ridePalette[k]);
+              wagon.rotation.y=a;
+              box('festival miniature train roof',3.7,.24,4.8,
+                cx,2.4,cz,cream,a);
+            }
+          }else{ // suspended chair swing ride
+            cyl('festival swing chairs tower',2.2,11,rx,5.8,rz,golden,16);
+            cyl('festival swing chairs broad canopy',18,.65,
+              rx,11.5,rz,flowers,32);
+            for(let k=0;k<10;k++){
+              const a=k*Math.PI/5,cx=rx+Math.sin(a)*7.5,cz=rz+Math.cos(a)*7.5;
+              cyl('festival swing chairs suspension',.12,4.5,
+                cx,8.8,cz,rails,6);
+              box('festival swing chairs passenger seat',2.0,.32,1.3,
+                cx,6.4,cz,ridePalette[k%7]);
+              box('festival swing chairs backrest',2.0,1.4,.2,
+                cx,7.1,cz-.58,ridePalette[k%7]);
+            }
+          }
+        }
         yield; // finish fiesta skyline before static batch merge
         break;
       }
       case 'fighting': {
+        // A compact training-ground arrival path stays aligned with the
+        // radial bridge, ending before the arena's open central sand.
+        for(let step=0;step<11;step++){
+          const along=43-step*2.5;
+          const px=x-dx*along,pz=z-dz*along;
+          box('fighting village bridge-to-arena sandstone pavement',
+            7.7,.085,2.62,px,.16,pz,step%4===0?golden:stone,angle);
+          if(step===3||step===8){
+            for(const side of [-1,1]){
+              const sx=px+crossX*side*7.1,sz=pz+crossZ*side*7.1;
+              cyl('fighting arrival timber post',.45,3.0,sx,1.55,sz,timber,8);
+              sphere('fighting arrival pennant finial',.6,sx,3.2,sz,roof);
+            }
+          }
+        }
         // Adventure training grounds only; no player combat or character systems.
         // An open ring preserves the walkable central sand area.
         cyl('fighting arena sculpted sand platform',40,.26,x,.18,z+10,sand,48);
@@ -1212,6 +1577,8 @@ export function buildOuterIslands(scene:Scene) {
           const bx=x+side*33,bz=z-21,heading=side*Math.PI/2;
           box('fighting dojo training hut warm plaster',7.8,3.1,7.0,
             bx,2.0,bz,stone,heading);
+          obstacle('fighting dojo solid training pavilion',7.35,3.0,6.65,
+            bx,1.98,bz,heading);
           const veranda=box('fighting shaded bamboo dojo veranda',.7,.28,7.0,
             bx-side*4.1,.48,bz,timber,heading);
           veranda.checkCollisions=false;

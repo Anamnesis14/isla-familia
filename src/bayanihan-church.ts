@@ -11,13 +11,14 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const ivory=mat('travertine','#f5e4c8'), cream=mat('cream molding','#fff3db'), stone=mat('warm stone','#d5b995'), dark=mat('carved stone','#927c64'), roof=mat('copper blue','#478a98',.42), bronze=mat('bronze','#b18b49',.45), gold=mat('gilding','#ebbf6d',.48), wood=mat('polished walnut','#775139',.24), woodLight=mat('pew trim','#a6754b'), marble=mat('marble','#e9d8b9',.3), red=mat('sanctuary carpet','#9c454e'), white=mat('altar linen','#fffae7'), green=mat('garden hedge','#497c53'), pink=mat('garden roses','#eaa19d'), glass=mat('stained glass','#fff',.1,.55);
  type Layer='fixed'|'roof'|'front'|'left'|'right'|'back';
  const layers:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
+ const churchColliders:Mesh[]=[];
  let layer:Layer='fixed';
  const put=(m:Mesh,x:number,y:number,z:number,material:StandardMaterial)=>{m.position.set(x,y,z);m.material=material;m.isPickable=false;layers[layer].push(m);return m;};
  const box=(n:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateBox('basilica '+n,{width:w,height:h,depth:d},scene),x,y,z,m);
  const cyl=(n:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial,top=d)=>put(MeshBuilder.CreateCylinder('basilica '+n,{diameterBottom:d,diameterTop:top,height:h,tessellation:24},scene),x,y,z,m);
  const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:12},scene),x,y,z,m);
  const tube=(n:string,points:Vector3[],r:number,m:StandardMaterial)=>put(MeshBuilder.CreateTube('basilica '+n,{path:points,radius:r,tessellation:8},scene),0,0,0,m);
- const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;};
+ const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;churchColliders.push(m);};
  const column=(x:number,z:number,h:number,d:number=1.05)=>{
   box('column plinth',d*1.5,.24,d*1.5,x,.14,z,stone);cyl('column foot',d*1.24,.24,x,.38,z,cream);
   cyl('tapered shaft',d,h-.92,x,h/2-.05,z,ivory,d*.86);
@@ -65,6 +66,48 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
    collider('planter',2.2,.5,1.55,s*20.4,z);
   }
  }
+ // Continuous paved public loop around the extended chapel. The narrow
+ // east passage stays clear of the freestanding bell tower at x=23.
+ // The rear cross-path connects both sides and the seaside viewing area.
+ const coastPavers=mat('chapel seaside walking pavers','#d9c4a2',.07);
+ const coastEdge=mat('chapel path sandstone edging','#f1ddbc',.08);
+ for(const side of [-1,1]){
+  const x=side*18.0;
+  box('chapel side pedestrian path',2.7,.075,40,x,.12,-84.5,coastPavers);
+  for(const edge of [-1,1])
+   box('chapel side path edge',.13,.09,40,x+edge*1.30,.17,-84.5,coastEdge);
+  // Match each side portal's existing marble landing with a short threshold
+  // strip. The portal openings are at -67 and -76.5; neither is obstructed.
+  for(const doorwayZ of SIDE_DOORS){
+   box('chapel side portal threshold',2.85,.025,3.4,side*17.0,.19,doorwayZ,marble);
+   for(const trimZ of [doorwayZ-1.63,doorwayZ+1.63])
+    box('chapel portal threshold trim',2.85,.014,.09,side*17.0,.209,trimZ,bronze);
+  }
+  // Fine stone expansion joints avoid z-fighting and give the path a readable scale.
+  for(let z=-103;z<=-66;z+=2.5)
+   box('chapel side paving seam',2.45,.009,.055,x,.165,z,stone);
+ }
+ box('chapel rear pedestrian promenade',37.2,.075,3.2,0,.12,-103.1,coastPavers);
+ for(const z of [-104.65,-101.55])
+  box('chapel rear promenade edging',37.2,.09,.14,0,.17,z,coastEdge);
+ for(let x=-17.5;x<=17.5;x+=2.5)
+  box('chapel rear paving seam',.055,.009,2.9,x,.165,-103.1,stone);
+ // Two small seaside rest areas flank the unobstructed center of the promenade.
+ // Place seating on the landward side so visitors can still walk along the water.
+ for(const side of [-1,1]){
+  const x=side*13.2;
+  box('seaside rest bench seat',3.2,.24,.78,x,.58,-100.0,woodLight);
+  box('seaside rest bench back',3.2,.88,.18,x,1.08,-99.62,wood);
+  for(const offset of [-1.35,1.35])
+   box('seaside rest bench support',.2,.49,.74,x+offset,.32,-100.0,stone);
+  collider('seaside rest bench',3.3,1.3,1.12,x,-100.0);
+  const lampX=side*19.5,lampZ=-103.2;
+  cyl('seaside lamp stone footing',.55,.28,lampX,.23,lampZ,stone);
+  cyl('seaside lamp bronze post',.14,2.7,lampX,1.62,lampZ,bronze);
+  orb('seaside lamp warm lantern',.52,lampX,3.12,lampZ,white);
+  cyl('seaside lamp copper cap',.62,.14,lampX,3.44,lampZ,roof,.3);
+  collider('seaside lamp',.6,3.55,.6,lampX,lampZ);
+ }
  // Decorative radial paving and flower urns outside the walking corridor.
  for(const side of [-1,1]){
   for(let i=0;i<6;i++){
@@ -88,7 +131,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const sideX=CHURCH.halfWidth-.33;
  for(const s of [-1,1]){
   layer=s<0?'left':'right';
-  for(const span of wallSpans(CHURCH.back,CHURCH.front,SIDE_DOORS,SIDE_DOOR_WIDTH)){
+  for(const span of wallSpans(-84,CHURCH.front,SIDE_DOORS,SIDE_DOOR_WIDTH)){
    box('side nave wall',.65,wallH,span.length,s*sideX,wallH/2,span.center,ivory);
    box('side wall base',.92,.48,span.length,s*sideX,.35,span.center,stone);
    collider('side wall segment',.65,wallH,span.length,s*sideX,span.center);
@@ -109,7 +152,39 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   }
  }
  layer='back';
- box('rear sanctuary wall',30,wallH,.65,0,wallH/2,-83.65,ivory);collider('rear wall',30,wallH,.65,0,-83.65);
+ // Open the rear of the original nave into a longer sanctuary chapel.
+ // Two narrow piers leave clear side aisles around the sanctuary reredos.
+ for(const side of [-1,1]){
+  box('rear sanctuary doorway side pier',5,wallH,.65,side*6,wallH/2,-83.65,ivory);
+  collider('rear sanctuary doorway pier',5,wallH,.65,side*6,-83.65);
+ }
+ box('rear sanctuary doorway lintel',6,wallH-5.5,.65,0,(wallH+5.5)/2,-83.65,ivory);
+ // Lintel stays decorative: a floor-based collider would block the doorway.
+ // Twelve extra metres of walkable church floor reach toward the new sea
+ // headland. Keep a 6m central aisle and clear passage through the arch.
+ box('extended basilica rear chapel marble floor',30,.11,14,0,.12,-90.5,marble);
+ box('extended basilica rear chapel center aisle',5.3,.025,12.6,0,.19,-90.5,red);
+ for(const side of [-1,1]){
+  box('extended basilica rear chapel wall',.65,wallH,14,side*sideX,wallH/2,-90.5,ivory);
+  collider('extended rear chapel side wall',.65,wallH,14,side*sideX,-90.5);
+  for(const z of [-87.6,-93.4]){
+   box('extended chapel timber prayer bench',6,.62,1.2,side*8.7,.53,z,wood);
+   box('extended chapel bench back',6,1.1,.22,side*8.7,1.1,z+.5,woodLight);
+   // Prevent players walking through rear chapel seating; preserve the 5.3m center aisle.
+   collider('extended chapel prayer bench',6,1.15,1.25,side*8.7,z);
+  }
+ }
+ box('extended basilica sea-facing apse wall',30,wallH,.65,0,wallH/2,-97.65,ivory);
+ collider('extended chapel rear wall',30,wallH,.65,0,-97.65);
+ box('extended chapel vaulted ceiling beam',30,.35,.65,0,10,-97.65,cream);
+ // The annex roof is part of the existing roof-cutaway layer.
+ layer='roof';
+ for(const side of [-1,1]){
+  const rearRoof=box('extended basilica long pitched chapel roof',16.5,.3,14.4,
+    side*7.5,11.62,-90.5,roof);
+  rearRoof.rotation.z=side*-.24;
+ }
+ layer='back';
  box('rear cornice',30,.42,.96,0,10,-83.65,cream);
  layer='front';
  // Three fully open front portals, including the two large flanking entrances.
@@ -215,6 +290,50 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   orb('tower finial',.36,x,17.12,z,gold);
   cross(x,17.85,z,.65,gold);
  }
+ // Freestanding bell tower beside the extended church. Positioned on the
+ // expanded headland, clear of the two open side-door approaches.
+ layer='fixed';
+ const bellX=23,bellZ=-90;
+ box('sakristan bell tower stone footing',7,.55,7,bellX,.28,bellZ,stone);
+ for(const dx of [-2.4,2.4])for(const dz of [-2.4,2.4]){
+  box('sakristan bell tower pillar',.9,14,.9,bellX+dx,7.3,bellZ+dz,ivory);
+  collider('sakristan tower pillar',.9,14,.9,bellX+dx,bellZ+dz);
+ }
+ for(const y of [5.2,10.4,14.4]){
+  box('sakristan bell tower floor trim',6.5,.38,6.5,bellX,y,bellZ,cream);
+ }
+ // A visible rope lets the sakristan ring the elevated bell from the tower floor.
+ const ropeMaterial=mat('bell rope natural hemp','#c5a47a');
+ const bellRope=tube('sakristan bell rope',[
+  new Vector3(bellX,1.1,bellZ-1.35),
+  new Vector3(bellX,7,bellZ-1.35),
+  new Vector3(bellX,12.1,bellZ-1.35)
+ ],.055,ropeMaterial);
+ // The rope is static and safe to merge; only the bell and clapper animate.
+ void bellRope;
+ const towerBell=cyl('sakristan bronze swinging bell',1.7,1.9,bellX,12.45,bellZ,bronze,.95);
+ const bellClapper=orb('sakristan bell clapper',.38,bellX,11.3,bellZ,gold);
+ cyl('sakristan bell tower roof',7.5,2.5,bellX,16,bellZ,roof,1.1);
+ cross(bellX,18.2,bellZ,.85,gold);
+ // Animated parts must not be merged with static stone and metal meshes:
+ // merging would bake their positions and dispose the original references.
+ layers.fixed=layers.fixed.filter(mesh=>mesh!==towerBell&&mesh!==bellClapper);
+ // Visible ringing motion is driven by Dubai time in the render loop.
+ const clockFormat=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Dubai',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ let bellClock=0,bellActive=false;
+ const animateBell=(dt:number)=>{
+  bellClock+=dt;
+  if(bellClock>.4){
+   const parts=clockFormat.formatToParts(new Date());
+   const h=Number(parts.find(p=>p.type==='hour')?.value);
+   const m=Number(parts.find(p=>p.type==='minute')?.value);
+   bellActive=h===17&&m>=45&&m<47;
+   bellClock=0;
+  }
+  towerBell.rotation.z=bellActive?Math.sin(performance.now()*.007)*.32:0;
+  bellClapper.position.x=bellX+(bellActive?Math.sin(performance.now()*.007+.8)*.3:0);
+ };
+ layer='front';
  // Front classical triangular pediment, sculpted with stepped stone bands.
  for(let k=0;k<12;k++)box('pediment stone course',30.5*(1-k/12),.27,1.03,0,10.38+k*.30,-62.65,ivory);
  const gable=[new Vector3(-15.4,10.45,-62.04),new Vector3(0,13.95,-62.04),new Vector3(15.4,10.45,-62.04)];
@@ -253,7 +372,18 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  const batches:Record<Layer,Mesh[]>={fixed:[],roof:[],front:[],left:[],right:[],back:[]};
  for(const k of Object.keys(layers) as Layer[]){
   const byMaterial=new Map<StandardMaterial,Mesh[]>();
-  for(const m of layers[k]){const material=m.material as StandardMaterial;const group=byMaterial.get(material)||[];group.push(m);byMaterial.set(material,group);}
+  for(const m of layers[k]){
+   // Dynamic flames and parented crucifix parts must remain individual meshes.
+   // Merging them can dispose the originals and break candle animation or
+   // the scaled Christ sculpture.
+   if(m.parent||m.name.includes('living candle flame')){
+    batches[k].push(m);
+    continue;
+   }
+   const material=m.material as StandardMaterial;
+   const group=byMaterial.get(material)||[];
+   group.push(m);byMaterial.set(material,group);
+  }
   for(const group of byMaterial.values()){
    // Merge only compatible geometry, preserving originals if a mobile GPU rejects a batch.
    let merged: Mesh | null = null;
@@ -278,15 +408,44 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  amen.addEventListener('click',close);ui.querySelector('.basilica-close')!.addEventListener('click',close);
  shade.addEventListener('click',e=>{if(e.target===shade)close();});ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close();});
  let inside=false,oldRadius=camera.radius,oldBeta=camera.beta;
+ let churchVisible=true;
  return {isPraying:()=>!shade.hidden,update(dt:number){
-  const {x,z}=player.position;sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
+  const {x,z}=player.position;
+  // The basilica's silhouette should remain visible from the entrance, but
+  // there is no reason to draw its interior from another island. Two-radius
+  // hysteresis stops flicker while crossing the visibility boundary.
+  const d2=x*x+(z+80)*(z+80);
+  const threshold=churchVisible?174:158;
+  const nearby=d2<threshold*threshold;
+  if(nearby!==churchVisible){
+    churchVisible=nearby;
+    show('fixed',nearby);
+    for(const k of ['roof','front','left','right','back'] as const)show(k,false);
+    // Invisible physical boundaries are restored well before someone could
+    // reach the piazza or side entrances. No public route is closed.
+    for(const collision of churchColliders)collision.setEnabled(nearby);
+  }
+  if(!nearby){
+    if(inside){
+      camera.radius=oldRadius;camera.beta=oldBeta;
+      if(!shade.hidden)close();
+      inside=false;
+    }
+    location.hidden=true;pray.hidden=true;lightCandle.hidden=true;
+    return;
+  }
+  animateBell(dt);
+  sanctuary.update(dt,Math.abs(x)<27&&z<-49);const now=isInsideChurch(x,z);
   if(now!==inside){
-   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=9.5;camera.beta=1.30;camera.alpha=Math.PI/2;}
+   if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=Math.min(Math.max(camera.radius,6.5),12);camera.beta=Math.min(Math.max(camera.beta,1.08),1.43); // Preserve the player's orbit heading.
+   }
    else {camera.radius=oldRadius;camera.beta=oldBeta;if(!shade.hidden)close();}
    inside=now;show('roof',!inside);
   }
   // Keep the walls physically solid but cut away only a wall between the player and orbit camera.
   const p=camera.position;
+  // Only cut away the roof inside the nave; exterior bell tower and chapel
+  // remain visible without changing the camera's user-controlled orbit.
   show('front',!inside||p.z<CHURCH.front-.3);show('back',!inside||p.z>CHURCH.back+.3);
   show('left',!inside||p.x>-14.3);show('right',!inside||p.x<14.3);
   location.hidden=blocked()||!shade.hidden||!(Math.abs(x)<19&&z<-50);

@@ -186,7 +186,7 @@ test('Little Vatican occupies the north avenue without consuming home plots or o
  const {CHURCH,isInsideChurch,canPrayAtChurch,CHURCH_PRAYER}=await import('../src/bayanihan-church-state.ts');
  const {HOME_PLOTS,TREE_PLAN}=await import('../src/bayanihan-landscape-layout.ts');
  assert.equal(HOME_PLOTS.length,30);
- assert.ok(CHURCH.back>=-85&&CHURCH.front<-60.5&&CHURCH.doorHalfWidth>1);
+ assert.ok(CHURCH.back<=-95&&CHURCH.back>=-110&&CHURCH.front<-60.5&&CHURCH.doorHalfWidth>1);
  assert.ok(HOME_PLOTS.every(p=>Math.hypot(p.x,p.z)>60));
  assert.ok(TREE_PLAN.filter(t=>t.z<-58).every(t=>Math.abs(t.x)-t.r>19));
  assert.equal(isInsideChurch(0,-62),false);

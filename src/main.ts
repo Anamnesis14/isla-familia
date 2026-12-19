@@ -1,4 +1,4 @@
-import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
+import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
@@ -19,9 +19,13 @@ import { createResidentialDirectory } from './residential-directory';
 import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
+import { createMarketVendors } from './market-vendors';
+import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
+import { batchBayanihanStreet, createBayanihanDetailLod } from './mobile-scenery-optimization';
+import { STOPS } from './travel-routes';
 enableLandscapeOnStart();
 
 
@@ -80,16 +84,18 @@ camera.panningSensibility = 0;
 // .82 hemispheric and .86 sun made cream houses/trees appear muddy on phones.
 // Brighter ground bounce lifts shaded doorways without expensive extra lights.
 const daylight = new HemisphericLight('sky-light', new Vector3(0.25, 1, 0.15), scene);
-daylight.intensity = 0.92;
-daylight.diffuse = new Color3(1, .99, .94);
-daylight.groundColor = new Color3(.79,.82,.76);
+// Richer greens and warmer sunlight without the overexposed pale look.
+// A slightly darker sky fill lets roof and foliage colors retain depth.
+daylight.intensity = 0.82;
+daylight.diffuse = new Color3(.95, 1, .96);
+daylight.groundColor = new Color3(.66,.74,.65);
 const sun = new DirectionalLight('sun', new Vector3(-0.48, -1, 0.32), scene);
 sun.intensity = 0.88;
-sun.diffuse = new Color3(1,.98,.91);
+sun.diffuse = new Color3(1,.95,.84);
 // Mobile-friendly global correction. No bloom/post-processing passes, HDR
 // asset downloads or dynamic per-frame lighting calculations are introduced.
-scene.imageProcessingConfiguration.exposure = 0.96;
-scene.imageProcessingConfiguration.contrast = 1.01;
+scene.imageProcessingConfiguration.exposure = 0.94;
+scene.imageProcessingConfiguration.contrast = 1.08;
 
 const material = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
 const grass = material('lush grass', '#7cad72');
@@ -228,7 +234,7 @@ function building(name: string, x: number, z: number, w: number, d: number, h: n
   return group;
 }
 
-buildResidentialPlots(scene);
+const residentialScenery=buildResidentialPlots(scene);
 // House lots are now oriented toward the circular boulevard.
 const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
@@ -321,6 +327,9 @@ for(const x of [-17.5,-6.5,7.5,18.5]){
 }
 
 const landmarkFallback = [...gateFallback, ...scene.meshes.slice(shopFirst)];
+// Only static street ornaments are captured; their original meshes remain
+// intact until the material and lighting passes have finished.
+const streetArtFirst=scene.meshes.length;
 
 // Village streetscape batch: original low-poly props, shared materials.
 const streetIron=material('street iron','#304c50');
@@ -362,6 +371,7 @@ for(let i=0;i<3;i++){
   fruit.material=flowerColors[(i+j)%4];
  }
 }
+const streetArt=scene.meshes.slice(streetArtFirst).filter((mesh):mesh is Mesh=>mesh instanceof Mesh);
 const landscape = createBayanihanLandscape(scene);
 // A unique batch of decorative art per village, loaded only when nearby.
 const villageArt = safeMode ? null : createVillageArtDirection(scene);
@@ -388,6 +398,8 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
+const marketVendors = safeMode ? null : createMarketVendors(scene,player);
+const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
 player.position.set(0, 1.12, 55);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
@@ -408,6 +420,21 @@ const animatedAvatar = createAnimatedAvatar(scene, player);
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
+// LOCAL-ONLY rendering fixture for real browser screenshots. This never
+// activates on public Cloudflare URLs and cannot unlock jeepney destinations.
+const qaVillage=new URLSearchParams(location.search).get('qaVillage');
+if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage){
+  const stop=STOPS.find(s=>s.id===qaVillage);
+  if(stop){
+    player.position.set(stop.x,1.12,stop.z);
+    cozyCamera.snap();
+    farmIsland?.preload(stop.x,stop.z);
+    outerIslands?.preload(stop.x,stop.z);
+  }else if(qaVillage==='church'){
+    player.position.set(0,1.12,-54);
+    cozyCamera.snap();
+  }
+}
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
@@ -466,6 +493,11 @@ const adventureHud = createAdventureHud(() => {
   cozyCamera.snap();
   return openWorldCamera;
 });
+// Batch the established handmade avenue props after all material passes have
+// read their original names. Optional GLB landmarks and home plots are untouched.
+if(!safeMode)batchBayanihanStreet(scene,streetArt);
+const sceneryLod=safeMode?null:createBayanihanDetailLod(scene);
+sceneryLod?.update(player.position.x,player.position.z);
 window.addEventListener('keydown', event => {
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -489,7 +521,7 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && direction.lengthSquared() > 0.012;
+  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && !marketVendors?.isOpen() && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 9.5 : 5.2;
@@ -520,10 +552,14 @@ engine.runRenderLoop(() => {
   }
 
   residences.update(player.position.x,player.position.z,dt);
+  residentialScenery.update(player.position.x,player.position.z);
   landscape.update(dt);
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
+  marketVendors?.update(dt);
+  roamingVillagers?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
+  sceneryLod?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
   atmosphere.update(dt);
@@ -541,7 +577,7 @@ engine.runRenderLoop(() => {
       const fps=Math.round(perfFrames*1000/(now-perfLast));
       perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
         ' visible meshes | peak '+Math.round(perfPeakCpuFrame)+'ms CPU | '+
-        gameSettings.getQuality();
+        gameSettings.getQuality()+' | '+(sceneryLod?.stats().hidden??0)+' details hidden';
       perfLast=now;perfFrames=0;perfPeakCpuFrame=0;
     }
   }

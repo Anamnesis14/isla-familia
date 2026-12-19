@@ -298,3 +298,33 @@ test('Fighting Village has an open arena, ceremonial training pavilions, accessi
   assert.match(fight,/yield; \/\/ training props await their static rendering batches/);
   assert.doesNotMatch(fight,/SceneLoader|new PointLight|ShadowGenerator|addEventListener/);
 });
+
+test('basilica rear headland stays connected to Bayanihan without opening the sea',()=>{
+  assert.match(islands,/Math\.abs\(x\)<=33 && z>=-112 && z< -88/);
+  assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);
+  assert.match(islands,/if \(!Number\.isFinite\(x\) \|\| !Number\.isFinite\(z\)\) return false/);
+});
+
+test('basilica promenade has continuous side approaches and an unobstructed rear crossing',()=>{
+  const church=read('src/bayanihan-church.ts');
+  assert.match(church,/chapel side pedestrian path/);
+  assert.match(church,/chapel rear pedestrian promenade/);
+  assert.match(church,/2\.7,\.075,40,x,\.12,-84\.5/);
+  assert.match(church,/37\.2,\.075,3\.2,0,\.12,-103\.1/);
+  assert.match(church,/seaside rest bench/);
+  assert.match(church,/seaside lamp bronze post/);
+});
+
+test('basilica coastal access remains grounded and its side entrances stay open',()=>{
+  const art=read('src/bayanihan-art.ts');
+  const church=read('src/bayanihan-church.ts');
+  const state=read('src/bayanihan-church-state.ts');
+  assert.match(art,/const chapelShelf=chapelWidth\*chapelLength/);
+  assert.match(art,/const coastHeight=sculpted\*\(1-chapelShelf\)\+\(-\.07\)\*chapelShelf/);
+  assert.match(art,/bridgeShoreHeight\(x,z,coastHeight,ISLANDS\)/);
+  assert.match(state,/SIDE_DOORS = \[-67\.0,-76\.5\]/);
+  assert.match(church,/wallSpans\(-84,CHURCH\.front,SIDE_DOORS,SIDE_DOOR_WIDTH\)/);
+  assert.match(church,/for\(const doorwayZ of SIDE_DOORS\)/);
+  assert.match(church,/chapel side path edge',\.13,\.09,40/);
+  assert.match(church,/chapel side portal threshold/);
+});

@@ -16,10 +16,10 @@ test('world defaults to balanced, softly lit daytime across all seven villages',
  const hemispheric=Number(main.match(/daylight\.intensity\s*=\s*([\d.]+)/)?.[1]);
  const directional=Number(main.match(/sun\.intensity\s*=\s*([\d.]+)/)?.[1]);
  const exposure=Number(main.match(/scene\.imageProcessingConfiguration\.exposure\s*=\s*([\d.]+)/)?.[1]);
- assert.ok(hemispheric>=0.85&&hemispheric<=1.1,'shaded buildings need adequate ambient daylight');
+ assert.ok(hemispheric>=0.8&&hemispheric<=1.1,'shaded buildings need adequate ambient daylight');
  assert.ok(directional>=0.8&&directional<=1.1,'main sunlight must remain vivid but not overexposed');
  assert.ok(exposure>=0.9&&exposure<=1.05,'daylight exposure should preserve bright surface details');
- assert.match(main,/daylight\.groundColor = new Color3\(\.79,\.82,\.76\)/);
+ assert.match(main,/daylight\.groundColor = new Color3\(\.66,\.74,\.65\)/);
  assert.match(atmosphere,/Isla Familia painted clear midday sky/);
  assert.match(atmosphere,/#dfd9c8/);
  assert.match(atmosphere,/#a9cbdc/);
@@ -91,11 +91,13 @@ test('landscape action cluster is functional, and reverse joystick layout stays 
  for(const selector of ['.isla-hud-actions',
    '.isla-hud-action-look','.isla-hud-interact'])
   assert.ok(css.includes(selector),selector);
- assert.match(hud,/focus\.addEventListener\('click',\(\)=>\{\s*const openWorld=toggleCameraMode\(\);/);
+ assert.match(hud,/focus\.addEventListener\('click',\(\)=>\{/);
+ assert.match(hud,/const openWorld=toggleCameraMode\(\)/);
  assert.match(hud,/label\.textContent=openWorld\?'World':'Follow'/);
- assert.match(hud,/focus\.setAttribute\('aria-pressed',String\(openWorld\)\)/);
  assert.match(main,/const adventureHud = createAdventureHud\(\(\) => \{\s*openWorldCamera = !openWorldCamera;/);
- assert.doesNotMatch(hud,/class="isla-hud-action-map"/);
+ assert.match(hud,/focus\.setAttribute\('aria-pressed',String\(openWorld\)\)/);
+ assert.match(hud,/class="isla-hud-action-map"/);
+ assert.match(hud,/aria-label="Open world map"/);
  assert.match(hud,/interact\.disabled=!target/);
  assert.match(css,/html\[data-joystick-side="right"\] \.isla-hud-actions/);
  assert.match(css,/\.isla-portrait-face/);

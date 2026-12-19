@@ -14,11 +14,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       <span class="isla-profile-portrait" aria-hidden="true"><span class="isla-portrait-face"><i class="isla-portrait-fringe"></i><i class="isla-portrait-eyes"></i></span></span>
       <span class="isla-profile-copy"><strong>ISLA FAMILIA</strong><small>Family Day Explorer</small><span class="isla-explore-track"><i class="isla-explore-fill"></i></span><small class="isla-explore-count">1 / 7 villages</small></span>
     </div>
+    <div class="isla-discovery-strip" aria-label="Exploration progress">
+      <span class="isla-discovery-emblem" aria-hidden="true">✦</span>
+      <strong class="isla-discovery-total">1 / 7</strong>
+      <span>VILLAGES FOUND</span>
+    </div>
     <div class="isla-location-ribbon" aria-live="off">
       <span class="isla-ribbon-compass" aria-hidden="true">✧</span>
       <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
     </div>
     <div class="isla-hud-actions" aria-label="Explorer actions">
+      <button type="button" class="isla-hud-action-map" aria-label="Open world map" title="World map">
+        <span aria-hidden="true">◇</span><small>Map</small>
+      </button>
       <button type="button" class="isla-hud-action-look" aria-label="Switch between follow and open-world camera">
         <span aria-hidden="true">◎</span><small>World</small>
       </button>
@@ -46,6 +54,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
   const title=select('.isla-location-name');
   const progressFill=select('.isla-explore-fill');
   const progressCount=select('.isla-explore-count');
+  const discoveryTotal=select('.isla-discovery-total');
   const distanceLabel=select('.isla-location-distance');
   const help=select('.isla-hud-help');
   const helpClose=select('.isla-hud-help-close') as HTMLButtonElement;
@@ -74,6 +83,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       if(el&&!el.disabled)el.click();
     });
   });
+  root.querySelector<HTMLButtonElement>('.isla-hud-action-map')!
+    .addEventListener('click',()=>root.querySelector<HTMLButtonElement>('[data-shortcut="map"]')?.click());
   interact.addEventListener('click',()=>{if(usable(target))target.click();});
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
@@ -94,6 +105,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       try{visited=safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'));}catch{}
       progressFill.style.width=(visited.size/STOPS.length*100)+'%';
       progressCount.textContent=visited.size+' / '+STOPS.length+' villages';
+      discoveryTotal.textContent=visited.size+' / '+STOPS.length;
     }
     let nearest=VILLAGE_CENTERS[0],best=Infinity;
     for(const center of VILLAGE_CENTERS){

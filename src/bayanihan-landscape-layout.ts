@@ -28,8 +28,13 @@ export const HOME_PLOTS = circularAngles.map((originalAngle,i)=>{
   const angle=nearChurchOrForest?relocatedAngles[relocated++]:originalAngle;
   // Keep the established residential ring unchanged. Plot 01 has a separate
   // lateral access marker so the jeepney bay stays clear without moving homes.
-  const radius=nearChurchOrForest?63:79;
-  return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:11,d:12,
+  // The original 11m tangential parcels geometrically overlapped at the
+  // closely spaced east/west ring sectors. A 10m frontage leaves clearance
+  // while keeping the 12m building depth and all thirty empty properties.
+  // The first two lots shift slightly outward to clear the jeepney boarding
+  // bay; their entrance guides remain on the pedestrian side.
+  const radius=nearChurchOrForest?63:i===0?81:i===1?80:79;
+  return {id:i+1,x:radius*Math.sin(angle),z:radius*Math.cos(angle),w:10,d:12,
     angle,frontX:-Math.sin(angle),frontZ:-Math.cos(angle)};
 });
 export const TREE_PLAN: readonly VillageTree[] = [
@@ -44,7 +49,17 @@ export const GARDEN_PLAN: readonly GardenPoint[] = [
 ].filter(p=>!overlapsHome(p));
 export const BENCH_PLAN = [-1,1].flatMap(s=>[-1,1].map(t=>({x:s*8.6,z:t*10.3,r:1.8,angle:t>0?Math.PI:0}))).filter(p=>!overlapsHome(p));
 export function overlapsHome(point:GardenPoint):boolean {
-  return HOME_PLOTS.some(p=> Math.hypot(Math.max(0,Math.abs(point.x-p.x)-p.w/2),Math.max(0,Math.abs(point.z-p.z)-p.d/2))<point.r);
+  // Plot lawns are rotated to face the plaza. Check landscaping in each
+  // parcel's LOCAL orientation, not an axis-aligned rectangle: the old test
+  // allowed trees and flower beds to grow into diagonal home corners.
+  if(![point.x,point.z,point.r].every(Number.isFinite)||point.r<0)return false;
+  return HOME_PLOTS.some(p=>{
+    const dx=point.x-p.x,dz=point.z-p.z;
+    const localX=dx*Math.cos(p.angle)-dz*Math.sin(p.angle);
+    const localZ=dx*Math.sin(p.angle)+dz*Math.cos(p.angle);
+    return Math.hypot(Math.max(0,Math.abs(localX)-p.w/2),
+      Math.max(0,Math.abs(localZ)-p.d/2))<point.r;
+  });
 }
 export function landscapeRand(seed:number) {
   let n=seed>>>0;

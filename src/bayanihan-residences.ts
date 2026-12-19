@@ -2,7 +2,8 @@ import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Tex
 import { HOME_PLOTS, plotNumber, plotEntrance } from './bayanihan-landscape-layout';
 
 /** The physical home parcels use the shared reservation plan; all are empty. */
-export function buildResidentialPlots(scene:Scene):void {
+export function buildResidentialPlots(scene:Scene) {
+  const firstParcelMesh=scene.meshes.length;
   function material(name:string,color:string) {const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(color);m.specularColor=new Color3(.05,.05,.04);return m;}
   const lawn=material('residential soft lawn','#a8c98b'),edge=material('residential curved stone curb','#e3cfaa');
   const oak=material('lot carved wood','#986445'),trim=material('lot sea-green trim','#51827a'),walk=material('lot entrance stone','#ddc7a5');
@@ -108,4 +109,18 @@ export function buildResidentialPlots(scene:Scene):void {
   for(const p of HOME_PLOTS){flatPlot(p);marker(p);const e=plotEntrance(p);const access=box('plot access stone',walk,e.x,.075,e.z,2.4,.07,3);access.rotation.y=p.angle;}
   lawn.backFaceCulling=false;
   for(const [mat,meshes] of batches){try {const m=Mesh.MergeMeshes(meshes,true,true);if(m){m.name='residential details '+mat.name;m.material=mat;m.isPickable=false;m.checkCollisions=false;m.freezeWorldMatrix();}}catch(e){console.warn('Residential batch left unmerged',e);}}
+  // Empty parcel lawns and markers are visual-only: far island exploration
+  // should not keep all thirty of them active on the mobile GPU.
+  // The actual saved home directory and guiding diamond are separate and
+  // remain functional. Culling resumes before the player reaches the ring.
+  const parcelMeshes=scene.meshes.slice(firstParcelMesh).filter((m):m is Mesh=>m instanceof Mesh && !m.isDisposed());
+  let parcelsEnabled=true;
+  return {update(x:number,z:number){
+    if(!Number.isFinite(x)||!Number.isFinite(z))return;
+    const range=parcelsEnabled?163:149;
+    const visible=x*x+z*z<range*range;
+    if(visible===parcelsEnabled)return;
+    parcelsEnabled=visible;
+    for(const mesh of parcelMeshes)if(!mesh.isDisposed())mesh.setEnabled(visible);
+  }};
 }

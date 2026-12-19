@@ -77,6 +77,10 @@ export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMoveme
   if(dist<12){const delta=Math.atan2(dx,dz)-root.rotation.y;root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*5);}
   label.isVisible=dist<28;marker.isVisible=!progress.completed&&dist<32;marker.position.y=3.16+Math.sin(clock*3)*.12;
   talk.hidden=!shade.hidden||blocked()||!canTalkToGuide(player.position.x,player.position.z);
-  objective.hidden=progress.completed||!shade.hidden||blocked();
+  // Keep the Home introduction on Bayanihan; it covered distant village
+  // scenery after players traveled by jeepney and made screenshots misleading.
+  const inHomeVillage=player.position.x*player.position.x+
+    player.position.z*player.position.z<92*92;
+  objective.hidden=progress.completed||!shade.hidden||blocked()||!inHomeVillage;
  }};
 }

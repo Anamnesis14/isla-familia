@@ -23,39 +23,74 @@ export function createJeepneyMap(
     unlocked = safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY) || 'null'));
   } catch { /* local storage may be blocked */ }
 
-  // Visible 3D boarding posts so each map station exists in the playable world.
-  const teal = new StandardMaterial('jeepney station teal', scene);
-  teal.diffuseColor = Color3.FromHexString('#27888b');
-  const sun = new StandardMaterial('jeepney station gold', scene);
-  sun.diffuseColor = Color3.FromHexString('#edc75f');
-  for (const stop of STOPS) {
-    // All seven stops are on accessible public village approach roads.
-    const x = stop.x + 2.7, z = stop.z + 2.5;
-    const pole = MeshBuilder.CreateCylinder('Jeepney stop ' + stop.name, {
-      diameter: .17, height: 2.5, tessellation: 8
-    }, scene);
-    pole.position.set(x, 1.25, z);
-    pole.material = teal;
-    const shade = MeshBuilder.CreateBox('Jeepney shade ' + stop.name, {
-      width: 2.5, height: .18, depth: 1.0
-    }, scene);
-    shade.position.set(x, 2.67, z);
-    shade.material = sun;
-    const texture = new DynamicTexture('Jeepney text ' + stop.name, { width: 512, height: 96 }, scene, false);
-    texture.hasAlpha = true;
-    texture.drawText('JEEPNEY • ' + stop.name.toUpperCase().slice(0, 19),
-      null, 65, 'bold 30px Arial', '#ffffff', 'transparent', true);
-    const material = new StandardMaterial('Jeepney board ' + stop.name, scene);
-    material.diffuseTexture = texture;
-    material.emissiveColor = new Color3(.3, .3, .3);
-    material.backFaceCulling = true;
+  // Seven original roadside jeepney stops; the dark wooden nameboard is
+  // actually mounted on two posts, not a floating transparent white label.
+  // All trim shares a few materials and remains non-colliding beside the road.
+  const teak=new StandardMaterial('jeepney stop local carved teak',scene);
+  teak.diffuseColor=Color3.FromHexString('#936345');
+  teak.specularColor=Color3.Black();
+  const pine=new StandardMaterial('jeepney stop colorful sea-green support',scene);
+  pine.diffuseColor=Color3.FromHexString('#3f817a');
+  pine.specularColor=Color3.Black();
+  const nipa=new StandardMaterial('jeepney stop hand-painted terracotta awning',scene);
+  nipa.diffuseColor=Color3.FromHexString('#bf7856');
+  nipa.specularColor=Color3.Black();
+  const trim=new StandardMaterial('jeepney stop brass-painted roof trim',scene);
+  trim.diffuseColor=Color3.FromHexString('#ebbd75');
+  trim.specularColor=Color3.Black();
+  const add=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,material:StandardMaterial,rz=0)=>{
+    const mesh=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
+    mesh.position.set(x,y,z);
+    mesh.rotation.z=rz;
+    mesh.material=material;mesh.isPickable=false;mesh.checkCollisions=false;
+    return mesh;
+  };
+  for(const stop of STOPS){
+    // Offset from center of approach road so the boarding area stays clear.
+    const x=stop.x+2.7,z=stop.z+2.5;
     for(const side of [-1,1]){
-      // Babylon plane normals point along -Z. Two planes keep text readable
-      // from each direction, never mirrored through a shared double-sided face.
-      const sign=MeshBuilder.CreatePlane('Station board '+stop.name,{width:2.65,height:.55},scene);
-      sign.position.set(x,2.12,z+side*.15);
-      sign.rotation.y=side===1?Math.PI:0;
-      sign.material=material;sign.isPickable=false;
+      add('Jeepney '+stop.name+' cedar upright',.22,3.27,.22,
+        x+side*1.75,1.64,z,pine);
+      add('Jeepney '+stop.name+' brass foot',.47,.23,.47,
+        x+side*1.75,.12,z,trim);
+      add('Jeepney '+stop.name+' veranda roof slope',2.16,.19,2.15,
+        x+side*.94,3.57,z,nipa,side*.18);
+      add('Jeepney '+stop.name+' painted roof edge',.16,.15,2.22,
+        x+side*1.99,3.37,z,teak);
+    }
+    add('Jeepney '+stop.name+' roof crest',.24,.18,2.23,
+      x,3.82,z,trim);
+    add('Jeepney '+stop.name+' carved boarding panel',3.47,1.14,.24,
+      x,2.29,z,teak);
+    add('Jeepney '+stop.name+' upper fascia',3.6,.12,.30,
+      x,2.92,z,trim);
+    add('Jeepney '+stop.name+' lower fascia',3.6,.12,.30,
+      x,1.66,z,trim);
+    const texture=new DynamicTexture('Jeepney stop lettering '+stop.name,
+      {width:512,height:192},scene,false);
+    const ctx=texture.getContext() as CanvasRenderingContext2D;
+    ctx.fillStyle='#254f50';ctx.fillRect(0,0,512,192);
+    ctx.strokeStyle='#e3bc7e';ctx.lineWidth=5;
+    ctx.strokeRect(8,9,496,174);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff0c8';ctx.font='bold 48px Arial';
+    ctx.fillText('JEEPNEY STOP',256,58,468);
+    ctx.fillStyle='#bfe5ce';
+    ctx.font='bold '+(stop.name.length>16?30:stop.name.length>12?36:42)+'px Arial';
+    ctx.fillText(stop.name.toUpperCase(),256,132,472);
+    texture.update();
+    const board=new StandardMaterial('Jeepney mounted sign '+stop.name,scene);
+    board.diffuseTexture=texture;
+    board.specularColor=Color3.Black();
+    board.emissiveColor=new Color3(.17,.17,.16);
+    board.backFaceCulling=true;
+    for(const side of [-1,1]){
+      // Separate textured front and rear faces keep text legible, not mirrored.
+      const face=MeshBuilder.CreatePlane('Jeepney '+stop.name+' readable mounted face',
+        {width:3.29,height:1.03},scene);
+      face.position.set(x,2.29,z+side*.131);
+      face.rotation.y=side===1?Math.PI:0;
+      face.material=board;face.isPickable=false;face.checkCollisions=false;
     }
   }
 

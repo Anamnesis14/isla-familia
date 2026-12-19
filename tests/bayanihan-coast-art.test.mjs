@@ -4,7 +4,7 @@ import {readFileSync} from 'node:fs';
 const src=readFileSync(new URL('../src/bayanihan-art.ts',import.meta.url),'utf8');
 test('painted coastal layers use one static mesh and bridge-safe heights',()=>{
  assert.match(src,/const steps=128, rings=18/);
- assert.match(src,/bridgeShoreHeight\(x,z,sculpted,ISLANDS\)/);
+ assert.match(src,/bridgeShoreHeight\(x,z,coastHeight,ISLANDS\)/);
  assert.match(src,/new Mesh\('sculpted island shoreline'/);
  assert.match(src,/coast.freezeWorldMatrix\(\)/);
  assert.match(src,/Color3.Lerp\(grassLight,sand/);

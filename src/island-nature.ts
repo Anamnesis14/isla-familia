@@ -17,9 +17,13 @@ const positions:TreePlacement[]=[
   {id:'fishing',x:-31,z:-28,variant:1,scale:.82},
   {id:'fishing',x:35,z:-25,variant:2,scale:.86},
   {id:'fishing',x:34,z:30,variant:0,scale:.68},
+  {id:'fishing',x:-40,z:12,variant:2,scale:.68},
+  {id:'fishing',x:40,z:10,variant:1,scale:.66},
   // Market shade stays outside the ring of inward-facing stores.
   {id:'market',x:-41,z:19,variant:0,scale:.68},
   {id:'market',x:39,z:23,variant:1,scale:.72},
+  {id:'market',x:-39,z:-28,variant:2,scale:.66},
+  {id:'market',x:39,z:-29,variant:0,scale:.64},
   // Extra mature trees define the silhouette of the enchanted forest.
   {id:'forest',x:-43,z:-12,variant:2,scale:1.25},
   {id:'forest',x:43,z:-11,variant:1,scale:1.15},
@@ -27,13 +31,21 @@ const positions:TreePlacement[]=[
   {id:'forest',x:28,z:36,variant:2,scale:1.30},
   {id:'forest',x:-42,z:23,variant:1,scale:1.16},
   {id:'forest',x:40,z:18,variant:0,scale:1.12},
+  {id:'forest',x:-42,z:-34,variant:0,scale:1.05},
+  {id:'forest',x:42,z:-33,variant:2,scale:1.04},
+  {id:'forest',x:-24,z:-43,variant:1,scale:1.09},
+  {id:'forest',x:24,z:43,variant:1,scale:1.08},
   // Festival: greenery is a soft backdrop, stage and fiesta court unobstructed.
   {id:'festival',x:-37,z:-27,variant:1,scale:.91},
   {id:'festival',x:37,z:-28,variant:0,scale:.88},
   {id:'festival',x:-39,z:30,variant:2,scale:.85},
+  {id:'festival',x:40,z:29,variant:1,scale:.74},
+  {id:'festival',x:-42,z:4,variant:0,scale:.71},
   // Training spectators retain clear routes around the arena.
   {id:'fighting',x:-39,z:35,variant:1,scale:.82},
-  {id:'fighting',x:38,z:35,variant:0,scale:.79}
+  {id:'fighting',x:38,z:35,variant:0,scale:.79},
+  {id:'fighting',x:-42,z:-26,variant:2,scale:.68},
+  {id:'fighting',x:42,z:-25,variant:1,scale:.69}
 ];
 
 // A per-scene cache avoids downloading and decoding the same licensed GLBs

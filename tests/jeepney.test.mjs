@@ -83,8 +83,8 @@ test('map artwork follows real village centers and station labels do not render 
   assert.match(ui,/id="jeepney-world-land"/);
   assert.match(ui,/VILLAGE_CENTERS\.slice\(1\)/);
   assert.match(ui,/toMiniPoint\(player\.position\.x,player\.position\.z\)/);
-  assert.match(ui,/material\.backFaceCulling = true/);
-  assert.match(ui,/sign\.rotation\.y=side===1\?Math\.PI:0/);
+  assert.match(ui,/board\.backFaceCulling=true/);
+  assert.match(ui,/face\.rotation\.y=side===1\?Math\.PI:0/);
   assert.match(ui,/nearStation=STOPS\.some/);
   assert.doesNotMatch(ui,/More island locations will be added/);
 });
