@@ -253,7 +253,8 @@ test('Fishing Village has dimensional nipa roofs, connected banca outriggers and
     'fishing ocean excursion banca continuous hull','fishing excursion outrigger connector',
     'fishing lighthouse glass lantern room'])
     assert.ok(fishing.includes(name),'missing fishing landmark '+name);
-  assert.match(fishing,/VertexData\.ComputeNormals\(positions,indices,normals\)/);
+  assert.match(fishing,/fishing excursion raised painted gunwale/);
+  assert.match(fishing,/fishing excursion banca passenger bench/);
   assert.doesNotMatch(fishing,/banca little sail|fishermen bright roof/);
 });
 
