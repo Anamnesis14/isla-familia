@@ -305,7 +305,9 @@ test('Fighting Village has an open arena, ceremonial training pavilions, accessi
 });
 
 test('basilica rear headland stays connected to Bayanihan without opening the sea',()=>{
-  assert.match(islands,/Math\.abs\(x\)<=33 && z>=-112 && z< -88/);
+  assert.match(islands,/insideBasilicaHeadland\(x,z\)/);
+  const headland=read('src/basilica-headland.ts');
+  assert.match(headland,/halfWidth=33-13\*t\*t\*\(3-2\*t\)/);
   assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);
   assert.match(islands,/if \(!Number\.isFinite\(x\) \|\| !Number\.isFinite\(z\)\) return false/);
 });
