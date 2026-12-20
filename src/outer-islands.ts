@@ -806,6 +806,23 @@ export function buildOuterIslands(scene:Scene) {
             box('market '+shop+' hand-painted fascia',
               .18,.30,6.65,eave.x,3.63,eave.z,shopPaint,faceAngle);
           }
+          // Small hanging lanterns and handcrafted counter trims give each
+          // shop a warm Filipino night-market identity without real lights,
+          // extra draw-heavy shadows or blocking the customer walkway.
+          for(const side of [-1,1]){
+            const lamp=at(side*2.65,2.05);
+            box('market '+shop+' hanging lantern suspension',.065,.55,.065,
+              lamp.x,3.02,lamp.z,rails);
+            const lantern=sphere('market '+shop+' amber capiz lantern',.46,
+              lamp.x,2.66,lamp.z,golden);
+            lantern.scaling.y=1.24;
+            const tassel=box('market '+shop+' lantern tassel',.055,.34,.055,
+              lamp.x,2.20,lamp.z,roof);
+            tassel.checkCollisions=false;
+          }
+          const trim=at(0,1.85);
+          box('market '+shop+' carved counter apron',5.65,.19,.12,
+            trim.x,1.40,trim.z,shopPaint,faceAngle);
           const threshold=at(0,2.58);
           box('market '+shop+' carved shop entrance threshold',
             5.4,.13,.44,threshold.x,.32,threshold.z,stone,faceAngle);
