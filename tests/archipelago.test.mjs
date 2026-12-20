@@ -246,11 +246,12 @@ test('Enchanted Forest is a distinctive light build with an original balete, sto
   assert.match(forest,/tessellation:7/);
   assert.doesNotMatch(forest,/PointLight|ShadowGenerator|SceneLoader|new DynamicTexture/);
 });
-test('Fishing Village has dimensional nipa roofs, triangular banca sails and a landmark lantern tower',()=>{
+test('Fishing Village has dimensional nipa roofs, connected banca outriggers and a landmark lantern tower',()=>{
   const fishing=islands.slice(islands.indexOf("case 'fishing':"),islands.indexOf("case 'market':"));
   for(const name of ['fishing steep nipa palm roof panel',
     'fishing veranda window','fishing bamboo banca outrigger crossbeam',
-    'fishing banca sculpted triangular sail','fishing lighthouse glass lantern room'])
+    'fishing ocean excursion banca continuous hull','fishing excursion outrigger connector',
+    'fishing lighthouse glass lantern room'])
     assert.ok(fishing.includes(name),'missing fishing landmark '+name);
   assert.match(fishing,/VertexData\.ComputeNormals\(positions,indices,normals\)/);
   assert.doesNotMatch(fishing,/banca little sail|fishermen bright roof/);
