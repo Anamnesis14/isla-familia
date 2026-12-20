@@ -353,6 +353,14 @@ export function buildOuterIslands(scene:Scene) {
         const lateral=side*(9.5+(row%2)*1.4);
         const px=x+dx*along+crossX*lateral;
         const pz=z+dz*along+crossZ*lateral;
+        // Skip crossing paths, the arena floor, the harbor and cottage porches.
+        if(island.id==='fighting'&&Math.hypot(px-x,pz-z-10)<24)continue;
+        if(island.id==='fishing'){
+          const u=px-x,v=pz-z;
+          if(Math.abs(u)<5||Math.abs(90*u+176*v)/Math.hypot(90,176)<5||
+            (Math.abs(u-23)<8&&Math.abs(v+1)<9)||
+            (Math.abs(u+23)<8&&Math.abs(v-28)<9))continue;
+        }
         // Low clustered shrubs avoid hiding shops, landmarks or the arch text.
         const mound=sphere('arrival flowering shrub canopy',2.5,
           px,.95,pz,row%3===0?mint:leaves);
@@ -413,9 +421,18 @@ export function buildOuterIslands(scene:Scene) {
             }
           }
         }
+        // The direct Farm bridge has a separate landing. Carry its deck
+        // into the village, then connect the pier and angling walkway.
+        const toFarm=Math.hypot(176,90);
+        box('fishing bridge-to-quay paving',6.4,.055,40.3,
+          x-20*176/toFarm,.131,z+20*90/toFarm,stone,Math.atan2(-176,90));
+        box('fishing bridge-to-pier paving',6.8,.06,24.65,x,.153,z+12.29,stone);
+        box('fishing bridge-to-gangway paving',12.4,.055,3.8,x+6,.124,z+23,stone);
+        box('fishing bridge-to-platform paving',3.8,.08,10.1,x+12,.131,z+26.05,stone);
         // Waterfront huts with framed ends and open central porch bays.
         for(const s of [-1,1]) {
-          const hx=x+s*23,hz=z+13,firstPart=scene.meshes.length;
+          // Leave both the angled arrival road and the Farm connection clear.
+          const hx=x+s*23,hz=z+(s<0?28:-1),firstPart=scene.meshes.length;
           box('fishermen hut',12,5,10,hx,2.5,hz,stone);
           obstacle('fishing hut main solid shell',11.6,4.85,9.6,hx,2.52,hz);
           // Distinct gabled blue nipa roofs; depth, eaves and a carved ridge.
@@ -471,6 +488,21 @@ export function buildOuterIslands(scene:Scene) {
           box('fishing porch entry step',3.3,.23,1,hx,.21,hz-7.68,timber);
           box('fishing front doorway carved lintel',3.0,.24,.31,
             hx,3.39,hz-5.30,stone);
+          for(const side of [-1,1]){
+            const wx=hx+side*3.33;
+            box('fishing rear window frame',2.74,2.11,.20,wx,2.97,hz+5.04,rails);
+            box('fishing rear capiz glass',2.5,1.88,.14,wx,2.97,hz+5.18,teal);
+            box('fishing rear window sill',3.04,.16,.45,wx,1.91,hz+5.15,cream);
+            box('fishing rear window mullion',.14,1.95,.12,wx,2.97,hz+5.26,cream);
+            box('fishing rear window crossbar',2.5,.12,.13,wx,2.97,hz+5.26,cream);
+            box('fishing rear shutter valance',3.23,.17,1.13,wx,4.17,hz+5.34,skyBlue).rotation.x=.19;
+            box('fishing side window trim',.19,2.16,2.79,hx+side*6.05,2.89,hz,rails);
+            for(const pane of [-1,1]){
+              box('fishing corner upright',.22,5.1,.22,hx+side*5.94,2.55,hz+pane*4.95,timber);
+              box('fishing side window pane',.13,1.85,1.12,hx+side*6.19,2.89,hz+pane*.63,teal);
+            }
+            box('fishing side window sill',.53,.16,3.02,hx+side*6.2,1.83,hz,cream);
+          }
           box('hut wide door',2.4,3.2,.2,hx,1.65,hz-5.12,timber);
           box('fishing door painted center panel',1.67,2.45,.12,
             hx,1.69,hz-5.27,skyBlue);
@@ -569,7 +601,7 @@ export function buildOuterIslands(scene:Scene) {
         const binding=new Vector4(0,0,1,.01);
         for(let i=0;i<7;i++){
           // Keep the bridge, landing and jeepney stop clear.
-          const px=x+[-10,1,10,19,27,13,22][i],pz=z+[-25,-20,-27,-19,-24,-11,-10][i];
+          const px=x+[-10,1,10,19,27,13,26][i],pz=z+[-25,-20,-27,-19,-24,-11,-12][i];
           const frame:Mesh[]=[];
           for(const side of [-1,1]){
             for(const end of [-1,1]){
@@ -655,6 +687,7 @@ export function buildOuterIslands(scene:Scene) {
         }
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4,px=centerX+Math.cos(a)*13.4,pz=centerZ+Math.sin(a)*13.4;
+          if((px-x)*dx+(pz-z)*dz<0&&Math.abs((px-x)*dz-(pz-z)*dx)<5)continue;
           cyl('market fountain garden clay planter',.95,.54,px,.34,pz,roof,10);
           const bloom=sphere('market fountain garden flowering canopy',1.15,
             px,.91,pz,i%2===0?flowers:mint);
@@ -875,6 +908,7 @@ export function buildOuterIslands(scene:Scene) {
         // Lamps and greenery frame the social plaza without obstructing the fountain.
         for(let i=0;i<8;i++){
           const a=i*Math.PI/4+.20,px=x+Math.sin(a)*19,pz=z+Math.cos(a)*19;
+          if((px-x)*dx+(pz-z)*dz<0&&Math.abs((px-x)*dz-(pz-z)*dx)<5.3)continue;
           cyl('market plaza garden planter',1.6,.55,px,.30,pz,timber);
           sphere('market plaza flower shrub',1.6,px,.94,pz,i%2?mint:flowers);
         }

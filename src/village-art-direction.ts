@@ -195,6 +195,8 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
       if(Math.abs(across)<5.75)return true;
       if(site.id==='market')return Math.abs(Math.hypot(x,z)-22)<3.45;
       if(site.id==='farm')return Math.abs(z)<4.6;
+      if(site.id==='fishing'&&(Math.abs(90*x+176*z)/Math.hypot(90,176)<5||
+        (x>0&&Math.abs(z-23)<3.3)))return true;
       return Math.abs(along-7)<3.45;
     };
     const seeds=site.motifs==='home'?48:56;

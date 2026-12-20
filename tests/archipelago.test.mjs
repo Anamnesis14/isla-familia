@@ -379,3 +379,17 @@ test('All five bancas and both floats of each boat sit in water clear of sand an
     }
   }finally{engine.dispose()}
 });
+
+test('Licensed trees stay clear of the bridge lanes including the approach to Fighting',async()=>{
+  const {VILLAGE_CENTERS}=await import('../src/travel-routes.ts');
+  const placements=read('src/island-nature.ts').matchAll(/\{id:'(\w+)',x:(-?\d+),z:(-?\d+),variant/g);
+  let checked=0;
+  for(const [,id,x,z] of placements){
+    const c=VILLAGE_CENTERS.find(v=>v.id===id),length=Math.hypot(c.x,c.z);
+    if((x*c.x+z*c.z)/length>=-26)continue;
+    const across=Math.abs(x*c.z-z*c.x)/length;
+    assert.ok(across>=7,id+' tree intrudes on bridge at '+x+','+z);
+    checked++;
+  }
+  assert.ok(checked>3);
+});

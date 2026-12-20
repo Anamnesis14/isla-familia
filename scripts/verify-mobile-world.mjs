@@ -45,7 +45,9 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
           }
         }
         if(locationId==='churchRear')walks.push([-18,-103.1,18,-103.1]);
-        if(locationId==='fishing')walks.push([176,145,176,185],[188,148,188,184]);
+        if(locationId==='fishing')walks.push(
+          [176,115,176,185],[188,138,188,184],[135,136,176,115],[176,115,205,134]
+        );
         window.walkChecks=[];
         try{
           for(const [x,z,tx,tz] of walks){
@@ -93,7 +95,7 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.equal(result.error,'','The game reported a rendering error');
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
-    const expectedWalks={bayanihan:0,church:6,churchRear:1,fishing:3};
+    const expectedWalks={bayanihan:0,church:6,churchRear:1,fishing:5};
     assert.equal(result.walks.length,expectedWalks[village]??1);
     for(const walk of result.walks)assert.ok(walk.miss<.25,'Blocked route '+JSON.stringify(walk));
     const frame=await page.evaluate(()=>window.worldFrame);

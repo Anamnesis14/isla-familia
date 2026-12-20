@@ -26,7 +26,7 @@ const positions:TreePlacement[]=[
   {id:'fishing',x:-24,z:40,variant:2,scale:.73},
   {id:'fishing',x:25,z:39,variant:0,scale:.72},
   // Market shade stays outside the ring of inward-facing stores.
-  {id:'market',x:-41,z:19,variant:0,scale:.68},
+  {id:'market',x:-42,z:15,variant:0,scale:.68},
   {id:'market',x:39,z:23,variant:1,scale:.72},
   {id:'market',x:-39,z:-28,variant:2,scale:.66},
   {id:'market',x:39,z:-29,variant:0,scale:.64},
@@ -51,7 +51,7 @@ const positions:TreePlacement[]=[
   {id:'fighting',x:-39,z:35,variant:1,scale:.82},
   {id:'fighting',x:38,z:35,variant:0,scale:.79},
   {id:'fighting',x:-42,z:-26,variant:2,scale:.68},
-  {id:'fighting',x:42,z:-25,variant:1,scale:.69}
+  {id:'fighting',x:44,z:-13,variant:1,scale:.69}
 ];
 
 // A per-scene cache avoids downloading and decoding the same licensed GLBs
