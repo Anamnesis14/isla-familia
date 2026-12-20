@@ -454,7 +454,9 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
   const capture=scene.onAfterRenderObservable.add(()=>{
     if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
     if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
-    canvas.dispatchEvent(new Event('isla-qa-frame'));
+    canvas.dispatchEvent(new CustomEvent('isla-qa-frame',{
+      detail:{player,canExploreArchipelago,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
+    }));
     scene.onAfterRenderObservable.remove(capture);
   });
 }

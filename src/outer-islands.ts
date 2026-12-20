@@ -1683,12 +1683,14 @@ export function buildOuterIslands(scene:Scene) {
         // Two storybook bamboo training pavilions with sloped layered rooflines.
         // Their fronts face the central ring and equipment matches the village.
         for(const side of [-1,1]){
-          const bx=x+side*33,bz=z-21,heading=side*Math.PI/2;
+          // The eastern pavilion used to straddle the diagonal bridge.
+          // Fit its whole roof and collider on the verge south of the arch.
+          const bx=x+(side>0?20:-33),bz=z-(side>0?32:21),heading=side*Math.PI/2;
           box('fighting dojo training hut warm plaster',7.8,3.1,7.0,
             bx,2.0,bz,stone,heading);
           obstacle('fighting dojo solid training pavilion',7.35,3.0,6.65,
             bx,1.98,bz,heading);
-          const veranda=box('fighting shaded bamboo dojo veranda',.7,.28,7.0,
+          const veranda=box('fighting shaded bamboo dojo veranda',7.0,.28,1.32,
             bx-side*4.1,.48,bz,timber,heading);
           veranda.checkCollisions=false;
           const dojoRoof=new TransformNode('fighting Philippine training pavilion roof',scene);
@@ -1707,7 +1709,7 @@ export function buildOuterIslands(scene:Scene) {
           // ornamental brackets using the existing shared materials.
           for(const roofSide of [-1,1]){
             const fascia=box('fighting dojo painted eave fascia',.23,.28,8.6,
-              bx+roofSide*3.85,3.98,bz,timber,heading);
+              bx,3.87,bz+roofSide*4.12,timber,heading);
             fascia.checkCollisions=false;
           }
           for(const depth of [-3.0,3.0]){
@@ -1723,30 +1725,30 @@ export function buildOuterIslands(scene:Scene) {
           // the cullable detail group, with no new collision barriers.
           const frontX=bx-side*3.64;
           box('fighting dojo carved temple door surround',.28,2.73,.28,
-            frontX,2.15,bz-1.38,timber,heading);
+            frontX,2.15,bz-1.38,timber);
           box('fighting dojo carved temple door surround',.28,2.73,.28,
-            frontX,2.15,bz+1.38,timber,heading);
+            frontX,2.15,bz+1.38,timber);
           box('fighting dojo gold entrance lintel',.24,.32,3.08,
-            frontX,3.56,bz,golden,heading);
+            frontX,3.56,bz,golden);
           box('fighting dojo blue-green lacquered entrance',.19,2.39,2.18,
-            frontX,1.79,bz,mint,heading);
+            frontX,1.79,bz,mint);
           for(const offset of [-2.43,2.43]){
             box('fighting dojo shoji lattice backing',.19,1.54,.94,
-              frontX,2.42,bz+offset,cream,heading);
+              frontX,2.42,bz+offset,cream);
             for(let pane=0;pane<3;pane++)
               box('fighting dojo shoji carved timber slat',.22,.085,1.04,
-                frontX,1.87+pane*.49,bz+offset,rails,heading);
+                frontX,1.87+pane*.49,bz+offset,rails);
           }
           // Two-tone cedar crossbars complement the existing roof.
           for(const elevation of [3.75,4.08])
             box('fighting dojo upper crossbeam',.26,.14,7.70,
-              frontX,elevation,bz,roof,heading);
-                    // Dojo crest sits above the inward-facing entrance, no reflected letters.
+              frontX,elevation,bz,roof);
+          // Dojo crest sits above the inward-facing entrance, no reflected letters.
           const crest=MeshBuilder.CreateTorus('fighting ceremonial challenge shield crest',{
             diameter:1.42,thickness:.20,tessellation:16
           },scene);
           crest.position.set(bx-side*4.02,2.93,bz);
-          crest.rotation.y=heading;crest.material=golden;crest.parent=group;
+          crest.rotation.z=Math.PI/2;crest.material=golden;crest.parent=group;
           crest.isPickable=false;crest.checkCollisions=false;
         }
         // Painted planters soften the spectator terraces while keeping the

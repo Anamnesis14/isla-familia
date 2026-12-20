@@ -27,6 +27,42 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     await page.addInitScript(()=>{
       document.addEventListener('isla-qa-frame',event=>{
         window.worldFrame=event.target.toDataURL('image/jpeg',.91);
+        // Exercise actual Babylon ellipsoid collisions with streamed scenery
+        // enabled. Testing the island boundary alone misses solid buildings.
+        const {player,canExploreArchipelago,center}=event.detail;
+        const origin=player.position.clone();
+        const locationId=new URLSearchParams(location.search).get('qaVillage');
+        const walks=[];
+        if(center&&center.id!=='bayanihan'){
+          const length=Math.hypot(center.x,center.z);
+          const at=d=>[center.x*(1-d/length),center.z*(1-d/length)];
+          walks.push([...at(45),...at(21)]);
+        }
+        if(locationId==='church'){
+          for(const side of [-1,1]){
+            walks.push([18*side,-60,18*side,-103.1]);
+            for(const z of [-67,-76.5])walks.push([18*side,z,13.9*side,z]);
+          }
+        }
+        if(locationId==='churchRear')walks.push([-18,-103.1,18,-103.1]);
+        if(locationId==='fishing')walks.push([176,145,176,185],[188,148,188,184]);
+        window.walkChecks=[];
+        try{
+          for(const [x,z,tx,tz] of walks){
+            player.position.set(x,origin.y,z);
+            const steps=Math.ceil(Math.hypot(tx-x,tz-z)/.24);
+            const delta=origin.clone().set((tx-x)/steps,0,(tz-z)/steps);
+            for(let i=0;i<steps;i++){
+              player.computeWorldMatrix(true);
+              player.moveWithCollisions(delta);
+              if(!canExploreArchipelago(player.position.x,player.position.z))break;
+            }
+            const end=player.position;
+            window.walkChecks.push({x,z,tx,tz,miss:Math.hypot(end.x-tx,end.z-tz)});
+          }
+        }finally{
+          player.position.copyFrom(origin);player.computeWorldMatrix(true);
+        }
       },{capture:true,once:true});
     });
     await page.goto('http://127.0.0.1:4173/?perf=1&qaVillage='+village,
@@ -44,6 +80,7 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
       const canvas=document.querySelector('#game');
       const fps=document.querySelector('[aria-label="3D rendering performance"]')?.textContent??'';
       return {
+        walks:window.walkChecks,
         joystick:document.documentElement.dataset.joystickSide,
         screenshotWidth:canvas?.width??0,
         screenshotHeight:canvas?.height??0,
@@ -56,6 +93,9 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.equal(result.error,'','The game reported a rendering error');
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
+    const expectedWalks={bayanihan:0,church:6,churchRear:1,fishing:3};
+    assert.equal(result.walks.length,expectedWalks[village]??1);
+    for(const walk of result.walks)assert.ok(walk.miss<.25,'Blocked route '+JSON.stringify(walk));
     const frame=await page.evaluate(()=>window.worldFrame);
     assert.match(frame,/^data:image\/jpeg;base64,/);
     const bytes=Buffer.from(frame.split(',')[1],'base64');
@@ -63,13 +103,13 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     writeFileSync('artifacts/'+village+'-mobile.jpg',bytes);
     const screenshot='captured';
     report.push({village,result,status:'PASS',screenshot});
-    process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+'\\n');
+    process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+' | routes '+result.walks.length+'\n');
   }catch(error){
     failure=true;
     // Save state even if the browser is too overloaded to capture pixels.
     await page.screenshot({path:'artifacts/'+village+'-failure.png',timeout:4000}).catch(()=>{});
     report.push({village,status:'FAIL',message:String(error),errors});
-    process.stderr.write('FAIL '+village+' '+String(error)+'\\n');
+    process.stderr.write('FAIL '+village+' '+String(error)+'\n');
   }finally{await page.close();}
 }
 writeFileSync('artifacts/mobile-browser-report.json',JSON.stringify({

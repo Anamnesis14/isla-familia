@@ -31,6 +31,7 @@ export function enhanceBayanihanOutdoors(scene:Scene,player:AbstractMesh) {
   const x=side*(5.55+random()*1.15),zz=z+(random()-.5)*.28;
   if(zz<CHURCH.front+.4 && zz>CHURCH.back-.4 && Math.abs(x-CHURCH.x)<CHURCH.halfWidth+.4)continue;
   if(Math.hypot(x,zz)<15||Math.abs(zz-(-58))<3||Math.abs(zz-49)<3||overlapsHome({x,z:zz,r:.6})||GARDEN_PLAN.some(b=>Math.hypot(x-b.x,zz-b.z)<b.r+.3)||TREE_PLAN.some(t=>Math.hypot(x-t.x,zz-t.z)<.8))continue;
+  if(Math.abs(Math.hypot(x,zz)-48)<3.55)continue;
   tuft(x,zz,.17+random()*.30);
  }
  const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);

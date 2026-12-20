@@ -1,5 +1,4 @@
 import { Color3, Mesh, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
-import { ISLANDS } from './outer-islands';
 
 /**
  * Isla Familia art direction: original lightweight authored ornament.
@@ -60,6 +59,9 @@ function plant(leaves:Batch,flowers:Batch,x:number,z:number,size:number,seed:num
     tri(leaves,[shoulder[0]+px*width,shoulder[1]-.07,shoulder[2]+pz*width],tip,shoulder,second);
     tri(leaves,[shoulder[0]-px*width,shoulder[1]-.07,shoulder[2]-pz*width],shoulder,tip,green);
   }
+  // Link the bloom to the leaf rosette from both viewing directions.
+  quad(leaves,[x-.026,.1,z],[x+.026,.1,z],[x-.026,h+.06,z],[x+.026,h+.06,z],green);
+  quad(leaves,[x,.1,z-.026],[x,.1,z+.026],[x,h+.06,z-.026],[x,h+.06,z+.026],green);
   // Cup-shaped flower petals turn towards the light from any camera angle.
   for(let i=0;i<7;i++){
     const a=i*Math.PI*2/7,dx=Math.cos(a),dz=Math.sin(a),px=-dz,pz=dx;
@@ -184,6 +186,17 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
     const leaves=batch(),petals=batch(),stone=batch(),fabric=batch();
     const p=site.palette;
     const muted=hex(p.neutral),accent=hex(p.accent);
+    // Decorative strips were authored on the north/south grid, while
+    // the outer village boulevards head diagonally back to Bayanihan.
+    const len=Math.hypot(site.x,site.z);
+    const road=(x:number,z:number)=>{
+      if(!len)return false;
+      const along=(x*site.x+z*site.z)/len,across=(x*site.z-z*site.x)/len;
+      if(Math.abs(across)<5.75)return true;
+      if(site.id==='market')return Math.abs(Math.hypot(x,z)-22)<3.45;
+      if(site.id==='farm')return Math.abs(z)<4.6;
+      return Math.abs(along-7)<3.45;
+    };
     const seeds=site.motifs==='home'?48:56;
     for(let i=0;i<seeds;i++){
       const side=i%2?-1:1;
@@ -193,7 +206,7 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
       const x=side*(site.motifs==='home'?11.6:15.5)+(row%3-1)*.5;
       const z=(row%14-6.5)*2.55;
       if(site.motifs==='home'&&Math.abs(z)<16)continue;
-      if(site.motifs!=='home'&&Math.abs(z)<8)continue;
+      if(site.motifs!=='home'&&(Math.abs(z)<8||road(x,z)))continue;
       plant(leaves,petals,x,z,.74+(i%5)*.075,i,p);
       // Distinct sculpted vernacular accents tucked into the existing garden
       // strips, never across the village boulevard or the central fountain.
@@ -205,7 +218,7 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
       // A ring of shell shapes reinforces the harbour without fake buildings.
       for(let i=0;i<14;i++){
         const a=i*Math.PI*2/14,x=26*Math.cos(a),z=24*Math.sin(a);
-        if(Math.abs(x)<10)continue;
+        if(Math.abs(x)<10||road(x,z))continue;
         for(let j=0;j<5;j++)tri(fabric,
           [x, .19, z],[x+Math.cos(a+j*.22)*(.48+j*.07),.24,z+Math.sin(a+j*.22)*(.48+j*.07)],
           [x+Math.cos(a+(j+1)*.22)*(.48+j*.07),.24,z+Math.sin(a+(j+1)*.22)*(.48+j*.07)],accent);
@@ -221,21 +234,21 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
       // Low glimmering petals around the grove; no lights or particles.
       for(let i=0;i<22;i++){
         const a=i*2.39996,r=22+(i%4)*1.5,x=Math.cos(a)*r,z=Math.sin(a)*r;
-        if(Math.abs(x)<9)continue;
+        if(Math.abs(x)<9||road(x,z))continue;
         pebble(fabric,x,z,a,.52,hex(i%2?p.flower:p.accent));
       }
     }else if(site.motifs==='fighting'){
       // Clay-and-ivory geometric motifs border the spectator garden.
       for(let i=0;i<18;i++){
         const a=i*Math.PI*2/18,x=25*Math.cos(a),z=23*Math.sin(a);
-        if(Math.abs(x)<10)continue;
+        if(Math.abs(x)<10||road(x,z))continue;
         pebble(stone,x,z,a,.75,hex(i%2?p.accent:p.neutral));
       }
     }else if(site.motifs==='farm'){
       // Gold meadow seed-heads beside the fields.
       for(let i=0;i<24;i++){
         const x=(i%2?-1:1)*(24+(i%3)*1.1),z=-24+Math.floor(i/2)*4.1;
-        plant(leaves,petals,x,z,.9,i+22,p);
+        if(!road(x,z)&&z<13)plant(leaves,petals,x,z,.9,i+22,p);
       }
     }
     // Two-sided material retains visibility when the camera rotates.

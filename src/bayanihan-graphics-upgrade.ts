@@ -176,7 +176,7 @@ export function polishRecoveredBayanihan(scene: Scene): void {
         // Keep flower border outside the avenue, near but not on lamp posts.
         const x=side*(6.25+(index%3)*.13);
         const zz=z+(index%2)*.19;
-        if(Math.abs(zz+38)<1.5||Math.abs(zz-38)<1.5||
+        if(Math.abs(Math.hypot(x,zz)-48)<3.55||Math.abs(zz+38)<1.5||Math.abs(zz-38)<1.5||
            Math.abs(zz+24)<1.5||Math.abs(zz-24)<1.5) {index++;continue;}
         floweringSprig(x,zz,index+(side>0?2:0));
         index++;
