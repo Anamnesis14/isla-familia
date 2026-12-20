@@ -129,6 +129,53 @@ export function buildFarmIsland(scene: Scene) {
     head.thinInstanceSetBuffer('matrix',Float32Array.from(transforms),16);
     head.thinInstanceRefreshBoundingInfo();
   }
+  // Field edges: irrigation troughs, low bamboo borders and woven trellises.
+  // All ornaments sit within cultivated strips, leaving the main path open.
+  const bamboo=mat('Farm sun-dried bamboo','#c59d61');
+  const irrigation=mat('Farm shallow irrigation water','#7fb9ae');
+  irrigation.specularColor=new Color3(.08,.12,.11);
+  for(const side of [-1,1]){
+    const centerX=side*19;
+    for(let row=0;row<4;row++){
+      const centerZ=175+row*16;
+      for(const edge of [-1,1]){
+        box('Farm field irrigation channel',.72,.045,10.4,
+          centerX+edge*11.2,.245,centerZ,irrigation);
+        box('Farm bamboo field border',.13,.29,10.6,
+          centerX+edge*12.05,.34,centerZ,bamboo);
+      }
+      for(const zEdge of [-1,1]){
+        box('Farm handwoven field end rail',24.1,.18,.16,
+          centerX,.37,centerZ+zEdge*5.55,bamboo);
+      }
+    }
+    // Trellises follow the outside of the plots rather than blocking crops.
+    for(const z of [176,208,240]){
+      const x=centerX+side*12.9;
+      for(const offset of [-2.7,2.7]){
+        cyl('Farm bamboo trellis upright',.16,2.65,x,1.38,z+offset,bamboo);
+      }
+      box('Farm bamboo trellis crossbar',.18,.18,5.7,x,2.58,z,bamboo);
+      for(const height of [.95,1.55,2.15]){
+        box('Farm trellis woven horizontal',.08,.08,5.55,x,height,z,wood);
+      }
+    }
+  }
+  // Hay bundles beside the barn: inexpensive reusable primitives, no new assets.
+  for(const [x,z,scale] of [[-39,243,1],[-37,247,.82],[-39,250,.92]] as const){
+    const bale=MeshBuilder.CreateCylinder('Farm stacked golden hay bale',
+      {diameter:2.25*scale,height:1.55*scale,tessellation:12},scene);
+    bale.position.set(x,.88*scale,z);
+    bale.rotation.z=Math.PI/2;
+    bale.material=gold;bale.isPickable=false;bale.checkCollisions=false;
+    for(const offset of [-.42,.42]){
+      const tie=MeshBuilder.CreateTorus('Farm hay bale binding twine',
+        {diameter:1.65*scale,thickness:.055*scale,tessellation:12},scene);
+      tie.position.set(x+offset*scale,.88*scale,z);
+      tie.rotation.z=Math.PI/2;
+      tie.material=wood;tie.isPickable=false;tie.checkCollisions=false;
+    }
+  }
   captureFarmMeshes();
   yield; // crop field geometry/168 instanced vegetables ready
   // Async imports can add meshes while the generator sleeps.
