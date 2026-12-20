@@ -91,3 +91,20 @@ test('church rear promenade and side passages stay clear of reserved house footp
  assert.match(church,/chapel rear pedestrian promenade/);
  assert.match(church,/chapel side pedestrian path/);
 });
+
+test('church planters and bell tower leave both paved seaside passages open',()=>{
+ // Walkway center x=+/-18, 2.7m wide; allow 0.6m for player clearance.
+ const paths=[-18,18].map(x=>({x,z:-84.5,w:2.7,d:40,angle:0}));
+ for(const side of [-1,1]){
+   for(const z of [-71.7,-81.3]){
+     const planter={x:side*21.8,z,w:2.2,d:1.55,angle:0};
+     assert.equal(collide(planter,paths[side===-1?0:1],.6),false,
+       'flower planter encroaches on side passage');
+   }
+ }
+ // Bell tower pillars are at x=20.6/25.4, safely beyond the east-side path.
+ for(const x of [20.6,25.4])for(const z of [-92.4,-87.6])
+   assert.equal(collide({x,z,w:.9,d:.9,angle:0},paths[1],.6),false,
+     'bell tower pillar encroaches on east-side passage');
+ assert.match(church,/chapel rear pedestrian promenade/);
+});
