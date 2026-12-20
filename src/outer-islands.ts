@@ -1474,6 +1474,28 @@ export function buildOuterIslands(scene:Scene) {
           for(const side of [-1,1])
             cyl('festival '+site.name+' ticket queue post',.25,1.5,
               queueX+side*2.0,.8,queueZ,rails,8);
+          // Seven cohesive ticket portals, each colored to match its ride.
+          // The center remains open for boarding and no collision wall is added.
+          for(const side of [-1,1]){
+            const px=queueX+side*2.25;
+            box('festival '+site.name+' ticket portal timber upright',
+              .26,2.8,.26,px,1.55,queueZ-2.0,timber);
+            sphere('festival '+site.name+' ticket portal flower finial',
+              .48,px,3.07,queueZ-2.0,side===1?color:golden);
+            for(const offset of [-1,1]){
+              const postZ=queueZ+offset*1.75;
+              cyl('festival '+site.name+' boarding rope stanchion',
+                .22,.96,queueX+side*2.05,.58,postZ,rails,8);
+            }
+          }
+          box('festival '+site.name+' ticket arch header',
+            4.85,.44,.32,queueX,2.89,queueZ-2.0,color);
+          box('festival '+site.name+' ticket arch gold trim',
+            4.6,.10,.37,queueX,3.15,queueZ-2.0,golden);
+          for(const side of [-1,1]){
+            box('festival '+site.name+' boarding queue rope',
+              .08,.08,3.5,queueX+side*2.05,1.02,queueZ,cream);
+          }
           if(i===0){ // large second ferris wheel with eight passenger cars
             const wheel=MeshBuilder.CreateTorus('festival grand ferris wheel',
               {diameter:19,thickness:.42,tessellation:48},scene);
