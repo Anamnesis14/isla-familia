@@ -17,7 +17,7 @@ export function bridgeShoreHeight(
     if (along < 82) continue;
     // Fade the bridge landing cut in gradually; an abrupt full-strength
     // flatten at 82m creates a visible straight trench across the coast.
-    const approach = Math.max(0, Math.min(1, (along - 82) / 9));
+    const approach = Math.max(0, Math.min(1, (along - 82) / 6));
     const approachBlend = approach * approach * (3 - 2 * approach);
     const across = Math.abs((x * target.z - z * target.x) / distance);
     // All visible rails lie within 5m of the bridge centerline.
