@@ -1755,6 +1755,31 @@ export function buildOuterIslands(scene:Scene) {
           box('fighting family-day award podium '+rank,2.5,height,2.1,cx,height/2+.15,cz,
             rank===1?golden:stone);
         }
+        // Spectator-side trophy display and carved wooden score markers.
+        // Placed outside the open fighting ring and away from arrival routes.
+        for(const side of [-1,1]){
+          const sx=x+side*39.5,sz=z+2;
+          box('fighting ceremonial trophy cabinet base',2.5,.62,3.1,
+            sx,.44,sz,timber);
+          for(const dz of [-.95,.95]){
+            cyl('fighting ceremonial bamboo trophy column',.17,2.7,
+              sx,1.98,sz+dz,rails,8);
+          }
+          box('fighting ceremonial trophy cabinet lintel',2.7,.28,3.2,
+            sx,3.27,sz,golden);
+          const cup=cyl('fighting engraved family trophy bowl',1.15,.55,
+            sx,1.36,sz,golden,12);
+          cup.checkCollisions=false;
+          cyl('fighting trophy turned wooden pedestal',.36,.65,
+            sx,.94,sz,timber,10);
+          for(const dz of [-.7,.7]){
+            const handle=MeshBuilder.CreateTorus('fighting trophy curved handle',
+              {diameter:.58,thickness:.10,tessellation:12},scene);
+            handle.position.set(sx,1.43,sz+dz);
+            handle.material=golden;handle.parent=group;
+            handle.isPickable=false;handle.checkCollisions=false;
+          }
+        }
         // Original carved challenge monument at the rear of the arena.
         // Keep the middle open for future races and family competitions.
         const mx=x,mz=z+38;
