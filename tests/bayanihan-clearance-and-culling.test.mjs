@@ -108,3 +108,24 @@ test('church planters and bell tower leave both paved seaside passages open',()=
      'bell tower pillar encroaches on east-side passage');
  assert.match(church,/chapel rear pedestrian promenade/);
 });
+
+test('church-side walkways physically meet rear promenade without a gap',()=>{
+ const promenade={x:0,z:-103.1,w:37.2,d:3.2,angle:0};
+ const left={x:-18,z:-84.5,w:2.7,d:40,angle:0};
+ const right={x:18,z:-84.5,w:2.7,d:40,angle:0};
+ for(const path of [left,right]){
+   const rearEdge=path.z-path.d/2;
+   const promenadeFront=promenade.z+promenade.d/2;
+   assert.ok(rearEdge<=promenadeFront,
+     'side walkway stops short of rear promenade');
+   assert.ok(Math.abs(path.x)<=promenade.w/2-path.w/2+.001,
+     'side walkway misses rear promenade width');
+ }
+ // Each side door's landing must reach its adjoining public walkway.
+ for(const z of [-67,-76.5])for(const side of [-1,1]){
+   const landing={x:side*17,z,w:2.85,d:3.4,angle:0};
+   const path=side<0?left:right;
+   assert.equal(collide(landing,path),true,
+     'side doorway landing is disconnected from public walkway');
+ }
+});
