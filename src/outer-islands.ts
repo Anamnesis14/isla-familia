@@ -506,23 +506,41 @@ export function buildOuterIslands(scene:Scene) {
         // bancas, with seats, bright hulls and stabilizing outriggers.
         for(const [index,offsetX,offsetZ] of [[0,-26,56],[1,29,58]] as const){
           const bx=x+offsetX,bz=z+offsetZ;
-          const hull=sphere('fishing ocean excursion banca hull',8.2,
-            bx,.14,bz,index===0?skyBlue:flowers);
-          hull.scaling.set(.58,.26,1.22);
-          box('fishing excursion banca inner deck',3.4,.18,6.5,
+          const paint=index===0?skyBlue:flowers;
+          // Connected banca silhouette: painted keel, high gunwales and open cockpit.
+          // All pieces remain decorative so existing navigation is unchanged.
+          const hull=sphere('fishing ocean excursion banca continuous hull',8.2,
+            bx,.24,bz,paint);
+          hull.scaling.set(.58,.34,1.22);
+          box('fishing excursion banca inner deck',3.25,.16,6.7,
             bx,.57,bz,timber);
-          for(const seat of [-1,1])
-            box('fishing excursion banca passenger seat',3.5,.28,.72,
-              bx,.95,bz+seat*2.15,stone);
           for(const side of [-1,1]){
-            box('fishing excursion outrigger arm',5.2,.18,.22,
-              bx+side*2.5,.45,bz,timber);
-            const float=sphere('fishing excursion stabilizer',3.6,
-              bx+side*5.0,.12,bz,golden);
-            float.scaling.set(.22,.2,1.75);
+            const rail=box('fishing excursion raised painted gunwale',
+              .34,.58,8.4,bx+side*2.06,.82,bz,paint);
+            rail.rotation.z=side*.09;
+            box('fishing excursion gunwale timber cap',.22,.12,8.25,
+              bx+side*2.13,1.13,bz,timber);
+            for(const station of [-2.7,2.7]){
+              const beam=box('fishing excursion bamboo crossbeam',
+                5.3,.20,.26,bx+side*2.4,.54,bz+station,timber);
+              beam.rotation.y=0;
+            }
+            const float=sphere('fishing excursion continuous outrigger float',
+              3.6,bx+side*5.1,.20,bz,golden);
+            float.scaling.set(.24,.22,2.05);
+            for(const station of [-2.7,2.7]){
+              box('fishing excursion outrigger connector',3.4,.18,.23,
+                bx+side*3.65,.57,bz+station,timber);
+            }
           }
-          box('fishing excursion bow painted crest',1.2,.55,.55,
-            bx,.65,bz+4.5,golden);
+          for(const seat of [-2.1,0,2.1]){
+            box('fishing excursion banca passenger bench',3.25,.24,.75,
+              bx,.93,bz+seat,stone);
+          }
+          box('fishing excursion prow carved crest',.85,.65,.72,
+            bx,.83,bz+4.65,golden);
+          box('fishing excursion stern timber trim',2.9,.25,.3,
+            bx,.84,bz-4.05,timber);
         }
         // Fishing-village waterfront: shallow turquoise pools and painted
         // shoreline stones frame the dock without covering its walkable deck.
