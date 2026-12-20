@@ -430,8 +430,15 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     cozyCamera.snap();
     farmIsland?.preload(stop.x,stop.z);
     outerIslands?.preload(stop.x,stop.z);
-  }else if(qaVillage==='church'){
-    player.position.set(0,1.12,-54);
+  }else if(qaVillage==='church' || qaVillage==='churchRear'){
+    // Separate local visual fixtures cover the entrance and formerly inaccessible
+    // seaside promenade without exposing teleport shortcuts in public gameplay.
+    player.position.set(0,1.12,qaVillage==='churchRear'?-103:-54);
+    if(qaVillage==='churchRear'){
+      player.rotation.y=Math.PI;
+      camera.alpha=Math.PI/2;
+      camera.radius=14;
+    }
     cozyCamera.snap();
   }
 }
