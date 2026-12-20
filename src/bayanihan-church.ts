@@ -61,10 +61,11 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
    box('colonnade cornice',1.85,.12,1.40,x,4.14,z,cream).rotation.y=s*a*.6;
    if(j%2===0)orb('balustrade finial',.36,x,4.41,z,stone);
   }
+  // Keep planters outside the full side-path width, including avatar clearance.
   for(const z of [-71.7,-81.3]){
-   box('flower planter',2.2,.50,1.55,s*20.4,.31,z,stone);
-   for(let k=0;k<5;k++){orb('trimmed hedge',.75,s*20.4+(k-2)*.38,.77,z,green);orb('roses',.22,s*20.4+(k-2)*.38,1.14,z,pink);}
-   collider('planter',2.2,.5,1.55,s*20.4,z);
+   box('flower planter',2.2,.50,1.55,s*21.8,.31,z,stone);
+   for(let k=0;k<5;k++){orb('trimmed hedge',.75,s*21.8+(k-2)*.38,.77,z,green);orb('roses',.22,s*21.8+(k-2)*.38,1.14,z,pink);}
+   collider('planter',2.2,.5,1.55,s*21.8,z);
   }
  }
  // Continuous paved public loop around the extended chapel. The narrow
