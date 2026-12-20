@@ -78,3 +78,16 @@ test('rotated home footprints remain clear of trees and garden beds',()=>{
  assert.equal(overlapsHome({x,z,r:.15}),true);
  assert.equal(overlapsHome({x:Infinity,z:0,r:1}),false);
 });
+
+test('church rear promenade and side passages stay clear of reserved house footprints',()=>{
+ const publicPaths=[
+   {x:0,z:-103.1,w:37.2,d:3.2,angle:0},
+   ...[-1,1].map(side=>({x:side*18,z:-84.5,w:2.7,d:40,angle:0}))
+ ];
+ for(const route of publicPaths)for(const plot of HOME_PLOTS){
+   assert.equal(collide(route,plot,.2),false,
+     'Plot '+plot.id+' blocks church public walkway at '+route.x+','+route.z);
+ }
+ assert.match(church,/chapel rear pedestrian promenade/);
+ assert.match(church,/chapel side pedestrian path/);
+});
