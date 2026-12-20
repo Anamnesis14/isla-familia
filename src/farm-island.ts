@@ -8,7 +8,7 @@ import { buildOrganicIsland } from './organic-islands';
 
 /** Farm Island: a separate playable landmass north of Bayanihan, linked by a walkable bridge. */
 export function buildFarmIsland(scene: Scene) {
-  const mat=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
+  const mat=(name:string,hex:string)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=new Color3(.025,.022,.018);return m;};
   const green=mat('farm island meadow','#86ba72'),sand=mat('farm island beach','#ead29f'),soil=mat('farm planting soil','#855e3c'),wood=mat('farm bridge timber','#aa7850'),rail=mat('farm bridge rails','#674b38'),cream=mat('farm cottage cream','#f6e4b8'),red=mat('farm barn roof','#b95443'),leaves=mat('farm leaves','#4e9865'),crop=mat('farm crops','#76b65c'),gold=mat('farm golden harvest','#edc65e'),water=mat('farm pond','#6bc5d1');
   const box=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
   const cyl=(name:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial)=>{const o=MeshBuilder.CreateCylinder(name,{diameter:d,height:h,tessellation:12},scene);o.position.set(x,y,z);o.material=m;o.isPickable=false;return o;};
@@ -18,7 +18,7 @@ export function buildFarmIsland(scene: Scene) {
   // the old bridge landings without closing any public walking routes.
   buildOrganicIsland(scene,{name:'Farm Island',x:0,z:205,phase:.62,grass:green,sand});
   // Bridge spans the sea gap; continuous top surface at village ground level.
-  box('Bayanihan Farm pedestrian bridge',10,.38,64,0,-.12,127,wood);
+  box('Bayanihan Farm pedestrian bridge',10,.38,64,0,-.045,127,wood);
   for(const side of [-1,1]){
     box('Farm bridge edge beam',.35,.55,64,side*5,.27,127,rail);
     for(let z=96;z<=158;z+=7.5){
@@ -32,7 +32,7 @@ export function buildFarmIsland(scene: Scene) {
   // Gaps expose the underlying deck, never open water or broken navigation.
   for(let z=96.5;z<158;z+=2.35){
     const plank=box('Farm bridge staggered hardwood plank',9.35,.075,2.08,
-      (Math.round(z*10)%3-1)*.035,.115,z,wood);
+      (Math.round(z*10)%3-1)*.035,.15,z,wood);
     plank.rotation.y=Math.sin(z*.61)*.0025;
   }
   // Decorative cross-bracing stays outside the 9.3m-wide walking corridor.
@@ -58,6 +58,7 @@ export function buildFarmIsland(scene: Scene) {
   // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
+  let sails:TransformNode|undefined;
   let detailBuild:Generator<void,TransformNode,void>|null=null;
   let prewarming=false;
   let natureGroup:TransformNode|null=null;
@@ -70,7 +71,7 @@ export function buildFarmIsland(scene: Scene) {
   const createdMeshes:Mesh[]=[];
   const captureFarmMeshes=()=>{
     for(const mesh of scene.meshes.slice(originalMeshCount)){
-      if(mesh instanceof Mesh){createdMeshes.push(mesh);mesh.parent=decor;}
+      if(mesh instanceof Mesh&&!mesh.parent){createdMeshes.push(mesh);mesh.parent=decor;}
     }
     originalMeshCount=scene.meshes.length;
   };
@@ -79,8 +80,8 @@ export function buildFarmIsland(scene: Scene) {
   // The bridge finishes at z=159 and the path starts at z=160.
   // Slightly overlapping raised stones cover the shore seam without z-fighting.
   for(let step=0;step<8;step++){
-    const zz=155.5+step*2.45;
-    box('Farm bridge-to-orchard sandstone flagstone',7.7,.075,2.57,
+    const zz=160.2+step*2.45;
+    box('Farm bridge-to-orchard sandstone flagstone',7.7,.075,2.45,
       0,.165,zz,step%4===0?cream:sand);
   }
   // Keep the public route clear: planters stand outside its eight-metre width.
@@ -215,27 +216,43 @@ export function buildFarmIsland(scene: Scene) {
         y-.12,z,wood);
     }
     box(name+' terracotta ridge crest',.42,.25,d+1.12,x,y+rise+.07,z,tileMat);
-    // The triangular front gable is a single material-matched solid mesh.
-    const positions=[x-w/2,y,z-d/2-.02, x+w/2,y,z-d/2-.02,
-      x,y+rise,z-d/2-.02];
-    const normals:number[]=[];const indices=[0,1,2];
-    const data=new VertexData();VertexData.ComputeNormals(positions,indices,normals);
-    data.positions=positions;data.indices=indices;data.normals=normals;
-    const gable=new Mesh(name+' handmade triangular gable',scene);
-    data.applyToMesh(gable);gable.material=farmGable;
-    gable.isPickable=false;gable.checkCollisions=false;
+    // Close both gables at the *wall*, beneath the projecting tiles.
+    // A continuous tie beam fills the gap between the walls and the eaves.
+    box(name+' timber wall plate',w-1.65,.43,d-1.72,x,y-.07,z,wood);
+    for(const end of [-1,1]){
+      const face=z+end*(d/2-.96);
+      const positions=[x-w/2,y,face,x+w/2,y,face,x,y+rise,face];
+      const normals:number[]=[],indices=end<0?[0,1,2]:[0,2,1];
+      const data=new VertexData();VertexData.ComputeNormals(positions,indices,normals);
+      data.positions=positions;data.indices=indices;data.normals=normals;
+      const gable=new Mesh(name+' handmade triangular gable',scene);
+      data.applyToMesh(gable);gable.material=farmGable;
+      gable.isPickable=false;gable.checkCollisions=false;
+      box(name+' gable crossbeam',w,.26,.33,x,y+.1,face,wood);
+      for(let j=0;j<4;j++)box(name+' gable louver',w*(.24-.036*j),.12,.13,
+        x,y+.53+j*.26,face+end*.085,farmShutter);
+      for(const side of [-1,1]){
+        const edge=box(name+' sloped bargeboard',length,.25,.24,x+side*w/4,
+          y+rise/2-.10,z+end*(d/2+.47),red);
+        edge.rotation.z=-side*slope;
+        const brace=box(name+' gable timber truss',rise*.78,.18,.2,
+          x+side*w*.24,y+rise*.23,face+end*.06,wood);
+        brace.rotation.z=-side*.64;
+      }
+    }
   }
   function farmWindow(name:string,x:number,y:number,z:number){
+    const face=name.includes('rear')?1:-1;
     box(name+' shaded glass',1.33,1.38,.10,x,y,z,farmGlass);
     for(const side of [-1,1]){
-      box(name+' painted shutter',.48,1.52,.17,x+side*.98,y,z-.14,farmShutter);
-      box(name+' vertical frame',.13,1.54,.22,x+side*.68,y,z-.19,farmTrim);
+      box(name+' painted shutter',.48,1.52,.17,x+side*.98,y,z+face*.14,farmShutter);
+      box(name+' vertical frame',.13,1.54,.22,x+side*.68,y,z+face*.19,farmTrim);
     }
-    box(name+' wooden lintel',2.25,.19,.27,x,y+.84,z-.19,farmTrim);
-    box(name+' sandstone sill',2.38,.17,.36,x,y-.84,z-.22,farmTrim);
-    box(name+' center mullion',.10,1.27,.14,x,y,z-.24,farmTrim);
+    box(name+' wooden lintel',2.25,.19,.27,x,y+.84,z+face*.19,farmTrim);
+    box(name+' sandstone sill',2.38,.17,.36,x,y-.84,z+face*.22,farmTrim);
+    box(name+' center mullion',.10,1.27,.14,x,y,z+face*.24,farmTrim);
   }
-  box('Farm red barn',14,8,11,-28,4,237,cream);
+  const barn=box('Farm red barn',14,8,11,-28,4,237,cream);barn.checkCollisions=true;
   // The old flat barn roof is replaced by genuine gabled terracotta geometry.
   pitchedRoof('Farm red barn roof',-28,237,16,13,8.15,3.4);
   for(const side of [-1,1]){
@@ -246,11 +263,17 @@ export function buildFarmIsland(scene: Scene) {
   box('Farm barn doorway',5,5,.22,-28,2.5,231.35,wood);
   for(let i=0;i<4;i++)box('Farm barn cross-braced door slat',.15,4.75,.12,
     -30+i*1.33,2.54,231.17,farmGable);
+  for(const side of [-1,1]){
+    box('Farm barn door X brace',.19,6.24,.12,-28,2.62,231.04,farmTrim).rotation.z=side*.76;
+    farmWindow('Farm barn rear window',-28+side*3.7,4.4,242.92);
+    farmWindow('Farm cottage rear window',29+side*2.66,3.48,239.94);
+  }
+  farmWindow('Farm barn east daylight window',-22.8,4.45,231.37);
   box('Farm barn upper round ventilation trim',2.3,.28,.19,-28,7.23,231.33,farmTrim);
   box('Farm barn hayloft shutter',2.6,1.0,.15,-28,6.39,231.24,farmShutter);
   farmWindow('Farm barn side daylight window',-33.2,4.45,231.37);
 
-  box('Farm cottage',11,6,9,29,3,235,cream);
+  const cottage=box('Farm cottage',11,6,9,29,3,235,cream);cottage.checkCollisions=true;
   pitchedRoof('Farm cottage roof',29,235,13,11,6.08,2.55);
   for(const side of [-1,1]){
     box('Farm cottage painted eave',.24,.30,11.6,29+side*6.6,6.04,235,wood);
@@ -265,17 +288,57 @@ export function buildFarmIsland(scene: Scene) {
   box('Farm cottage painted entry step',2.35,.15,1.1,29,.16,227.7,farmGable);
   box('Farm cottage chimney',1.35,2.2,1.3,32.6,8.5,237.2,cream);
   box('Farm cottage chimney crown',1.7,.22,1.63,32.6,9.7,237.2,farmTrim);
-  cyl('Farm windmill tower',5,15,0,7.5,245,cream);
-  const rotor=MeshBuilder.CreateSphere('Farm windmill hub',{diameter:1.5},scene);rotor.position.set(0,13,242.3);rotor.material=wood;
+  const tower=MeshBuilder.CreateCylinder('Farm windmill tower',
+    {diameterTop:4.6,diameterBottom:7.1,height:14.5,tessellation:20},scene);
+  tower.position.set(0,7.25,245);tower.material=cream;tower.isPickable=false;tower.checkCollisions=true;
+  const hood=MeshBuilder.CreateCylinder('Farm windmill tiled cap',
+    {diameterTop:.56,diameterBottom:6.28,height:3.65,tessellation:18},scene);
+  hood.position.set(0,16.4,245);hood.material=tileMat;hood.isPickable=false;
+  cyl('Farm windmill base',7.5,.74,0,.44,245,farmGable);
+  cyl('Farm windmill crown',6.1,.5,0,14.46,245,wood);
+  cyl('Farm windmill gallery',7.45,.47,0,8.21,245,wood);
+  for(let i=0;i<16;i++){
+    const a=i*Math.PI/8;
+    cyl('Farm windmill balcony spindle',.14,1.34,3.49*Math.sin(a),8.84,245+3.49*Math.cos(a),wood);
+    box('Farm windmill gallery handrail',1.43,.15,.17,3.45*Math.sin(a+.196),9.45,
+        245+3.45*Math.cos(a+.196),wood).rotation.y=a+.196;
+  }
+  box('Farm windmill door',2.08,3.36,.31,0,1.8,241.55,farmShutter);
+  box('Farm windmill door frame',2.55,.26,.44,0,3.6,241.56,wood);
+  farmWindow('Farm mill window',0,6.26,241.93);
+  box('Farm mill stone walk',5.4,.12,6.1,0,.075,238.85,sand);
+  const axle=cyl('Farm mill axle',.66,3,0,12.44,241.64,wood);
+  axle.rotation.x=Math.PI/2;
+  const rotor=MeshBuilder.CreateSphere('Farm windmill hub',{diameter:1.43,segments:10},scene);
+  rotor.position.set(0,12.44,240.13);rotor.material=gold;
+  // A single pivot with two pre-batched meshes, rather than a draw per slat.
+  sails=new TransformNode('Farm turning windmill sails',scene);
+  sails.position.set(0,12.44,240.65);sails.rotation.z=.58;sails.parent=decor;
+  const spars:Mesh[]=[],canvas:Mesh[]=[];
   for(let i=0;i<4;i++){
-    const blade=box('Farm windmill blade',1.3,7,.3,0,16.8,242.3,wood);
-    blade.rotation.z=i*Math.PI/2;
-    blade.position.set(Math.sin(i*Math.PI/2)*3.7,13+Math.cos(i*Math.PI/2)*3.7,242.3);
+    const a=i*Math.PI/2;
+    function panel(name:string,r:number,offset:number,w:number,h:number,d:number,m:StandardMaterial){
+      const part=box(name,w,h,d,Math.sin(a)*r+Math.cos(a)*offset,
+        Math.cos(a)*r-Math.sin(a)*offset,m===wood?-.1:0,m);
+      part.rotation.z=-a;
+      (m===wood?spars:canvas).push(part);
+    }
+    panel('Farm windmill spar',4,0,.24,8,.28,wood);
+    panel('Farm windmill blade',5.32,1,1.85,5.26,.11,farmTrim);
+    panel('Farm windmill sail edge',5.32,1.93,.13,5.39,.16,wood);
+    for(let j=0;j<=6;j++)panel('Farm windmill sail batten',2.7+j*.87,1,2.1,.115,.17,wood);
+  }
+  for(const parts of [spars,canvas]){
+    const batch=Mesh.MergeMeshes(parts,true,true);
+    if(batch){batch.parent=sails;batch.isPickable=false;}
   }
   const pond=MeshBuilder.CreateCylinder('Farm freshwater pond',{diameter:13,height:.05,tessellation:32},scene);pond.position.set(35,.1,172);pond.material=water;
   for(let i=0;i<15;i++){
-    const a=i*2.399,dist=31+(i%4)*3,x=Math.cos(a)*dist,z=205+Math.sin(a)*dist;
-    if(Math.abs(x)<12&&z<170)continue;
+    // Keep crowns away from gables and crop beds, and leave the diagonal
+    // Farm–Fishing landing clear. The two rows frame the existing orchard.
+    const [x,z]=[[-39,195],[-35,222],[-12,165],[18,241],[-37,208],
+      [37,193],[-10,242],[-24,167],[36,214],[-38,215],[15,164],
+      [11,244],[-35,182],[36,204],[-14,232]][i];
     cyl('Farm fruit tree trunk',.7,4,x,2,z,wood);
     const crown=MeshBuilder.CreateSphere('Farm fruit tree crown',{diameter:5.5,segments:10},scene);
     crown.position.set(x,5.1,z);crown.material=leaves;
@@ -300,7 +363,7 @@ export function buildFarmIsland(scene: Scene) {
   yield;
   const batches=new Map<StandardMaterial,Mesh[]>();
   for(const mesh of createdMeshes){
-    if(mesh.thinInstanceCount>0)continue;
+    if(mesh.thinInstanceCount>0||mesh.checkCollisions)continue;
     if(mesh.material instanceof StandardMaterial){
       const list=batches.get(mesh.material)??[];
       list.push(mesh);
@@ -342,6 +405,7 @@ export function buildFarmIsland(scene: Scene) {
       if(detailGroup){
         const visible=distance<183;
         if(detailGroup.isEnabled()!==visible)detailGroup.setEnabled(visible);
+        if(visible&&sails)sails.rotation.z+=Math.min(100,scene.getEngine().getDeltaTime())*.00028;
       }
       // Quaternius trees load asynchronously on first approach. Keep that
       // optional textured vegetation on the same village visibility budget.

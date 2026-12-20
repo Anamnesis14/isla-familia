@@ -181,7 +181,7 @@ export function dressBayanihanGardens(scene:Scene){
       b.bed(13+side*5.5,70.7,1.06,.07,2,.97);
     }else{
       for(const x of [7.5,12.5])b.bed(x*side,-58.8,.69,1.05,0,1.22);
-      for(const z of [-71.7,-81.3])b.bed(20.4*side,z,1.03,.51,0,1.2);
+      for(const z of [-71.7,-81.3])b.bed(21.8*side,z,1.03,.51,0,1.2);
       for(let i=0;i<6;i++)b.bed(side*(5.75+.3*Math.sin(i)),-51-i*1.2,.83,.03,1,.84);
     }
     const mesh=b.finish('blooming gardens '+side+' '+half);

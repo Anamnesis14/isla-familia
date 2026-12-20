@@ -113,7 +113,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       const height=Math.max(.05,bounds.max.y-bounds.min.y);
       const factor=2.15/height;
       root.scaling.scaleInPlace(factor);
-      root.position.y=-1.07-bounds.min.y*factor;
+      // The walking surface sits about 0.11 m above the terrain origin.
+      root.position.y=-1.01-bounds.min.y*factor;
       root.parent=player;
       root.getChildMeshes().forEach(mesh=>{
         mesh.isPickable = false;

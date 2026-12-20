@@ -26,6 +26,9 @@ export function bridgeShoreHeight(
     flatten = Math.max(flatten, approachBlend * v * v * (3 - 2 * v));
   }
   // Bridge top is about +0.1m; keep the earth safely underneath.
+  // Carve raised banks only. Raising the underwater rim here leaves a
+  // floating tongue of land at the end of each bridge approach.
+  if (originalHeight <= -.16) return originalHeight;
   if (flatten >= 1) return -0.16;
   return originalHeight + (-0.16 - originalHeight) * flatten;
 }

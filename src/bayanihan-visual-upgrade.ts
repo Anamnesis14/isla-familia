@@ -52,5 +52,5 @@ export function enhanceBayanihanOutdoors(scene:Scene,player:AbstractMesh) {
  return {update(dt:number){
    const nearby=Math.hypot(player.position.x,player.position.z)<(visible?165:148);
    if(visible!==nearby){visible=nearby;for(const garden of gardens)garden.setEnabled(nearby);}
-   time=(time+dt)%200;waterTex.uOffset=time*.004;waterTex.vOffset=time*.002;shadow.position.set(player.position.x,.18,player.position.z);}};
+   time=(time+dt)%200;waterTex.uOffset=time*.004;waterTex.vOffset=time*.002;shadow.position.set(player.position.x,.215,player.position.z);}};
 }

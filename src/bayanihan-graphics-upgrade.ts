@@ -1,4 +1,5 @@
 import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
+import { ISLANDS } from './outer-islands';
 
 /**
  * Cosmetic-only restoration polish. This module never changes navigation,
@@ -97,6 +98,12 @@ export function polishRecoveredBayanihan(scene: Scene): void {
   const bloomProto=MeshBuilder.CreateIcoSphere('recovered blossom prototype',{radius:1,subdivisions:1},scene);
   bloomProto.material=flower[0];bloomProto.isVisible=false;
   function plant(x:number,z:number,index:number){
+    // Allow a whole bed of clearance on either side of the paved spokes.
+    if(ISLANDS.some(target=>{
+      const length=Math.hypot(target.x,target.z);
+      const along=(x*target.x+z*target.z)/length;
+      return along>49 && Math.abs(x*target.z-z*target.x)/length<5.5;
+    }))return;
     const base=MeshBuilder.CreateCylinder('piazza planted soil',{diameter:1.5,height:.07,tessellation:12},scene);
     base.position.set(x,.115,z);base.material=soil;base.isPickable=false;beds.push(base);
     const bush=bushProto.createInstance('piazza living shrub');bush.isVisible=true;

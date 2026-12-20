@@ -25,7 +25,7 @@ import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
 import { createVillageArtDirection } from './village-art-direction';
 import { batchBayanihanStreet, createBayanihanDetailLod } from './mobile-scenery-optimization';
-import { STOPS } from './travel-routes';
+import { STOPS, VILLAGE_CENTERS } from './travel-routes';
 enableLandscapeOnStart();
 
 
@@ -427,6 +427,11 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
   const stop=STOPS.find(s=>s.id===qaVillage);
   if(stop){
     player.position.set(stop.x,1.12,stop.z);
+    const center=VILLAGE_CENTERS.find(v=>v.id===stop.id);
+    if(center && stop.id!=='bayanihan'){
+      camera.alpha=Math.atan2(-center.z,-center.x);
+      player.rotation.y=Math.atan2(center.x,center.z);
+    }
     cozyCamera.snap();
     farmIsland?.preload(stop.x,stop.z);
     outerIslands?.preload(stop.x,stop.z);
@@ -435,12 +440,23 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     // seaside promenade without exposing teleport shortcuts in public gameplay.
     player.position.set(0,1.12,qaVillage==='churchRear'?-103:-54);
     if(qaVillage==='churchRear'){
-      player.rotation.y=Math.PI;
-      camera.alpha=Math.PI/2;
+      player.rotation.y=0;
+      camera.alpha=-Math.PI/2;
       camera.radius=14;
     }
     cozyCamera.snap();
   }
+  // Signal an actual rendered frame after streaming finishes. Reading
+  // WebGL pixels in this callback avoids relying on a preserved back buffer.
+  const group=qaVillage==='farm'?'Farm Village cullable scenery':
+    stop&&stop.id!=='bayanihan'?stop.id+' destination':null;
+  let readyFrames=0;
+  const capture=scene.onAfterRenderObservable.add(()=>{
+    if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
+    if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
+    canvas.dispatchEvent(new Event('isla-qa-frame'));
+    scene.onAfterRenderObservable.remove(capture);
+  });
 }
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());

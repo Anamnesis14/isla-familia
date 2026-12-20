@@ -2,6 +2,7 @@ import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, Q
 import '@babylonjs/loaders/glTF';
 import { ISLANDS } from './outer-islands';
 import { bridgeShoreHeight } from './bridge-shore-clearance';
+import { SEA_LEVEL } from './fishing-harbor';
 
 /** Reusable, original landmark asset. Keep primitive colliders as an offline fallback. */
 export async function installBayanihanLandmarks(scene: Scene, fallback: readonly AbstractMesh[]): Promise<boolean> {
@@ -95,7 +96,7 @@ export function buildBayanihanCoast(scene: Scene): void {
   // The continuous radial cobblestone mesh now reaches the bridge decks.
   // Former 18m landing boxes hid those tiles from radius 83 to 101, creating
   // the conspicuous beige patch and apparent missing paving in mobile views.
-  const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=-1.55;
+  const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=SEA_LEVEL;
   const sea=new StandardMaterial('painted turquoise sea',scene);
   const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,true);
   const ctx=seaTexture.getContext() as CanvasRenderingContext2D;

@@ -24,6 +24,11 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     }
   });
   try{
+    await page.addInitScript(()=>{
+      document.addEventListener('isla-qa-frame',event=>{
+        window.worldFrame=event.target.toDataURL('image/jpeg',.91);
+      },{capture:true,once:true});
+    });
     await page.goto('http://127.0.0.1:4173/?perf=1&qaVillage='+village,
       {waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>{
@@ -32,8 +37,9 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
         &&document.querySelector('.stick-base')!==null
         &&document.querySelector('.isla-character-curtain')===null;
     },null,{timeout:60000});
-    // Allow streamed village scenery to complete on the simulated mobile GPU.
-    await page.waitForTimeout(3800);
+    await page.waitForFunction(()=>window.worldFrame&&
+      document.querySelector('[aria-label="3D rendering performance"]')?.textContent.includes('FPS'),
+      null,{timeout:120000});
     const result=await page.evaluate(()=>{
       const canvas=document.querySelector('#game');
       const fps=document.querySelector('[aria-label="3D rendering performance"]')?.textContent??'';
@@ -50,33 +56,13 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.equal(result.error,'','The game reported a rendering error');
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
-    await page.evaluate(()=>{const meter=document.querySelector('[aria-label="3D rendering performance"]');if(meter instanceof HTMLElement)meter.style.display='none';});
-    // CDP captures the painted surface directly. Playwright's high-level
-    // screenshot sometimes waits indefinitely for fonts or animation frames
-    // in GitHub's software-only Chromium, despite the game running correctly.
-    let screenshot='unavailable',captureWarning='';
-    try{
-      const session=await context.newCDPSession(page);
-      try{
-        const capture=await Promise.race([
-          session.send('Page.captureScreenshot',{
-            format:'jpeg',quality:78,fromSurface:true,captureBeyondViewport:false
-          }),
-          new Promise((_,reject)=>setTimeout(()=>reject(Error('CDP capture deadline exceeded')),9000))
-        ]);
-        writeFileSync('artifacts/'+village+'-mobile.jpg',
-          Buffer.from(capture.data,'base64'));
-        screenshot='captured';
-      }finally{await session.detach().catch(()=>{});}
-    }catch(error){
-      captureWarning=String(error);
-      // A failed capture is a reporting limitation, not a broken 3D world.
-      try{
-        await page.screenshot({path:'artifacts/'+village+'-mobile.png',timeout:5000});
-        screenshot='captured';
-      }catch(fallback){captureWarning+='; '+String(fallback);}
-    }
-    report.push({village,result,status:'PASS',screenshot,captureWarning});
+    const frame=await page.evaluate(()=>window.worldFrame);
+    assert.match(frame,/^data:image\/jpeg;base64,/);
+    const bytes=Buffer.from(frame.split(',')[1],'base64');
+    assert.ok(bytes.length>5000,'Mobile game canvas was blank or missing');
+    writeFileSync('artifacts/'+village+'-mobile.jpg',bytes);
+    const screenshot='captured';
+    report.push({village,result,status:'PASS',screenshot});
     process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+'\\n');
   }catch(error){
     failure=true;

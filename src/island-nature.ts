@@ -12,16 +12,16 @@ const positions:TreePlacement[]=[
   // Farm orchard is supplemented, not displaced; leave the central fields open.
   {id:'farm',x:-37,z:-23,variant:1,scale:.72},
   {id:'farm',x:38,z:18,variant:0,scale:.74},
-  {id:'farm',x:-36,z:32,variant:2,scale:.82},
+  {id:'farm',x:-40,z:19,variant:2,scale:.78},
   // Fishing: shady bank near huts and docks, no blocking the central pier.
-  {id:'fishing',x:-31,z:-28,variant:1,scale:.82},
-  {id:'fishing',x:35,z:-25,variant:2,scale:.86},
+  {id:'fishing',x:-10,z:-41,variant:1,scale:.82},
+  {id:'fishing',x:26,z:-32,variant:2,scale:.86},
   {id:'fishing',x:34,z:30,variant:0,scale:.68},
   {id:'fishing',x:-40,z:12,variant:2,scale:.68},
   {id:'fishing',x:40,z:10,variant:1,scale:.66},
   // Additional perimeter canopy fills empty shore silhouettes without
   // obstructing docks, bridge arrivals or the village's walkable center.
-  {id:'fishing',x:-44,z:-7,variant:0,scale:.69},
+  {id:'fishing',x:-45,z:0,variant:0,scale:.69},
   {id:'fishing',x:44,z:-4,variant:1,scale:.65},
   {id:'fishing',x:-24,z:40,variant:2,scale:.73},
   {id:'fishing',x:25,z:39,variant:0,scale:.72},
@@ -45,7 +45,7 @@ const positions:TreePlacement[]=[
   {id:'festival',x:-37,z:-27,variant:1,scale:.91},
   {id:'festival',x:37,z:-28,variant:0,scale:.88},
   {id:'festival',x:-39,z:30,variant:2,scale:.85},
-  {id:'festival',x:40,z:29,variant:1,scale:.74},
+  {id:'festival',x:47,z:15,variant:1,scale:.74},
   {id:'festival',x:-42,z:4,variant:0,scale:.71},
   // Training spectators retain clear routes around the arena.
   {id:'fighting',x:-39,z:35,variant:1,scale:.82},
