@@ -462,12 +462,12 @@ export function buildOuterIslands(scene:Scene) {
           for(const roofSide of [-1,1]){
             const roofPanel=box('fishing sea cottage pitched nipa roof',
               5.35,.3,9.1,hx+roofSide*2.25,7.25,hz,
-              i===1?skyBlue:roof);
+              roof);
             roofPanel.rotation.z=-roofSide*.43;
             box('fishing cottage painted shutter',.8,1.65,.17,
               hx+roofSide*2.65,4.9,hz-3.9,skyBlue);
-            box('fishing cottage glowing window',1.5,1.6,.2,
-              hx+roofSide*2.65,4.9,hz-3.95,golden);
+            box('fishing cottage framed window',1.5,1.6,.2,
+              hx+roofSide*2.65,4.9,hz-3.95,cream);
             box('fishing cottage balcony post',.24,2,.24,
               hx+roofSide*3.5,3.5,hz-5.2,timber);
           }
