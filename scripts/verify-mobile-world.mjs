@@ -11,8 +11,9 @@ const context=await browser.newContext({
   deviceScaleFactor:2,isMobile:true,hasTouch:true
 });
 const report=[];
+// Both basilica approach and rear headland are captured for shoreline QA.
 let failure=false;
-for(const village of ['bayanihan','farm','fishing','market','forest','festival','fighting','church']){
+for(const village of ['bayanihan','farm','fishing','market','forest','festival','fighting','church','churchRear']){
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
