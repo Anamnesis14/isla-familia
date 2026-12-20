@@ -43,6 +43,18 @@ export function buildFarmIsland(scene: Scene) {
       brace.rotation.x=side*.105;
     }
   }
+  // Weathered timber end caps make the bridge read as a finished structure.
+  // These are visual-only and remain outside the central walkable lane.
+  for(const z of [95.5,158.5]){
+    for(const side of [-1,1]){
+      const cap=box('Farm bridge carved end post',.85,2.15,.85,side*5.05,1.05,z,wood);
+      cap.rotation.y=Math.PI/4;
+      const finial=MeshBuilder.CreateSphere('Farm bridge rounded post finial',{diameter:.83,segments:8},scene);
+      finial.position.set(side*5.05,2.3,z);
+      finial.material=gold;
+      finial.isPickable=false;
+    }
+  }
   // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
