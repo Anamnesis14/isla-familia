@@ -113,7 +113,7 @@ export function buildBayanihanCoast(scene: Scene): void {
   ocean.material=sea;ocean.isPickable=false;ocean.freezeWorldMatrix();
   // Use the same pale daylight tone as the sky, so distant islands fade gently
   // instead of shifting toward the old dark teal haze.
-  scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.81,.91,.94);scene.fogStart=40;scene.fogEnd=252;
+  scene.fogMode=Scene.FOGMODE_LINEAR;scene.fogColor=new Color3(.81,.91,.94);scene.fogStart=90;scene.fogEnd=395;
 }
 
 /** One small alpha texture, reused as feathered contact shadows instead of expensive mobile shadow maps. */
