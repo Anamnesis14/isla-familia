@@ -283,7 +283,9 @@ export function buildOuterIslands(scene:Scene) {
     }
     // Theme-colored gateway with visible village name on both faces.
     // Market's carved arch and pillars are unique to its shopping district.
-    const gateMaterial=island.id==='market'?mint:island.id==='fishing'?skyBlue:island.id==='forest'?darkLeaves:island.id==='festival'?flowers:island.id==='fighting'?soil:timber;
+    // The fishing entrance uses warm bamboo instead of the bright cyan
+    // structural frame that clashed with the nearby stilt-house timber.
+    const gateMaterial=island.id==='market'?mint:island.id==='fishing'?timber:island.id==='forest'?darkLeaves:island.id==='festival'?flowers:island.id==='fighting'?soil:timber;
     for(const s of [-1,1]) {
       const xx=x-dx*34+s*5.7*crossX,zz=z-dz*34+s*5.7*crossZ;
       box('entrance gateway post',1.0,6,1.0,xx,3,zz,gateMaterial,angle);
@@ -384,7 +386,7 @@ export function buildOuterIslands(scene:Scene) {
             },scene);
             panel.position.set(side*3.25,6.05,0);
             panel.rotation.z=-side*.34;
-            panel.material=side===s?skyBlue:mint;
+            panel.material=roof;
             panel.parent=nipaRoof;panel.isPickable=false;
             box('fishing veranda shutter',1.3,1.72,.14,
               hx+side*3.7,3.15,hz-5.2,timber);
@@ -393,7 +395,7 @@ export function buildOuterIslands(scene:Scene) {
             for(let p=0;p<3;p++)box('fishing roof bamboo binding',.13,.13,12.9,
               hx+side*(.9+p*1.55),6.04+(.9+p*1.55)*.20,hz,rails);
           }
-          box('fishing nipa ridge crown',.55,.40,13.1,hx,7.23,hz,roof);
+          box('fishing nipa ridge crown',.55,.40,13.1,hx,7.23,hz,timber);
           // Painted eave edges and porch joinery keep the original hut form.
           for(const edge of [-1,1]){
             box('fishing nipa roof weathered eave trim',.24,.28,12.8,
