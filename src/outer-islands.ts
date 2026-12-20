@@ -977,6 +977,30 @@ export function buildOuterIslands(scene:Scene) {
             cap.scaling.y=.34;
           }
         }
+        // Tiny firefly clusters tucked into the understory. The shared glow
+        // material avoids per-firefly lights and keeps the mobile scene cheap.
+        // Keep the bridge axis and shrine approach completely clear.
+        for(let cluster=0;cluster<12;cluster++){
+          const a=cluster*2.39996;
+          const side=Math.cos(a)*(21+(cluster%3)*5);
+          const along=Math.sin(a)*(21+(cluster%3)*5);
+          if(Math.abs(side)<9)continue;
+          const center=forestAt(side,along);
+          for(let dot=0;dot<4;dot++){
+            const theta=dot*Math.PI*.5+cluster*.31;
+            const firefly=sphere('enchanted forest firefly luminous mote',.17,
+              center.x+Math.cos(theta)*(1.0+dot*.24),
+              1.15+(dot%3)*.68,
+              center.z+Math.sin(theta)*(1.0+dot*.24),glow);
+            firefly.isPickable=false;firefly.checkCollisions=false;
+          }
+          const toadstool=forestAt(side+1.5,along-1.2);
+          cyl('enchanted forest miniature mushroom stem',.24,.74,
+            toadstool.x,.39,toadstool.z,cream,8);
+          const cap=sphere('enchanted forest miniature violet mushroom cap',1.15,
+            toadstool.x,.83,toadstool.z,cluster%2?lavender:flowers);
+          cap.scaling.y=.38;cap.isPickable=false;
+        }
         // Low painterly flower patches around the sanctuary's outer rim.
         // Decorative only: no collision or change to exploration routes.
         for(let i=0;i<18;i++){
