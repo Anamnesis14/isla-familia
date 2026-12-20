@@ -39,7 +39,7 @@ test('Farm architecture keeps an original pitched tile roof, dormer detailing, a
   'captureFarmMeshes()'
  ])assert.ok(farm.includes(detail),detail);
  assert.match(farm,/roof\.rotation\.z=-side\*slope/);
- assert.match(farm,/box\('Farm cottage',11,6,9,29,3,235,cream\)/);
+ assert.match(farm,/box\('Farm cottage',11,6,9,16,3,235,cream\)/);
  assert.match(farm,/box\('Farm red barn',14,8,11,-28,4,237,cream\)/);
 });
 

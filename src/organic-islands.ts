@@ -128,8 +128,11 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
     x:opt.x+Math.sin(a)*(radii[i]+6.7),y:-.27,
     z:opt.z+Math.cos(a)*(radii[i]+6.7)
   }));
-  const submerged=surf.map(p=>({...p,y:-1.68}));
-  sculpt(opt.name+' sandy coast',[bank,surf,submerged],opt.sand);
+  // Descend into swimmable water over a sloping beach, with a submerged skirt.
+  const shoal=angles.map((a,i)=>({x:opt.x+Math.sin(a)*(radii[i]+8.5),y:-1.6,
+    z:opt.z+Math.cos(a)*(radii[i]+8.5)}));
+  const submerged=shoal.map(p=>({...p,y:-10}));
+  sculpt(opt.name+' sandy coast',[bank,surf,shoal,submerged],opt.sand);
   // Sand and grass touch at their shared contour: no coplanar islands,
   // no circular cookie-cutter cylinders and no gaps at bridge landings.
   opt.grass.backFaceCulling=false;

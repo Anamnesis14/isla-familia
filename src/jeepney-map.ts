@@ -40,6 +40,7 @@ export function createJeepneyMap(
   trim.diffuseColor=Color3.FromHexString('#ebbd75');
   trim.specularColor=Color3.Black();
   let shelter:AbstractMesh[]=[];
+  const shelters:{x:number,z:number,parts:AbstractMesh[],visible:boolean}[]=[];
   const add=(name:string,w:number,h:number,d:number,x:number,y:number,z:number,material:StandardMaterial,rz=0)=>{
     const mesh=MeshBuilder.CreateBox(name,{width:w,height:h,depth:d},scene);
     mesh.position.set(x,y,z);
@@ -49,6 +50,8 @@ export function createJeepneyMap(
     return mesh;
   };
   for(const stop of STOPS){
+    // Home already has a full-size signed depot. Keep the boarding point, omit the duplicate sign.
+    if(stop.id==="bayanihan")continue;
     shelter=[];
     // Offset from center of approach road so the boarding area stays clear.
     // Offset along the road normal. A fixed (+2.7,+2.5) placed several
@@ -62,7 +65,7 @@ export function createJeepneyMap(
         x+side*1.75,1.64,z,pine);
       add('Jeepney '+stop.name+' brass foot',.47,.23,.47,
         x+side*1.75,.12,z,trim);
-      add('Jeepney '+stop.name+' veranda roof slope',2.16,.19,2.15,
+      add('Jeepney '+stop.name+' veranda roof slope',2.16,.19,stop.id==='market'?6.3:2.15,
         x+side*.94,3.57,z,nipa,-side*.18);
       add('Jeepney '+stop.name+' painted roof edge',.16,.15,2.22,
         x+side*1.99,3.37,z,teak);
@@ -102,7 +105,19 @@ export function createJeepneyMap(
       face.material=board;face.isPickable=false;face.checkCollisions=false;
       shelter.push(face);
     }
-    keepPlayerVisible(scene,shelter,{x,z,halfWidth:2.1,halfDepth:1.1,bottom:1.58,top:3.91});
+    // The market stop has a longer covered bay and two waiting benches.
+    const terminal=stop.id==='market';
+    if(terminal){
+      for(const side of [-1,1]){
+        for(const end of [-1,1]){
+          add('Palengke waiting bay post',.22,3.27,.22,x+side*1.75,1.64,z+end*2.85,pine);
+          add('Palengke bench leg',.15,.59,.48,x+side*1.26,.32,z+end*1.77,teak);
+        }
+      }
+      for(const end of [-1,1])add('Palengke waiting bench',3.15,.16,.63,x,.68,z+end*1.77,teak);
+    }
+    shelters.push({x,z,parts:shelter,visible:true});
+    keepPlayerVisible(scene,shelter,{x,z,halfWidth:2.1,halfDepth:terminal?3.15:1.1,bottom:1.58,top:3.91});
   }
 
   const root = document.createElement('div');
@@ -337,6 +352,12 @@ export function createJeepneyMap(
     isTraveling: () => journey !== null,
     isOpen: () => !card.hidden || journey !== null,
     update(dt: number) {
+      for(const bay of shelters){
+        const visible=Math.hypot(player.position.x-bay.x,player.position.z-bay.z)<(bay.visible?108:98);
+        if(visible===bay.visible)continue;
+        bay.visible=visible;
+        for(const part of bay.parts)part.setEnabled(visible);
+      }
       const riding = journey;
       if (riding) {
         riding.elapsed = Math.min(TRAVEL_DURATION_MS, riding.elapsed + dt * 1000);

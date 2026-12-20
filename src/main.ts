@@ -1,3 +1,5 @@
+import {createExpedition} from './expedition';
+import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
@@ -240,7 +242,7 @@ const shopFirst = scene.meshes.length;
 function villageSign(label:string,x:number,y:number,z:number,w:number){
  const texture=new DynamicTexture(label,{width:1024,height:192},scene,false);
  texture.drawText(label,null,125,'bold 85px Arial','#fff5db','#765035',true);
- const mat=new StandardMaterial(label+' sign material',scene);mat.diffuseTexture=texture;mat.emissiveColor=new Color3(.4,.4,.4);mat.backFaceCulling=false;
+ const mat=new StandardMaterial(label+' sign material',scene);mat.diffuseTexture=texture;mat.emissiveColor=new Color3(.4,.4,.4);mat.backFaceCulling=true;
  const sign=MeshBuilder.CreatePlane(label,{width:w,height:1.1},scene);sign.position.set(x,y,z);sign.rotation.y=Math.PI;sign.material=mat;
 }
 building('Sari-sari Store',-12,67,9,6,4,false,homePaints[1]);
@@ -455,7 +457,7 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
     if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
     canvas.dispatchEvent(new CustomEvent('isla-qa-frame',{
-      detail:{player,canExploreArchipelago,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
+      detail:{player,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
     }));
     scene.onAfterRenderObservable.remove(capture);
   });
@@ -492,6 +494,7 @@ buildBayanihanJeepney(scene);
 
 const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // Arrival points are on village approach roads; snap the camera to avoid reset.
+  expedition?.leave();
   player.position.set(x, 1.12, z);
   cozyCamera.snap();
 }, (x, z) => {
@@ -503,6 +506,7 @@ const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys
 let openWorldCamera = true;
 let followCameraRadius = camera.radius;
 let followCameraBeta = camera.beta;
+let expedition:ReturnType<typeof createExpedition>|null=null;
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -517,7 +521,9 @@ const adventureHud = createAdventureHud(() => {
   }
   cozyCamera.snap();
   return openWorldCamera;
-});
+},()=>expedition?.activity??null);
+if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,daylight,sun,cozyCamera.snap,
+  ()=>{controls.reset();keys.clear()},marketVendors.setInterior);
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -531,7 +537,7 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
-const clamp = (n: number) => Math.max(-260, Math.min(260, n));
+const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
   const perfCpuStart=perfMeter?performance.now():0;
   try {
@@ -546,29 +552,37 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const moving = !residences.isOpen() && !jeepneyMap.isTraveling() && !guide.isOpen() && !church.isPraying() && !marketVendors?.isOpen() && direction.lengthSquared() > 0.012;
+  const controlsActive = !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
+    !marketVendors?.isOpen() && !expedition?.isModal;
+  const blocked=!controlsActive;
+  const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
     const speed = running ? 9.5 : 5.2;
     direction.normalize();
     const oldX = player.position.x, oldZ = player.position.z;
-    player.moveWithCollisions(direction.scale(speed * dt));
+    const deltaMove=direction.scale((expedition?.speed||speed)*dt);
+    if(expedition?.pose==='dive'||expedition?.pose==='swim')player.position.addInPlace(deltaMove);
+    else player.moveWithCollisions(deltaMove);
     player.position.x = clamp(player.position.x);
     player.position.z = clamp(player.position.z);
-    if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z)) {
+    if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z) && !expedition?.walkable(oldX,oldZ)) {
       player.position.x = oldX; player.position.z = oldZ;
     } else if (safeMode) {
       player.position.x = Math.max(-85,Math.min(85,player.position.x));
       player.position.z = Math.max(-85,Math.min(85,player.position.z));
     }
+    expedition?.walk(oldX,oldZ);
     const targetAngle = Math.atan2(direction.x, direction.z);
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
   }
+  expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
+  animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   // Smoothly follow the avatar without fighting touch camera rotation.
   cozyCamera.update(dt);
-  if(!openWorldCamera){
+  if(!openWorldCamera&&!expedition?.cameraLocked){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
     const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));

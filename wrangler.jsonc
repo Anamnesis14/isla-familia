@@ -9,6 +9,7 @@
       "/api/*"
     ]
   },
+  "vars": { "ISLAND_DAY_MINUTES": "60" },
   "main": "./worker/index.js",
   "durable_objects": {
     "bindings": [

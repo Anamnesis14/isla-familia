@@ -1,3 +1,4 @@
+import { reserveBoat } from "./harbor.js";
 import { DurableObject } from "cloudflare:workers";
 
 // Guest multiplayer preview. Accounts and progress are not authenticated or persistent.
@@ -26,6 +27,22 @@ export class WorldRoom extends DurableObject {
   }
 
   async fetch(request) {
+    if (new URL(request.url).pathname === "/api/harbor") {
+      if (request.method !== "POST" || !request.headers.get("content-type")?.startsWith("application/json"))
+        return new Response("Expected JSON", { status: 400 });
+      const body = await request.text();
+      if (body.length > 250) return new Response("Too large", { status: 413 });
+      let action;
+      try { action = JSON.parse(body); } catch { return new Response("Invalid JSON", { status: 400 }); }
+      if (!action || typeof action !== "object") return new Response("Invalid request", { status: 400 });
+      const result = await this.ctx.storage.transaction(async tx => {
+        const fleet = await tx.get("fleet") || {};
+        const change = reserveBoat(fleet, action, Date.now(), () => crypto.randomUUID());
+        await tx.put("fleet", fleet);
+        return change;
+      });
+      return Response.json(result, { status: result.error ? 409 : 200, headers: {"Cache-Control": "no-store"} });
+    }
     if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
       return new Response("WebSocket upgrade required", { status: 426 });
     const existing = this.active();
@@ -92,6 +109,15 @@ export class WorldRoom extends DurableObject {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === "/api/clock") {
+      const dayMinutes = Number(env.ISLAND_DAY_MINUTES);
+      return Response.json({now:Date.now(), dayMinutes:dayMinutes>0 ? dayMinutes : 60},
+        {headers:{"Cache-Control":"no-store"}});
+    }
+    if (url.pathname === "/api/harbor") {
+      const room = env.WORLD_ROOM.idFromName("fishing-harbor-v1");
+      return env.WORLD_ROOM.get(room).fetch(request);
+    }
     // Multiplayer service is intentionally dormant while the solo world is built.
     if (url.pathname === "/api/world")
       return new Response("Multiplayer preview paused for single-player development", {

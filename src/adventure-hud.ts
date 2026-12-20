@@ -6,7 +6,7 @@ import './adventure-hud.css';
  * All shortcuts delegate to existing gameplay controls rather than creating
  * parallel map, housing, interaction or movement systems.
  */
-export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:number,z:number):void } {
+export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>import('./expedition').Activity|null): { update(x:number,z:number):void } {
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
@@ -43,8 +43,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
     <section class="isla-hud-help" role="dialog" aria-modal="true" aria-label="Isla Familia controls" hidden>
       <div><button type="button" class="isla-hud-help-close" aria-label="Close controls">×</button>
         <strong>Explore Isla Familia</strong>
-        <p>Use the movement joystick to walk; push to the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
-        <p>Open Map to see discovered jeepney stops, or Homes to explore the vacant lots.</p>
+        <p>Use the inner joystick ring to walk and the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
+        <p>Walk down the beach to swim. Call a banca at the end of either Fishing pier. Swim northeast of the piers and tap Dive to see the wreck. Use Map to travel to discovered stops.</p>
       </div>
     </section>`;
   document.body.appendChild(root);
@@ -85,7 +85,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
   });
   root.querySelector<HTMLButtonElement>('.isla-hud-action-map')!
     .addEventListener('click',()=>root.querySelector<HTMLButtonElement>('[data-shortcut="map"]')?.click());
-  interact.addEventListener('click',()=>{if(usable(target))target.click();});
+  interact.addEventListener('click',()=>{
+    const action=activity();
+    if(action)action.perform();else if(usable(target))target.click();
+    lastUpdate=-Infinity;
+  });
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
     const label=focus.querySelector('small');
@@ -122,6 +126,15 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       const candidate=document.querySelector<HTMLElement>(query);
       if(usable(candidate)){target=candidate;break;}
     }
+    const action=activity();
+    if(action){
+      interact.disabled=false;
+      interact.dataset.caption=action.caption;
+      interact.setAttribute('aria-label',action.title+' '+action.caption);
+      interact.querySelector('small')!.textContent=action.title;
+      return;
+    }
+    delete interact.dataset.caption;
     interact.disabled=!target;
     interact.setAttribute('aria-label',target ? 'Use nearby activity' : 'No nearby interaction');
     if(target){

@@ -1,7 +1,8 @@
-import { AbstractMesh, AnimationGroup, Scene, SceneLoader } from '@babylonjs/core';
+import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
 
+export type TravelPose='land'|'swim'|'dive'|'ride';
 type Motion = 'idle' | 'walk' | 'run';
 type AvatarChoice =
   'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' |
@@ -9,7 +10,7 @@ type AvatarChoice =
 type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup> };
 const STORAGE = 'isla-familia:character-v4';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
-  'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'avatar-skater.glb'},
+  'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'isla-chibi.glb'},
   explorer: {label:'Island Explorer',file:'Adventurer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
   farmer: {label:'Village Farmer',file:'Farmer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
   hoodie: {label:'Casual Hoodie',file:'Casual_Hoodie.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
@@ -24,7 +25,7 @@ const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: str
  * Do not reveal the world until the selected model has finished loading.
  */
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
-  update:(motion:Motion,dt:number)=>void
+  update:(motion:Motion,dt:number)=>void; setPose:(next:TravelPose,strike:number)=>void
 }{
   let choice:AvatarChoice='isla-chibi';
   try{
@@ -64,6 +65,29 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   curtain.setAttribute('aria-live','polite');
   curtain.innerHTML='<div class="isla-character-loading"><div class="isla-character-emblem" aria-hidden="true">✿</div><strong>ISLA FAMILIA</strong><p>Preparing your explorer…</p><div class="isla-character-pulse" aria-hidden="true"></div></div>';
   document.body.appendChild(curtain);
+  const pivot=new TransformNode('Explorer posture',scene);
+  pivot.parent=player;
+  let pose:TravelPose='land',time=0,strike=0;
+  let limbs:{node:TransformNode,side:number,leg:boolean}[]=[];
+  // Apply strokes after the rig evaluates its base clip. Restore before the
+  // next animation tick so the additive rotation never accumulates.
+  const rest=new Map<TransformNode,Quaternion>();
+  scene.onBeforeAnimationsObservable.add(()=>{
+    for(const [node,q] of rest)node.rotationQuaternion?.copyFrom(q);
+    rest.clear();
+  });
+  scene.onAfterAnimationsObservable.add(()=>{
+    if(pose==='land'&&strike===0)return;
+    const seated=pose==='ride';
+    for(const {node,side,leg} of limbs){
+      if(strike>0&&(leg||side===-1))continue;
+      const q=node.rotationQuaternion;if(!q)continue;
+      rest.set(node,q.clone());
+      const cycle=time*5+(side<0?Math.PI:0);
+      const bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):leg?(seated?-1.14:.32*Math.sin(cycle*2)):(seated?-.46:.92*Math.sin(cycle));
+      q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,leg?0:side*(seated?.06:.59+.41*Math.cos(cycle))));
+    }
+  });
   let model:Model|null=null;
   let currentMotion:Motion='idle',requestedMotion:Motion='idle',previousMotion:Motion='idle';
   let active:AnimationGroup|null=null, fadingFrom:AnimationGroup|null=null;
@@ -115,7 +139,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       root.scaling.scaleInPlace(factor);
       // The walking surface sits about 0.11 m above the terrain origin.
       root.position.y=-1.01-bounds.min.y*factor;
-      root.parent=player;
+      root.parent=pivot;
+      limbs=result.transformNodes.filter(n=>/^(upper(arm|leg)\.[lr]|(Left|Right)(Arm|UpLeg))$/i.test(n.name))
+        .map(node=>({node,side:/left|\.l$/i.test(node.name)?-1:1,leg:/leg/i.test(node.name)}));
       root.getChildMeshes().forEach(mesh=>{
         mesh.isPickable = false;
         mesh.checkCollisions = false;
@@ -157,7 +183,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   // The initial selection is a local GLB: no remote dependency or swap.
   void load(choice);
   return {
+    setPose(next,hit){pose=next;strike=hit},
     update(motion:Motion,dt:number){
+      time+=dt;
+      const swimming=pose==='swim'||pose==='dive';
+      const target=swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0;
+      pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
+      pivot.position.y=swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0;
+      if(pose!=='land')motion='idle';
       requestedMotion=motion;
       if(motion!==previousMotion || !active)changeMotion(motion);
       previousMotion=motion;

@@ -1,0 +1,338 @@
+import { chromium, webkit } from 'playwright';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+import { routes, marketFront, guideHomes, docks, targets } from '../src/expansion-layout.ts';
+
+const url = 'http://127.0.0.1:' + (process.env.PORT || 4173);
+const apple = process.env.ENGINE === 'webkit';
+const browser = apple
+  ? await webkit.launch({ headless: true, executablePath: process.env.WEBKIT_PATH })
+  : await chromium.launch({
+      executablePath: process.env.CHROMIUM_PATH,
+      headless: true,
+      args: [
+        '--use-gl=angle',
+        '--use-angle=swiftshader',
+        '--enable-unsafe-swiftshader',
+        '--disable-dev-shm-usage',
+      ],
+    });
+const context = await browser.newContext({
+  viewport: apple ? { width: 844, height: 390 } : { width: 780, height: 360 },
+  deviceScaleFactor: 1,
+  isMobile: true,
+  hasTouch: true,
+});
+const out = apple ? 'artifacts/expansion-webkit' : 'artifacts/expansion';
+mkdirSync(out, { recursive: true });
+let errors = 0;
+for (const village of (
+  process.env.VILLAGES || 'festival,fishing,market,forest,farm,fighting,bayanihan'
+).split(',')) {
+  const page = await context.newPage();
+  page.on('console', (m) => {
+    if (/fallback|could not|error|failed/i.test(m.text())) console.log(m.text().slice(0, 230));
+    if (
+      /Island visual load could not complete|Farm scenery could not be completed|Basilica batch fallback|Animal fallback/.test(
+        m.text(),
+      )
+    )
+      errors++;
+  });
+  page.on('pageerror', (e) => {
+    console.error(e);
+    errors++;
+  });
+  await page.addInitScript(() => {
+    document.addEventListener('isla-qa-frame', ({ detail }) => (window.worldFixture = detail), {
+      once: true,
+      capture: true,
+    });
+  });
+  const position = () => page.evaluate(() => window.worldFixture.player.position.asArray());
+  const frames = (n) =>
+    page.evaluate(
+      (n) =>
+        new Promise((resolve) => {
+          const { scene } = window.worldFixture;
+          const cb = scene.onAfterRenderObservable.add(() => {
+            if (--n <= 0) {
+              scene.onAfterRenderObservable.remove(cb);
+              resolve();
+            }
+          });
+        }),
+      n,
+    );
+  const goto = async (x, z, alpha = Math.PI / 2, beta = 1.22, radius = 10) => {
+    await page.evaluate(
+      ([x, z, a, b, r]) => {
+        const { player, expedition, camera, cozyCamera } = worldFixture;
+        expedition.leave();
+        player.position.set(x, 1.12, z);
+        player.computeWorldMatrix(true);
+        camera.alpha = a;
+        camera.beta = b;
+        camera.radius = r;
+        cozyCamera.snap();
+        expedition.walk(x, z);
+      },
+      [x, z, alpha, beta, radius],
+    );
+    await frames(2);
+  };
+  const capture = async (key, hud = false) => {
+    if (hud) return page.screenshot({ path: out + '/' + key + '.jpg', timeout: 20000 });
+    const data = await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          worldFixture.scene.onAfterRenderObservable.addOnce(() =>
+            resolve(document.getElementById('game').toDataURL('image/jpeg', 0.92)),
+          ),
+        ),
+    );
+    writeFileSync(out + '/' + key + '.jpg', Buffer.from(data.split(',')[1], 'base64'));
+  };
+  const tap = async (text) => {
+    await page.waitForFunction(
+      (text) => document.querySelector('.isla-hud-interact')?.getAttribute('aria-label')?.startsWith(text),
+      text,
+      { timeout: 14000 },
+    );
+    await page.locator('.isla-hud-interact').tap({ timeout: 10000 });
+    await frames(2);
+  };
+  const state = () => page.evaluate(() => worldFixture.expedition.state);
+  const walk = async (path, fromHere = false) => {
+    const { x, z } = path[0];
+    if (!fromHere) await goto(x, z);
+    const result = await page.evaluate((path) => {
+      const { player, expedition } = worldFixture;
+      const p = player.position;
+      for (let i = 1; i < path.length; i++) {
+        const a = path[i - 1],
+          b = path[i],
+          n = Math.ceil(Math.hypot(a.x - b.x, a.z - b.z) / 0.16);
+        const d = p.clone().set((b.x - a.x) / n, 0, (b.z - a.z) / n);
+        for (let j = 0; j < n; j++) {
+          const old = p.clone();
+          player.computeWorldMatrix(true);
+          player.moveWithCollisions(d);
+          expedition.walk(old.x, old.z);
+        }
+        if (Math.hypot(b.x - p.x, b.z - p.z) > 0.3 || Math.abs(p.y - b.y - 1.01) > 0.54)
+          return { pass: false, at: i, goal: b, got: p.asArray(), state: expedition.state };
+      }
+      return { pass: true };
+    }, path);
+    assert.ok(result.pass, JSON.stringify(result));
+    // The synthetic route ran between rendered frames. Let the normal follow camera settle.
+    await frames(10);
+  };
+  try {
+    await page.goto(url + '/?qaTime=12&qaVillage=' + village, { waitUntil: 'domcontentloaded' });
+    await page.waitForFunction(
+      () => window.worldFixture || document.getElementById('isla-render-error'),
+      undefined,
+      { timeout: 90000 },
+    );
+    assert.equal(await page.locator('#isla-render-error').count(), 0);
+    const perf = await page.evaluate(async () => {
+      const { scene } = worldFixture,
+        stats = {};
+      let active = scene.getActiveMeshes();
+      for (let i = 0; i < active.length; i++) {
+        const m = active.data[i],
+          key = m.name.split(' ').slice(0, 2).join(' ');
+        stats[key] = (stats[key] || 0) + 1;
+      }
+      const readings = [],
+        t0 = performance.now();
+      let last = t0;
+      for (let i = 0; i < 9; i++) {
+        await new Promise((r) => scene.onAfterRenderObservable.addOnce(r));
+        readings.push(performance.now() - last);
+        last = performance.now();
+      }
+      return {
+        fps: +((readings.length * 1000) / (performance.now() - t0)).toFixed(2),
+        heapMiB: +(performance.memory?.usedJSHeapSize / 1048576).toFixed(1),
+        meshes: scene.meshes.length,
+        active: active.length,
+        top: Object.entries(stats)
+          .sort((a, b) => b[1] - a[1])
+          .slice(0, 8),
+      };
+    });
+    console.log('MEASURE', village, JSON.stringify(perf));
+    await capture(village + '-hud', true);
+    if (village === 'festival') {
+      const gates = [
+        [-241, -119],
+        [-122, -129],
+        [-234, -85],
+        [-151, -81],
+        [-233, -174],
+        [-119, -175],
+        [-176, -59],
+      ];
+      for (const [i, [x, z]] of gates.entries()) {
+        await goto(x, z, -Math.PI / 2);
+        await tap('Ride');
+        assert.equal((await state()).mode, 'ride');
+        const origin = await position();
+        if (i === 4) await page.keyboard.down('KeyW');
+        await frames(6);
+        await page.keyboard.up('KeyW');
+        const end = await position();
+        assert.ok(Math.hypot(...origin.map((x, k) => x - end[k])) > 0.04, 'ride stationary ' + i);
+        await capture('ride' + i);
+        await tap('Exit');
+        assert.equal((await state()).mode, 'land');
+        const dest = await position();
+        assert.ok(Math.hypot(dest[0] - x, dest[2] - z) < 0.02);
+        console.log('Ride', i, 'PASS');
+      }
+    }
+    if (village === 'fishing') {
+      for (const [i, dock] of docks.entries()) {
+        await goto(dock.gate.x, dock.gate.z, -Math.PI / 2);
+        await tap('Summon');
+        await capture('called' + i);
+        await tap('Board');
+        assert.equal((await state()).mode, 'boat');
+        const start = await position();
+        await page.keyboard.down('KeyW');
+        await frames(16);
+        await page.keyboard.up('KeyW');
+        const dest = await position();
+        assert.ok(Math.hypot(start[0] - dest[0], start[2] - dest[2]) > 0.2, 'stuck banca ' + i);
+        await capture('sailing' + i);
+        await tap('Dock');
+        assert.equal((await state()).mode, 'land');
+      }
+      await walk(routes[0].path);
+      await capture('beacon');
+      await walk([...routes[0].path].reverse(), true);
+      await goto(210, 202, -Math.PI / 2);
+      assert.equal((await state()).mode, 'swim');
+      await capture('swim');
+      await tap('Dive');
+      assert.equal((await state()).mode, 'dive');
+      await capture('dive');
+      await tap('Surface');
+    }
+    if (village === 'forest') {
+      await walk(routes[1].path.slice(0, 9));
+      await capture('canopy');
+      await walk(routes[1].path);
+      await walk([...routes[1].path].reverse(), true);
+      await goto(116, -181, Math.PI / 2, 0.96);
+      assert.equal((await state()).mode, 'swim');
+      await capture('lake');
+    }
+    if (village === 'market') {
+      const f = marketFront(1);
+      await goto(f.x, f.z, Math.PI * 1.5 - f.angle);
+      await tap('Enter');
+      assert.equal((await state()).mode, 'room');
+      await capture('shop');
+      await page.getByText('Talk · Mang Isko', { exact: true }).tap({ timeout: 5000 });
+      assert.match(await page.locator('[aria-label="Market vendor"]').innerText(), /mangisda/);
+      await page.locator('[aria-label="Market vendor"] button').last().tap();
+      await tap('Exit');
+      assert.equal((await state()).mode, 'land');
+      await walk(routes[2].path);
+      await capture('dining');
+      await walk([...routes[2].path].reverse(), true);
+    }
+    if (village === 'farm') {
+      await goto(-5.8, 186);
+      await tap('Feed');
+      assert.ok(
+        await page.evaluate(() =>
+          worldFixture.scene.meshes.some((m) => m.name === 'Feed reaction' && m.isVisible),
+        ),
+      );
+      await capture('chicken');
+      await goto(-9, 229.4, Math.PI / 2, 1.21, 8);
+      await frames(5);
+      await capture('carabao');
+      assert.ok(
+        await page.evaluate(() => worldFixture.scene.getMeshByName('Cow_primitive0')?.isEnabled()),
+        'carabao model',
+      );
+      // Use the same walkability guard as the live controller from the farm beach into open water.
+      // Start beside the mill, clear of its 7.1 m collision cylinder.
+      await goto(7, 246, -Math.PI / 2);
+      const beach = await page.evaluate(() => {
+        const { player, expedition } = worldFixture,
+          p = player.position;
+        for (let i = 0; i < 153; i++) {
+          const old = p.clone();
+          player.computeWorldMatrix(true);
+          player.moveWithCollisions(old.clone().set(0, 0, 0.18));
+          if (!expedition.walkable(old.x, old.z)) p.copyFrom(old);
+          expedition.walk(old.x, old.z);
+        }
+        return { mode: expedition.state.mode, z: p.z };
+      });
+      assert.equal(beach.mode, 'swim', JSON.stringify(beach));
+      await frames(3);
+      await page.getByText('Return to land', { exact: true }).tap();
+      assert.equal((await state()).mode, 'land');
+      assert.ok((await position())[2] < 255);
+    }
+    if (village === 'fighting') {
+      await goto(-161, 83);
+      await tap('Enter');
+      await capture('dojo');
+      await tap('Exit');
+      const { x, z } = targets[0];
+      await goto(x, z - 2);
+      await tap('Strike');
+      await walk(routes[3].path);
+      await walk(routes[4].path);
+      await capture('obstacles');
+    }
+    if (village === 'bayanihan') {
+      await goto(0, 55);
+      await capture('spawn');
+      await goto(0, -54);
+      await capture('church');
+    } else {
+      const [, name, x, z] = guideHomes.find((h) => h[0] === village);
+      await goto(x, z);
+      await tap('Talk');
+      assert.equal(await page.locator('dialog[open] strong').textContent(), name);
+      await page.getByText('Salamat!', { exact: true }).tap();
+      if (village === 'farm') {
+        await page.evaluate(() => worldFixture.expedition.pinGuide('farm', true));
+        await goto(2.1, 179);
+        await tap('Talk');
+        assert.equal(await page.locator('dialog[open] strong').textContent(), name);
+        await page.getByText('Salamat!', { exact: true }).tap();
+      }
+    }
+    assert.equal(await page.locator('#isla-render-error').count(), 0);
+    console.log('PASS', village);
+  } catch (e) {
+    errors++;
+    console.error(
+      'FAIL',
+      village,
+      String(e),
+      await page.evaluate(() => [
+        window.worldFixture?.expedition?.state,
+        window.worldFixture?.expedition.activity?.caption,
+        document.getElementById('isla-render-error')?.innerText,
+        document.querySelector('.isla-hud-interact')?.outerHTML,
+      ]),
+    );
+    await page.screenshot({ path: out + '/failed-' + village + '.jpg', timeout: 6000 }).catch(() => {});
+  } finally {
+    await page.close();
+  }
+}
+await browser.close();
+if (errors) process.exitCode = 1;

@@ -61,9 +61,9 @@ test('Farm on-demand batching never captures Bayanihan or player meshes',()=>{
   assert.match(farm,/scene\.meshes\.slice\(originalMeshCount\)/);
   assert.match(farm,/merged\.parent=decor/);
 });
-test('Farm crops use three shared thin-instance meshes instead of 336 separate meshes',()=>{
+test('Demonstration fields share thin-instance crops beside the personal plots',()=>{
   const farm=readFileSync(new URL('../src/farm-island.ts',import.meta.url),'utf8');
-  assert.match(farm,/for\(let side of \[-1,1\]\)for\(let row=0;row<4;row\+\+\)/);
+  assert.match(farm,/for\(const row of \[2,3\]\)/);
   assert.match(farm,/for\(let line=0;line<3;line\+\+\)for\(let j=0;j<7;j\+\+\)/);
   assert.match(farm,/stem\.thinInstanceSetBuffer\('matrix'/);
   assert.match(farm,/head\.thinInstanceSetBuffer\('matrix'/);

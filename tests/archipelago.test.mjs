@@ -26,7 +26,7 @@ test('every outer island has a bridge and playable shoreline, farm remains indep
   assert.match(islands,/bridge handrail/);
 });
 
-test('water is impassable except across a pedestrian bridge',()=>{
+test('dry walking routes exclude open water except across pedestrian bridges',()=>{
   assert.match(islands,/export function canExploreArchipelago\(/);
   assert.match(islands,/across<=4\.4/);
   assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);

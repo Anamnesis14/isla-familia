@@ -1,3 +1,5 @@
+import {lake,project,routes,distance as gap} from './expansion-layout';
+import {rigRide,animatedParts} from './fiesta-rides';
 import { insideBasilicaHeadland } from './basilica-headland';
 import { cutaways, keepPlayerVisible } from './clear-view';
 import { fishingMat } from './fishing-racks';
@@ -595,7 +597,7 @@ export function buildOuterIslands(scene:Scene) {
           rock.scaling.set(1.25,.48,.82);
         }
         yield; // allow a frame between the cottages and the boat geometry
-        buildBancas(scene,group,x,z,{skyBlue,flowers,mint,golden,cream,rails,timber,teal});
+        buildBancas(scene,group,x,z,{skyBlue,flowers,mint,golden,cream,rails,timber,teal},[3,4]);
         yield;
         const mats=fishingMat(scene);
         const binding=new Vector4(0,0,1,.01);
@@ -622,6 +624,7 @@ export function buildOuterIslands(scene:Scene) {
         // extra real-time point lights, reflections, or imported textures.
         const lighthouseX=x+34,lighthouseZ=z+15;
         obstacle('fishing lighthouse base',4.75,10,4.75,lighthouseX,5,lighthouseZ);
+        const firstBeaconPart=scene.meshes.length;
         cyl('fishing painted shoreline lighthouse foundation',6.7,.6,
           lighthouseX,.32,lighthouseZ,stone,16);
         const tower=MeshBuilder.CreateCylinder('fishing lighthouse tapered stone tower',{
@@ -631,7 +634,7 @@ export function buildOuterIslands(scene:Scene) {
         tower.material=stone;tower.parent=group;tower.isPickable=false;
         for(let h=1;h<=3;h++)cyl('fishing lighthouse turquoise horizontal bands',
           4.8,.44,lighthouseX,1.45+h*2.47,lighthouseZ,skyBlue,16);
-        cyl('fishing lighthouse balcony gallery',6.6,.42,
+        cyl('fishing lighthouse balcony gallery',7.2,.42,
           lighthouseX,11.4,lighthouseZ,timber,16);
         cyl('fishing lighthouse glass lantern room',3.8,3.2,
           lighthouseX,13.1,lighthouseZ,teal,12);
@@ -642,6 +645,9 @@ export function buildOuterIslands(scene:Scene) {
         beaconRoof.material=roof;beaconRoof.parent=group;beaconRoof.isPickable=false;
         sphere('fishing lighthouse warm amber beacon',1.65,
           lighthouseX,13.4,lighthouseZ,golden);
+        keepPlayerVisible(scene,scene.meshes.slice(firstBeaconPart),{
+          x:lighthouseX,z:lighthouseZ,halfWidth:2.54,halfDepth:2.54,bottom:.25,top:16.55
+        },.045);
         break;
       }
       case 'market': {
@@ -671,6 +677,7 @@ export function buildOuterIslands(scene:Scene) {
         // The arrival boulevard remains open along the bridge-facing axis.
         // One paved social court is shared by the trading and gathering areas.
         cyl('market meeting plaza foundation',33,.12,centerX,.135,centerZ,stone,48);
+        obstacle('market fountain basin',6.6,1.1,6.6,centerX,.6,centerZ);
         cyl('market fountain carved basin',8,.68,centerX,.55,centerZ,stone,32);
         cyl('market fountain water',7,.045,centerX,.91,centerZ,teal,32);
         cyl('market fountain centerpiece',1.35,2.35,centerX,2.04,centerZ,stone,20);
@@ -959,6 +966,8 @@ export function buildOuterIslands(scene:Scene) {
           // Clear both the arrival road and the shrine's public approach.
           if(Math.abs(side)<7.5)continue;
           const p=forestAt(side,along);
+          const trail=routes.find(r=>r.name==='Canopy')!.path;
+          if(gap(p,lake)<10||trail.some((b,i)=>i>0&&project(p,trail[i-1],b).offset<5.6))continue;
           cyl('forest trunk',1.1,6.8,p.x,3.4,p.z,timber);
           const canopy=sphere('forest canopy',6.8,p.x,7.5,p.z,i%3?darkLeaves:mint);
           canopy.scaling.y=.88;
@@ -987,6 +996,7 @@ export function buildOuterIslands(scene:Scene) {
           const along=Math.sin(a)*(21+(cluster%3)*5);
           if(Math.abs(side)<9)continue;
           const center=forestAt(side,along);
+          if(gap(center,lake)<9.7)continue;
           for(let dot=0;dot<4;dot++){
             const theta=dot*Math.PI*.5+cluster*.31;
             const firefly=sphere('enchanted forest firefly luminous mote',.17,
@@ -1015,6 +1025,7 @@ export function buildOuterIslands(scene:Scene) {
         // roots, branching upper boughs and clustered painterly foliage.
         const heart=forestAt(18,17);
         cyl('ancient forest heart stump',12,1.2,heart.x,.52,heart.z,timber,24);
+        const firstBaletePart=scene.meshes.length;
         const baleteTrunk=MeshBuilder.CreateCylinder('moonflower balete wide trunk',{
           diameterBottom:5.8,diameterTop:2.75,height:10.8,tessellation:14
         },scene);
@@ -1061,6 +1072,12 @@ export function buildOuterIslands(scene:Scene) {
         crown.material=mint;crown.parent=group;crown.isPickable=false;
         const crystal=sphere('forest heart glow',4.2,heart.x,18.8,heart.z,glow);
         crystal.scaling.set(.44,.95,.44);
+        // Keep the elevated crossing visible when the lens enters the balete.
+        const highBranches=scene.meshes.slice(firstBaletePart).filter((m):m is Mesh=>
+          m instanceof Mesh && m.material instanceof StandardMaterial);
+        homes.push({parts:highBranches,bounds:{
+          x:heart.x,z:heart.z,halfWidth:8,halfDepth:7.7,bottom:6.6,top:20
+        }});
         // A tiny walkable-looking crescent glade beneath the tree; no added
         // collision barriers and no path-blocking prefab.
         for(let i=0;i<12;i++){
@@ -1458,7 +1475,7 @@ export function buildOuterIslands(scene:Scene) {
         // The fairground occupies a larger landscaped amusement precinct.
         // Keep the original stage, kiosks and central dance court untouched.
         // All seven ride footprints are separated for safe queuing and access.
-        // A future interactive ride controller must keep moving parts OUT of
+        // Rig each passenger assembly separately from
         // the static material merger below.
         const rideSites=[
           {name:'GRAND FERRIS WHEEL',u:-65,v:12,r:13},
@@ -1466,7 +1483,7 @@ export function buildOuterIslands(scene:Scene) {
           {name:'PIRATE SHIP',u:-58,v:46,r:13},
           {name:'TEACUPS',u:25,v:48,r:11},
           {name:'BUMPER CARS',u:-57,v:-43,r:13},
-          {name:'MINI TRAIN',u:57,v:-43,r:14},
+          {name:'MINI COASTER',u:57,v:-43,r:14},
           {name:'SWING CHAIRS',u:0,v:71,r:12}
         ] as const;
         // Continuous walkable promenade from the existing fiesta court to
@@ -1480,7 +1497,7 @@ export function buildOuterIslands(scene:Scene) {
           const tiles=Math.ceil(length/3);
           for(let step=0;step<tiles;step++){
             const t=(step+.5)/tiles;
-            box('festival ride accessible paved connector',3.7,.09,length/tiles+.14,
+            box('festival ride accessible paved connector',3.7,.09,length/tiles-.015,
               startX+(endX-startX)*t,.16,startZ+(endZ-startZ)*t,
               step%5===0?cream:stone,heading);
           }
@@ -1520,6 +1537,7 @@ export function buildOuterIslands(scene:Scene) {
             box('festival '+site.name+' boarding queue rope',
               .08,.08,3.5,queueX+side*2.05,1.02,queueZ,cream);
           }
+          const firstMoving=scene.meshes.length;
           if(i===0){ // large second ferris wheel with eight passenger cars
             const wheel=MeshBuilder.CreateTorus('festival grand ferris wheel',
               {diameter:19,thickness:.42,tessellation:48},scene);
@@ -1633,19 +1651,8 @@ export function buildOuterIslands(scene:Scene) {
               box('festival bumper car cushioned seat',2.1,.9,1.8,
                 cx,1.9,cz,rails);
             }
-          }else if(i===5){ // miniature train with engine and three carriages
-            const track=MeshBuilder.CreateTorus('festival miniature railway loop',
-              {diameter:23,thickness:.45,tessellation:48},scene);
-            track.position.set(rx,.43,rz);track.material=rails;
-            track.parent=group;track.isPickable=false;
-            for(let k=0;k<4;k++){
-              const a=.2+k*.38,cx=rx+Math.sin(a)*10.8,cz=rz+Math.cos(a)*10.8;
-              const wagon=box('festival miniature passenger train wagon',
-                3.2,1.7,4.5,cx,1.25,cz,ridePalette[k]);
-              wagon.rotation.y=a;
-              box('festival miniature train roof',3.7,.24,4.8,
-                cx,2.4,cz,cream,a);
-            }
+           }else if(i===5){
+            // The elevated rail mesh and carts share a sampled curve in rigRide.
           }else{ // suspended chair swing ride
             cyl('festival swing chairs tower',2.2,11,rx,5.8,rz,golden,16);
             cyl('festival swing chairs broad canopy',18,.65,
@@ -1660,6 +1667,7 @@ export function buildOuterIslands(scene:Scene) {
                 cx,7.1,cz-.58,ridePalette[k%7]);
             }
           }
+          rigRide(group,i,site.name,rx,rz,site.r,firstMoving);
         }
         yield; // finish fiesta skyline before static batch merge
         break;
@@ -1900,7 +1908,7 @@ export function buildOuterIslands(scene:Scene) {
     const materialBatches=new Map<StandardMaterial,Mesh[]>();
     for(const child of group.getChildMeshes()){
       if(!(child instanceof Mesh) || !(child.material instanceof StandardMaterial) ||
-         child.checkCollisions || child.skeleton || child.morphTargetManager || cutaways.has(child))continue;
+         child.checkCollisions || child.skeleton || child.morphTargetManager || animatedParts.has(child) || cutaways.has(child))continue;
       const meshes=materialBatches.get(child.material)??[];
       meshes.push(child);
       materialBatches.set(child.material,meshes);

@@ -96,9 +96,7 @@ export function buildFarmIsland(scene: Scene) {
       flower.isPickable=false;flower.checkCollisions=false;
     }
   }
-  // Eight distinct planting fields, but all 168 vegetables share three GPU
-  // meshes. Thin-instance matrices avoid creating hundreds of meshes before
-  // the visitor even sees the farm; planting positions and colors stay intact.
+  // Retain two demonstration fields. The other six sites become personal beds and terraces.
   tillField(scene,soil);
   const produce=mat('Farm leafy and golden harvest','#ffffff');
   produce.backFaceCulling=false;produce.specularColor=Color3.Black();
@@ -108,7 +106,7 @@ export function buildFarmIsland(scene: Scene) {
     const matrix=Matrix.Translation(x,y,z).m;
     for(let k=0;k<16;k++)target.push(matrix[k]);
   };
-  for(let side of [-1,1])for(let row=0;row<4;row++){
+  for(const side of [1])for(const row of [2,3]){
     const x=side*19,z=175+row*16;
     box('Farm cultivated field',24,.18,11,x,.12,z,soil);
     for(let line=0;line<3;line++)for(let j=0;j<7;j++){
@@ -135,9 +133,9 @@ export function buildFarmIsland(scene: Scene) {
   const bamboo=mat('Farm sun-dried bamboo','#c59d61');
   const irrigation=mat('Farm shallow irrigation water','#7fb9ae');
   irrigation.specularColor=new Color3(.08,.12,.11);
-  for(const side of [-1,1]){
+  for(const side of [1]){
     const centerX=side*19;
-    for(let row=0;row<4;row++){
+    for(const row of [2,3]){
       const centerZ=175+row*16;
       for(const edge of [-1,1]){
         box('Farm field irrigation channel',.72,.045,10.4,
@@ -151,7 +149,7 @@ export function buildFarmIsland(scene: Scene) {
       }
     }
     // Trellises follow the outside of the plots rather than blocking crops.
-    for(const z of [176,208,240]){
+    for(const z of [208,223]){
       const x=centerX+side*12.9;
       for(const offset of [-2.7,2.7]){
         cyl('Farm bamboo trellis upright',.16,2.65,x,1.38,z+offset,bamboo);
@@ -163,7 +161,7 @@ export function buildFarmIsland(scene: Scene) {
     }
   }
   // Hay bundles beside the barn: inexpensive reusable primitives, no new assets.
-  for(const [x,z,scale] of [[-39,243,1],[-37,247,.82],[-39,250,.92]] as const){
+  for(const [x,z,scale] of [[-38,227,1],[-37,230,.82],[-35,232,.92]] as const){
     const bale=MeshBuilder.CreateCylinder('Farm stacked golden hay bale',
       {diameter:2.25*scale,height:1.55*scale,tessellation:12},scene);
     bale.position.set(x,.88*scale,z);
@@ -178,7 +176,7 @@ export function buildFarmIsland(scene: Scene) {
     }
   }
   captureFarmMeshes();
-  yield; // crop field geometry/168 instanced vegetables ready
+  yield; // crop field geometry with instanced vegetables ready
   // Async imports can add meshes while the generator sleeps.
   originalMeshCount=scene.meshes.length;
   // Barn, cottage and a prominent windmill make the new village identifiable from the bridge.
@@ -266,28 +264,28 @@ export function buildFarmIsland(scene: Scene) {
   for(const side of [-1,1]){
     box('Farm barn door X brace',.19,6.24,.12,-28,2.62,231.04,farmTrim).rotation.z=side*.76;
     farmWindow('Farm barn rear window',-28+side*3.7,4.4,242.92);
-    farmWindow('Farm cottage rear window',29+side*2.66,3.48,239.94);
+    farmWindow('Farm cottage rear window',16+side*2.66,3.48,239.94);
   }
   farmWindow('Farm barn east daylight window',-22.8,4.45,231.37);
   box('Farm barn upper round ventilation trim',2.3,.28,.19,-28,7.23,231.33,farmTrim);
   box('Farm barn hayloft shutter',2.6,1.0,.15,-28,6.39,231.24,farmShutter);
   farmWindow('Farm barn side daylight window',-33.2,4.45,231.37);
 
-  const cottage=box('Farm cottage',11,6,9,29,3,235,cream);cottage.checkCollisions=true;
-  pitchedRoof('Farm cottage roof',29,235,13,11,6.08,2.55);
+  const cottage=box('Farm cottage',11,6,9,16,3,235,cream);cottage.checkCollisions=true;
+  pitchedRoof('Farm cottage roof',16,235,13,11,6.08,2.55);
   for(const side of [-1,1]){
-    box('Farm cottage painted eave',.24,.30,11.6,29+side*6.6,6.04,235,wood);
-    box('Farm cottage front corner trim',.24,5.6,.24,29+side*5.30,3,230.43,wood);
-    farmWindow('Farm cottage shuttered front window',29+side*3.06,3.6,230.35);
-    box('Farm cottage porch post',.25,2.65,.25,29+side*2.0,1.34,228.0,wood);
+    box('Farm cottage painted eave',.24,.30,11.6,16+side*6.6,6.04,235,wood);
+    box('Farm cottage front corner trim',.24,5.6,.24,16+side*5.30,3,230.43,wood);
+    farmWindow('Farm cottage shuttered front window',16+side*3.06,3.6,230.35);
+    box('Farm cottage porch post',.25,2.65,.25,16+side*2.0,1.34,228.0,wood);
   }
-  box('Farm cottage porch decking',6.3,.22,2.35,29,.22,228.8,farmGable);
-  box('Farm cottage porch cedar awning',6.75,.21,2.55,29,2.79,228.8,tileMat);
-  box('Farm cottage paneled front door',1.65,2.8,.18,29,1.42,230.32,wood);
-  box('Farm cottage carved doorway lintel',2.1,.20,.32,29,2.93,230.28,farmTrim);
-  box('Farm cottage painted entry step',2.35,.15,1.1,29,.16,227.7,farmGable);
-  box('Farm cottage chimney',1.35,2.2,1.3,32.6,8.5,237.2,cream);
-  box('Farm cottage chimney crown',1.7,.22,1.63,32.6,9.7,237.2,farmTrim);
+  box('Farm cottage porch decking',6.3,.22,2.35,16,.22,228.8,farmGable);
+  box('Farm cottage porch cedar awning',6.75,.21,2.55,16,2.79,228.8,tileMat);
+  box('Farm cottage paneled front door',1.65,2.8,.18,16,1.42,230.32,wood);
+  box('Farm cottage carved doorway lintel',2.1,.20,.32,16,2.93,230.28,farmTrim);
+  box('Farm cottage painted entry step',2.35,.15,1.1,16,.16,227.7,farmGable);
+  box('Farm cottage chimney',1.35,2.2,1.3,19.6,8.5,237.2,cream);
+  box('Farm cottage chimney crown',1.7,.22,1.63,19.6,9.7,237.2,farmTrim);
   const tower=MeshBuilder.CreateCylinder('Farm windmill tower',
     {diameterTop:4.6,diameterBottom:7.1,height:14.5,tessellation:20},scene);
   tower.position.set(0,7.25,245);tower.material=cream;tower.isPickable=false;tower.checkCollisions=true;
@@ -332,13 +330,13 @@ export function buildFarmIsland(scene: Scene) {
     const batch=Mesh.MergeMeshes(parts,true,true);
     if(batch){batch.parent=sails;batch.isPickable=false;}
   }
-  const pond=MeshBuilder.CreateCylinder('Farm freshwater pond',{diameter:13,height:.05,tessellation:32},scene);pond.position.set(35,.1,172);pond.material=water;
+  const pond=MeshBuilder.CreateCylinder('Farm freshwater pond',{diameter:13,height:.05,tessellation:32},scene);pond.position.set(33,.14,176);pond.material=water;
   for(let i=0;i<15;i++){
     // Keep crowns away from gables and crop beds, and leave the diagonal
     // Farm–Fishing landing clear. The two rows frame the existing orchard.
-    const [x,z]=[[-39,195],[-35,222],[-12,165],[18,241],[-37,208],
+    const [x,z]=[[-39,195],[-35,222],[-12,165],[25,241],[-37,208],
       [37,193],[-10,242],[-24,167],[36,214],[-38,215],[15,164],
-      [11,244],[-35,182],[36,204],[-14,232]][i];
+      [28,236],[-35,182],[36,204],[-14,232]][i];
     cyl('Farm fruit tree trunk',.7,4,x,2,z,wood);
     const crown=MeshBuilder.CreateSphere('Farm fruit tree crown',{diameter:5.5,segments:10},scene);
     crown.position.set(x,5.1,z);crown.material=leaves;
@@ -355,6 +353,8 @@ export function buildFarmIsland(scene: Scene) {
   signMat.backFaceCulling=true;
   const sign=MeshBuilder.CreatePlane('Farm Village arch lettering',{width:12,height:1.4},scene);
   sign.position.set(0,6.1,163.7);sign.rotation.y=0;sign.material=signMat; // Plane front is -Z, toward arriving visitors.
+  const inland=sign.clone('Farm Village inward lettering');
+  inland.position.z=164.3;inland.rotation.y=Math.PI;
   captureFarmMeshes();
   yield; // barn, orchard, windmill, arch and pond ready
   // All captured farm details are already children of the disabled farm node.
