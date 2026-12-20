@@ -27,6 +27,22 @@ export function buildFarmIsland(scene: Scene) {
     }
     box('Farm bridge handrail',.32,.25,64,side*5,1.72,127,rail);
   }
+  // A single continuous collision-safe deck remains underneath the details.
+  // Raised, spaced planks read as crafted timber rather than a flat slab.
+  // Gaps expose the underlying deck, never open water or broken navigation.
+  for(let z=96.5;z<158;z+=2.35){
+    const plank=box('Farm bridge staggered hardwood plank',9.35,.075,2.08,
+      (Math.round(z*10)%3-1)*.035,.115,z,wood);
+    plank.rotation.y=Math.sin(z*.61)*.0025;
+  }
+  // Decorative cross-bracing stays outside the 9.3m-wide walking corridor.
+  for(const side of [-1,1]){
+    for(let z=100;z<157;z+=15){
+      const brace=box('Farm bridge diagonal timber brace',.19,.22,16.1,
+        side*5.05,.95,z+7.5,rail);
+      brace.rotation.x=side*.105;
+    }
+  }
   // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;
