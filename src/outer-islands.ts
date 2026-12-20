@@ -549,26 +549,34 @@ export function buildOuterIslands(scene:Scene) {
         for(let plank=0;plank<9;plank++)
           box('fishing dock plank seam',6.55,.035,.085,
             x,.255,z+26+plank*3.7,stone);
+        // Keep the three harbor bancas at their original moorings. Their
+        // former flattened spheres, floating paddles and detached sail triangles
+        // looked like broken parts rather than complete Philippine boats.
         for(let k=0;k<3;k++){
           const bx=x-21+k*21,bz=z+43;
-          const hull=sphere('colorful fishing banca hull',7,bx,.3,bz,k===1?flowers:skyBlue);
-          hull.scaling.set(1,.25,.38);
+          const boatColor=k===1?flowers:skyBlue;
+          const hull=sphere('colorful fishing banca hull',7,bx,.34,bz,boatColor);
+          hull.scaling.set(1,.20,.39);
+          // A continuous gunwale and inset timber cockpit make the hull
+          // readable as a banca even from the elevated mobile camera.
+          box('fishing banca timber cockpit',8.5,.13,2.8,bx,.92,bz,timber);
           for(const side of [-1,1]){
-            box('fishing bamboo banca outrigger crossbeam',8,.12,.22,bx,.35,bz+side*2,timber);
-            const float=sphere('banca smooth buoyant bamboo float',2.2,
-              bx,.20,bz+side*2.6,side>0?golden:stone);
-            float.scaling.set(2.7,.25,.20);
+            box('fishing banca painted gunwale',10.8,.16,.16,
+              bx,.94,bz+side*1.82,boatColor);
+            for(const armX of [-3.2,3.2]){
+              box('fishing bamboo banca outrigger crossbeam',.17,.14,4.5,
+                bx+armX,.75,bz+side*2.3,timber);
+            }
+            const float=sphere('banca smooth buoyant bamboo float',2.5,
+              bx,.31,bz+side*4.55,side>0?golden:stone);
+            float.scaling.set(2.15,.15,.22);
           }
-          box('fishing mast',.25,5,.25,bx,2.8,bz,rails);
-          // Three-sided original sails, not large square floating billboards.
-          const sailData=new VertexData();
-          const positions=[bx+.18,1.0,bz,bx+.18,5.65,bz,bx+3.9,1.8,bz];
-          const indices=[0,1,2];const normals:number[]=[];
-          VertexData.ComputeNormals(positions,indices,normals);
-          sailData.positions=positions;sailData.indices=indices;sailData.normals=normals;
-          const sail=new Mesh('fishing banca sculpted triangular sail '+k,scene);
-          sailData.applyToMesh(sail);sail.material=k===1?stone:mint;
-          sail.parent=group;sail.isPickable=false;
+          for(const seatX of [-2.4,2.4]){
+            box('fishing banca bench',.36,.18,2.65,bx+seatX,1.06,bz,stone);
+          }
+          // The original isolated mast and triangle appeared as scattered
+          // geometry. Harbor bancas are now small motorless open fishing boats.
+          box('fishing banca prow trim',.9,.24,2.5,bx+5.0,.97,bz,golden);
         }
         const mats=fishingMat(scene);
         const binding=new Vector4(0,0,1,.01);
