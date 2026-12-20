@@ -1,3 +1,4 @@
+import { insideBasilicaHeadland } from './basilica-headland';
 import { cutaways, keepPlayerVisible } from './clear-view';
 import { fishingMat } from './fishing-racks';
 import { compatibleBatches } from './static-batches';
@@ -26,15 +27,8 @@ const distance = (a:number,b:number) => Math.hypot(a,b);
 export function canExploreArchipelago(x:number,z:number):boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   if (Math.abs(x)<=88 && Math.abs(z)<=88) return true;
-  // The chapel's public paving sits on the widened southern headland.
-  // The previous 66m-wide rectangle allowed walking beyond the tapering
-  // shoreline at its far corners. Narrow the boundary gradually toward the
-  // sea, while keeping both side passages and the rear promenade accessible.
-  if(z>=-112 && z< -88){
-    const coastT=Math.max(0,Math.min(1,(-z-100)/12));
-    const headlandHalfWidth=33-13*coastT*coastT*(3-2*coastT);
-    if(Math.abs(x)<=headlandHalfWidth)return true;
-  }
+  // Follow the sculpted south headland, not a square sea-floor boundary.
+  if(insideBasilicaHeadland(x,z))return true;
   for (const island of ISLANDS) {
     const localX=x-island.x,localZ=z-island.z;
     const radialDistance=distance(localX,localZ);
