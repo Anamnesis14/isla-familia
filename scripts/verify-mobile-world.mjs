@@ -11,8 +11,9 @@ const context=await browser.newContext({
   deviceScaleFactor:2,isMobile:true,hasTouch:true
 });
 const report=[];
+// Both basilica approach and rear headland are captured for shoreline QA.
 let failure=false;
-for(const village of ['bayanihan','farm','fishing','market','forest','festival','fighting','church']){
+for(const village of ['bayanihan','farm','fishing','market','forest','festival','fighting','church','churchRear']){
   const page=await context.newPage();
   const errors=[];
   page.on('pageerror',error=>errors.push(error.message));
@@ -23,6 +24,49 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     }
   });
   try{
+    await page.addInitScript(()=>{
+      document.addEventListener('isla-qa-frame',event=>{
+        window.worldFrame=event.target.toDataURL('image/jpeg',.91);
+        // Exercise actual Babylon ellipsoid collisions with streamed scenery
+        // enabled. Testing the island boundary alone misses solid buildings.
+        const {player,canExploreArchipelago,center}=event.detail;
+        const origin=player.position.clone();
+        const locationId=new URLSearchParams(location.search).get('qaVillage');
+        const walks=[];
+        if(center&&center.id!=='bayanihan'){
+          const length=Math.hypot(center.x,center.z);
+          const at=d=>[center.x*(1-d/length),center.z*(1-d/length)];
+          walks.push([...at(45),...at(21)]);
+        }
+        if(locationId==='church'){
+          for(const side of [-1,1]){
+            walks.push([18*side,-60,18*side,-103.1]);
+            for(const z of [-67,-76.5])walks.push([18*side,z,13.9*side,z]);
+          }
+        }
+        if(locationId==='churchRear')walks.push([-18,-103.1,18,-103.1]);
+        if(locationId==='fishing')walks.push(
+          [176,115,176,185],[188,138,188,184],[135,136,176,115],[176,115,205,134]
+        );
+        window.walkChecks=[];
+        try{
+          for(const [x,z,tx,tz] of walks){
+            player.position.set(x,origin.y,z);
+            const steps=Math.ceil(Math.hypot(tx-x,tz-z)/.24);
+            const delta=origin.clone().set((tx-x)/steps,0,(tz-z)/steps);
+            for(let i=0;i<steps;i++){
+              player.computeWorldMatrix(true);
+              player.moveWithCollisions(delta);
+              if(!canExploreArchipelago(player.position.x,player.position.z))break;
+            }
+            const end=player.position;
+            window.walkChecks.push({x,z,tx,tz,miss:Math.hypot(end.x-tx,end.z-tz)});
+          }
+        }finally{
+          player.position.copyFrom(origin);player.computeWorldMatrix(true);
+        }
+      },{capture:true,once:true});
+    });
     await page.goto('http://127.0.0.1:4173/?perf=1&qaVillage='+village,
       {waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>{
@@ -31,12 +75,14 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
         &&document.querySelector('.stick-base')!==null
         &&document.querySelector('.isla-character-curtain')===null;
     },null,{timeout:60000});
-    // Allow streamed village scenery to complete on the simulated mobile GPU.
-    await page.waitForTimeout(3800);
+    await page.waitForFunction(()=>window.worldFrame&&
+      document.querySelector('[aria-label="3D rendering performance"]')?.textContent.includes('FPS'),
+      null,{timeout:120000});
     const result=await page.evaluate(()=>{
       const canvas=document.querySelector('#game');
       const fps=document.querySelector('[aria-label="3D rendering performance"]')?.textContent??'';
       return {
+        walks:window.walkChecks,
         joystick:document.documentElement.dataset.joystickSide,
         screenshotWidth:canvas?.width??0,
         screenshotHeight:canvas?.height??0,
@@ -49,40 +95,23 @@ for(const village of ['bayanihan','farm','fishing','market','forest','festival',
     assert.equal(result.error,'','The game reported a rendering error');
     assert.match(result.fps,/FPS/,'No rendered game frames were observed');
     assert.deepEqual(errors,[],'Browser page errors');
-    await page.evaluate(()=>{const meter=document.querySelector('[aria-label="3D rendering performance"]');if(meter instanceof HTMLElement)meter.style.display='none';});
-    // CDP captures the painted surface directly. Playwright's high-level
-    // screenshot sometimes waits indefinitely for fonts or animation frames
-    // in GitHub's software-only Chromium, despite the game running correctly.
-    let screenshot='unavailable',captureWarning='';
-    try{
-      const session=await context.newCDPSession(page);
-      try{
-        const capture=await Promise.race([
-          session.send('Page.captureScreenshot',{
-            format:'jpeg',quality:78,fromSurface:true,captureBeyondViewport:false
-          }),
-          new Promise((_,reject)=>setTimeout(()=>reject(Error('CDP capture deadline exceeded')),9000))
-        ]);
-        writeFileSync('artifacts/'+village+'-mobile.jpg',
-          Buffer.from(capture.data,'base64'));
-        screenshot='captured';
-      }finally{await session.detach().catch(()=>{});}
-    }catch(error){
-      captureWarning=String(error);
-      // A failed capture is a reporting limitation, not a broken 3D world.
-      try{
-        await page.screenshot({path:'artifacts/'+village+'-mobile.png',timeout:5000});
-        screenshot='captured';
-      }catch(fallback){captureWarning+='; '+String(fallback);}
-    }
-    report.push({village,result,status:'PASS',screenshot,captureWarning});
-    process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+'\\n');
+    const expectedWalks={bayanihan:0,church:6,churchRear:1,fishing:5};
+    assert.equal(result.walks.length,expectedWalks[village]??1);
+    for(const walk of result.walks)assert.ok(walk.miss<.25,'Blocked route '+JSON.stringify(walk));
+    const frame=await page.evaluate(()=>window.worldFrame);
+    assert.match(frame,/^data:image\/jpeg;base64,/);
+    const bytes=Buffer.from(frame.split(',')[1],'base64');
+    assert.ok(bytes.length>5000,'Mobile game canvas was blank or missing');
+    writeFileSync('artifacts/'+village+'-mobile.jpg',bytes);
+    const screenshot='captured';
+    report.push({village,result,status:'PASS',screenshot});
+    process.stdout.write('PASS '+village+' '+result.fps+' | screenshot '+screenshot+' | routes '+result.walks.length+'\n');
   }catch(error){
     failure=true;
     // Save state even if the browser is too overloaded to capture pixels.
     await page.screenshot({path:'artifacts/'+village+'-failure.png',timeout:4000}).catch(()=>{});
     report.push({village,status:'FAIL',message:String(error),errors});
-    process.stderr.write('FAIL '+village+' '+String(error)+'\\n');
+    process.stderr.write('FAIL '+village+' '+String(error)+'\n');
   }finally{await page.close();}
 }
 writeFileSync('artifacts/mobile-browser-report.json',JSON.stringify({

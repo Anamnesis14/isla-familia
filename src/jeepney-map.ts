@@ -51,7 +51,12 @@ export function createJeepneyMap(
   for(const stop of STOPS){
     shelter=[];
     // Offset from center of approach road so the boarding area stays clear.
-    const x=stop.x+2.7,z=stop.z+2.5;
+    // Offset along the road normal. A fixed (+2.7,+2.5) placed several
+    // shelters directly across the diagonal arrival lanes.
+    const village=VILLAGE_CENTERS.find(v=>v.id===stop.id);
+    const len=village?Math.hypot(village.x,village.z):0;
+    const x=stop.x+(village&&len?7.65*village.z/len:2.7);
+    const z=stop.z+(village&&len?-7.65*village.x/len:2.5);
     for(const side of [-1,1]){
       add('Jeepney '+stop.name+' cedar upright',.22,3.27,.22,
         x+side*1.75,1.64,z,pine);

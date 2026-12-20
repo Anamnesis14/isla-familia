@@ -246,13 +246,18 @@ test('Enchanted Forest is a distinctive light build with an original balete, sto
   assert.match(forest,/tessellation:7/);
   assert.doesNotMatch(forest,/PointLight|ShadowGenerator|SceneLoader|new DynamicTexture/);
 });
-test('Fishing Village has dimensional nipa roofs, triangular banca sails and a landmark lantern tower',()=>{
-  const fishing=islands.slice(islands.indexOf("case 'fishing':"),islands.indexOf("case 'market':"));
+test('Fishing Village has dimensional nipa roofs, connected banca outriggers and a landmark lantern tower',()=>{
+  const fishing=islands.slice(islands.indexOf("case 'fishing':"),islands.indexOf("case 'market':"))+read('src/fishing-harbor.ts');
+  assert.match(islands,/buildBancas\(scene,group,x,z,/);
+  assert.match(fishing,/MeshBuilder\.CreateRibbon/);
+  assert.doesNotMatch(fishing,/sphere\('[^']*banca|banca little sail/);
   for(const name of ['fishing steep nipa palm roof panel',
     'fishing veranda window','fishing bamboo banca outrigger crossbeam',
-    'fishing banca sculpted triangular sail','fishing lighthouse glass lantern room'])
+    'fishing ocean excursion banca continuous hull','fishing excursion outrigger connector',
+    'fishing lighthouse glass lantern room'])
     assert.ok(fishing.includes(name),'missing fishing landmark '+name);
-  assert.match(fishing,/VertexData\.ComputeNormals\(positions,indices,normals\)/);
+  assert.match(fishing,/fishing excursion raised painted gunwale/);
+  assert.match(fishing,/fishing excursion banca passenger bench/);
   assert.doesNotMatch(fishing,/banca little sail|fishermen bright roof/);
 });
 
@@ -303,7 +308,9 @@ test('Fighting Village has an open arena, ceremonial training pavilions, accessi
 });
 
 test('basilica rear headland stays connected to Bayanihan without opening the sea',()=>{
-  assert.match(islands,/Math\.abs\(x\)<=33 && z>=-112 && z< -88/);
+  assert.match(islands,/insideBasilicaHeadland\(x,z\)/);
+  const headland=read('src/basilica-headland.ts');
+  assert.match(headland,/halfWidth=33-13\*t\*t\*\(3-2\*t\)/);
   assert.match(islands,/Math\.abs\(x\)<=88 && Math\.abs\(z\)<=88/);
   assert.match(islands,/if \(!Number\.isFinite\(x\) \|\| !Number\.isFinite\(z\)\) return false/);
 });
@@ -330,4 +337,59 @@ test('basilica coastal access remains grounded and its side entrances stay open'
   assert.match(church,/for\(const doorwayZ of SIDE_DOORS\)/);
   assert.match(church,/chapel side path edge',\.13,\.09,40/);
   assert.match(church,/chapel side portal threshold/);
+});
+
+test('Fishing walks reach both docks but stop before open water',async()=>{
+  const {onFishingDeck}=await import('../src/fishing-harbor.ts');
+  for(let z=47;z<=69.5;z+=.125) {
+    assert.ok(onFishingDeck(0,z));
+    assert.ok(onFishingDeck(12,z));
+    assert.equal(onFishingDeck(4.5,z),false);
+  }
+  assert.ok(onFishingDeck(0,70.5));
+  assert.ok(onFishingDeck(16,65));
+  for(const [x,z] of [[0,71],[12,70],[3.2,60],[16,59],[18,68]])assert.equal(onFishingDeck(x,z),false);
+});
+
+test('All five bancas and both floats of each boat sit in water clear of sand and the piers',async()=>{
+  const {NullEngine,Scene,StandardMaterial,TransformNode,Vector3}=await import('@babylonjs/core');
+  const {HARBOR,SEA_LEVEL,buildBancas}=await import('../src/fishing-harbor.ts');
+  const {organicIslandRadius}=await import('../src/organic-islands.ts');
+  const engine=new NullEngine();
+  try{
+    const scene=new Scene(engine),parent=new TransformNode('test harbor',scene);
+    const paint=Object.fromEntries(['skyBlue','flowers','mint','golden','cream','rails','timber','teal']
+      .map(key=>[key,new StandardMaterial(key,scene)]));
+    buildBancas(scene,parent,0,0,paint);
+    const meshes=parent.getChildMeshes();
+    assert.equal(meshes.filter(m=>m.name.endsWith('continuous hull')).length,5);
+    assert.equal(meshes.filter(m=>m.name.endsWith('outrigger float')).length,10);
+    for(const mesh of meshes){
+      const matrix=mesh.computeWorldMatrix(true);
+      const box=mesh.getBoundingInfo().boundingBox;
+      if(/continuous hull|outrigger float/.test(mesh.name)){
+        assert.ok(box.minimumWorld.y<SEA_LEVEL&&box.maximumWorld.y>SEA_LEVEL,mesh.name);
+      }
+      const vertices=mesh.getVerticesData('position');
+      for(let i=0;i<vertices.length;i+=3){
+        const {x,z}=Vector3.TransformCoordinates(Vector3.FromArray(vertices,i),matrix);
+        assert.ok(Math.hypot(x,z)>organicIslandRadius(Math.atan2(x,z),1.47)+6.7,mesh.name+' on sand');
+        assert.ok(!HARBOR.some(d=>Math.abs(x-d.u)<=d.width/2&&z>=d.start&&z<=d.end),mesh.name+' across dock');
+      }
+    }
+  }finally{engine.dispose()}
+});
+
+test('Licensed trees stay clear of the bridge lanes including the approach to Fighting',async()=>{
+  const {VILLAGE_CENTERS}=await import('../src/travel-routes.ts');
+  const placements=read('src/island-nature.ts').matchAll(/\{id:'(\w+)',x:(-?\d+),z:(-?\d+),variant/g);
+  let checked=0;
+  for(const [,id,x,z] of placements){
+    const c=VILLAGE_CENTERS.find(v=>v.id===id),length=Math.hypot(c.x,c.z);
+    if((x*c.x+z*c.z)/length>=-26)continue;
+    const across=Math.abs(x*c.z-z*c.x)/length;
+    assert.ok(across>=7,id+' tree intrudes on bridge at '+x+','+z);
+    checked++;
+  }
+  assert.ok(checked>3);
 });

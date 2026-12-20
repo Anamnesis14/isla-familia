@@ -24,7 +24,7 @@ export function crossesView(eye:Point,target:Point,box:Bounds,margin=.28){
 
 // Keep only the few independent cutaways out of the static village batches.
 export const cutaways=new WeakSet<AbstractMesh>();
-export function keepPlayerVisible(scene:Scene,parts:AbstractMesh[],bounds:Bounds){
+export function keepPlayerVisible(scene:Scene,parts:AbstractMesh[],bounds:Bounds,occludedOpacity=.09){
   for(const part of parts)cutaways.add(part);
   let faded=false,opacity=1;
   scene.onBeforeRenderObservable.add(()=>{
@@ -33,7 +33,7 @@ export function keepPlayerVisible(scene:Scene,parts:AbstractMesh[],bounds:Bounds
     const t=camera.target;
     const near=Math.abs(t.x-bounds.x)<camera.radius+10 && Math.abs(t.z-bounds.z)<camera.radius+10;
     faded=near && crossesView(camera.position,t,bounds,faded?.48:.28);
-    const goal=faded?.09:1;
+    const goal=faded?occludedOpacity:1;
     if(opacity===goal)return;
     const step=Math.min(1,scene.getEngine().getDeltaTime()/(faded?95:160));
     opacity=opacity<goal?Math.min(goal,opacity+step):Math.max(goal,opacity-step);

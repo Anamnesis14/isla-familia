@@ -54,17 +54,29 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  box('piazza',43,.09,8,0,.09,-63,forecourt);
  box('porch',32,.10,3.2,0,.12,-61.6,cream);
  for(const s of [-1,1]){
-  for(let j=0;j<7;j++){
-   const a=j*Math.PI/12, x=s*(15.3+5.9*Math.sin(a)),z=-64+4.3*(1-Math.cos(a));
+  // Leave the entire side walk open through the colonnade. The former
+  // row of piers crossed both paths directly in front of the church.
+  const piers=[[15.85,-63.85],[20.15,-63.85],[21.18,-62.69],[21.64,-61.18],[21.78,-59.67]];
+  for(const [j,[offset,z]] of piers.entries()){
+   const x=s*offset;
    column(x,z,3.8,.65);collider('plaza column',.86,3.8,.86,x,z);
-   box('colonnade entablature',1.75,.28,1.25,x,3.95,z,ivory).rotation.y=s*a*.6;
-   box('colonnade cornice',1.85,.12,1.40,x,4.14,z,cream).rotation.y=s*a*.6;
+   const [nextX,nextZ]=piers[j+1]??[offset,z];
+   if(j+1<piers.length){
+    const length=Math.hypot(nextX-offset,nextZ-z);
+    const angle=-s*Math.atan2(nextZ-z,nextX-offset);
+    const mx=s*(offset+nextX)*.5,mz=(z+nextZ)*.5;
+    box('colonnade entablature',length+.61,.28,1.25,mx,3.95,mz,ivory).rotation.y=angle;
+    box('colonnade cornice',length+.68,.12,1.40,mx,4.14,mz,cream).rotation.y=angle;
+   }
    if(j%2===0)orb('balustrade finial',.36,x,4.41,z,stone);
   }
+  arch(s*18,-63.85,1.94,1.92,cream,.18);
+  box('side arcade keystone',.45,.49,1.43,s*18,3.82,-63.85,stone);
+  // Keep planters outside the full side-path width, including avatar clearance.
   for(const z of [-71.7,-81.3]){
-   box('flower planter',2.2,.50,1.55,s*20.4,.31,z,stone);
-   for(let k=0;k<5;k++){orb('trimmed hedge',.75,s*20.4+(k-2)*.38,.77,z,green);orb('roses',.22,s*20.4+(k-2)*.38,1.14,z,pink);}
-   collider('planter',2.2,.5,1.55,s*20.4,z);
+   box('flower planter',2.2,.50,1.55,s*21.8,.31,z,stone);
+   for(let k=0;k<5;k++){orb('trimmed hedge',.75,s*21.8+(k-2)*.38,.77,z,green);orb('roses',.22,s*21.8+(k-2)*.38,1.14,z,pink);}
+   collider('planter',2.2,.5,1.55,s*21.8,z);
   }
  }
  // Continuous paved public loop around the extended chapel. The narrow

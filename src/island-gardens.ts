@@ -155,7 +155,7 @@ export function dressBayanihanGardens(scene:Scene){
       const x=side*(5.7+b.random()*.59);
       b.bed(x,half*z,.93,.02,z%4,.79);
     }
-    for(const z of [31,45])b.bed(side*9.4,half*z,1.2,.24,1);
+    for(const z of [31,42])b.bed(side*9.4,half*z,1.2,.24,1);
     for(let j=0;j<6;j++){
       const a=side*Math.PI*.5+side*(j-2.5)*.13;
       const r=15.6+Math.sin(j*2)*.4;
@@ -163,7 +163,7 @@ export function dressBayanihanGardens(scene:Scene){
     }
     for(let j=0;j<105;j++){
       const x=side*(16+b.random()*39),z=half*(1+b.random()*45),r=Math.hypot(x,z);
-      if(r>44||overlapsHome({x,z,r:.8}))continue;
+      if(r>42.8||overlapsHome({x,z,r:.8}))continue;
       for(let k=0;k<4;k++)b.tuft(x+b.random()*1.31,z+b.random()*1.19,.14+b.random()*.32,k===0?j:-1);
     }
     if(half>0){
@@ -181,7 +181,7 @@ export function dressBayanihanGardens(scene:Scene){
       b.bed(13+side*5.5,70.7,1.06,.07,2,.97);
     }else{
       for(const x of [7.5,12.5])b.bed(x*side,-58.8,.69,1.05,0,1.22);
-      for(const z of [-71.7,-81.3])b.bed(20.4*side,z,1.03,.51,0,1.2);
+      for(const z of [-71.7,-81.3])b.bed(21.8*side,z,1.03,.51,0,1.2);
       for(let i=0;i<6;i++)b.bed(side*(5.75+.3*Math.sin(i)),-51-i*1.2,.83,.03,1,.84);
     }
     const mesh=b.finish('blooming gardens '+side+' '+half);

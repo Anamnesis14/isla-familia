@@ -1,8 +1,7 @@
-import { Color3, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
-import '@babylonjs/loaders/glTF';
+import { Color3, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 
 type Role='balut'|'taho'|'ice cream'|'priest'|'nun'|'sakristan';
-type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number;arms:ReturnType<typeof MeshBuilder.CreateSphere>[];feet:ReturnType<typeof MeshBuilder.CreateSphere>[]};
+type Walker={root:TransformNode;role:Role;origin:Vector3;radius:number;speed:number;phase:number;index:number;heading:number;arms:TransformNode[];feet:TransformNode[]};
 const DUBAI_TZ='Asia/Dubai';
 const clockFormatter=new Intl.DateTimeFormat('en-GB',{timeZone:DUBAI_TZ,hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
 function dubaiClock(now:Date){
@@ -11,7 +10,7 @@ function dubaiClock(now:Date){
 }
 /** Original, rounded human NPCs; no copied faces or proprietary characters. */
 export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
-  const paint=(name:string,hex:string)=>{const m=new StandardMaterial('npc '+name,scene);m.diffuseColor=Color3.FromHexString(hex);return m;};
+  const paint=(name:string,hex:string)=>{const m=new StandardMaterial('npc '+name,scene);m.diffuseColor=Color3.FromHexString(hex);m.specularColor=Color3.Black();return m;};
   const skin=[paint('warm skin','#dba67e'),paint('medium skin','#ba805c'),paint('light skin','#e4b797')];
   const hair=paint('hair','#372b29'),white=paint('white habit','#eee9dd'),black=paint('black habit','#343b45');
   const eyes=paint('soft espresso eyes','#322d35'),
@@ -26,81 +25,131 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
     {x:176,z:-115,r:32},{x:100,z:-205,r:31},{x:-176,z:-115,r:34},{x:-176,z:115,r:32}
   ];
   const walkers:Walker[]=[];
+  const matte=paint('painted villagers','#ffffff');
+  const brass=paint('warm woven trim','#ffce72'),denim=paint('indigo shorts','#31556b');
+  // Bake the costume and expression into a single vertex-painted surface.
+  // Arms and feet keep their own shoulder and hip pivots for walking.
+  function batch(parts:Mesh[],parent:TransformNode,name:string){
+    for(const part of parts){
+      const color=(part.material as StandardMaterial).diffuseColor;
+      const colors=new Float32Array(part.getTotalVertices()*4);
+      for(let i=0;i<colors.length;i+=4){
+        colors[i]=color.r;colors[i+1]=color.g;colors[i+2]=color.b;colors[i+3]=1;
+      }
+      part.setVerticesData(VertexBuffer.ColorKind,colors);
+      part.material=matte;
+    }
+    const merged=Mesh.MergeMeshes(parts,true,true);
+    if(merged){
+      merged.name='npc '+name;merged.parent=parent;merged.material=matte;
+      merged.useVertexColors=true;merged.isPickable=false;merged.checkCollisions=false;
+    }
+  }
   function make(role:Role,x:number,z:number,index:number,radius:number){
     const root=new TransformNode('npc '+role+' '+index,scene);
-    root.position.set(x,0,z);
+    const first=scene.meshes.length;
     const mesh=(name:string,diameter:number,y:number,material:StandardMaterial)=>{
-      const m=MeshBuilder.CreateSphere('npc '+role+' '+name+' '+index,{diameter,segments:10},scene);
+      const m=MeshBuilder.CreateSphere('npc '+role+' '+name+' '+index,{diameter,segments:6},scene);
       m.position.y=y;m.material=material;m.parent=root;m.isPickable=false;m.checkCollisions=false;return m;
     };
-    const body=mesh('rounded torso',1.65,1.16,outfits[roles.indexOf(role)]);
-    body.scaling.set(.75,.95,.59);
-    // A tailored robe silhouette makes clergy readable from the mobile camera,
-    // instead of giving every villager the same stack-of-spheres body.
-    if(role==='priest'||role==='nun'||role==='sakristan'){
-      body.setEnabled(false);
-      const robe=MeshBuilder.CreateCylinder('npc '+role+' tailored robe '+index,
-        {height:1.62,diameterTop:.86,diameterBottom:1.38,tessellation:16},scene);
-      robe.parent=root;robe.position.y=.94;
-      robe.material=outfits[roles.indexOf(role)];
-      robe.isPickable=false;robe.checkCollisions=false;
-    }
-    const head=mesh('face',.92,2.27,skin[index%skin.length]);
-    head.scaling.set(.95,1.04,.87);
-    const cap=mesh('hair or veil',.96,2.65,role==='nun'?black:role==='priest'?white:hair);
-    cap.scaling.set(1,.32,.96);
-    const arms:ReturnType<typeof mesh>[]=[],feet:ReturnType<typeof mesh>[]=[];
+    const cloth=outfits[roles.indexOf(role)],complexion=skin[index%skin.length];
+    const clergy=role==='priest'||role==='nun'||role==='sakristan';
+    const robe=MeshBuilder.CreateLathe('npc tailored rounded torso',{
+      shape:(clergy?[[0,.24],[.57,.24],[.69,.32],[.61,.83],[.57,1.26],[.5,1.43],[.28,1.57],[0,1.58]]:
+        [[0,.4],[.41,.41],[.6,.54],[.68,.76],[.665,1.12],[.57,1.37],[.32,1.56],[0,1.58]])
+        .map(([r,h])=>new Vector3(r,h,0)),tessellation:20,sideOrientation:Mesh.DOUBLESIDE
+    },scene);
+    robe.scaling.z=.86;robe.parent=root;robe.material=cloth;
+    if(!clergy)mesh('shorts',1,.57,denim).scaling.set(1.12,.62,.85);
+    const collar=mesh('collar',.85,1.51,clergy?white:brass);
+    collar.scaling.set(1.15,.39,1.03);collar.position.z=-.09;
+    const head=mesh('face',1.42,2.06,complexion);
+    head.scaling.set(1.04,.91,.905);
+    const cap=mesh('rounded hair or veil',1.54,2.21,role==='nun'?black:hair);
+    cap.position.z=.14;cap.scaling.set(1,.88,.83);
+    const arms:TransformNode[]=[],feet:TransformNode[]=[];
     for(const side of [-1,1]){
-      const arm=mesh('arm',.48,1.37,role==='nun'?black:outfits[roles.indexOf(role)]);
-      arm.position.x=side*.76;arm.scaling.y=1.5;arms.push(arm);
-      const foot=mesh('foot',.55,.34,black);foot.position.x=side*.38;foot.scaling.z=1.35;feet.push(foot);
+      const ear=mesh('ear',.295,2,complexion);
+      ear.position.set(side*.695,2.00,-.005);
+      const sleeve=mesh('sleeve',.43,-.24,cloth);
+      sleeve.scaling.set(1.01,1.72,.98);
+      const hand=mesh('hand',.35,-.59,complexion);hand.position.z=-.06;
+      const arm=new TransformNode('sleeve pivot',scene);
+      batch([sleeve,hand],arm,role+' rounded arm '+side);
+      arm.parent=root;arm.position.set(side*.628,1.43,0);arm.rotation.z=side*.13;
+      arms.push(arm);
+      const leg=mesh('leg',.39,-.17,clergy?black:complexion);
+      leg.scaling.y=1.56;
+      const shoe=mesh('shoe',.445,-.43,black);
+      shoe.position.z=-.09;shoe.scaling.set(1,.78,1.31);
+      const sole=mesh('sole',.438,-.531,clergy?black:white);
+      sole.position.z=-.095;sole.scaling.set(.99,.29,1.29);
+      const foot=new TransformNode('hip pivot',scene);
+      batch([shoe,sole,leg],foot,role+' shoe '+side);
+      foot.parent=root;foot.position.set(side*.28,.685,0);feet.push(foot);
     }
-    // Render facial features on the actual visible face (the nun has a
-    // foreground face panel). Rounded cheeks and highlights read at a
-    // third-person mobile camera distance without realistic face copies.
-    // All facial details face forward (-Z). The nun's extra face panel is
-    // in front of the head, so its features must sit on that panel.
-    const faceZ=role==='nun'?-.82:-.41;
+    const faceZ=-.614;
     for(const side of [-1,1]){
-      const eye=mesh('expressive dark eye',.16,2.33,eyes);
-      eye.position.x=side*.185;eye.position.z=faceZ;
-      eye.scaling.set(.78,1.15,.60);
-      const glint=mesh('eye highlight',.048,2.365,white);
-      glint.position.x=side*.17-.028;glint.position.z=faceZ-.064;
-      const cheek=mesh('rosy cheek',.16,2.16,blush);
-      cheek.position.x=side*.31;cheek.position.z=faceZ+.055;
-      cheek.scaling.set(.85,.52,.40);
+      const eye=mesh('expressive dark eye',.18,2.088,eyes);
+      eye.position.x=side*.265;eye.position.z=faceZ;
+      eye.scaling.set(.88,1.34,.47);
+      const glint=mesh('eye highlight',.056,2.13,white);
+      glint.position.x=side*.265-.022;glint.position.z=faceZ-.067;
+      const brow=mesh('arched brow',.213,2.29,hair);
+      brow.position.x=side*.27;brow.position.z=-.561;
+      brow.scaling.set(.97,.25,.31);brow.rotation.z=-side*.13;
+      const cheek=mesh('rosy cheek',.225,1.93,blush);
+      cheek.position.x=side*.425;cheek.position.z=-.509;
+      cheek.scaling.set(.99,.5,.25);cheek.rotation.y=-side*.6;
+      if(role!=='nun'){
+        const lock=mesh('hair curl',.55,2.52,hair);
+        lock.position.x=side*.32;lock.position.z=-.32;
+        lock.scaling.set(1.33,.77,.83);lock.rotation.z=-side*.38;
+        const temple=mesh('sideburn',.31,2.28,hair);
+        temple.position.x=side*.633;temple.position.z=-.27;temple.scaling.y=1.68;
+      }
     }
-    const nose=mesh('sculpted round nose',.16,2.235,skin[index%skin.length]);
-    nose.position.z=faceZ-.02;nose.scaling.set(.76,.88,.80);
-    const mouth=mesh('gentle friendly smile',.16,2.085,smile);
-    mouth.position.z=faceZ-.01;mouth.scaling.set(1.20,.30,.35);
+    const nose=mesh('sculpted round nose',.15,1.992,complexion);
+    nose.position.z=-.641;nose.scaling.set(.84,.71,.66);
+    const mouth=MeshBuilder.CreateTube('npc gentle friendly smile',{radius:.021,tessellation:6,
+      path:[-2,-1,0,1,2].map(i=>new Vector3(i*.066,1.814+.012*i*i,-.603-.002*i*i))},scene);
+    mouth.material=smile;mouth.parent=root;
     if(role==='balut'||role==='taho'||role==='ice cream'){
       const brim=MeshBuilder.CreateCylinder('npc woven vendor sunhat brim '+index,
-        {diameter:1.35,height:.11,tessellation:12},scene);
-      brim.position.set(0,2.68,0);brim.material=straw;brim.parent=root;
+        {diameter:2.04,height:.11,tessellation:20},scene);
+      brim.position.set(0,2.626,0);brim.material=straw;brim.parent=root;
       brim.isPickable=false;brim.checkCollisions=false;
       const crown=MeshBuilder.CreateCylinder('npc woven vendor sunhat crown '+index,
-        {diameterTop:.73,diameterBottom:.84,height:.42,tessellation:12},scene);
+        {diameterTop:1.02,diameterBottom:1.44,height:.48,tessellation:20},scene);
       crown.position.set(0,2.89,0);crown.material=straw;crown.parent=root;
       crown.isPickable=false;crown.checkCollisions=false;
       const band=MeshBuilder.CreateCylinder('npc vendor hat painted band '+index,
-        {diameter:.86,height:.065,tessellation:12},scene);
-      band.position.set(0,2.76,0);band.material=hatBand;band.parent=root;
+        {diameter:1.41,height:.102,tessellation:20},scene);
+      band.position.set(0,2.746,0);band.material=cloth;band.parent=root;
       band.isPickable=false;band.checkCollisions=false;
     }
     if(role==='nun'){
-      // Hair/veil frames the face without covering the expression.
-      const veil=mesh('veil',1.18,2.29,black);veil.scaling.set(1.02,1.20,.72);
-      veil.position.z=.23;
-      const face=mesh('visible face',.75,2.28,skin[index%skin.length]);face.position.z=-.43;
-      const bib=mesh('white collar',.8,1.77,white);bib.scaling.set(1,.3,.7);bib.position.z=-.35;
+      const veil=mesh('veil',1.72,2.0,black);veil.scaling.set(.99,1.13,.72);
+      veil.position.z=.245;
+      const wimple=mesh('white wimple',1.50,2.4,white);
+      wimple.scaling.set(.96,.55,.675);wimple.position.z=-.067;
+      const bib=mesh('white collar',1.13,1.52,white);
+      bib.scaling.set(1,.44,.46);bib.position.z=-.276;
+    }
+    if(clergy){
+      const chain=mesh('pendant clasp',.09,1.29,brass);chain.position.z=-.52;
+      for(const axis of [0,1]){
+        const cross=MeshBuilder.CreateBox('npc church pendant',{width:axis?.048:.21,height:axis?.305:.047,depth:.043},scene);
+        cross.position.set(0,axis?1.08:1.13,-.535);cross.material=brass;cross.parent=root;
+      }
     }
     if(role==='priest'){
-      const stole=MeshBuilder.CreateBox('npc priest stole',{width:.35,height:1.25,depth:.12},scene);
-      stole.position.set(0,1.32,-.62);stole.material=paint('priest stole '+index,'#c8a85d');stole.parent=root;
+      for(const side of [-1,1]){
+        const stole=MeshBuilder.CreateBox('npc priest stole',{width:.18,height:1.07,depth:.17},scene);
+        stole.position.set(side*.285,.919,-.444);stole.material=brass;stole.parent=root;
+      }
     }
-    if(role==='balut'||role==='taho'||role==='ice cream'){
+    if(role==='balut'||role==='ice cream'){
       const cargoMat=role==='ice cream'?outfits[2]:paint('basket '+index,'#a87849');
       const cargo=MeshBuilder.CreateCylinder('npc '+role+' carrying case '+index,
         {diameterTop:role==='ice cream'?.7:1.02,diameterBottom:role==='ice cream'?.8:.84,height:role==='ice cream'?1.1:.58,tessellation:14},scene);
@@ -114,13 +163,20 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
         const lid=MeshBuilder.CreateSphere('npc ice cream cooler lid '+index,{diameter:.82,segments:12},scene);
         lid.parent=root;lid.position.set(0,1.73,-.83);lid.scaling.y=.24;lid.material=white;lid.isPickable=false;lid.checkCollisions=false;
       }
-      if(role==='taho'){
-        for(const side of [-1,1]){
-          const bucket=MeshBuilder.CreateCylinder('npc taho container',{diameter:.48,height:.9,tessellation:10},scene);
-          bucket.position.set(side*.91,.87,0);bucket.material=white;bucket.parent=root;
+    }
+    if(role==='taho'){
+      const yoke=MeshBuilder.CreateCylinder('npc taho bamboo yoke',{diameter:.115,height:2.82,tessellation:8},scene);
+      yoke.rotation.z=Math.PI/2;yoke.position.set(0,1.55,.26);yoke.material=hatBand;yoke.parent=root;
+      for(const side of [-1,1]){
+        for(const [diameter,height,y,m] of [[.56,.79,.67,white],[.61,.1,1.1,brass],[.052,.43,1.34,hatBand]] as const){
+          const bucket=MeshBuilder.CreateCylinder('npc taho container',{diameter,height,tessellation:12},scene);
+          bucket.position.set(side*1.17,y,.26);bucket.material=m;bucket.parent=root;
         }
       }
     }
+    const fixed=scene.meshes.slice(first).filter((m):m is Mesh=>m instanceof Mesh&&m.parent===root);
+    batch(fixed,root,role+' painted face and costume '+index);
+    root.position.set(x,0,z);
     const w:Walker={root,role,origin:new Vector3(x,0,z),radius,speed:.36+index%3*.14,phase:index*2.37,index,heading:0,arms,feet};
     walkers.push(w);
     return w;
@@ -137,35 +193,8 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
   make('nun',18,-65,id++,7);
   make('nun',-12,-76,id++,5);
   make('sakristan',23,-90,id++,2);
-  // Use bundled skinned characters, retaining procedural models if loading fails.
-  for(const w of walkers){
-    const file=w.role==='nun'?'avatar-skater-female.glb':'avatar-skater.glb';
-    void SceneLoader.ImportMeshAsync('','/models/',file,scene).then(result=>{
-      const modelRoot=result.meshes[0];
-      if(!modelRoot)throw Error('Missing NPC model root');
-      const bounds=modelRoot.getHierarchyBoundingVectors();
-      const height=Math.max(.01,bounds.max.y-bounds.min.y);
-      const factor=2.7/height;
-      modelRoot.scaling.scaleInPlace(factor);
-      modelRoot.position.y=-bounds.min.y*factor;
-      modelRoot.parent=w.root;
-      for(const mesh of modelRoot.getChildMeshes()){
-        mesh.isPickable=false;mesh.checkCollisions=false;
-      }
-      const walk=result.animationGroups.find(g=>g.name.toLowerCase()==='walk');
-      const idle=result.animationGroups.find(g=>g.name.toLowerCase()==='idle');
-      result.animationGroups.forEach(g=>g.stop());
-      (walk??idle)?.start(true);
-      // Keep role-specific hats, baskets, coolers and priest vestments.
-      // Only hide the original body geometry; do not erase NPC identity.
-      const costumeParts=['woven vendor sunhat','vendor hat painted band','carrying case','basket lid','cooler lid','taho container','priest stole'];
-      for(const child of w.root.getChildren()){
-        if(child===modelRoot)continue;
-        const keep=costumeParts.some(part=>child.name.includes(part));
-        if(!keep)child.setEnabled(false);
-      }
-    }).catch(error=>console.warn('NPC model failed; keeping fallback',w.role,error));
-  }
+  // The villagers retain their own silhouettes, uniforms and props for
+  // their entire lifetime. Only the player loads a selectable avatar.
   let elapsed=0,massActive=false;
   let nextClockCheck=0,bellTime=false;
   let lastBannerText='';
@@ -248,7 +277,7 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       if(massActive&&w.role==='priest'){
         w.root.position.set(0,0,-81);w.root.rotation.y=Math.PI;
         for(const arm of w.arms){arm.rotation.x=0;arm.position.z=0;}
-        for(const foot of w.feet)foot.position.z=0;
+        for(const foot of w.feet){foot.position.z=0;foot.rotation.x=0;}
         continue;
       }
       if(w.role==='sakristan'&&!bellTime){w.root.position.set(23,0,-90);w.root.scaling.y=1;continue;}
@@ -260,18 +289,18 @@ export function createRoamingVillagers(scene:Scene,player:{position:Vector3}){
       const vx=xx-w.root.position.x,vz=zz-w.root.position.z;
       w.root.position.set(xx,0,zz);
       if(vx*vx+vz*vz>.00000001){
-        const target=Math.atan2(vx,vz);
+        const target=Math.atan2(-vx,-vz);
         // Shortest-arc smoothing prevents sudden 180-degree snaps on turns.
         const delta=Math.atan2(Math.sin(target-w.root.rotation.y),Math.cos(target-w.root.rotation.y));
         w.root.rotation.y+=delta*Math.min(1,Math.max(0,dt)*7);
       }
       // Small opposing arm/foot swings make the chubby villagers visibly walk
       // rather than slide over the ground. Animation stays local to each NPC.
-      const stride=Math.sin(t*2.8)*.22;
+      const stride=Math.sin(t*13)*.37;
       w.arms[0].rotation.x=stride;w.arms[1].rotation.x=-stride;
-      w.feet[0].position.z=stride*.45;w.feet[1].position.z=-stride*.45;
-      w.root.position.y=.025*Math.abs(Math.sin(t*2.8));
-      w.arms[0].position.z=stride*.26;w.arms[1].position.z=-stride*.26;
+      w.feet[0].rotation.x=-stride;w.feet[1].rotation.x=stride;
+      w.root.position.y=.025*Math.abs(Math.sin(t*13));
+      w.arms[0].position.z=stride*.10;w.arms[1].position.z=-stride*.10;
       // Restore the upright pose when a scheduled church activity ends.
       // Avoid accumulating scale changes between bell and walking states.
       w.root.scaling.y=1;

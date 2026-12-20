@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - build/world-islands-dec19
+      - graphics/fishing-banca-repair
   workflow_dispatch:
 
 permissions:

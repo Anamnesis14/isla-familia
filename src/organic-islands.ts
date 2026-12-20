@@ -11,10 +11,31 @@ export function organicIslandRadius(angle:number, phase:number):number {
     +.8*Math.sin(angle*9+phase*1.1);
 }
 
+// Limit only the coast facing Bayanihan. Both the beach mesh and movement
+// use this profile, so walking cannot continue onto the water between them.
+export function festivalCoastRadius(a:number):number{
+  const toward=(176*Math.sin(a)+115*Math.cos(a))/Math.hypot(176,115);
+  const natural=organicIslandRadius(a,4.52)*1.8;
+  if(toward<=0)return natural;
+  const limit=(63+1.4*Math.sin(7*a)+.8*Math.cos(11*a))/toward;
+  const blend=Math.max(0,1-Math.abs(limit-natural)/9);
+  return Math.min(natural,limit)-2.25*blend*blend;
+}
+
+export function villageCoastRadius(name:string,a:number,phase:number):number {
+  if(name==='festival painted')return festivalCoastRadius(a);
+  const natural=organicIslandRadius(a,phase);
+  // The Market and Forest centers are only 117.8 m apart. Taper their
+  // facing beaches, keeping the full 48 m navigable plateau on both sides.
+  const sign=name==='market painted'?-1:name==='forest painted'?1:0;
+  const toward=sign*(76*Math.sin(a)+90*Math.cos(a))/Math.hypot(76,90);
+  if(toward<=0)return natural;
+  return Math.min(natural,49.3/toward);
+}
+
 type CoastOptions = {
   name:string;x:number;z:number;phase:number;
   grass:StandardMaterial;sand:StandardMaterial;parent?:TransformNode;
-  radiusScale?:number;
 };
 
 /** Painterly shore bluffs start OUTSIDE the walkable edge. They are not
@@ -40,7 +61,7 @@ export function scenicCoastElevation(angle:number,radius:number,walkRadius:numbe
 export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
   const steps=64;
   const angles=Array.from({length:steps},(_,i)=>i*2*Math.PI/steps);
-  const radii=angles.map(a=>organicIslandRadius(a,opt.phase)*(opt.radiusScale??1));
+  const radii=angles.map(a=>villageCoastRadius(opt.name,a,opt.phase));
   // Separate footpaths remain level. The two Farm/Fishing connector ends
   // and the Fishing harbour also receive low, unobstructed shore corridors.
   const approaches=[Math.atan2(-opt.x,-opt.z)];
@@ -97,7 +118,11 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
     z:opt.z+Math.cos(a)*(radii[i]+1.25)
   }));
   sculpt(opt.name+' grass plateau',[
-    meadowRing(.28),meadowRing(.54),meadowRing(.78),outer,bank
+    meadowRing(.28),meadowRing(.54),meadowRing(.78),
+    // Stop the flat meadow at the safe walking edge. Otherwise triangles
+    // interpolate the raised bank through the last few metres of paving.
+    angles.map((a,i)=>({x:opt.x+Math.sin(a)*walkRadius(i),y:.095,
+      z:opt.z+Math.cos(a)*walkRadius(i)})),outer,bank
   ],opt.grass,{x:opt.x,y:.10,z:opt.z});
   const surf=angles.map((a,i)=>({
     x:opt.x+Math.sin(a)*(radii[i]+6.7),y:-.27,

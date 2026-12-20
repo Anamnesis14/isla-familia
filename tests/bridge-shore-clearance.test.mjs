@@ -22,6 +22,7 @@ test('the tall green shoreline never crosses a bridge deck',()=>{
 test('shoreline gently rises outside railings but remains unaltered farther away',()=>{
   const h=3.0;
   assert.equal(bridgeShoreHeight(0,100,h,destinations),-.16);
+  assert.equal(bridgeShoreHeight(0,104,-2.15,destinations),-2.15);
   const edge=bridgeShoreHeight(8,100,h,destinations);
   assert.ok(edge>-.16&&edge<h,'should feather at the bank edge');
   assert.equal(bridgeShoreHeight(20,100,h,destinations),h);
