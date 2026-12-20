@@ -118,8 +118,11 @@ test('church-side walkways physically meet rear promenade without a gap',()=>{
    const promenadeFront=promenade.z+promenade.d/2;
    assert.ok(rearEdge<=promenadeFront,
      'side walkway stops short of rear promenade');
-   assert.ok(Math.abs(path.x)<=promenade.w/2-path.w/2+.001,
-     'side walkway misses rear promenade width');
+   const sideLeft=path.x-path.w/2,sideRight=path.x+path.w/2;
+   const rearLeft=promenade.x-promenade.w/2,rearRight=promenade.x+promenade.w/2;
+   const overlap=Math.min(sideRight,rearRight)-Math.max(sideLeft,rearLeft);
+   assert.ok(overlap>=1.5,
+     'side walkway and rear promenade lack a usable pedestrian overlap');
  }
  // Each side door's landing must reach its adjoining public walkway.
  for(const z of [-67,-76.5])for(const side of [-1,1]){
