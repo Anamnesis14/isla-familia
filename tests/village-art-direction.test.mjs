@@ -131,10 +131,10 @@ test('Mobile roof atlas avoids unsupported Canvas roundRect and preserves painti
  assert.match(outer,/roof\.diffuseTexture=tileAtlas/);
 });
 
-test('Character startup defaults to local chibi without legacy selection migration',()=>{
+test('Character startup defaults to official local skater without legacy selection migration',()=>{
  const avatar=read('src/avatar.ts');
  const main=read('src/main.ts');
- assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
+ assert.match(avatar,/let choice:AvatarChoice='skater'/);
  assert.match(avatar,/const selected=localStorage\.getItem\(STORAGE\)/);
  assert.doesNotMatch(avatar,/LEGACY_STORAGE/);
  assert.match(avatar,/curtain\.remove\(\)/);
