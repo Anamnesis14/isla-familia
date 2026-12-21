@@ -300,6 +300,32 @@ for (const village of (
       await capture('spawn');
       await goto(0, -54);
       await capture('church');
+      await goto(0, -76.8, Math.PI / 2, 1.39, 7.55);
+      const candleCount = () =>
+        page.evaluate(
+          () =>
+            worldFixture.scene.meshes.filter(
+              (m) => m.name.includes('living candle flame') && m.isVisible && m.isEnabled(),
+            ).length,
+        );
+      await page.locator('.isla-adventure-hud.at-basilica').waitFor({ timeout: 8000 });
+      assert.equal(await page.locator('.basilica-location').isVisible(), false);
+      await capture('altar-hud', true);
+      const activity = page.locator('.isla-hud-interact');
+      await activity.filter({ hasText: 'Pray' }).tap({ timeout: 9000 });
+      await page.locator('.basilica-amen').tap({ timeout: 9000 });
+      await goto(8.15, -77);
+      const lit = await candleCount();
+      await activity.filter({ hasText: 'Candle' }).tap({ timeout: 9000 });
+      await frames(3);
+      assert.equal(await candleCount(), lit + 1);
+      await goto(0, -103, -Math.PI / 2);
+      await frames(3);
+      assert.equal(await candleCount(), 0);
+      await goto(8.15, -77);
+      await frames(3);
+      assert.equal(await candleCount(), lit + 1);
+      console.log('PASS altar and votive restoration');
     } else {
       const [, name, x, z] = guideHomes.find((h) => h[0] === village);
       await goto(x, z);

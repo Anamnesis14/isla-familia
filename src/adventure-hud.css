@@ -379,3 +379,15 @@ html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
 @media (pointer:coarse) and (orientation:landscape) and (max-height:380px) {
   .isla-hud-actions {width:68px;height:112px;}
 }
+
+/* Keep the center of the nave clear on narrow screens. Preserve the clock
+   while the church name occupies the profile's corner. */
+body:has(.isla-adventure-hud) .basilica-location,
+body:has(.isla-adventure-hud.at-basilica) .guide-objective,
+.isla-adventure-hud.at-basilica .isla-profile-badge {display:none}
+.isla-adventure-hud.at-basilica .isla-location-ribbon {
+  left:max(12px,env(safe-area-inset-left));
+  transform:none;
+  min-width:152px;
+  max-width:40vw;
+}

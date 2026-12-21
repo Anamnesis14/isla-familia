@@ -16,6 +16,10 @@ import { type Waypoint, point, TAU } from './expansion-layout';
 // Reusing these templates avoids thousands of temporary Babylon nodes.
 const box = VertexData.CreateBox({ size: 1 });
 const globe = VertexData.CreateSphere({ segments: 3, diameter: 1 });
+// Tiny blossoms, berries and button tips use a smooth 20-face hull.
+// Keep the fuller sphere for faces, silhouettes and medium-sized objects.
+const bud = VertexData.CreateIcoSphere({ radius: 0.5, subdivisions: 1, flat: false });
+const rod = VertexData.CreateCylinder({ height: 1, diameter: 1, tessellation: 7 });
 const drum = VertexData.CreateCylinder({ height: 1, diameter: 1, tessellation: 14 });
 const cone = VertexData.CreateCylinder({
   height: 1,
@@ -85,10 +89,20 @@ export class Craft {
     this.add(box, c, x, y, z, w, h, l, Quaternion.RotationYawPitchRoll(yaw, pitch, roll));
   }
   oval(c: string, x: number, y: number, z: number, w: number, h = w, l = w, yaw = 0, tilt = 0) {
-    this.add(globe, c, x, y, z, w, h, l, Quaternion.RotationYawPitchRoll(yaw, 0, tilt));
+    this.add(
+      Math.max(w, h, l) < 0.46 ? bud : globe,
+      c,
+      x,
+      y,
+      z,
+      w,
+      h,
+      l,
+      Quaternion.RotationYawPitchRoll(yaw, 0, tilt),
+    );
   }
   round(c: string, x: number, y: number, z: number, w: number, h: number, l = w, tip = false) {
-    this.add(tip ? cone : drum, c, x, y, z, w, h, l, Quaternion.Identity());
+    this.add(tip ? cone : Math.max(w, l) < 0.32 ? rod : drum, c, x, y, z, w, h, l, Quaternion.Identity());
   }
   pole(c: string, a: Waypoint, b: Waypoint, d: number) {
     const direction = v(b).subtract(v(a)),
@@ -96,7 +110,7 @@ export class Craft {
     if (len < 1e-5) return;
     const q = Quaternion.Identity();
     Quaternion.FromUnitVectorsToRef(axis, direction.normalize(), q);
-    this.add(drum, c, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, d, len, d, q);
+    this.add(d < 0.32 ? rod : drum, c, (a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2, d, len, d, q);
   }
   blossom(x: number, y: number, z: number, color: string, r = 0.26) {
     for (let i = 0; i < 5; i++)

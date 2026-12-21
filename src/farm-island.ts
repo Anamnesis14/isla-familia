@@ -1,6 +1,6 @@
 import { roundedPath } from './paint-path';
 import { growProduce, tillField } from './farm-produce';
-import { compatibleBatches } from './static-batches';
+import { batchBridgeTrim, compatibleBatches } from './static-batches';
 import { Color3, DynamicTexture, Matrix, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
 import { dressVillageGardens } from './island-gardens';
 import { dressVisit } from './island-surfaces';
@@ -19,6 +19,7 @@ export function buildFarmIsland(scene: Scene) {
   buildOrganicIsland(scene,{name:'Farm Island',x:0,z:205,phase:.62,grass:green,sand});
   // Bridge spans the sea gap; continuous top surface at village ground level.
   box('Bayanihan Farm pedestrian bridge',10,.38,64,0,-.045,127,wood);
+  const trimStart=scene.meshes.length;
   for(const side of [-1,1]){
     box('Farm bridge edge beam',.35,.55,64,side*5,.27,127,rail);
     for(let z=96;z<=158;z+=7.5){
@@ -55,6 +56,7 @@ export function buildFarmIsland(scene: Scene) {
       finial.isPickable=false;
     }
   }
+  batchBridgeTrim(scene.meshes.slice(trimStart),'Farm bridge');
   // Preserve the permanent 64m Farm bridge and natural shoreline, but defer
   // expensive crops, trees, structures and market signage until a visitor nears.
   let detailGroup:TransformNode|null=null;

@@ -24,3 +24,11 @@ export function canPrayAtChurch(x:number,z:number):boolean {
 }
 
 export function canLightCandle(x:number,z:number):boolean {return isInsideChurch(x,z)&&Math.hypot(x-8.15,z+78.7)<3.0;}
+
+/** The basilica's rear wall is solid. Suppress altar details only when
+ * both the player and camera are behind it, below the roof, inside its
+ * projected width. The extra margin avoids a pop when turning a corner. */
+export function rearWallHidesAltar(x:number,z:number,eye:{x:number,y:number,z:number}){
+  return z<CHURCH.back-.8 && eye.z<CHURCH.back-.8 && eye.y<10 &&
+    Math.abs(x)<CHURCH.halfWidth-1 && Math.abs(eye.x)<CHURCH.halfWidth-1;
+}

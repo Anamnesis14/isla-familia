@@ -117,8 +117,12 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       if(d<best){best=d;nearest=center;}
     }
     const village=STOPS.find(stop=>stop.id===nearest.id);
-    title.textContent=best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
-    distanceLabel.textContent=best<90
+    // The south headland is more than 90 m from the center but still belongs
+    // to Bayanihan. Give the church a single label out of the altar sight line.
+    const basilica=Math.abs(x)<19&&z< -50&&z>=-108;
+    root.classList.toggle('at-basilica',basilica);
+    title.textContent=basilica?'Bayanihan Basilica':best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
+    distanceLabel.textContent=basilica?'Little Vatican':best<90
       ? (nearest.id==='bayanihan'?'Home village':'Explore the village')
       : 'Near '+(village?.name||'Bayanihan Village');
     target=null;

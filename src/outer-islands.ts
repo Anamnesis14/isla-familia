@@ -3,7 +3,7 @@ import {rigRide,animatedParts} from './fiesta-rides';
 import { insideBasilicaHeadland } from './basilica-headland';
 import { cutaways, keepPlayerVisible } from './clear-view';
 import { fishingMat } from './fishing-racks';
-import { compatibleBatches } from './static-batches';
+import { batchBridgeTrim, compatibleBatches } from './static-batches';
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, Vector4, VertexBuffer, VertexData } from '@babylonjs/core';
 import { dressVillageGardens } from './island-gardens';
 import { dressVisit, mapBoardwalk, narraDeck } from './island-surfaces';
@@ -1963,6 +1963,7 @@ export function buildOuterIslands(scene:Scene) {
     const deck=MeshBuilder.CreateBox('Farm Fishing connecting bridge deck',{width:8.5,height:.34,depth:bridgeLength},scene);
     deck.position.set(cx,0,cz);deck.rotation.y=heading;deck.material=bridgeDeckMat;
     mapBoardwalk(deck,bridgeDeckMat);
+    const trimStart=scene.meshes.length;
     for(const side of [-1,1]){
       const offset=side*4.1;
       const rail=MeshBuilder.CreateBox('Farm Fishing bridge handrail',{width:.3,height:.28,depth:bridgeLength},scene);
@@ -1973,6 +1974,7 @@ export function buildOuterIslands(scene:Scene) {
         post.material=rails;
       }
     }
+    batchBridgeTrim(scene.meshes.slice(trimStart),'Farm Fishing');
   }
   let warmTarget:string|null=null;
   return {

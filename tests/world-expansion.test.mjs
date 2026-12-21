@@ -141,3 +141,47 @@ test('regional animal rigs share a valid skeleton ancestor and only three runtim
     );
   }
 });
+
+test('the back wall hides sanctuary ornament only when both player and lens are behind solid masonry', async () => {
+  const { rearWallHidesAltar } = await import('../src/bayanihan-church-state.ts');
+  const camera = point(0, -112, 6);
+  assert.equal(rearWallHidesAltar(0, -103, camera), true);
+  for (const eye of [point(0, -90, 6), point(18, -112, 6), point(0, -112, 13)])
+    assert.equal(rearWallHidesAltar(0, -103, eye), false);
+  for (const [x, z] of [
+    [0, -76],
+    [0, -56],
+    [16, -103],
+    [8.15, -77],
+  ])
+    assert.equal(rearWallHidesAltar(x, z, camera), false);
+});
+
+test('batching bridge railings preserves trim geometry and excludes moving and solid parts', async () => {
+  const { batchBridgeTrim } = await import('../src/static-batches.ts');
+  const { NullEngine, Scene, MeshBuilder, StandardMaterial, TransformNode } = await import('@babylonjs/core');
+  const engine = new NullEngine();
+  try {
+    const scene = new Scene(engine),
+      mat = new StandardMaterial('Wood', scene);
+    const pieces = [-5, 5, 0, 9].map((x, i) => {
+      const piece = MeshBuilder.CreateBox('post ' + i, { size: 1 }, scene);
+      piece.position.x = x;
+      piece.material = mat;
+      return piece;
+    });
+    pieces[2].checkCollisions = true;
+    pieces[3].parent = new TransformNode('movable', scene);
+    batchBridgeTrim(pieces, 'test');
+    const batch = scene.getMeshByName('test trim Wood');
+    assert.ok(batch?.isWorldMatrixFrozen);
+    assert.equal(batch.getTotalIndices(), 72);
+    const bounds = batch.getBoundingInfo().boundingBox;
+    assert.equal(bounds.minimumWorld.x, -5.5);
+    assert.equal(bounds.maximumWorld.x, 5.5);
+    assert.ok(!pieces[2].isDisposed() && !pieces[3].isDisposed());
+    assert.equal(scene.meshes.length, 3);
+  } finally {
+    engine.dispose();
+  }
+});
