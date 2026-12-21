@@ -35,3 +35,39 @@ jobs:
           path: dist/
           if-no-files-found: error
           retention-days: 7
+
+  farm-browser:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - name: Checkout consolidated game
+        uses: actions/checkout@v4
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install and build the actual game
+        run: |
+          npm ci
+          npm run build
+      - name: Install browser test runtime
+        run: |
+          npm install --no-save playwright@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Render Farm and verify plots, animal feeding, and safe movement
+        run: |
+          npm run preview -- --host 127.0.0.1 >/tmp/isla-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl --fail --silent http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          VILLAGES=farm npm run test:expansion
+      - name: Archive Farm browser screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: farm-browser-screenshots
+          path: artifacts/expansion/
+          if-no-files-found: ignore
