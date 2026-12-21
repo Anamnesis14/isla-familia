@@ -1,5 +1,12 @@
 // The same stroke weight and soft fills keep the dock legible over moving scenery.
 const art = {
+  slash:'<path d="M7 14 17 3l4-1-1 5L10 17Z" fill="#cbefff"/><path d="m5 12 7 7M3 21l5-5" stroke="#ffd581" stroke-width="3"/>',
+  cleave:'<path d="M4 20 18 4M20 20 6 4" stroke="#ffca8b" stroke-width="3"/><path d="M3 9 2 2l7 1-3 5ZM21 9l1-7-7 1 3 5Z" fill="#ffc19d"/>',
+  guard:'<path d="M12 2 3 6q0 12 9 16 9-4 9-16Z" fill="#cd862d" stroke="#ffe794"/><path d="M12 6v11M8 10h8"/>',
+  dash:'<path d="M4 3h15L9 13h10L5 22l5-7H4l8-9H4Z" fill="#68e3ff"/><path d="M2 10h4m-5 8h3"/>',
+  pet:'<path d="m4 10 1-7 5 4h4l5-4 1 7a9 8 0 1 1-16 0Z" fill="#f9af67"/><path d="M8 12v2m8-2v2m-5 2h2" stroke="#492819"/>',
+  catch:'<path d="M8 8V6a4 4 0 0 1 8 0v2M5 8h14l-2 12H7Z" fill="#eda539"/><path d="M12 11v6m-3-3h6"/>',
+  recall:'<path d="m9 4-6 6 6 6m-5-6h10q7 0 7 6t-10 5"/>',
   camera:'<path d="m8 6 2-3h4l2 3h3.5A2.5 2.5 0 0 1 22 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-9A2.5 2.5 0 0 1 4.5 6Z" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="13" r="4"/>',
   routes: '<path d="M5 6v15M5 6c4-6 9 4 15-2v10c-6 6-11-4-15 2Z" fill="currentColor" fill-opacity=".2"/><path d="M2.5 21h5"/>',
   plots: '<path d="m3 10 7.7-6.4a2 2 0 0 1 2.6 0L21 10v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" fill="currentColor" fill-opacity=".15"/><path d="M9 21v-5a3 3 0 0 1 6 0v5"/>',

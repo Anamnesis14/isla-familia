@@ -1,3 +1,4 @@
+import { fieldSkills } from './field-skills';
 import { openingView } from './expansion-layout';
 import {createExpedition} from './expedition';
 import {oceanEdge} from './sea-travel';
@@ -516,6 +517,7 @@ try { savedHP=JSON.parse(localStorage.getItem(hpKey) || 'null'); } catch {}
 const health=practiceHealth(savedHP,hp=>{
   try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
 });
+const skills=fieldSkills(scene,player);
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -531,13 +533,13 @@ const adventureHud = createAdventureHud(() => {
   cozyCamera.snap();
   return openWorldCamera;
 },()=>expedition?.activity??null,{
-  health, market:marketVendors, guideDone:guide.completed,
+  skills, train:(wide)=>expedition?.train(wide), health, market:marketVendors, guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
   reset:()=>{controls.reset();keys.clear()}
 });
 if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,daylight,sun,cozyCamera.snap,
   ()=>{controls.reset();keys.clear()},marketVendors.setInterior,
-  ()=>health.strike(marketVendors.wallet.items['Training shield']>0));
+  ()=>health.strike(skills.guarding || marketVendors.wallet.items['Training shield']>0));
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -569,10 +571,12 @@ engine.runRenderLoop(() => {
   const controlsActive = !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen();
   const blocked=!controlsActive;
+  skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried);
+  if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   if (moving) {
-    const speed = running ? 9.5 : 5.2;
+    const speed = skills.dashing ? 15 : (running ? 9.5 : 5.2);
     direction.normalize();
     const oldX = player.position.x, oldZ = player.position.z;
     const deltaMove=direction.scale((expedition?.speed||speed)*dt);

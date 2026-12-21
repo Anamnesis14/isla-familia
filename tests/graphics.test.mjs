@@ -173,3 +173,10 @@ test('only consume owned food while hurt and cap HP at 100',()=>{
  assert.equal(hp.eat('Bibingka',use),false);
  assert.equal(n,0);
 });
+
+test('landscape action bar keeps all eight field commands in order',()=>{
+  const source=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
+  const bar=source.split('<nav class="isla-hud-menu"')[1].split('</nav>')[0];
+  assert.deepEqual([...bar.matchAll(/data-shortcut="(\w+)"/g)].map(m=>m[1]),
+    ['slash','cleave','guard','dash','eat','pet','bag','map']);
+});

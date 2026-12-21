@@ -7,6 +7,8 @@ import { icon } from './hud-art';
 import './adventure-hud.css';
 
 type Services = {
+  skills:ReturnType<typeof import('./field-skills').fieldSkills>;
+  train:(wide:boolean)=>void;
   market:ReturnType<typeof createMarketVendors>|null;
   health:ReturnType<typeof practiceHealth>;
   discoveries:()=>ReadonlySet<StopId>;
@@ -39,21 +41,30 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     </button>
     <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Clean view">${icon('camera')}</button>
     <nav class="isla-links" aria-label="Village shortcuts">
-      <button data-shortcut="routes">${icon('routes')}<span>Quests</span></button>
-      <button data-shortcut="plots">${icon('plots')}Homes</button>
+      <button data-shortcut="routes">${icon('routes')}<span>Routes</span></button>
+      <button data-shortcut="creator">${icon('camera')}Creator</button>
+      <button data-shortcut="catcher">${icon('catch')}Catcher</button>
+      <button data-shortcut="grinder">${icon('slash')}Grinder</button>
       <button data-shortcut="market">${icon('market')}Market</button>
+      <button class="isla-hud-action-look" aria-label="Switch camera mode" aria-pressed="true">${icon('look')}<small>World</small></button>
     </nav>
     <div class="isla-hud-actions">
+      <button data-shortcut="catch">${icon('catch')}Catch</button>
+      <button data-shortcut="menu">${icon('settings')}Menu</button>
+      <button data-shortcut="recall">${icon('recall')}Recall</button>
       <button data-shortcut="activities">${icon('use')}Actions</button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
     </div>
     <nav class="isla-hud-menu" aria-label="Quick game menu">
-      <button class="isla-hud-action-look" aria-label="Switch camera mode" aria-pressed="true">${icon('look')}<small>World</small></button>
+      <button data-shortcut="slash">${icon('slash')}<small>Slash</small></button>
+      <button data-shortcut="cleave">${icon('cleave')}<small>Cleave</small></button>
+      <button data-shortcut="guard">${icon('guard')}<small>Guard</small></button>
+      <button data-shortcut="dash">${icon('dash')}<small>Dash</small></button>
       <button data-shortcut="eat">${icon('eat')}<small>Eat</small></button>
+      <button data-shortcut="pet">${icon('pet')}<small>Amikin</small></button>
       <button data-shortcut="bag">${icon('bag')}<small>Bag</small></button>
       <button class="isla-hud-action-map" data-shortcut="map" aria-label="Open world map">${icon('map')}<small>Map</small></button>
-      <button data-shortcut="help">${icon('help')}<small>Help</small></button>
-      <button data-shortcut="settings">${icon('settings')}<small>Settings</small></button>
+
     </nav>
     <dialog class="isla-journal" aria-labelledby="isla-journal-title">
       <header><span class="isla-journal-icon"></span><strong id="isla-journal-title"></strong><button aria-label="Close panel">${icon('close')}</button></header>
@@ -124,18 +135,35 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     content.append(el);
   }
   const inventory=()=>Object.entries(market?.wallet.items??{}).filter(([,n])=>n>0);
+  const {skills}=services;
+  let catching=false;
   function show(page:string) {
     const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
-    select('.isla-journal-icon').innerHTML=icon(glyphs[page]);
+    select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
     services.reset();
     const headings:Record<string,string>={activities:'Nearby activities',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
-    select('#isla-journal-title').textContent=headings[page];
+    select('#isla-journal-title').textContent=headings[page]??(page==='pet'?'Amikin · Alitaptap':'Menu');
     content.replaceChildren();
-    if(page==='profile'){
+    if(page==='menu'){
+      for(const [label,id] of [['Homes','plots'],['Help','help'],['Settings','settings'],['Actions','activities']])
+        row(label,'›',()=>{dialog.close();shortcut(id);});
+      text('Creator hides the interface for photos. Tap the scenery to restore it.');
+      text('Catcher tracks a firefly. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
+    }else if(page==='pet'){
+      if(skills.caught){
+        row('Alitaptap',skills.following?'Recall':'Summon',()=>{
+          if(skills.following)skills.recall();else skills.summon();
+          dialog.close();
+        });
+      }else{
+        text('Find the golden firefly near Aling Nena in Bayanihan. Tap Catch within five metres of her.');
+        row('Track Alitaptap','Catcher  ›',()=>{dialog.close();shortcut('catcher');});
+      }
+    }else if(page==='profile'){
       row(name.textContent||'Explorer','Level '+discoveries().size);
       row('Villages discovered',discoveries().size+' of '+STOPS.length);
       row('Practice health',health.hp+' / 100 HP');
-      text('Each new jeepney stop adds one level. Train at the Arnis targets in Fighting Village. Each strike uses 5 HP, or 2 with a training shield in your bag.');
+      text('Each new jeepney stop adds one level. Train at the Arnis targets in Fighting Village. Each strike uses 5 HP, or 2 while guarding or carrying a training shield.');
       row('Character & controls','Settings',()=>{dialog.close();shortcut('settings');});
     }else if(page==='activities'){
       text('Choose an activity to follow the compass. When you arrive, tap its action here.');
@@ -186,6 +214,28 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     close.focus({preventScroll:true});
   }
   function shortcut(action:string){
+    if(action==='creator'){cleanView(true);return;}
+    if(action==='pet'){show('pet');return;}
+    if(action==='recall'){if(skills.following)skills.recall();else show('pet');return;}
+    if(action==='catch'){
+      if(!skills.catch())show('pet');
+      else {catching=false;pinned=undefined;show('pet');}
+      return;
+    }
+    if(action==='catcher'||action==='grinder'){
+      catching=action==='catcher';
+      if(catching&&skills.caught){catching=false;show('pet');return;}
+      const point=catching?GUIDE:targets[0];
+      track({...point,name:catching?'Alitaptap':'Arnis practice',done:()=>distance(player,point)<3.5});
+      return;
+    }
+    if(action==='dash'){skills.dash();return;}
+    if(action==='guard'){skills.guard();return;}
+    if(action==='slash'||action==='cleave'){
+      if(!skills.ready)return;
+      if(!targets.some(t=>distance(t,player)<(action==='slash'?3.6:6))){shortcut('grinder');return;}
+      services.train(action==='cleave');return;
+    }
     const lookup:Record<string,string>={map:'.jeepney-mini',plots:'.residential-open',settings:'.settings-toggle'};
     if(lookup[action]) {
       services.reset();
@@ -224,6 +274,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     if(now-lastUpdate<150)return;
     lastUpdate=now;
     player.x=x;player.z=z;
+    for(const [id,on] of Object.entries({catcher:catching,grinder:!catching,guard:skills.guarding,pet:skills.following})){
+      select('[data-shortcut="'+id+'"]').setAttribute('aria-pressed',String(on));
+    }
+    select<HTMLButtonElement>('[data-shortcut="dash"]').disabled=skills.cooldown>0||!skills.ready;
+    select<HTMLButtonElement>('[data-shortcut="guard"]').disabled=!skills.ready;
     const visited=discoveries();
     put(name,avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');
     put(levelLabel,'Lv '+visited.size);

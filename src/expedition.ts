@@ -313,12 +313,7 @@ export function createExpedition(
           offer(
             'Strike',
             'Arnis practice',
-            () => {
-              if (hit > 0) return;
-              if (!practice()) { notify('Rest or eat before your next strike.'); return; }
-              hit = 0.5;
-              notify('Tama! Nice hit.');
-            },
+            () => train(false),
             5,
           );
         }
@@ -434,7 +429,16 @@ export function createExpedition(
     reset();
     toss.showModal();
   }
+  function train(wide:boolean){
+    if(mode!=='land'||hit>0)return;
+    const count=targets.filter(t=>distance(player.position,t)<(wide?6:3.6)).length;
+    if(!count){notify('Move closer to an Arnis target.');return;}
+    if(!practice()){notify('Rest or eat before your next strike.');return;}
+    hit = wide ? 0.85 : 0.5;
+    notify(wide?'Cleave · '+count+' target'+(count===1?'':'s'):'Tama! Nice hit.');
+  }
   return {
+    train,
     walk,
     walkable,
     update,

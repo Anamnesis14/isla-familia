@@ -237,3 +237,34 @@ body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-s
   .at-gate .isla-location-ribbon {top:3px;padding-block:2px}
   .isla-links button {height:35px}
 }
+
+/* Keep thumb controls clear of the eight-slot dock in either handedness. */
+.isla-adventure-hud {--pair:clamp(124px,20vw,176px);--cell:clamp(34px,10.7dvh,44px)}
+.isla-adventure-hud .isla-hud-menu button {width:clamp(32px,calc((100vw - 2 * var(--pair) - 2 * max(var(--edge),var(--far)) - 20px)/8),62px)}
+.isla-hud-menu button svg {border-radius:50%;padding:3px;background:radial-gradient(circle at 45% 20%,#65e5ff4a,#172741aa);box-shadow:inset 0 0 0 1px #beeaff70}
+.isla-hud-menu button:disabled {opacity:.5}
+.isla-links button[aria-pressed=true]:not(.isla-hud-action-look),.isla-hud-menu button[aria-pressed=true] {color:#ffedbc;background:linear-gradient(150deg,#97572cf5,#603720e8);box-shadow:inset 0 0 0 1px #ffda87}
+.isla-links {gap:4px}
+.isla-links button {height:clamp(30px,10dvh,39px)}
+.isla-links small {font:inherit}
+.isla-adventure-hud .isla-hud-actions {width:var(--pair);height:calc(2 * var(--cell) + 4px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.isla-hud-actions button {font-size:11px;gap:3px;min-width:0}
+.isla-hud-actions svg {width:17px;height:17px;color:var(--sun)}
+.isla-hud-actions [data-shortcut=activities] {grid-area:1/1}
+.isla-hud-actions [data-shortcut=catch] {grid-area:1/2}
+.isla-hud-actions [data-shortcut=menu] {grid-area:2/1}
+.isla-hud-actions [data-shortcut=recall] {grid-area:2/2}
+html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interact {left:0;top:0;width:calc(50% - 2px);height:var(--cell)}
+.isla-hud-interact small {font-size:11px;overflow-wrap:anywhere}
+.isla-hud-interact svg {display:none}
+.isla-adventure-hud .isla-hud-actions .isla-hud-interact[data-caption]::after {position:fixed;bottom:calc(var(--base) + 68px);left:50%;right:auto;transform:translateX(-50%);pointer-events:none}
+@media(max-width:740px) {
+  .isla-hud-actions svg {display:none}
+  .isla-hud-actions button {font-size:10px}
+  .isla-hud-menu small {font-size:9px}
+}
+@media(max-height:330px) {
+  .isla-links {top:calc(var(--top) + 91px);gap:2px}
+  .isla-links button {height:28px}
+  .isla-adventure-hud {--cell:31px}
+}
