@@ -93,21 +93,31 @@ function walkway(c: Craft, route: Passage) {
 function farm(c: Craft, root: TransformNode) {
   for (const plot of plots) {
     const { x, z, angle: a } = plot;
-    c.block('#ddb67c', x, 0.147, z, 3.47, 0.085, 5.44, a);
+    // Raise and frame every personal parcel so its four beds stand out from the meadow.
+    // All structural pieces are batched into the existing district craft mesh.
+    c.block('#e6c28c', x, 0.22, z, 3.47, 0.25, 5.44, a);
+    c.block('#9b6042', x, 0.37, z, 3.24, 0.12, 5.18, a);
+    for (const side of [-1, 1]) {
+      c.block(teak, x + side * 1.72 * cos(a), 0.43, z - side * 1.72 * sin(a), 0.13, 0.30, 5.48, a);
+      c.block(teak, x + side * 2.72 * sin(a), 0.43, z + side * 2.72 * cos(a), 3.55, 0.30, 0.13, a);
+    }
     for (const [u, v] of plot.beds) {
       const xx = x + u * cos(a) + v * sin(a),
         zz = z - u * sin(a) + v * cos(a);
-      c.block('#a25f3c', xx, 0.234, zz, 1.52, 0.183, 2.38, a);
+      c.block('#865031', xx, 0.51, zz, 1.52, 0.29, 2.38, a);
       for (let i = -2; i <= 2; i++)
-        c.block('#77422e', xx + i * 0.379 * sin(a), 0.334, zz + i * 0.379 * cos(a), 1.26, 0.047, 0.158, a);
+        c.block('#613922', xx + i * 0.379 * sin(a), 0.678, zz + i * 0.379 * cos(a), 1.26, 0.049, 0.16, a);
       for (const side of [-1, 1])
-        c.block('#e9b468', xx + side * 0.75 * cos(a), 0.294, zz - side * 0.75 * sin(a), 0.074, 0.19, 2.45, a);
+        c.block('#e9b468', xx + side * 0.75 * cos(a), 0.57, zz - side * 0.75 * sin(a), 0.095, 0.26, 2.45, a);
     }
     const xx = x - 2.98 * sin(a),
       zz = z - 2.98 * cos(a);
     c.round(teak, xx, 0.55, zz, 0.105, 0.91);
-    c.block(palette[plot.group], xx, 0.98, zz, 1.1, 0.46, 0.12, a);
-    c.oval(milk, xx, 0.982, zz, 0.175, 0.175, 0.18);
+    c.block(palette[plot.group], xx, 1.01, zz, 1.22, 0.53, 0.12, a);
+    // Number each plot with an actual readable sign, not just a colored marker.
+    label(root, String(plot.id).padStart(2, '0'),
+      xx - 0.082 * sin(a), 1.02, zz - 0.082 * cos(a),
+      1.08, a, palette[plot.group]);
   }
   for (let i = 0; i < 5; i++) {
     const z = 175 + Math.floor(i / 2) * 16,
