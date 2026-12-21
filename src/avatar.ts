@@ -27,7 +27,8 @@ const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: str
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   update:(motion:Motion,dt:number)=>void; setPose:(next:TravelPose,strike:number)=>void
 }{
-  let choice:AvatarChoice='isla-chibi';
+  // Keep the official production character as the starting appearance.
+  let choice:AvatarChoice='skater';
   try{
     // Do not silently migrate an old character choice: a previous build
     // could show a round prototype before swapping to the intended chibi.
