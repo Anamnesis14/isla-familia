@@ -1,6 +1,6 @@
 import { compatibleBatches } from './static-batches';
 import { AbstractMesh, ArcRotateCamera, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Vector3 } from '@babylonjs/core';
-import { CHURCH, CHURCH_PRAYER, SIDE_DOORS, SIDE_DOOR_WIDTH, FRONT_SIDE_DOORS, FRONT_SIDE_DOOR_WIDTH, wallSpans, isInsideChurch, canPrayAtChurch, canLightCandle } from './bayanihan-church-state';
+import { CHURCH, rearWallHidesAltar, CHURCH_PRAYER, SIDE_DOORS, SIDE_DOOR_WIDTH, FRONT_SIDE_DOORS, FRONT_SIDE_DOOR_WIDTH, wallSpans, isInsideChurch, canPrayAtChurch, canLightCandle } from './bayanihan-church-state';
 import './bayanihan-church.css';
 import { sculptSanctuary } from './bayanihan-sanctuary';
 
@@ -16,8 +16,8 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  let layer:Layer='fixed';
  const put=(m:Mesh,x:number,y:number,z:number,material:StandardMaterial)=>{m.position.set(x,y,z);m.material=material;m.isPickable=false;layers[layer].push(m);return m;};
  const box=(n:string,w:number,h:number,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateBox('basilica '+n,{width:w,height:h,depth:d},scene),x,y,z,m);
- const cyl=(n:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial,top=d)=>put(MeshBuilder.CreateCylinder('basilica '+n,{diameterBottom:d,diameterTop:top,height:h,tessellation:24},scene),x,y,z,m);
- const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:d<.3?4:d<.88?6:10},scene),x,y,z,m);
+ const cyl=(n:string,d:number,h:number,x:number,y:number,z:number,m:StandardMaterial,top=d)=>put(MeshBuilder.CreateCylinder('basilica '+n,{diameterBottom:d,diameterTop:top,height:h,tessellation:Math.max(d,top)<.23?8:Math.max(d,top)<.78?14:24},scene),x,y,z,m);
+ const orb=(n:string,d:number,x:number,y:number,z:number,m:StandardMaterial)=>put(MeshBuilder.CreateSphere('basilica '+n,{diameter:d,segments:d<.3?2:d<.88?4:8},scene),x,y,z,m);
  const tube=(n:string,points:Vector3[],r:number,m:StandardMaterial)=>put(MeshBuilder.CreateTube('basilica '+n,{path:points,radius:r,tessellation:8},scene),0,0,0,m);
  const collider=(n:string,w:number,h:number,d:number,x:number,z:number)=>{const m=MeshBuilder.CreateBox('basilica '+n+' collision',{width:w,height:h,depth:d},scene);m.position.set(x,h/2,z);m.isVisible=false;m.isPickable=false;m.checkCollisions=true;churchColliders.push(m);};
  const column=(x:number,z:number,h:number,d:number=1.05)=>{
@@ -388,9 +388,13 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
  for(const k of Object.keys(layers) as Layer[]){
   const byMaterial=new Map<StandardMaterial,Mesh[]>();
   for(const m of layers[k]){
-   // Dynamic flames and parented crucifix parts must remain individual meshes.
-   // Merging them can dispose the originals and break candle animation or
-   // the scaled Christ sculpture.
+   // The crucifix has one static pivot. Bake its final world scale before
+   // grouping by paint. Never bake the swinging bell, candles or other rigs.
+   if(m.parent?.name==='basilica proportionate crucifix group'){
+    m.computeWorldMatrix(true);
+    m.setParent(null);
+    m.computeWorldMatrix(true);
+   }
    if(m.parent||m.name.includes('living candle flame')){
     batches[k].push(m);
     continue;
@@ -444,7 +448,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
   }
   // Show the sanctuary well before the forecourt, including a zoomed-in
   // approach from the street. The two radii prevent boundary flicker.
-  const seeAltar=d2<(altarVisible?64:54)**2;
+  const seeAltar=d2<(altarVisible?64:54)**2&&!rearWallHidesAltar(x,z,camera.position);
   if(seeAltar!==altarVisible){
     altarVisible=seeAltar;
     show('sanctuary',seeAltar);
@@ -460,7 +464,7 @@ export function createBayanihanChurch(scene:Scene,player:AbstractMesh,camera:Arc
     return;
   }
   animateBell(dt);
-  sanctuary.update(dt,Math.abs(x)<27&&z<-49,altarVisible);const now=isInsideChurch(x,z);
+  sanctuary.update(dt,altarVisible&&Math.abs(x)<27&&z<-49,altarVisible);const now=isInsideChurch(x,z);
   if(now!==inside){
    if(now){oldRadius=camera.radius;oldBeta=camera.beta;camera.radius=Math.min(Math.max(camera.radius,6.5),12);camera.beta=Math.min(Math.max(camera.beta,1.08),1.43); // Preserve the player's orbit heading.
    }

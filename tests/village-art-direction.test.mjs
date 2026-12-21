@@ -39,7 +39,7 @@ test('Farm architecture keeps an original pitched tile roof, dormer detailing, a
   'captureFarmMeshes()'
  ])assert.ok(farm.includes(detail),detail);
  assert.match(farm,/roof\.rotation\.z=-side\*slope/);
- assert.match(farm,/box\('Farm cottage',11,6,9,29,3,235,cream\)/);
+ assert.match(farm,/box\('Farm cottage',11,6,9,16,3,235,cream\)/);
  assert.match(farm,/box\('Farm red barn',14,8,11,-28,4,237,cream\)/);
 });
 
@@ -131,10 +131,10 @@ test('Mobile roof atlas avoids unsupported Canvas roundRect and preserves painti
  assert.match(outer,/roof\.diffuseTexture=tileAtlas/);
 });
 
-test('Character startup defaults to local chibi without legacy selection migration',()=>{
+test('Character startup defaults to official local skater without legacy selection migration',()=>{
  const avatar=read('src/avatar.ts');
  const main=read('src/main.ts');
- assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
+ assert.match(avatar,/let choice:AvatarChoice='skater'/);
  assert.match(avatar,/const selected=localStorage\.getItem\(STORAGE\)/);
  assert.doesNotMatch(avatar,/LEGACY_STORAGE/);
  assert.match(avatar,/curtain\.remove\(\)/);

@@ -1,3 +1,4 @@
+import {marketFront} from './expansion-layout';
 import { Scene, Vector3 } from '@babylonjs/core';
 
 // Local prototype shop economy: prices and stock are deliberately isolated
@@ -15,6 +16,30 @@ export const MARKET_PRODUCTS=[
   {name:'LAKBAY ISLA',vendor:'Kuya Pio',item:'Travel map',price:16,description:'A keepsake island map.'}
 ] as const;
 
+const otherVendors=['Tita Yolly','Kuya Nico','Tatay Domeng','Mila','Kuya Caloy','Ate May','Tita Fe','Ninang Joy','Lolo Tony','Lina'];
+const welcomes=[
+  'May green thumb ka ba? I talk to my seedlings every morning.',
+  'Tara, mangisda tayo! The quietest spot is at the end of the pier.',
+  'Dahan-dahan. Good footwork comes before speed.',
+  'Tuloy ka! I weave these lanterns by the window.',
+  'Mainit pa! I saved the corner slice for you.',
+  'Mahilig ka sa hayop? My dog thinks he owns this shop.',
+  'Pahinga muna. The tea smells of fresh ginger.',
+  'Bagay sa iyo ang pula! Try the bright colors for fiesta.',
+  'Tingnan mo. I carved each of these from a fallen branch.',
+  'Saan tayo? I know every jeepney route.',
+  'Halika! Which flower reminds you of home?',
+  'Kumusta ang dagat? My best catch was at sunrise.',
+  'Mabuhay! A good shield should feel light in your hands.',
+  'Pasok po. A little light makes a house feel like home.',
+  'Kain tayo! My bibingka comes with extra niyog.',
+  'Kumusta! Have you met the rabbits in the forest?',
+  'Salabat, anyone? The ginger came from our farm.',
+  'Heto, a scarf in the colors of the bay.',
+  'Gawa ko iyan! I learned from my lolo.',
+  'Tara na! Have you climbed the lighthouse yet?'
+];
+export const shopkeeper=(i:number)=>i<10?MARKET_PRODUCTS[i].vendor:otherVendors[i-10];
 const KEY='isla-familia-market-prototype-v1';
 type Save={coins:number;items:Record<string,number>};
 const initial=():Save=>{
@@ -33,12 +58,8 @@ const initial=():Save=>{
 };
 export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   let save=initial(),open=false,nearest=-1;
-  const positions=Array.from({length:20},(_,i)=>{
-    const centerX=176,centerZ=-115,dx=centerX/Math.hypot(centerX,centerZ),dz=centerZ/Math.hypot(centerX,centerZ);
-    const arrival=Math.atan2(-dx,-dz),opening=.90;
-    const a=arrival+opening/2+(i+.5)*(Math.PI*2-opening)/20;
-    return {x:centerX+Math.sin(a)*29.8,z:centerZ+Math.cos(a)*29.8};
-  });
+  const positions=Array.from({length:20},(_,i)=>marketFront(i));
+  let interior=-1;
   // Storefront interaction points remain; no stationary vendor NPC crowd.
   const panel=document.createElement('section');
   panel.setAttribute('role','dialog');panel.setAttribute('aria-label','Market vendor');
@@ -60,8 +81,8 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     if(nearest<0)return;
     open=true;panel.style.display='block';prompt.style.display='none';panel.focus();
     const p=MARKET_PRODUCTS[nearest%10];
-    title.textContent=p.vendor+' · '+p.name;
-    speech.textContent='Kumusta! '+p.description+' Would you like to buy '+p.item+'?';
+    title.textContent=shopkeeper(nearest)+' · '+p.name;
+    speech.textContent=welcomes[nearest];
     const refresh=()=>{balance.textContent='Your coins: '+save.coins+' · '+p.item+' owned: '+(save.items[p.item]||0);};
     refresh();buy.textContent='Buy '+p.item+' · '+p.price+' coins';
     buy.disabled=save.coins<p.price;
@@ -84,7 +105,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
         e.preventDefault();first.focus();
       }
     }
-    if(e.code==='KeyE'&&!e.repeat&&!open&&nearest>=0)show();
+    if(e.code==='KeyE'&&!e.repeat&&!open&&nearest>=0&&interior>=0)show();
     else if(e.code==='Escape'&&open)close.click();
   };
   window.addEventListener('keydown',key);
@@ -95,11 +116,15 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     if(open)return;
     nearest=-1;
     if(!inMarket){prompt.style.display='none';return;}let distance=4.2;
-    for(let i=0;i<positions.length;i++){
+    if(interior>=0)nearest=interior;
+    else for(let i=0;i<positions.length;i++){
       const p=positions[i],d=Math.hypot(player.position.x-p.x,player.position.z-p.z);
       if(d<distance){nearest=i;distance=d;}
     }
-    prompt.style.display=nearest>=0?'block':'none';
-    if(nearest>=0)prompt.textContent='Talk · '+MARKET_PRODUCTS[nearest%10].vendor;
-  },isOpen:()=>open};
+    prompt.style.display=nearest>=0&&interior>=0?'block':'none';
+    if(nearest>=0)prompt.textContent='Talk · '+shopkeeper(nearest);
+  },isOpen:()=>open,setInterior:(index:number)=>{
+    interior=index;nearest=index;last=1;prompt.style.display='none';
+    if(open)close.click();
+  }};
 }

@@ -1,3 +1,4 @@
+import { keepPlayerVisible } from './clear-view';
 import { AbstractMesh, Color3, DynamicTexture, Material, Mesh, Scene, StandardMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
 import { GARDEN_PLAN, TREE_PLAN, landscapeRand, overlapsHome } from './bayanihan-landscape-layout';
 
@@ -202,7 +203,14 @@ export function dressVillageGardens(scene:Scene,id:string,parent:TransformNode,o
     const size=mesh.getBoundingInfo().boundingBox.extendSize;
     const r=size.x*mesh.scaling.x;
     if(y>3){
-      b.crown(x,y,z,r*1.08,size.y*mesh.scaling.y,id==='forest'&&theme%6===3);
+      if(n.includes('balete silver-mint')){
+        // Keep the textured leaf layer on the same cutaway as its supporting
+        // tree. A shared island-wide batch would leave leaves across the lens.
+        const canopy=nursery(scene,id,17);
+        canopy.crown(x,y,z,r*1.08,size.y*mesh.scaling.y,true);
+        const leaves=canopy.finish('balete leaves',parent);
+        if(leaves)keepPlayerVisible(scene,[leaves],{x,z,halfWidth:8,halfDepth:7.7,bottom:6.6,top:20},0);
+      }else b.crown(x,y,z,r*1.08,size.y*mesh.scaling.y,id==='forest'&&theme%6===3);
       b.bed(x,z,1.97,.105,theme,.99);
     }else{
       b.crown(x,y,z,r,.71*r,false,true);

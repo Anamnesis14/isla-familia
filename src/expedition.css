@@ -1,0 +1,102 @@
+.isla-clock {
+  display: inline-block;
+  color: #fce6a7;
+  font: 700 10px system-ui;
+  margin-right: 6px;
+}
+.isla-location-ribbon .isla-location-distance {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 18ch;
+}
+.isla-hud-actions .isla-hud-interact[data-caption]::after {
+  content: attr(data-caption);
+  position: absolute;
+  left: calc(100% + 8px);
+  bottom: 14px;
+  white-space: nowrap;
+  background: #143c40ef;
+  color: #fff4cf;
+  border: 1px solid #f8d38b;
+  padding: 7px 11px;
+  border-radius: 14px;
+  font: 700 12px system-ui;
+  pointer-events: none;
+}
+html[data-joystick-side='left'] .isla-hud-interact[data-caption]::after {
+  left: auto;
+  right: calc(100% + 8px);
+}
+.isla-speech {
+  border: 3px solid #edcc80;
+  border-radius: 30px;
+  background: #fff7db;
+  color: #4b3929;
+  padding: 20px 25px;
+  box-sizing: border-box;
+  width: min(490px, 76vw);
+  max-height: 78vh;
+  font: 600 16px/1.45 system-ui;
+  box-shadow: 0 10px 30px #19322c42;
+  margin: auto auto 6vh;
+}
+.isla-speech::backdrop {
+  background: #17363945;
+}
+.isla-speech strong {
+  font-size: 19px;
+  color: #247069;
+}
+.isla-speech p {
+  margin: 7px 0 14px;
+}
+.isla-speech button,
+.isla-rescue {
+  border: 1px solid #f9d779;
+  border-radius: 25px;
+  background: #176762;
+  color: white;
+  padding: 12px 17px;
+  font: 750 14px system-ui;
+  touch-action: manipulation;
+}
+.isla-toast,
+.isla-rescue {
+  position: fixed;
+  bottom: max(74px, 18vh);
+  z-index: 80;
+  left: 50%;
+  transform: translateX(-50%);
+}
+.isla-toast {
+  padding: 10px 16px;
+  background: #fff6cf;
+  color: #234b4a;
+  border-radius: 20px;
+  font: 700 14px system-ui;
+  pointer-events: none;
+}
+.toss-track {
+  position: relative;
+  margin: 12px auto 23px;
+  height: 16px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #aec8b1 38.5%, #ffba37 38.5% 61.5%, #aec8b1 61.5%);
+}
+.toss-track i {
+  position: absolute;
+  top: -6px;
+  width: 9px;
+  height: 28px;
+  background: #254d46;
+  border-radius: 6px;
+  animation: aim 1.15s infinite alternate ease-in-out;
+}
+@keyframes aim {
+  from {
+    left: 0;
+  }
+  to {
+    left: calc(100% - 9px);
+  }
+}

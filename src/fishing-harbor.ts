@@ -15,7 +15,7 @@ export function onFishingDeck(u:number,v:number):boolean {
 
 export const MOORINGS = [
   {u:-11,v:68,angle:-.24}, {u:0,v:79,angle:.17}, {u:26,v:68,angle:-.36},
-  {u:-29,v:78,angle:.6}, {u:17,v:88,angle:-.48}
+  {u:-29,v:78,angle:.6}, {u:42,v:104,angle:-.48}
 ] as const;
 export const SEA_LEVEL=-1.55;
 
@@ -24,12 +24,15 @@ type Paint=Record<'skyBlue'|'flowers'|'mint'|'golden'|'cream'|'rails'|'timber'|'
 /** Original double-outrigger bancas. The gunwales, deck and topsides
  * share a sheer line. All parts are built in boat space and batched by paint.
  */
-export function buildBancas(scene:Scene,parent:TransformNode,x:number,z:number,paint:Paint){
+export function buildBancas(scene:Scene,parent:TransformNode,x:number,z:number,paint:Paint,indices?:number[]){
+  const boats:TransformNode[]=[];
   const {skyBlue,flowers,mint,golden,cream,rails,timber,teal}=paint;
   for(const [index,mooring] of MOORINGS.entries()){
+    if(indices&&!indices.includes(index))continue;
     const offshore=index>=3;
     const hullColor=[skyBlue,flowers,mint,golden,teal][index];
     const root=new TransformNode('moored banca '+index,scene);
+    boats.push(root);
     root.parent=parent;root.position.set(x+mooring.u,SEA_LEVEL,z+mooring.v);
     root.rotation.y=mooring.angle;
     if(offshore)root.scaling.setAll(1.13);
@@ -98,4 +101,5 @@ export function buildBancas(scene:Scene,parent:TransformNode,x:number,z:number,p
       }
     }
   }
+  return boats;
 }

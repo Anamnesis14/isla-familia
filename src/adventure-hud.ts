@@ -1,4 +1,5 @@
 import { STOPS, STORAGE_KEY, safeUnlocks, VILLAGE_CENTERS } from './travel-routes';
+import { gateFrame, onGateApproach } from './expansion-layout';
 import './adventure-hud.css';
 
 /**
@@ -6,7 +7,7 @@ import './adventure-hud.css';
  * All shortcuts delegate to existing gameplay controls rather than creating
  * parallel map, housing, interaction or movement systems.
  */
-export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:number,z:number):void } {
+export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>import('./expedition').Activity|null): { update(x:number,z:number):void } {
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
@@ -43,8 +44,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
     <section class="isla-hud-help" role="dialog" aria-modal="true" aria-label="Isla Familia controls" hidden>
       <div><button type="button" class="isla-hud-help-close" aria-label="Close controls">×</button>
         <strong>Explore Isla Familia</strong>
-        <p>Use the movement joystick to walk; push to the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
-        <p>Open Map to see discovered jeepney stops, or Homes to explore the vacant lots.</p>
+        <p>Use the inner joystick ring to walk and the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
+        <p>Walk down the beach to swim. Call a banca at the end of either Fishing pier. Swim northeast of the piers and tap Dive to see the wreck. Use Map to travel to discovered stops.</p>
       </div>
     </section>`;
   document.body.appendChild(root);
@@ -52,6 +53,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
   const interact=select('.isla-hud-interact') as HTMLButtonElement;
   const focus=select('.isla-hud-action-look') as HTMLButtonElement;
   const title=select('.isla-location-name');
+  const gates=VILLAGE_CENTERS.map(gateFrame);
+  const profileTitle=select('.isla-profile-copy strong');
   const progressFill=select('.isla-explore-fill');
   const progressCount=select('.isla-explore-count');
   const discoveryTotal=select('.isla-discovery-total');
@@ -85,7 +88,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
   });
   root.querySelector<HTMLButtonElement>('.isla-hud-action-map')!
     .addEventListener('click',()=>root.querySelector<HTMLButtonElement>('[data-shortcut="map"]')?.click());
-  interact.addEventListener('click',()=>{if(usable(target))target.click();});
+  interact.addEventListener('click',()=>{
+    const action=activity();
+    if(action)action.perform();else if(usable(target))target.click();
+    lastUpdate=-Infinity;
+  });
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
     const label=focus.querySelector('small');
@@ -113,8 +120,20 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       if(d<best){best=d;nearest=center;}
     }
     const village=STOPS.find(stop=>stop.id===nearest.id);
-    title.textContent=best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
-    distanceLabel.textContent=best<90
+    // The south headland is more than 90 m from the center but still belongs
+    // to Bayanihan. Give the church a single label out of the altar sight line.
+    const basilica=Math.abs(x)<19&&z< -50&&z>=-108;
+    root.classList.toggle('at-basilica',basilica);
+    // Each arch already names the village. Keep the time in the profile
+    // until the player walks underneath, without covering the sign.
+    const approaching=gates.some(gate=>onGateApproach(gate,x,z));
+    if(approaching!==root.classList.contains('at-gate')){
+      const clock=root.querySelector('.isla-clock');
+      if(clock)(approaching?profileTitle:title).after(clock);
+      root.classList.toggle('at-gate',approaching);
+    }
+    title.textContent=basilica?'Bayanihan Basilica':best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
+    distanceLabel.textContent=basilica?'Little Vatican':best<90
       ? (nearest.id==='bayanihan'?'Home village':'Explore the village')
       : 'Near '+(village?.name||'Bayanihan Village');
     target=null;
@@ -122,6 +141,15 @@ export function createAdventureHud(toggleCameraMode:()=>boolean): { update(x:num
       const candidate=document.querySelector<HTMLElement>(query);
       if(usable(candidate)){target=candidate;break;}
     }
+    const action=activity();
+    if(action){
+      interact.disabled=false;
+      interact.dataset.caption=action.caption;
+      interact.setAttribute('aria-label',action.title+' '+action.caption);
+      interact.querySelector('small')!.textContent=action.title;
+      return;
+    }
+    delete interact.dataset.caption;
     interact.disabled=!target;
     interact.setAttribute('aria-label',target ? 'Use nearby activity' : 'No nearby interaction');
     if(target){

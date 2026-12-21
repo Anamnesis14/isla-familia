@@ -76,7 +76,7 @@ test('reference-inspired HUD preserves functional existing game shortcuts',()=>{
 });
 test('default character uses a rigged textured GLB instead of temporary primitive parts',()=>{
  const avatar=readFileSync(new URL('../src/avatar.ts',import.meta.url),'utf8');
- assert.match(avatar,/let choice:AvatarChoice='isla-chibi'/);
+ assert.match(avatar,/let choice:AvatarChoice='skater'/);
  assert.ok(avatar.includes("file:'avatar-skater.glb'"));
  assert.ok(readFileSync(new URL('../public/models/avatar-skater.glb',import.meta.url)).length>1000,'bundled GLB exists');
  assert.match(avatar,/SceneLoader\.ImportMeshAsync/);

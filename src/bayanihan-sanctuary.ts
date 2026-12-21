@@ -40,7 +40,7 @@ export function sculptSanctuary(scene:Scene,k:SanctuaryKit){
  const liveFlame=(x:number,y:number,z:number)=>{const f=MeshBuilder.CreateSphere('basilica living candle flame',{diameter:1,segments:5},scene);f.position.set(x,y,z);f.scaling.set(.115,.22,.115);f.material=flame;f.isPickable=false;livingFlames.push(f);return f;};
  const vec=(x:number,y:number,z:number)=>new Vector3(x,y,z);
  const ell=(n:string,x:number,y:number,z:number,w:number,h:number,d:number,m:Material)=>{
-  const mesh=put(MeshBuilder.CreateSphere('basilica '+n,{diameter:1,segments:Math.max(w,h,d)<.2?5:12},scene),x,y,z,m);
+  const mesh=put(MeshBuilder.CreateSphere('basilica '+n,{diameter:1,segments:Math.max(w,h,d)<.16?2:Math.max(w,h,d)<.46?5:10},scene),x,y,z,m);
   mesh.scaling.set(w,h,d);return mesh;
  };
  const limb=(n:string,a:Vector3,b:Vector3,w:number,d:number,m:Material)=>{

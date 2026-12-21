@@ -1,4 +1,5 @@
-import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
+import { Craft } from './village-craft';
+import { Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
 import { ISLANDS } from './outer-islands';
 
 /**
@@ -83,20 +84,8 @@ export function polishRecoveredBayanihan(scene: Scene): void {
   }
   // Preserve a clear corridor to the church and both lateral entrance paths.
   // Flower beds are offset from doors/colonnades, without collision geometry.
-  const foliage = new StandardMaterial('recovered piazza olive shrubs',scene);
-  foliage.diffuseColor=Color3.FromHexString('#649b68');foliage.specularColor=Color3.Black();
-  const leafLight = new StandardMaterial('recovered piazza bright leaves',scene);
-  leafLight.diffuseColor=Color3.FromHexString('#a5c77a');leafLight.specularColor=Color3.Black();
-  const flower = [
-    '#e99d9e','#f6dfad','#d1a4dc','#fff1d1'
-  ].map((c,i)=>{const m=new StandardMaterial('recovered flower palette '+i,scene);m.diffuseColor=Color3.FromHexString(c);m.specularColor=Color3.Black();return m;});
-  const soil = new StandardMaterial('recovered garden soil',scene);
-  soil.diffuseColor=Color3.FromHexString('#937252');soil.specularColor=Color3.Black();
-  const greens:AbstractMesh[]=[];const petals:AbstractMesh[]=[];const beds:AbstractMesh[]=[];
-  const bushProto=MeshBuilder.CreateIcoSphere('recovered bush prototype',{radius:1,subdivisions:1},scene);
-  bushProto.material=foliage;bushProto.isVisible=false;
-  const bloomProto=MeshBuilder.CreateIcoSphere('recovered blossom prototype',{radius:1,subdivisions:1},scene);
-  bloomProto.material=flower[0];bloomProto.isVisible=false;
+  const garden=new Craft();
+  const flower=['#e99d9e','#f6dfad','#d1a4dc','#fff1d1'];
   function plant(x:number,z:number,index:number){
     // Allow a whole bed of clearance on either side of the paved spokes.
     if(ISLANDS.some(target=>{
@@ -104,17 +93,11 @@ export function polishRecoveredBayanihan(scene: Scene): void {
       const along=(x*target.x+z*target.z)/length;
       return along>49 && Math.abs(x*target.z-z*target.x)/length<5.5;
     }))return;
-    const base=MeshBuilder.CreateCylinder('piazza planted soil',{diameter:1.5,height:.07,tessellation:12},scene);
-    base.position.set(x,.115,z);base.material=soil;base.isPickable=false;beds.push(base);
-    const bush=bushProto.createInstance('piazza living shrub');bush.isVisible=true;
-    bush.position.set(x,.53,z);bush.scaling.set(.72,.48,.68);bush.rotation.y=rand()*6.28;
-    bush.isPickable=false;greens.push(bush);
+    garden.round('#937252',x,.115,z,1.5,.07);
+    garden.oval('#649b68',x,.53,z,1.44,.96,1.36,rand()*6.28);
     for(let j=0;j<4;j++){
       const a=j*Math.PI/2+rand()*.5;
-      const b=bloomProto.createInstance('piazza flower cluster');
-      b.isVisible=true;b.position.set(x+Math.cos(a)*.49,.83+rand()*.18,z+Math.sin(a)*.43);
-      b.scaling.setAll(.115+rand()*.07);b.material=flower[(index+j)%flower.length];
-      b.isPickable=false;petals.push(b);
+      garden.oval(flower[(index+j)%flower.length],x+Math.cos(a)*.49,.83+rand()*.18,z+Math.sin(a)*.43,.23+rand()*.14);
     }
   }
   // Church flanks, before the outer land boundary. No additions at door z=-67/-76.5.
@@ -129,12 +112,9 @@ export function polishRecoveredBayanihan(scene: Scene): void {
       plant(Math.sin(a)*radius,Math.cos(a)*radius,j);
     }
   }
-  // All above meshes are render-only. Their collisions stay disabled.
-  for(const mesh of [...greens,...petals,...beds]){
-    mesh.checkCollisions=false;
-    mesh.isPickable=false;
-  }
-  bushProto.setEnabled(false);bloomProto.setEnabled(false);
+  // One static draw for all beds. Per-vertex color preserves the four shades
+  // which would otherwise be replaced by the shared instance material.
+  garden.finish(new TransformNode('Piazza greenery',scene),'Piazza planted borders').freezeWorldMatrix();
   // The main church avenue gets low, layered flower borders rather than
   // repetitive solid-color bushes. All decoration sits outside the 7.6m
   // cobblestone walking lane, behind its stone edging, and stays non-colliding.
