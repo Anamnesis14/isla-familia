@@ -35,3 +35,16 @@ ENGINE=webkit npm run test:expansion
 ```
 
 The expansion script runs the built game in touch-enabled landscape viewports. It uses a local-only starting position, simulated route movement and real button taps. `VILLAGES=farm,forest` narrows the run. Images go under `artifacts/`. Frame and JavaScript heap samples are short diagnostics. A physical Android and iPhone test is still required to establish sustained frame rate, memory pressure, heat and touch behavior.
+
+## Consolidation and release control (2026-12-21)
+
+**Official review URL:** https://isla-familia.client-lavorodubai.workers.dev/
+
+- The owner has always reviewed this **production URL**; a branch preview is not an updated official game.
+- Base: production main commit `921a3d6` (Git tree `82ff10e`).
+- This branch integrates the world-expansion features already developed on `dev/world-expansion-v0.2`.
+- Preserve production's **skater character as the default**. The chibi remains optional in the character selector.
+- The Farm must show **30 individually numbered, raised parcels**, 4 beds each, and roaming chickens, ducks, goats, rabbits and carabao. Both runtime visibility and on-device appearance are release checks.
+- Older experimental branches (KayKit asset integration, multiplayer foundation and graphics polish) are archived reference work, **not** automatic merges. Compare any unique licensed assets or working features against the consolidated branch and test before porting.
+- Run `npm run build`, `npm run test:expansion`, visual/mobile performance checks, then compare the official review URL to the verified release candidate.
+- **Do not merge into main or deploy production without explicit owner approval.** Keep this development branch as the only active integration candidate; other preview URLs are historical references.
