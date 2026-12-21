@@ -267,6 +267,18 @@ for (const village of (
     }
     if (village === 'farm') {
       await goto(-5.8, 186);
+      await frames(4);
+      const numberedPlots = await page.evaluate(() => {
+        const scene = worldFixture.scene;
+        return Array.from({ length: 30 }, (_, i) => {
+          const number = String(i + 1).padStart(2, '0');
+          const sign = scene.getMeshByName(number);
+          return !!sign && sign.isEnabled() && sign.getTotalVertices() > 0;
+        });
+      });
+      assert.equal(numberedPlots.filter(Boolean).length, 30,
+        'all 30 numbered Farm plots must be built and visible');
+      await capture('farm-numbered-plots');
       await tap('Feed');
       assert.ok(
         await page.evaluate(() =>
