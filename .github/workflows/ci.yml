@@ -54,7 +54,7 @@ jobs:
           npm run build
       - name: Install browser test runtime
         run: |
-          npm install --no-save playwright@1.56.1
+          npm install --no-save playwright@1.66.1
           npx playwright install --with-deps chromium
       - name: Render Farm and verify plots, animal feeding, and safe movement
         run: |
