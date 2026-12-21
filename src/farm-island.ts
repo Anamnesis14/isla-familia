@@ -347,8 +347,8 @@ export function buildFarmIsland(scene: Scene) {
     tuft.position.set(x+((i%3)-1)*1.15,6.35,z+((i%4)-1.5)*.65);
     tuft.scaling.y=.72;tuft.material=i%3===0?crop:leaves;tuft.isPickable=false;
   }
-  const tex=new DynamicTexture('Farm village sign text',{width:1024,height:256},scene,false);
-  tex.drawText('FARM VILLAGE',null,174,'bold 105px Arial','#fff7df','#7a5138',true);
+  const tex=new DynamicTexture('Farm village sign text',{width:1152,height:136},scene,false);
+  tex.drawText('FARM VILLAGE',null,103,'bold 96px Arial','#fff7df','#7a5138',true);
   const signMat=new StandardMaterial('Farm welcome sign',scene);signMat.diffuseTexture=tex;signMat.backFaceCulling=false;
   for(const side of [-1,1])box('Farm arch timber post',.8,6,.8,side*5.8,3,164,wood);
   box('Farm entrance arch board',12.5,1.6,.5,0,6.1,164,wood);

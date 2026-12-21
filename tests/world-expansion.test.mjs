@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   plots,
+  openingView,
+  gateFrame,
+  onGateApproach,
   routes,
   solarTime,
   point,
@@ -183,5 +186,23 @@ test('batching bridge railings preserves trim geometry and excludes moving and s
     assert.equal(scene.meshes.length, 3);
   } finally {
     engine.dispose();
+  }
+});
+
+test('the seven entrance sight lines keep signage clear and restore the HUD beyond the gate', async () => {
+  const { VILLAGE_CENTERS } = await import('../src/travel-routes.ts');
+  const gates = VILLAGE_CENTERS.map(gateFrame);
+  assert.equal(gates.length, 7);
+  assert.equal(gates[0].z, 49);
+  assert.equal(gates[1].z, 164);
+  assert.ok(onGateApproach(gates[0], openingView.x, openingView.z));
+  for (const g of gates) {
+    assert.ok(Math.abs(Math.sin(g.yaw) - g.dx) < 0.0001);
+    assert.ok(Math.abs(Math.cos(g.yaw) - g.dz) < 0.0001);
+    const view = (along, across = 0) =>
+      onGateApproach(g, g.x + g.dx * along + g.dz * across, g.z + g.dz * along - g.dx * across);
+    assert.equal(view(-12), true);
+    assert.equal(view(-12, 10), false);
+    assert.equal(view(5), false);
   }
 });

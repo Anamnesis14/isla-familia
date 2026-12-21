@@ -1,3 +1,4 @@
+import { dressGate } from './village-gates';
 import { Mesh, Scene, TransformNode } from '@babylonjs/core';
 import {
   Craft,
@@ -17,6 +18,8 @@ import {
 } from './village-craft';
 import {
   point,
+  gateFrame,
+  onGateApproach,
   plots,
   lake,
   stones,
@@ -368,17 +371,6 @@ function forest(c: Craft, root: TransformNode) {
     c.round(milk, x, 0.59, z, 0.28, 1);
     c.oval(i % 2 ? '#b780e0' : coral, x, 1, z, 1.18, 0.68, 1.13);
   }
-  // Living arch growth follows the existing road normal.
-  const a = Math.atan2(100, -205);
-  for (const s of [-1, 1])
-    for (let j = 0; j <= 9; j++) {
-      const u = s * (5.68 + 0.32 * sin(j)) * (j <= 6 ? 1 : 1 - (j - 6) / 3);
-      const x = 100 - 34 * sin(a) + u * cos(a),
-        z = -205 - 34 * cos(a) - u * sin(a);
-      if (j < 6) c.round(wood, x, j + 0.64, z, 1.15, 1.33);
-      else c.oval(j % 2 ? leaf : jade, x, 7.44 + 0.22 * (j - 6), z, 3.5, 1.61, 3.33);
-      if (j % 2 === 1) c.blossom(x + 0.12, j < 6 ? j + 0.99 : 8.33, z + 0.43, '#f5bbff', 0.57);
-    }
 }
 function fishing(c: Craft, root: TransformNode) {
   const { x, z, y } = lighthouse;
@@ -479,12 +471,13 @@ function fiesta(c: Craft, root: TransformNode) {
     c.round(i % 2 ? coral : jade, x + i * 0.52, 1.58, z, 0.43, 0.55);
     c.round(milk, x + i * 0.52, 1.57, z, 0.44, 0.12);
   }
+  const entrance = gateFrame(VILLAGE_CENTERS.find((site) => site.id === 'festival')!);
   for (let k = 0; k < 45; k++) {
     const a = (TAU * k) / 45,
       x = -176 + cos(a) * 40,
       z = -115 + sin(a) * 40;
     c.block(k % 2 ? '#edb36b' : '#ffda98', x, 0.149, z, 5.46, 0.049, 3.26, -a + Math.PI / 2);
-    if (k % 3 === 1) {
+    if (k % 3 === 1 && !onGateApproach(entrance, x, z)) {
       c.round(teak, x, 2.47, z, 0.19, 4.78);
       c.oval(palette[k % 5], x, 4.91, z, 1.15, 1.65, 1.15);
       c.round(gold, x, 5.7, z, 0.46, 0.16);
@@ -549,6 +542,7 @@ export function createDistricts(scene: Scene) {
         root = new TransformNode(site.id + ' expansion', scene);
         const c = new Craft();
         builders[site.id](c, root);
+        dressGate(root, site);
         for (const route of routes) if (districts[route.name] === site.id) walkway(c, route);
         c.finish(root, site.id + ' landscapes and trails');
         built.set(site.id, root);

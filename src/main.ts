@@ -1,3 +1,4 @@
+import { openingView } from './expansion-layout';
 import {createExpedition} from './expedition';
 import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
@@ -57,7 +58,8 @@ scene.clearColor.set(0.80, 0.91, 0.97, 1);
 scene.collisionsEnabled = true;
 // Walking/camera touch moves never need mesh raycasts; taps and UI remain intact.
 scene.skipPointerMovePicking = true;
-const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, 1.22, 10, new Vector3(0, 2.15, 55), scene);
+const camera = new ArcRotateCamera('follow-camera', Math.PI / 2, openingView.beta, openingView.radius,
+  new Vector3(openingView.x, 2.15, openingView.z), scene);
 camera.inputs.removeByType("ArcRotateCameraKeyboardMoveInput");
 camera.attachControl(canvas, true);
 const gameSettings = createGameSettings(engine, camera);
@@ -402,7 +404,7 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const marketVendors = safeMode ? null : createMarketVendors(scene,player);
 const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
-player.position.set(0, 1.12, 55);
+player.position.set(openingView.x, 1.12, openingView.z);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
  // Isolated Cloudflare branch-preview camera fixture for automated visual QA.

@@ -391,3 +391,7 @@ body:has(.isla-adventure-hud.at-basilica) .guide-objective,
   min-width:152px;
   max-width:40vw;
 }
+
+.isla-adventure-hud.at-gate .isla-location-ribbon,
+.at-gate .isla-profile-copy:has(.isla-clock) small:first-of-type { display:none; }
+.at-gate .isla-profile-copy .isla-clock { line-height:1.05; }

@@ -1,4 +1,5 @@
 import { STOPS, STORAGE_KEY, safeUnlocks, VILLAGE_CENTERS } from './travel-routes';
+import { gateFrame, onGateApproach } from './expansion-layout';
 import './adventure-hud.css';
 
 /**
@@ -52,6 +53,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const interact=select('.isla-hud-interact') as HTMLButtonElement;
   const focus=select('.isla-hud-action-look') as HTMLButtonElement;
   const title=select('.isla-location-name');
+  const gates=VILLAGE_CENTERS.map(gateFrame);
+  const profileTitle=select('.isla-profile-copy strong');
   const progressFill=select('.isla-explore-fill');
   const progressCount=select('.isla-explore-count');
   const discoveryTotal=select('.isla-discovery-total');
@@ -121,6 +124,14 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     // to Bayanihan. Give the church a single label out of the altar sight line.
     const basilica=Math.abs(x)<19&&z< -50&&z>=-108;
     root.classList.toggle('at-basilica',basilica);
+    // Each arch already names the village. Keep the time in the profile
+    // until the player walks underneath, without covering the sign.
+    const approaching=gates.some(gate=>onGateApproach(gate,x,z));
+    if(approaching!==root.classList.contains('at-gate')){
+      const clock=root.querySelector('.isla-clock');
+      if(clock)(approaching?profileTitle:title).after(clock);
+      root.classList.toggle('at-gate',approaching);
+    }
     title.textContent=basilica?'Bayanihan Basilica':best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
     distanceLabel.textContent=basilica?'Little Vatican':best<90
       ? (nearest.id==='bayanihan'?'Home village':'Explore the village')

@@ -1,7 +1,16 @@
 import { chromium, webkit } from 'playwright';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { routes, marketFront, guideHomes, docks, targets } from '../src/expansion-layout.ts';
+import { VILLAGE_CENTERS } from '../src/travel-routes.ts';
+import {
+  routes,
+  marketFront,
+  guideHomes,
+  docks,
+  targets,
+  gateFrame,
+  openingView,
+} from '../src/expansion-layout.ts';
 
 const url = 'http://127.0.0.1:' + (process.env.PORT || 4173);
 const apple = process.env.ENGINE === 'webkit';
@@ -166,6 +175,16 @@ for (const village of (
     });
     console.log('MEASURE', village, JSON.stringify(perf));
     await capture(village + '-hud', true);
+    const g = gateFrame(VILLAGE_CENTERS.find((v) => v.id === village));
+    const onRoad = (along) => ({ x: g.x + along * g.dx, z: g.z + along * g.dz, y: 0.11 });
+    const start = village === 'bayanihan' ? { ...openingView, y: 0.11 } : onRoad(-15);
+    await goto(start.x, start.z, Math.atan2(-g.dz, -g.dx), openingView.beta, openingView.radius);
+    await page.locator('.isla-profile-copy .isla-clock').waitFor({ timeout: 8000 });
+    assert.equal(await page.locator('.isla-location-ribbon').isVisible(), false);
+    await capture(village + '-gate', true);
+    await walk([start, onRoad(5)], true);
+    await page.locator('.isla-location-ribbon .isla-clock').waitFor({ timeout: 8000 });
+    console.log('PASS entrance', village);
     if (village === 'festival') {
       const gates = [
         [-241, -119],
@@ -296,8 +315,6 @@ for (const village of (
       await capture('obstacles');
     }
     if (village === 'bayanihan') {
-      await goto(0, 55);
-      await capture('spawn');
       await goto(0, -54);
       await capture('church');
       await goto(0, -76.8, Math.PI / 2, 1.39, 7.55);

@@ -327,8 +327,8 @@ export function buildOuterIslands(scene:Scene) {
       arch.material=golden;arch.parent=group;arch.isPickable=false;
       box('market entrance carved crown',2.2,.72,.9,x-dx*34,8.73,z-dz*34,golden,angle);
     }
-    const signTex=new DynamicTexture(island.id+' welcome lettering',{width:1024,height:192},scene,false);
-    signTex.drawText(island.name,null,125,'bold 73px Arial','#fff6db','#705138',true);
+    const signTex=new DynamicTexture(island.id+' welcome lettering',{width:1440,height:144},scene,false);
+    signTex.drawText(island.name,null,107,'bold 98px Arial','#fff6db','#705138',true);
     const signMat=new StandardMaterial(island.id+' sign material',scene);
     signMat.diffuseTexture=signTex;signMat.emissiveColor=new Color3(.30,.30,.30);
     // Separate front and rear signs already exist: never render mirrored backs.
@@ -1391,16 +1391,18 @@ export function buildOuterIslands(scene:Scene) {
         const banderitaColors=[flowers,golden,skyBlue];
         const pennants=banderitaColors.map(()=>({positions:[] as number[],indices:[] as number[]}));
         for(let line=0;line<4;line++){
-          const zz=z-26+line*15.5;
+          // The last string meets the arrival road diagonally. Finish it
+          // before the gateway so no flag crosses the parol or the name.
+          const zz=z-26+line*15.5, span=line===3?54:68;
           const ropePath=Array.from({length:9},(_,i)=>{
             const t=i/8;
-            return new Vector3(x-34+t*68,7.40-1.05*Math.sin(t*Math.PI),zz);
+            return new Vector3(x-34+t*span,7.40-1.05*Math.sin(t*Math.PI),zz);
           });
           const rope=MeshBuilder.CreateTube('festival four cotton pennant ropes',{
             path:ropePath,radius:.035,tessellation:4
           },scene);rope.material=rails;rope.parent=group;rope.isPickable=false;
           for(let j=0;j<13;j++){
-            const xx=x-32+j*5.25,tt=(xx-x+34)/68;
+            const xx=x-32+j*(span-4)/12,tt=(xx-x+34)/span;
             const y=7.4-1.05*Math.sin(tt*Math.PI);
             const data=pennants[(j+line)%pennants.length];
             const base=data.positions.length/3;

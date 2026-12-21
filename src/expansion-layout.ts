@@ -6,6 +6,28 @@ export const point = (x: number, z: number, y = 0.11): Waypoint => ({ x, y, z })
 export const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.z - b.z);
 export const TAU = Math.PI * 2;
 export const clamp01 = (t: number) => Math.max(0, Math.min(1, t));
+// Match the existing GLB gateway and the radial bridge lintels. Local +Z
+// always points into town. Use the same axis for art, the HUD and route tests.
+export const openingView = { x: 0, z: 61, beta: 1.43, radius: 10 };
+export function gateFrame(center: Point & { id: string }) {
+  const len = Math.hypot(center.x, center.z);
+  const dx = len ? center.x / len : 0;
+  const dz = len ? center.z / len : -1;
+  const setback = center.id === 'bayanihan' ? 49 : center.id === 'farm' ? 41 : 34;
+  return {
+    x: center.x - dx * setback,
+    z: center.z - dz * setback,
+    dx,
+    dz,
+    yaw: Math.atan2(dx, dz),
+  };
+}
+export function onGateApproach(gate: ReturnType<typeof gateFrame>, x: number, z: number) {
+  const u = x - gate.x,
+    v = z - gate.z;
+  const along = u * gate.dx + v * gate.dz;
+  return along >= -26 && along <= 2 && Math.abs(u * gate.dz - v * gate.dx) <= 8;
+}
 export function solarTime(epochMs: number, dayMinutes = 60) {
   const duration = (Number.isFinite(dayMinutes) && dayMinutes > 0 ? dayMinutes : 60) * 60000;
   const phase = ((epochMs % duration) / duration + 1.25) % 1;
