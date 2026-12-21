@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {chromium,webkit} from 'playwright';
+import {marketFront,targets} from '../src/expansion-layout.ts';
+import {mkdirSync} from 'node:fs';
+const browser=process.env.ENGINE==='webkit'?await webkit.launch({executablePath:process.env.WEBKIT_PATH}):await chromium.launch({executablePath:process.env.CHROMIUM_PATH,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
+const page=await browser.newPage({viewport:{width:844,height:390},hasTouch:true,isMobile:true,deviceScaleFactor:1});
+const errors=[];
+page.on('pageerror',error=>{console.error(error);errors.push(error)});
+await page.addInitScript(()=>document.addEventListener('isla-qa-frame',e=>window.fixture=e.detail,{capture:true}));
+const shot=name=>page.screenshot({path:'artifacts/hud/'+(process.env.ENGINE||'chromium')+'-'+name+'.png',timeout:25000});
+const tap=selector=>page.locator(selector).tap({timeout:15000});
+const wait=selector=>page.locator(selector).waitFor({timeout:15000});
+const action=label=>tap('.isla-hud-interact:has-text("'+label+'")');
+const move=async({x,z})=>page.evaluate(async([x,z])=>{
+  const {player,scene,expedition,cozyCamera}=window.fixture;
+  expedition.leave();
+  player.position.set(x,1.12,z);player.computeWorldMatrix(true);cozyCamera.snap();
+  for(let i=0;i<6;i++) await new Promise(r=>scene.onAfterRenderObservable.addOnce(r));
+},[x,z]);
+try{
+  mkdirSync('artifacts/hud',{recursive:true});
+  await page.goto('http://127.0.0.1:'+(process.env.PORT||4173)+'/?qaTime=12&qaVillage=bayanihan',{waitUntil:'domcontentloaded'});
+  await page.waitForFunction(()=>window.fixture,undefined,{timeout:90000});
+  await shot('home');
+  await move({x:0,z:61});
+  await wait('.isla-profile-copy .isla-clock');
+  await shot('entrance');
+  console.log('gate',await page.locator('.isla-adventure-hud').innerText());
+  await move({x:0,z:38});
+  await wait('.isla-location-ribbon .isla-clock');
+  for(const [width,height] of [[568,320],[740,360],[844,390],[915,412]]){
+    await page.setViewportSize({width,height});
+    await shot('phone-'+width);
+    const collisions=await page.evaluate(()=>{
+      const boxes=[...document.querySelectorAll('.isla-adventure-hud button,.stick-base,.jeepney-mini')].filter(el=>el.offsetWidth&&getComputedStyle(el).visibility==='visible').map(el=>[el.className||el.innerText,el.getBoundingClientRect()]);
+      return boxes.flatMap(([name,a],i)=>boxes.slice(i+1).filter(([,b])=>a.left<b.right&&a.right>b.left&&a.top<b.bottom&&a.bottom>b.top).map(([other])=>[name,other]));
+    });
+    assert.deepEqual(collisions,[]);
+  }
+  console.log('PASS landscape sizes');
+  const stick=await page.locator('.stick-base').boundingBox();
+  const center=stick.x+stick.width/2, y=stick.y+stick.height/2;
+  const origin=await page.evaluate(()=>fixture.player.position.clone().asArray());
+  await page.mouse.move(center,y);
+  await page.mouse.down();
+  await page.mouse.move(center,y-stick.height*.2);
+  assert.equal(await page.locator('.stick-base.running').count(),0);
+  await page.mouse.move(center,y-stick.height*.45);
+  await wait('.stick-base.running');
+  await page.waitForFunction(start=>Math.abs(fixture.player.position.z-start)>.15,origin[2],{timeout:10000});
+  await page.mouse.up();
+  await wait('.stick-base:not(.running)');
+  console.log('PASS walk, run and joystick release');
+  await tap('.isla-location-ribbon');
+  await shot('quests');
+  await tap('button.isla-entry:has-text("Farm Village")');
+  await wait('.isla-location-distance:has-text("Farm")');
+  await tap('.isla-hud-action-look');
+  await wait('.isla-hud-action-look:has-text("Follow")');
+  await tap('.isla-hud-action-look');
+  for(const name of ['profile','help','market','bag','eat']){
+    await tap('[data-shortcut="'+name+'"] >> nth=0');
+    await wait('dialog.isla-journal[open]');
+    await tap('.isla-journal header button');
+  }
+  await tap('.isla-hud-action-map');await wait('.jeepney-card');await tap('.jeepney-close');
+  await tap('[data-shortcut="plots"]');await wait('.residential-dialog');await tap('.residential-close');
+  await tap('[data-shortcut="settings"]');await wait('.settings-panel');
+  await page.selectOption('#joystick-side','left');
+  await tap('.settings-close');
+  await move({x:-9,z:73});
+  assert.ok((await page.locator('.stick-base').boundingBox()).x<100);
+  await action('Talk');await wait('.guide-card');
+  for(let i=0;i<6;i++)await tap('.guide-next');
+  await tap('[data-shortcut="settings"]');await page.selectOption('#joystick-side','right');await tap('.settings-close');
+  console.log('PASS menus, camera, reverse joystick and guide');
+  await move({x:0,z:179});
+  await wait('.isla-explore-track:has-text("2 / 7")');
+  await wait('.isla-location-distance:has-text("Fishing")');
+  await tap('[data-shortcut="market"]');
+  await tap('button.isla-entry:has-text("Bibingka")');
+  await wait('.isla-location-distance:has-text("KUSINA")');
+  await move(marketFront(4));await action('Enter');await tap('.isla-vendor-talk');
+  await tap('button:has-text("Buy Bibingka")');
+  await tap('[aria-label="Market vendor"] button:has-text("Close")');
+  await wait('.isla-wallet:has-text("190 coins")');
+  await wait('.isla-wallet:has-text("1 in bag")');
+  await move(targets[0]);await action('Strike');
+  await wait('.isla-health:has-text("95")');
+  await tap('.isla-hud-menu [data-shortcut="eat"]');
+  await wait('.isla-entry:has-text("Bibingka")');
+  await shot('food');
+  await tap('button.isla-entry:has-text("Bibingka")');
+  await tap('.isla-journal header button');
+  await wait('.isla-health:has-text("100 / 100")');
+  await wait('.isla-wallet:has-text("0 in bag")');
+  assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia-market-prototype-v1')).items.Bibingka),0);
+  assert.deepEqual(errors,[]);
+  console.log('PASS station level, quests, Arnis, purchase, wallet, saved bag, eating');
+} catch(e) {
+  await shot('failure').catch(()=>{});
+  console.log(await page.locator('body').innerText().catch(()=>{}));throw e;
+} finally {await browser.close();}

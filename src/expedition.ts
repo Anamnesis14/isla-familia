@@ -49,6 +49,7 @@ export function createExpedition(
   snap: () => void,
   reset: () => void,
   setInterior: (i: number) => void,
+  practice: () => boolean,
 ) {
   const p = player.position,
     districts = createDistricts(scene),
@@ -313,6 +314,8 @@ export function createExpedition(
             'Strike',
             'Arnis practice',
             () => {
+              if (hit > 0) return;
+              if (!practice()) { notify('Rest or eat before your next strike.'); return; }
               hit = 0.5;
               notify('Tama! Nice hit.');
             },

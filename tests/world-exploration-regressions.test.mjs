@@ -88,8 +88,9 @@ test('sculpted coast bluffs stay outside every village and bridge walking bounda
 test('landscape HUD keeps playable controls and removes duplicated Map and progress surfaces',()=>{
  const css=read('src/adventure-hud.css');
  const hud=read('src/adventure-hud.ts');
- assert.match(css,/\.isla-hud-actions \.isla-hud-action-map \{display:none;\}/);
- assert.match(css,/\.isla-discovery-strip \{display:none;\}/);
+ assert.equal((hud.match(/data-shortcut="map"/g)||[]).length,1);
+ assert.doesNotMatch(hud,/isla-discovery-strip/);
+ assert.match(css,/\.isla-hud-menu button/);
  assert.match(hud,/\.jeepney-mini/);
  assert.match(hud,/\.isla-hud-action-look/);
  assert.match(hud,/\.isla-hud-interact/);

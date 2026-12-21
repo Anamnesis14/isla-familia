@@ -16,7 +16,7 @@ type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: nu
 export function createJeepneyMap(
   scene: Scene, player: AbstractMesh, onArrival: (x: number, z: number) => void,
   onDeparture?: (destinationX:number,destinationZ:number)=>void
-): { update: (dt: number) => void; isTraveling: () => boolean; isOpen: () => boolean } {
+): { update: (dt: number) => void; discoveries: () => ReadonlySet<StopId>; isTraveling: () => boolean; isOpen: () => boolean } {
   let unlocked = safeUnlocks(null);
   try {
     // The legacy four-town-stop save is intentionally not interpreted as
@@ -350,6 +350,7 @@ export function createJeepneyMap(
   let elapsed = 0;
   return {
     isTraveling: () => journey !== null,
+    discoveries: () => unlocked,
     isOpen: () => !card.hidden || journey !== null,
     update(dt: number) {
       for(const bay of shelters){

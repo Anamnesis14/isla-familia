@@ -74,7 +74,7 @@ export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMoveme
  });
  shade.addEventListener('click',e=>{if(e.target===shade)hide();});
  ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden){e.preventDefault();e.stopPropagation();hide();}});
- return {isOpen:()=>!shade.hidden,update(dt:number){
+ return {completed:()=>progress.completed,isOpen:()=>!shade.hidden,update(dt:number){
   clock+=dt;const dx=player.position.x-GUIDE.x,dz=player.position.z-GUIDE.z,dist=Math.hypot(dx,dz);
   if(dist<12){const delta=Math.atan2(dx,dz)-root.rotation.y;root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*Math.min(1,dt*5);}
   label.isVisible=dist<28;marker.isVisible=!progress.completed&&dist<32;marker.position.y=3.16+Math.sin(clock*3)*.12;
