@@ -1,18 +1,35 @@
-// Small vector illustrations share a single palette and scale without texture downloads.
+// The same stroke weight and soft fills keep the dock legible over moving scenery.
 const art = {
-  player:'<circle cx="16" cy="16" r="16" fill="#55928d"/><path d="M4 33Q5 23 16 23T28 33" fill="#ffae52"/><path d="M6 14q0-11 10-11t10 11v4q0 9-10 9T6 18Z" fill="#f6bd8c"/><path d="M5 17Q1 3 15 4q14-3 12 13l-5-5-14 1Z" fill="#443237"/><path d="M4 11Q4 2 16 2T28 12L5 14Z" fill="#329594"/><path d="M4 11Q22 9 31 12Q28 15 4 14Z" fill="#ffd16a"/><path d="M14 5h4v4h-4z" fill="#fff4c7"/><path d="M12 17v2m9-2v2m-7 3q2 2 5 0" fill="none" stroke="#492f32" stroke-width="1.7"/>',
-  routes:'<path d="M7 25C21 27 27 22 16 18S6 12 20 8" stroke="#fff0ba" stroke-width="2.3" stroke-dasharray="2 4" fill="none"/><circle cx="7" cy="25" r="4" fill="#55dec1"/><path d="M24 18S17 11 17 7a7 7 0 1114 0q0 4-7 11" fill="#fb9965"/><circle cx="24" cy="7" r="3" fill="#fff4c8"/>',
-  plots:'<path fill="#f2cf8f" d="M5 14h22v14H5Z"/><path d="M1 15 16 3l15 12-3 3-12-9L4 18Z" fill="#fb8662"/><path fill="#925232" d="M12 19h8v10h-8z"/><path d="M2 29h28" stroke="#96ce82" stroke-width="3"/>',
-  market:'<path fill="#ffd28b" d="M4 10h24v18H4Z"/><path fill="#884c37" d="M7 14h18v9H7Z"/><path fill="#ff8365" d="M6 4h20l4 9a4 4 0 01-7 1q-4 4-7 0-4 4-7 0-4 3-7-1Z"/><path d="m11 4-2 10q3 4 7 0V4m5 0 2 10q3 4 7-1l-4-9" fill="#ffedbb"/><path d="M3 23h26" stroke="#63cfaa" stroke-width="3"/>',
-  bag:'<path d="M11 9V6q0-6 10 0v3" stroke="#ffd779" stroke-width="3" fill="none"/><rect x="5" y="7" width="22" height="22" rx="5" fill="#b4663c"/><path d="M5 9q10-8 22 0v5l-11 5-11-5" fill="#f3ab56"/><path d="M9 16v9m14-9v9" stroke="#ffe694" stroke-width="2.7"/><rect x="14" y="15" width="4" height="5" fill="#58d4bd"/>',
-  eat:'<path d="M5 17q-1-8 6-8 4-8 11 0 7 0 6 8" fill="#fff2c8"/><path d="m2 16 28 0q-4 15-14 13T2 16" fill="#59c5b2"/><path d="M4 19h24m-16 10h8" stroke="#ffdb81" stroke-width="2"/><path d="M14 12Q11 2 25 3q-3 9-11 9" fill="#76ba47"/>',
-  map:'<path d="M2 7 11 3l10 4 9-4v22l-9 4-10-4-9 4Z" fill="#f6d397"/><path d="M11 3 21 7v22l-10-4" fill="#75c5ae"/><path d="m5 22 9-10 5 7 7-9" stroke="#a65838" stroke-width="2" stroke-dasharray="3 3" fill="none"/><circle cx="25" cy="10" r="3" fill="#db6349"/>',
-  look:'<path d="M2 16Q16-4 30 16 16 36 2 16" fill="#ffefbe"/><circle cx="16" cy="16" r="8" fill="#50cdbd"/><circle cx="16" cy="16" r="4.5" fill="#19364a"/><circle cx="18" cy="14" r="2" fill="white"/>',
-  help:'<path d="M3 6q7-3 13 2 6-5 13-2v21q-6-3-13 1-7-4-13-1Z" fill="#f8cf85"/><path d="M16 8v19m-9-15 5 1m-5 4 5 1m8-5 5-1m-5 6 5-1" fill="none" stroke="#86502f" stroke-width="2"/>',
-  settings:'<path d="M16 4v24M4 16h24M7 7l18 18M7 25 25 7" stroke="#f5ca76" stroke-width="5"/><circle cx="16" cy="16" r="10" fill="#ffe7a9"/><circle cx="16" cy="16" r="6" fill="#26747d"/><circle cx="16" cy="16" r="3" fill="#82e1d2"/>',
-  use:'<path d="m16 1 4 11 11 4-11 4-4 11-4-11-11-4 11-4Z" fill="#fff5cb"/><circle cx="16" cy="16" r="4" fill="#de863e"/>',
-  compass:'<path d="M16 1 23 21 16 17 9 21Z" fill="#ffdf86"/><path d="M16 31 9 21l7-4 7 4Z" fill="#63d0bb"/>'
+  camera:'<path d="m8 6 2-3h4l2 3h3.5A2.5 2.5 0 0 1 22 8.5v9a2.5 2.5 0 0 1-2.5 2.5h-15A2.5 2.5 0 0 1 2 17.5v-9A2.5 2.5 0 0 1 4.5 6Z" fill="currentColor" fill-opacity=".18"/><circle cx="12" cy="13" r="4"/>',
+  routes: '<path d="M5 6v15M5 6c4-6 9 4 15-2v10c-6 6-11-4-15 2Z" fill="currentColor" fill-opacity=".2"/><path d="M2.5 21h5"/>',
+  plots: '<path d="m3 10 7.7-6.4a2 2 0 0 1 2.6 0L21 10v8a3 3 0 0 1-3 3H6a3 3 0 0 1-3-3Z" fill="currentColor" fill-opacity=".15"/><path d="M9 21v-5a3 3 0 0 1 6 0v5"/>',
+  market: '<path d="M4 12v6a3 3 0 0 0 3 3h10a3 3 0 0 0 3-3v-6M9 21v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4"/><path d="M2 9 4.5 3h15L22 9a3.35 3.35 0 0 1-6.67 0 3.34 3.34 0 0 1-6.66 0A3.35 3.35 0 0 1 2 9ZM9.5 3l-.83 6M14.5 3l.83 6" fill="currentColor" fill-opacity=".2"/>',
+  bag: '<path d="M9 6V5a3 3 0 0 1 6 0v1M4 18v-6a8 7 0 0 1 16 0v6a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z" fill="currentColor" fill-opacity=".13"/><path d="M7.5 21v-5a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5m-6-12h3"/>',
+  eat: '<path d="M2 11h20c-.4 5-4.6 9-10 9S2.4 16 2 11Z" fill="currentColor" fill-opacity=".2"/><path d="M8 21h8M5 11a3 3 0 0 1 4-3c.8-3 4.5-3 5.7-.3A3.7 3.7 0 0 1 19 11m-5-4.5 5-4m-1.5 6 4.5-3"/>',
+  map: '<path d="m2.5 6 6-3v15l-6 3Zm13 0 6-3v15l-6 3Z" fill="currentColor" fill-opacity=".19"/><path d="m8.5 3 7 3m-7 12 7 3"/>',
+  look: '<path d="M2 12c2-4.5 5.6-7 10-7s8 2.5 10 7c-2 4.5-5.6 7-10 7S4 16.5 2 12Z" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="3.5"/>',
+  help: '<circle cx="12" cy="12" r="9.3" fill="currentColor" fill-opacity=".11"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.4 12 14"/><circle cx="12" cy="17" r="1" fill="currentColor" stroke="none"/>',
+  settings: '<path d="m9.6 4 .8-2h3.2l.8 2 2.7 1.6 2.2-.3 1.6 2.8-1.3 1.8v4.2l1.3 1.8-1.6 2.8-2.2-.3-2.7 1.6-.8 2h-3.2l-.8-2-2.7-1.6-2.2.3-1.6-2.8 1.3-1.8V9.9L3.1 8.1l1.6-2.8 2.2.3Z" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="3.3"/>',
+  use: '<path d="M10 3c1.1 6.5 2.4 7.9 9 9-6.6 1.1-7.9 2.4-9 9-1.1-6.6-2.4-7.9-9-9 6.6-1.1 7.9-2.5 9-9Z" fill="currentColor"/><path d="M19 2v6m-3-3h6m-3 12v4m-2-2h4"/>',
+  compass: '<path d="M12 2 20 21 12 17 4 21Z" fill="currentColor" stroke-width="1.3"/><path d="M12 4v12L6 19Z" fill="#157f85" fill-opacity=".48" stroke="none"/>',
+  heart: '<path d="M12 21C-8 7 7-2 12 7c5-9 20 0 0 14Z" fill="currentColor"/>',
+  coin: '<circle cx="12" cy="12" r="9.5" fill="currentColor" fill-opacity=".4"/><path d="m12 7 3.7 5-3.7 5-3.7-5Z" fill="currentColor" stroke="none"/>',
+  close: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
-export function icon(name:keyof typeof art) {
-  return `<svg viewBox="0 0 32 32" aria-hidden="true" stroke-linecap="round" stroke-linejoin="round">${art[name]}</svg>`;
+
+const portrait = `<svg viewBox="0 0 48 48" aria-hidden="true">
+  <defs><linearGradient id="isla-sky" x2=".8" y2="1"><stop stop-color="#c1ffea"/><stop offset="1" stop-color="#50b7ce"/></linearGradient></defs>
+  <circle cx="24" cy="24" r="24" fill="url(#isla-sky)"/>
+  <path fill="#ec6954" d="M5 49c2-15 34-15 38 0"/><path fill="#a83837" d="M16 39q8 9 16 0l-8-3Z"/>
+  <path fill="#e7a276" d="M19 31h10v7q-5 7-10 0Z"/>
+  <path fill="#ffca95" d="M10 23C2 20 5 32 12 30c2 11 22 12 25-1 8 1 8-10 1-7l-3-11H13Z"/>
+  <path fill="#432d32" d="M9 25Q2 15 10 10L8 7l6 1Q22 1 30 6q13 0 9 18l-3 2-2-10-6-2q-3 5-13 6l3-4-5 3-1 8Z"/>
+  <path fill="#71413b" d="M11 15Q14 3 30 9q-12 0-19 6"/>
+  <g fill="#3c2931"><ellipse cx="18" cy="25" rx="1.6" ry="2.5"/><ellipse cx="31" cy="25" rx="1.6" ry="2.5"/></g>
+  <path stroke="#a55247" fill="none" stroke-linecap="round" stroke-width="1.5" d="M22 31q2.5 2.5 5 0"/>
+  <path stroke="#f29b7d" stroke-width="2.4" stroke-linecap="round" d="M14 29h3m15 0h2"/>
+</svg>`;
+export function icon(name:keyof typeof art|'player') {
+  if(name==='player')return portrait;
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${art[name]}</svg>`;
 }

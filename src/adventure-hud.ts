@@ -1,5 +1,5 @@
 import { STOPS, VILLAGE_CENTERS, type StopId } from './travel-routes';
-import { gateFrame, marketFront, onGateApproach, distance, type Point } from './expansion-layout';
+import { docks, dojo, midway, targets, gateFrame, marketFront, onGateApproach, distance, type Point } from './expansion-layout';
 import { GUIDE } from './bayanihan-guide-state';
 import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
@@ -25,24 +25,26 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <button type="button" class="isla-profile-badge" data-shortcut="profile" aria-label="Explorer profile">
         <span class="isla-portrait-face">${icon('player')}<b></b></span>
         <span class="isla-profile-copy">
-          <span class="isla-nameplate"><strong></strong><small>EXPLORER</small></span>
-          <span class="isla-health"><i></i><b></b></span>
-          <span class="isla-explore-track"><i class="isla-explore-fill"></i><b></b></span>
+          <span class="isla-nameplate"><strong></strong><small>Explorer</small></span>
+          <span class="isla-health">${icon('heart')}<span><i></i></span><b></b></span>
+          <span class="isla-explore-track"><span><i class="isla-explore-fill"></i></span><b></b></span>
         </span>
       </button>
-      <button type="button" class="isla-wallet" data-shortcut="bag"><span></span><span></span></button>
+      <button type="button" class="isla-wallet" data-shortcut="bag">${icon('coin')}<span></span>${icon('bag')}<span></span></button>
     </div>
     <button type="button" class="isla-location-ribbon" data-shortcut="routes">
       <span class="isla-ribbon-compass">${icon('compass')}</span>
       <span class="isla-destination"><span><strong class="isla-location-name"></strong></span>
       <span><small class="isla-location-distance"></small><b></b></span></span>
     </button>
+    <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Clean view">${icon('camera')}</button>
     <nav class="isla-links" aria-label="Village shortcuts">
       <button data-shortcut="routes">${icon('routes')}<span>Quests</span></button>
       <button data-shortcut="plots">${icon('plots')}Homes</button>
       <button data-shortcut="market">${icon('market')}Market</button>
     </nav>
     <div class="isla-hud-actions">
+      <button data-shortcut="activities">${icon('use')}Actions</button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
     </div>
     <nav class="isla-hud-menu" aria-label="Quick game menu">
@@ -54,7 +56,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <button data-shortcut="settings">${icon('settings')}<small>Settings</small></button>
     </nav>
     <dialog class="isla-journal" aria-labelledby="isla-journal-title">
-      <header><strong id="isla-journal-title"></strong><button aria-label="Close panel">×</button></header>
+      <header><span class="isla-journal-icon"></span><strong id="isla-journal-title"></strong><button aria-label="Close panel">${icon('close')}</button></header>
       <section></section>
     </dialog>`;
   document.body.appendChild(root);
@@ -65,14 +67,41 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   close.onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>services.reset());
   const gates=VILLAGE_CENTERS.map(gateFrame);
+  const cameraButton=select<HTMLButtonElement>('.isla-camera');
+  // Babylon can suppress synthetic clicks on the canvas, especially on iOS.
+  // Recognize a tap before camera input consumes it. Drags still orbit the view.
+  let origin:PointerEvent|undefined;
+  function startTap(e:PointerEvent){origin=e.isPrimary?e:undefined;}
+  function finishTap(e:PointerEvent){
+    if(origin?.pointerId===e.pointerId && Math.hypot(e.clientX-origin.clientX,e.clientY-origin.clientY)<10)restore();
+    origin=undefined;
+  }
+  function cleanView(active:boolean) {
+    services.reset();
+    document.documentElement.classList.toggle('isla-clean-view',active);
+    if(active){
+      window.addEventListener('pointerdown',startTap,true);
+      window.addEventListener('pointerup',finishTap,true);
+      window.addEventListener('keydown',restore);
+      document.addEventListener('visibilitychange',restore);
+    }else{
+      window.removeEventListener('pointerdown',startTap,true);
+      window.removeEventListener('pointerup',finishTap,true);
+      origin=undefined;
+      window.removeEventListener('keydown',restore);
+      document.removeEventListener('visibilitychange',restore);
+    }
+  }
+  function restore(){cleanView(false);}
+  cameraButton.onclick=()=>cleanView(true);
   const avatar=document.querySelector<HTMLSelectElement>('#avatar-choice');
   const name=select('.isla-profile-copy strong');
   const title=select('.isla-location-name');
   const hp=select('.isla-health b'),hpFill=select('.isla-health i');
   const progress=select('.isla-explore-track b'),progressFill=select('.isla-explore-fill');
-  const coins=select('.isla-wallet span'),items=select('.isla-wallet span:last-child');
+  const coins=select('.isla-wallet span'),items=select('.isla-wallet span:last-of-type');
   const needle=select('.isla-ribbon-compass svg'),destination=select('.isla-location-distance');
-  const metres=select('.isla-destination b'),quests=select('.isla-links span');
+  const metres=select('.isla-destination b');
   const levelLabel=select('.isla-portrait-face b');
   const compact=matchMedia('(max-width:760px)');
   const player={x:0,z:0};
@@ -96,8 +125,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   }
   const inventory=()=>Object.entries(market?.wallet.items??{}).filter(([,n])=>n>0);
   function show(page:string) {
+    const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
+    select('.isla-journal-icon').innerHTML=icon(glyphs[page]);
     services.reset();
-    const headings:Record<string,string>={routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
+    const headings:Record<string,string>={activities:'Nearby activities',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page];
     content.replaceChildren();
     if(page==='profile'){
@@ -106,6 +137,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       row('Practice health',health.hp+' / 100 HP');
       text('Each new jeepney stop adds one level. Train at the Arnis targets in Fighting Village. Each strike uses 5 HP, or 2 with a training shield in your bag.');
       row('Character & controls','Settings',()=>{dialog.close();shortcut('settings');});
+    }else if(page==='activities'){
+      text('Choose an activity to follow the compass. When you arrive, tap its action here.');
+      const places:[string,Point,number][]=[
+        ['Meet Aling Nena',GUIDE,GUIDE.radius],['Arnis practice',targets[0],3.5],
+        ['Visit the dojo',dojo,3.6],['Play can toss',midway,4],
+        ['Summon a banca',docks[0].gate,4.3],['Visit the basilica',{x:0,z:-54},3],
+      ];
+      places.sort((a,b)=>distance(player,a[1])-distance(player,b[1]));
+      for(const [label,point,radius] of places)row(label,Math.round(distance(player,point))+' m  ›',
+        ()=>track({...point,name:label,done:()=>distance(player,point)<=radius}));
+      if(pinned)row('Clear destination','Auto',()=>track());
     }else if(page==='routes'){
       text('Tap a quest to follow its compass. Finish the welcome talk or reach a new jeepney stop to complete it.');
       objectives.forEach(o=>row(o.name,o.done()?'✓ Done':Math.round(distance(player,o))+' m  ›',o.done()?undefined:()=>track(o)));
@@ -134,6 +176,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       row('Find a shop','Market  ›',()=>show('market'));
     }else{
       text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap World or Follow to switch camera modes.');
+      text('Tap the camera beside the minimap to hide the controls for a screenshot. Tap the scenery to bring them back.');
       text('Approach a person or activity to reveal its action. Tap the location banner for quests. The arrow points toward your destination in camera view. Distances are straight-line metres.');
       text('Tap Map for jeepneys to discovered stops. Walk down a beach to swim. Summon a banca at a Fishing pier or swim northeast of the piers to dive.');
       text('Use Homes for plot directions. Tap your profile for level and training details.');
@@ -161,6 +204,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   });
   const interact=select<HTMLButtonElement>('.isla-hud-interact');
   const caption=select('.isla-hud-interact small');
+  const activities=select('[data-shortcut="activities"]');
   const fallback=[
     ['.guide-talk','Talk'],['.garden-action','Garden'],['.basilica-pray','Pray'],
     ['.basilica-light-candle','Candle'],['.jeepney-board-nearby','Jeepney']
@@ -209,15 +253,16 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     const range=goal?Math.round(distance(player,goal))+' m':'✓';
     put(destination,goal?.name??'All quests complete');
     put(metres,range);
-    put(quests,approaching&&goal?goal.name.replace(' Village stop','').replace('Meet ','')+' · '+range:'Quests');
+
     needle.style.transform='rotate('+(goal?bearing(goal.x-x,goal.z-z,services.alpha()):0)+'deg)';
     const action=activity();
     const nearby=action?undefined:fallback.find(item=>usable(item.button));
     target=nearby?.button??null;
     if(action)interact.disabled=false;
     else interact.disabled=!target;
+    activities.hidden=!interact.disabled;
     put(caption,action?.title??nearby?.label??'Use');
-    const detail=action?.caption??target?.textContent??'';
+    const detail=action?.caption??target?.textContent?.replace(/^▰ /,'')??'';
     if(detail)interact.dataset.caption=detail;
     else delete interact.dataset.caption;
     interact.setAttribute('aria-label',caption.textContent+' '+detail);

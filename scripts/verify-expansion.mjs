@@ -180,7 +180,8 @@ for (const village of (
     const start = village === 'bayanihan' ? { ...openingView, y: 0.11 } : onRoad(-15);
     await goto(start.x, start.z, Math.atan2(-g.dz, -g.dx), openingView.beta, openingView.radius);
     await page.locator('.isla-profile-copy .isla-clock').waitFor({ timeout: 8000 });
-    assert.equal(await page.locator('.isla-location-ribbon').isVisible(), false);
+    const tracker = await page.locator('.isla-location-ribbon').boundingBox();
+    assert.ok(tracker && tracker.y + tracker.height <= 0.13 * page.viewportSize().height, 'compact quest ribbon above arch');
     await capture(village + '-gate', true);
     await walk([start, onRoad(5)], true);
     await page.locator('.isla-location-ribbon .isla-clock').waitFor({ timeout: 8000 });

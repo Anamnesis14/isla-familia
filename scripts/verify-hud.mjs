@@ -25,6 +25,16 @@ try{
   await move({x:0,z:61});
   await wait('.isla-profile-copy .isla-clock');
   await shot('entrance');
+  await tap('.isla-camera');
+  await page.locator('.isla-hud-menu').waitFor({state:'hidden'});
+  assert.ok(!await page.locator('.stick-base').isVisible());
+  assert.ok(!await page.locator('.jeepney-mini').isVisible());
+  await page.touchscreen.tap(405,155);
+  await wait('.isla-hud-menu');
+  await tap('[data-shortcut="activities"]');
+  await tap('button.isla-entry:has-text("Arnis practice")');
+  await wait('.isla-location-distance:has-text("Arnis")');
+  console.log('PASS clean camera view and activity compass');
   console.log('gate',await page.locator('.isla-adventure-hud').innerText());
   await move({x:0,z:38});
   await wait('.isla-location-ribbon .isla-clock');
@@ -63,9 +73,9 @@ try{
     await wait('dialog.isla-journal[open]');
     await tap('.isla-journal header button');
   }
-  await tap('.isla-hud-action-map');await wait('.jeepney-card');await tap('.jeepney-close');
-  await tap('[data-shortcut="plots"]');await wait('.residential-dialog');await tap('.residential-close');
-  await tap('[data-shortcut="settings"]');await wait('.settings-panel');
+  await tap('.isla-hud-action-map');await wait('.jeepney-card');await shot('map');await tap('.jeepney-close');
+  await tap('[data-shortcut="plots"]');await wait('.residential-dialog');await shot('plots');await tap('.residential-close');
+  await tap('[data-shortcut="settings"]');await wait('.settings-panel');await shot('settings');
   await page.selectOption('#joystick-side','left');
   await tap('.settings-close');
   await move({x:-9,z:73});
