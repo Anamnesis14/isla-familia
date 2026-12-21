@@ -180,8 +180,23 @@ body:has(.residential-navigation:not([hidden])) .isla-location-ribbon {display:n
 .jeepney-card :is(.jeepney-instructions,footer,.jeepney-stop-label small),.residential-ui :is(.residential-entrance,.residential-description),
 .game-settings .settings-panel p {color:var(--mist)}
 .jeepney-card .jeepney-stop,.jeepney-card .jeepney-arrival,.residential-ui :is(.residential-map,.residential-detail,.residential-plot,.residential-clear),
-.game-settings .settings-panel select,.guide-ui .guide-back {background:#ffffff12;color:white;border:var(--stroke)}
+.guide-ui .guide-back {background:#ffffff12;color:white;border:var(--stroke)}
+/* WebKit's native light select otherwise overrides the transparent background. */
+.game-settings .settings-panel select {
+  -webkit-appearance:none;appearance:none;min-height:40px;padding:9px 34px 9px 12px;
+  border:var(--stroke);border-radius:12px;color:white;
+  background:linear-gradient(45deg,transparent 50%,var(--sea) 51%) right 18px center / 6px 6px no-repeat,
+    linear-gradient(135deg,var(--sea) 50%,transparent 51%) right 12px center / 6px 6px no-repeat,#ffffff1f
+}
 .game-settings .settings-panel option {color:#112f44;background:#f6ffff}
+.game-settings .settings-panel input {accent-color:var(--sea)}
+/* Prevent labels from showing through open glass panels. */
+body:has(.settings-panel:not([hidden])) :is(.jeepney-mini,.isla-camera,.mobile-ui),
+body:has(.jeepney-card:not([hidden])) :is(.isla-camera,.isla-location-ribbon,.isla-hud-menu,.mobile-ui),
+body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-shade:not([hidden]),dialog[open])
+  :is(.isla-hud-menu,.isla-location-ribbon,.isla-status,.isla-camera,.isla-links,.isla-hud-actions,.mobile-ui,.jeepney-mini) {
+  visibility:hidden
+}
 .jeepney-card .jeepney-stop.locked {opacity:.78}
 .jeepney-card :is(.jeepney-stop-icon,.jeepney-close),.residential-ui :is(.residential-cancel,.residential-close),.guide-ui .guide-close {background:#ffffff21;color:white}
 .jeepney-card :is(.jeepney-arrival-title,.jeepney-stop-action),.residential-ui :is(.residential-lane,.residential-arrow) {color:var(--sea)}
