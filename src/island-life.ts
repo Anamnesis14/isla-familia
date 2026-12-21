@@ -134,7 +134,8 @@ function animal(scene: Scene, kind: string, x: number, z: number, r: number, ind
   return {
     root,
     update: (p: Point, dt: number, offer: Offer) => {
-      if (Math.hypot(p.x - x, p.z - z) > 54) {
+      // Keep the living farm visible from its bridge and entrance, not only at feeding range.
+      if (Math.hypot(p.x - x, p.z - z) > 86) {
         root.setEnabled(false);
         animate('off');
         return;
@@ -144,12 +145,15 @@ function animal(scene: Scene, kind: string, x: number, z: number, r: number, ind
       const near = distance(p, root.position) < 3.65;
       const pace = near || happy > 0 ? 0 : 0.31 + 0.09 * cos(phase * 4);
       phase += dt * pace;
+      // Two slower rhythms give each animal a gently wandering, non-repeating path.
+      // Their local ranges stay within the Farm meadow and away from island cliffs.
       const u = sin(phase),
-        v = cos(phase);
+        v = cos(phase),
+        roam = 0.8 + 0.16 * cos(phase * 0.37 + index);
       root.position.set(
-        x + r * u,
+        x + r * (roam * u + 0.16 * sin(phase * 0.19 + index)),
         0.151 + (happy > 1.5 ? 0.25 * sin(((2.25 - happy) * Math.PI) / 0.75) : 0),
-        z + r * 0.53 * v,
+        z + r * (0.53 * roam * v + 0.13 * cos(phase * 0.23 + index)),
       );
       root.rotation.y = near
         ? Math.atan2(root.position.x - p.x, root.position.z - p.z)
@@ -272,7 +276,8 @@ export function createIslandLife(scene: Scene, say: (name: string, text: string)
       marine(elapsed, p);
       fairies(elapsed, p, day);
       animals.forEach(([kind, x, z, r], i) => {
-        if (!roster.has(i) && Math.hypot(p.x - x, p.z - z) < 43)
+        // Preload roaming animals before the player reaches the Farm arrival arch.
+        if (!roster.has(i) && Math.hypot(p.x - x, p.z - z) < 72)
           roster.set(i, animal(scene, kind, x, z, r, i));
         roster.get(i)?.update(p, dt, offer);
       });
