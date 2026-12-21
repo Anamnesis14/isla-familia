@@ -122,7 +122,8 @@ test('mini map is centered on the player and zooms a local slice of the actual w
 test('mobile profile progression uses true discovered jeepney stops, not fake XP',()=>{
  const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
- assert.match(hud,/safeUnlocks\(JSON\.parse\(localStorage\.getItem\(STORAGE_KEY\)/);
+ assert.match(main,/discoveries:jeepneyMap\.discoveries/);
+ assert.match(hud,/const visited=discoveries\(\)/);
  assert.match(hud,/visited\.size\/STOPS\.length/);
  assert.match(css,/\.isla-explore-track/);
  assert.match(css,/\.isla-explore-fill/);
@@ -143,4 +144,32 @@ test('screenshot feedback reduces redundant HUD panels and oversize movement thu
  assert.match(css,/width:108px;height:108px/);
  assert.match(css,/\.isla-hud-interact:disabled \{/);
  assert.match(css,/visibility:hidden/);
+});
+
+import { bearing, practiceHealth } from '../src/explorer-state.ts';
+test('compass points along and across the camera-relative movement axes',()=>{
+ for (const a of [0,Math.PI/2,Math.PI,3.3]) {
+   assert.ok(Math.abs(bearing(-Math.cos(a),-Math.sin(a),a))<1e-6);
+   assert.ok(Math.abs(bearing(Math.sin(a),-Math.cos(a),a)-90)<1e-6);
+ }
+});
+test('practice health validates saves, respects shields and recovers only while resting',()=>{
+ const changes=[],hp=practiceHealth(5,h=>changes.push(h));
+ assert.equal(practiceHealth(-2,()=>{}).hp,100);
+ assert.ok(hp.strike(false)); assert.equal(hp.strike(true),false);
+ hp.recover(4,true); hp.recover(1,false); hp.recover(1,true);
+ assert.equal(hp.hp,0);
+ hp.recover(4,true); assert.ok(hp.strike(true));
+ assert.deepEqual(changes,[0,5,3]);
+});
+test('only consume owned food while hurt and cap HP at 100',()=>{
+ const hp=practiceHealth(70,()=>{});
+ let n=1;
+ const use=()=>{n--;return true;};
+ assert.equal(hp.eat('Bibingka',()=>false),false);
+ assert.equal(hp.hp,70);
+ assert.ok(hp.eat('Herbal tea',use));
+ assert.equal(hp.hp,100);
+ assert.equal(hp.eat('Bibingka',use),false);
+ assert.equal(n,0);
 });

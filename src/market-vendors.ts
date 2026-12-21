@@ -74,6 +74,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   close.textContent='Close';close.onclick=()=>{open=false;panel.style.display='none';prompt.focus();};
   panel.append(title,speech,balance,buy,close);document.body.append(panel);
   const prompt=document.createElement('button');
+  prompt.className='isla-vendor-talk';
   prompt.style.cssText='display:none;position:fixed;z-index:890;left:50%;bottom:15%;transform:translateX(-50%);border:2px solid #f4d487;border-radius:22px;padding:10px 18px;background:#16464b;color:white;font:700 14px system-ui;touch-action:manipulation';
   prompt.textContent='Talk to vendor';document.body.append(prompt);
   const persist=()=>{try{localStorage.setItem(KEY,JSON.stringify(save));}catch{/* local-only fallback */}};
@@ -110,7 +111,15 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
   };
   window.addEventListener('keydown',key);
   let last=0;
-  return {update(dt:number){
+  return {
+    get wallet():Readonly<{coins:number;items:Readonly<Record<string,number>>}>{ return save; },
+    consume(item:import('./explorer-state').Meal){
+      if(!(save.items[item]>0))return false;
+      save.items[item]--;
+      persist();
+      return true;
+    },
+    update(dt:number){
     last+=dt;if(last<.15)return;last=0;
     const inMarket=Math.hypot(player.position.x-176,player.position.z+115)<115;
     if(open)return;

@@ -1,166 +1,225 @@
-import { STOPS, STORAGE_KEY, safeUnlocks, VILLAGE_CENTERS } from './travel-routes';
-import { gateFrame, onGateApproach } from './expansion-layout';
+import { STOPS, VILLAGE_CENTERS, type StopId } from './travel-routes';
+import { gateFrame, marketFront, onGateApproach, distance, type Point } from './expansion-layout';
+import { GUIDE } from './bayanihan-guide-state';
+import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
+import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
+import { icon } from './hud-art';
 import './adventure-hud.css';
 
-/**
- * Screenshot-inspired landscape HUD using original Isla Familia art.
- * All shortcuts delegate to existing gameplay controls rather than creating
- * parallel map, housing, interaction or movement systems.
- */
-export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>import('./expedition').Activity|null): { update(x:number,z:number):void } {
+type Services = {
+  market:ReturnType<typeof createMarketVendors>|null;
+  health:ReturnType<typeof practiceHealth>;
+  discoveries:()=>ReadonlySet<StopId>;
+  guideDone:()=>boolean;
+  alpha:()=>number;
+  reset:()=>void;
+};
+type Destination = Point & {name:string; done:()=>boolean};
+const guideName='Meet Aling Nena';
+export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>import('./expedition').Activity|null,services:Services) {
+  const {market,health,guideDone,discoveries}=services;
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
-    <div class="isla-profile-badge" aria-label="Isla Familia explorer profile">
-      <span class="isla-profile-portrait" aria-hidden="true"><span class="isla-portrait-face"><i class="isla-portrait-fringe"></i><i class="isla-portrait-eyes"></i></span></span>
-      <span class="isla-profile-copy"><strong>ISLA FAMILIA</strong><small>Family Day Explorer</small><span class="isla-explore-track"><i class="isla-explore-fill"></i></span><small class="isla-explore-count">1 / 7 villages</small></span>
-    </div>
-    <div class="isla-discovery-strip" aria-label="Exploration progress">
-      <span class="isla-discovery-emblem" aria-hidden="true">✦</span>
-      <strong class="isla-discovery-total">1 / 7</strong>
-      <span>VILLAGES FOUND</span>
-    </div>
-    <div class="isla-location-ribbon" aria-live="off">
-      <span class="isla-ribbon-compass" aria-hidden="true">✧</span>
-      <span><strong class="isla-location-name">Bayanihan Village</strong><small class="isla-location-distance">Home · 0 m from center</small></span>
-    </div>
-    <div class="isla-hud-actions" aria-label="Explorer actions">
-      <button type="button" class="isla-hud-action-map" aria-label="Open world map" title="World map">
-        <span aria-hidden="true">◇</span><small>Map</small>
+    <div class="isla-status">
+      <button type="button" class="isla-profile-badge" data-shortcut="profile" aria-label="Explorer profile">
+        <span class="isla-portrait-face">${icon('player')}<b></b></span>
+        <span class="isla-profile-copy">
+          <span class="isla-nameplate"><strong></strong><small>EXPLORER</small></span>
+          <span class="isla-health"><i></i><b></b></span>
+          <span class="isla-explore-track"><i class="isla-explore-fill"></i><b></b></span>
+        </span>
       </button>
-      <button type="button" class="isla-hud-action-look" aria-label="Switch between follow and open-world camera">
-        <span aria-hidden="true">◎</span><small>World</small>
-      </button>
-      <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">
-        <span aria-hidden="true">✦</span><small>Explore</small>
-      </button>
+      <button type="button" class="isla-wallet" data-shortcut="bag"><span></span><span></span></button>
+    </div>
+    <button type="button" class="isla-location-ribbon" data-shortcut="routes">
+      <span class="isla-ribbon-compass">${icon('compass')}</span>
+      <span class="isla-destination"><span><strong class="isla-location-name"></strong></span>
+      <span><small class="isla-location-distance"></small><b></b></span></span>
+    </button>
+    <nav class="isla-links" aria-label="Village shortcuts">
+      <button data-shortcut="routes">${icon('routes')}<span>Quests</span></button>
+      <button data-shortcut="plots">${icon('plots')}Homes</button>
+      <button data-shortcut="market">${icon('market')}Market</button>
+    </nav>
+    <div class="isla-hud-actions">
+      <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
     </div>
     <nav class="isla-hud-menu" aria-label="Quick game menu">
-      <button type="button" data-shortcut="map" aria-label="Open village map"><span aria-hidden="true">◈</span><small>Map</small></button>
-      <button type="button" data-shortcut="plots" aria-label="Open home plot directory"><span aria-hidden="true">⌂</span><small>Homes</small></button>
-      <button type="button" data-shortcut="help" aria-label="Open game help"><span aria-hidden="true">?</span><small>Help</small></button>
-      <button type="button" data-shortcut="settings" aria-label="Open game settings"><span aria-hidden="true">⚙</span><small>More</small></button>
+      <button class="isla-hud-action-look" aria-label="Switch camera mode" aria-pressed="true">${icon('look')}<small>World</small></button>
+      <button data-shortcut="eat">${icon('eat')}<small>Eat</small></button>
+      <button data-shortcut="bag">${icon('bag')}<small>Bag</small></button>
+      <button class="isla-hud-action-map" data-shortcut="map" aria-label="Open world map">${icon('map')}<small>Map</small></button>
+      <button data-shortcut="help">${icon('help')}<small>Help</small></button>
+      <button data-shortcut="settings">${icon('settings')}<small>Settings</small></button>
     </nav>
-    <section class="isla-hud-help" role="dialog" aria-modal="true" aria-label="Isla Familia controls" hidden>
-      <div><button type="button" class="isla-hud-help-close" aria-label="Close controls">×</button>
-        <strong>Explore Isla Familia</strong>
-        <p>Use the inner joystick ring to walk and the outer ring to run. Swipe the scenery to look around. Tap Interact when nearby activities appear.</p>
-        <p>Walk down the beach to swim. Call a banca at the end of either Fishing pier. Swim northeast of the piers and tap Dive to see the wreck. Use Map to travel to discovered stops.</p>
-      </div>
-    </section>`;
+    <dialog class="isla-journal" aria-labelledby="isla-journal-title">
+      <header><strong id="isla-journal-title"></strong><button aria-label="Close panel">×</button></header>
+      <section></section>
+    </dialog>`;
   document.body.appendChild(root);
-  const select=(query:string)=>root.querySelector<HTMLElement>(query)!;
-  const interact=select('.isla-hud-interact') as HTMLButtonElement;
-  const focus=select('.isla-hud-action-look') as HTMLButtonElement;
-  const title=select('.isla-location-name');
+  const select=<T extends HTMLElement=HTMLElement>(query:string)=>root.querySelector<T>(query)!;
+  const dialog=select<HTMLDialogElement>('dialog');
+  const content=select('dialog section');
+  const close=select<HTMLButtonElement>('dialog header button');
+  close.onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>services.reset());
   const gates=VILLAGE_CENTERS.map(gateFrame);
-  const profileTitle=select('.isla-profile-copy strong');
-  const progressFill=select('.isla-explore-fill');
-  const progressCount=select('.isla-explore-count');
-  const discoveryTotal=select('.isla-discovery-total');
-  const distanceLabel=select('.isla-location-distance');
-  const help=select('.isla-hud-help');
-  const helpClose=select('.isla-hud-help-close') as HTMLButtonElement;
-  const actionSelectors=[
-    '.guide-talk','.garden-action','.basilica-pray',
-    '.basilica-light-candle','.jeepney-board-nearby'
+  const avatar=document.querySelector<HTMLSelectElement>('#avatar-choice');
+  const name=select('.isla-profile-copy strong');
+  const title=select('.isla-location-name');
+  const hp=select('.isla-health b'),hpFill=select('.isla-health i');
+  const progress=select('.isla-explore-track b'),progressFill=select('.isla-explore-fill');
+  const coins=select('.isla-wallet span'),items=select('.isla-wallet span:last-child');
+  const needle=select('.isla-ribbon-compass svg'),destination=select('.isla-location-distance');
+  const metres=select('.isla-destination b'),quests=select('.isla-links span');
+  const levelLabel=select('.isla-portrait-face b');
+  const compact=matchMedia('(max-width:760px)');
+  const player={x:0,z:0};
+  const objectives:Destination[]=[
+    {...GUIDE,name:guideName,done:guideDone},
+    ...STOPS.slice(1).map(s=>({...s,name:s.name+' stop',done:()=>discoveries().has(s.id)}))
   ];
-  const usable=(node:HTMLElement|null):node is HTMLButtonElement =>
-    !!node && node instanceof HTMLButtonElement && !node.hidden &&
-    !node.disabled && getComputedStyle(node).display!=='none' &&
-    !node.closest('[hidden]');
-  let target:HTMLButtonElement|null=null;
-  const closeHelp=()=>{help.hidden=true;};
-  helpClose.addEventListener('click',closeHelp);
-  help.addEventListener('click',event=>{if(event.target===help)closeHelp();});
+  let pinned:Destination|undefined;
+  function track(point?:Destination) { pinned=point; dialog.close(); lastUpdate=-Infinity; }
+  const put=(node:HTMLElement,value:string)=>{if(node.textContent!==value)node.textContent=value;};
+  const text=(copy:string)=>{
+    const p=document.createElement('p');p.textContent=copy;content.append(p);
+  };
+  function row(label:string,detail:string,action?:()=>void) {
+    const el=document.createElement(action?'button':'div');
+    el.className='isla-entry';
+    el.textContent=label;
+    const right=document.createElement('b');right.textContent=detail;el.append(right);
+    if(action)el.onclick=action;
+    content.append(el);
+  }
+  const inventory=()=>Object.entries(market?.wallet.items??{}).filter(([,n])=>n>0);
+  function show(page:string) {
+    services.reset();
+    const headings:Record<string,string>={routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
+    select('#isla-journal-title').textContent=headings[page];
+    content.replaceChildren();
+    if(page==='profile'){
+      row(name.textContent||'Explorer','Level '+discoveries().size);
+      row('Villages discovered',discoveries().size+' of '+STOPS.length);
+      row('Practice health',health.hp+' / 100 HP');
+      text('Each new jeepney stop adds one level. Train at the Arnis targets in Fighting Village. Each strike uses 5 HP, or 2 with a training shield in your bag.');
+      row('Character & controls','Settings',()=>{dialog.close();shortcut('settings');});
+    }else if(page==='routes'){
+      text('Tap a quest to follow its compass. Finish the welcome talk or reach a new jeepney stop to complete it.');
+      objectives.forEach(o=>row(o.name,o.done()?'✓ Done':Math.round(distance(player,o))+' m  ›',o.done()?undefined:()=>track(o)));
+      if(pinned)row('Clear current destination','Auto',()=>track());
+    }else if(page==='market'){
+      text('Select an item to find the closer of its two shops. Enter the shop and talk to the vendor to buy.');
+      MARKET_PRODUCTS.forEach((product,i)=>{
+        const fronts=[marketFront(i),marketFront(i+10)];
+        const front=fronts.sort((a,b)=>distance(player,a)-distance(player,b))[0];
+        row(product.item,product.price+' coins · '+Math.round(distance(player,front))+' m  ›',
+          ()=>track({...front,name:product.name,done:()=>distance(player,front)<=4.1}));
+      });
+    }else if(page==='eat'||page==='bag'){
+      const food=page==='eat';
+      text(food?health.hp+' / 100 HP · Rest on land for 5 seconds to restore 5 HP.':(market?.wallet.coins??0)+' coins · Purchases are saved on this device.');
+      const entries=inventory().filter(([item])=>!food||Object.hasOwn(meals,item));
+      if(!entries.length)text(food?'Find bibingka or herbal tea at the Market.':'Your bag is empty. Visit Market Village to buy supplies.');
+      for(const [item,n] of entries) {
+        if(Object.hasOwn(meals,item)){
+          const meal=item as Meal;
+          row(item+' × '+n,health.hp===100?'Full HP':'Use  +'+meals[meal]+' HP',health.hp===100?undefined:()=>{
+            if(market&&health.eat(meal,market.consume)){lastUpdate=-Infinity;show(page);}
+          });
+        }else row(item+' × '+n,item==='Training shield'?'Equipped':'Owned');
+      }
+      row('Find a shop','Market  ›',()=>show('market'));
+    }else{
+      text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap World or Follow to switch camera modes.');
+      text('Approach a person or activity to reveal its action. Tap the location banner for quests. The arrow points toward your destination in camera view. Distances are straight-line metres.');
+      text('Tap Map for jeepneys to discovered stops. Walk down a beach to swim. Summon a banca at a Fishing pier or swim northeast of the piers to dive.');
+      text('Use Homes for plot directions. Tap your profile for level and training details.');
+    }
+    if(!dialog.open)dialog.showModal();
+    dialog.scrollTop=0;
+    close.focus({preventScroll:true});
+  }
+  function shortcut(action:string){
+    const lookup:Record<string,string>={map:'.jeepney-mini',plots:'.residential-open',settings:'.settings-toggle'};
+    if(lookup[action]) {
+      services.reset();
+      document.querySelector<HTMLButtonElement>(lookup[action])?.click();
+    } else show(action);
+  }
   root.querySelectorAll<HTMLButtonElement>('[data-shortcut]').forEach(button=>{
-    button.addEventListener('click',()=>{
-      const action=button.dataset.shortcut;
-      if(action==='help'){help.hidden=false;helpClose.focus();return;}
-      const lookup:Record<string,string>={
-        map:'.jeepney-mini',plots:'.residential-open',settings:'.settings-toggle'
-      };
-      const selector=lookup[action||''];
-      if(!selector)return;
-      const el=document.querySelector<HTMLButtonElement>(selector);
-      if(el&&!el.disabled)el.click();
-    });
+    button.onclick=()=>shortcut(button.dataset.shortcut!);
   });
-  root.querySelector<HTMLButtonElement>('.isla-hud-action-map')!
-    .addEventListener('click',()=>root.querySelector<HTMLButtonElement>('[data-shortcut="map"]')?.click());
-  interact.addEventListener('click',()=>{
-    const action=activity();
-    if(action)action.perform();else if(usable(target))target.click();
-    lastUpdate=-Infinity;
-  });
+  const focus=select<HTMLButtonElement>('.isla-hud-action-look');
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
-    const label=focus.querySelector('small');
-    if(label)label.textContent=openWorld?'World':'Follow';
+    const label=focus.querySelector('small')!;
+    label.textContent=openWorld?'World':'Follow';
     focus.setAttribute('aria-pressed',String(openWorld));
-    focus.setAttribute('title',openWorld?'Open-world camera; tap for Follow':'Follow camera; tap for Open World');
   });
+  const interact=select<HTMLButtonElement>('.isla-hud-interact');
+  const caption=select('.isla-hud-interact small');
+  const fallback=[
+    ['.guide-talk','Talk'],['.garden-action','Garden'],['.basilica-pray','Pray'],
+    ['.basilica-light-candle','Candle'],['.jeepney-board-nearby','Jeepney']
+  ].map(([selector,label])=>({button:document.querySelector<HTMLButtonElement>(selector),label}));
+  const usable=(node:HTMLButtonElement|null):node is HTMLButtonElement =>
+    !!node&&!node.disabled&&!node.closest('[hidden]')&&getComputedStyle(node).display!=='none';
+  let target:HTMLButtonElement|null=null;
   let lastUpdate=-Infinity;
-  let lastProgress=-Infinity;
-  return { update(x,z){
+  interact.onclick=()=>{
+    const action=activity();
+    if(action&&action.title===caption.textContent)action.perform();
+    else if(!action&&usable(target))target.click();
+    lastUpdate=-Infinity;
+  };
+  return {isOpen:()=>dialog.open,update(x:number,z:number){
     const now=performance.now();
-    if(now-lastUpdate<180)return;
+    if(now-lastUpdate<150)return;
     lastUpdate=now;
-    if(now-lastProgress>1200){
-      lastProgress=now;
-      let visited=safeUnlocks(null);
-      try{visited=safeUnlocks(JSON.parse(localStorage.getItem(STORAGE_KEY)||'null'));}catch{}
-      progressFill.style.width=(visited.size/STOPS.length*100)+'%';
-      progressCount.textContent=visited.size+' / '+STOPS.length+' villages';
-      discoveryTotal.textContent=visited.size+' / '+STOPS.length;
-    }
+    player.x=x;player.z=z;
+    const visited=discoveries();
+    put(name,avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');
+    put(levelLabel,'Lv '+visited.size);
+    put(hp,'HP  '+health.hp+' / 100');
+    hpFill.style.width=health.hp+'%';
+    progressFill.style.width=(visited.size/STOPS.length*100)+'%';
+    put(progress,visited.size+' / '+STOPS.length+' villages');
+    put(coins,(market?.wallet.coins??0)+' coins');
+    put(items,inventory().reduce((sum,[,n])=>sum+n,0)+' in bag');
     let nearest=VILLAGE_CENTERS[0],best=Infinity;
     for(const center of VILLAGE_CENTERS){
-      const d=Math.hypot(x-center.x,z-center.z);
+      const d=distance(player,center);
       if(d<best){best=d;nearest=center;}
     }
-    const village=STOPS.find(stop=>stop.id===nearest.id);
-    // The south headland is more than 90 m from the center but still belongs
-    // to Bayanihan. Give the church a single label out of the altar sight line.
     const basilica=Math.abs(x)<19&&z< -50&&z>=-108;
     root.classList.toggle('at-basilica',basilica);
-    // Each arch already names the village. Keep the time in the profile
-    // until the player walks underneath, without covering the sign.
     const approaching=gates.some(gate=>onGateApproach(gate,x,z));
     if(approaching!==root.classList.contains('at-gate')){
       const clock=root.querySelector('.isla-clock');
-      if(clock)(approaching?profileTitle:title).after(clock);
+      if(clock)(approaching?name:title).after(clock);
       root.classList.toggle('at-gate',approaching);
     }
-    title.textContent=basilica?'Bayanihan Basilica':best<90 ? (village?.name||'Bayanihan Village') : 'Island Crossing';
-    distanceLabel.textContent=basilica?'Little Vatican':best<90
-      ? (nearest.id==='bayanihan'?'Home village':'Explore the village')
-      : 'Near '+(village?.name||'Bayanihan Village');
-    target=null;
-    for(const query of actionSelectors){
-      const candidate=document.querySelector<HTMLElement>(query);
-      if(usable(candidate)){target=candidate;break;}
-    }
+    const location=basilica?'Bayanihan Basilica':best<90?STOPS.find(s=>s.id===nearest.id)!.name:'Island Crossing';
+    put(title,compact.matches?location.replace(' Village','').replace('Bayanihan Basilica','Basilica'):location);
+    if(pinned?.done())pinned=undefined;
+    const goal=pinned??objectives.find(o=>!o.done());
+    const range=goal?Math.round(distance(player,goal))+' m':'✓';
+    put(destination,goal?.name??'All quests complete');
+    put(metres,range);
+    put(quests,approaching&&goal?goal.name.replace(' Village stop','').replace('Meet ','')+' · '+range:'Quests');
+    needle.style.transform='rotate('+(goal?bearing(goal.x-x,goal.z-z,services.alpha()):0)+'deg)';
     const action=activity();
-    if(action){
-      interact.disabled=false;
-      interact.dataset.caption=action.caption;
-      interact.setAttribute('aria-label',action.title+' '+action.caption);
-      interact.querySelector('small')!.textContent=action.title;
-      return;
-    }
-    delete interact.dataset.caption;
-    interact.disabled=!target;
-    interact.setAttribute('aria-label',target ? 'Use nearby activity' : 'No nearby interaction');
-    if(target){
-      const caption=interact.querySelector('small');
-      if(caption)caption.textContent=target.classList.contains('basilica-pray')?'Pray':
-        target.classList.contains('basilica-light-candle')?'Candle':
-        target.classList.contains('garden-action')?'Garden':
-        target.classList.contains('guide-talk')?'Talk':'Jeepney';
-    } else {
-      const caption=interact.querySelector('small');
-      if(caption)caption.textContent='Explore';
-    }
+    const nearby=action?undefined:fallback.find(item=>usable(item.button));
+    target=nearby?.button??null;
+    if(action)interact.disabled=false;
+    else interact.disabled=!target;
+    put(caption,action?.title??nearby?.label??'Use');
+    const detail=action?.caption??target?.textContent??'';
+    if(detail)interact.dataset.caption=detail;
+    else delete interact.dataset.caption;
+    interact.setAttribute('aria-label',caption.textContent+' '+detail);
   }};
 }

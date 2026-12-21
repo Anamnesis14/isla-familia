@@ -5,6 +5,7 @@ import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vec
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar } from './avatar';
+import { practiceHealth } from './explorer-state';
 import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
 import { enableLandscapeOnStart } from './orientation';
@@ -509,6 +510,12 @@ let openWorldCamera = true;
 let followCameraRadius = camera.radius;
 let followCameraBeta = camera.beta;
 let expedition:ReturnType<typeof createExpedition>|null=null;
+const hpKey='isla-familia:practice-hp-v1';
+let savedHP:unknown;
+try { savedHP=JSON.parse(localStorage.getItem(hpKey) || 'null'); } catch {}
+const health=practiceHealth(savedHP,hp=>{
+  try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
+});
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -523,9 +530,14 @@ const adventureHud = createAdventureHud(() => {
   }
   cozyCamera.snap();
   return openWorldCamera;
-},()=>expedition?.activity??null);
+},()=>expedition?.activity??null,{
+  health, market:marketVendors, guideDone:guide.completed,
+  discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
+  reset:()=>{controls.reset();keys.clear()}
+});
 if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,daylight,sun,cozyCamera.snap,
-  ()=>{controls.reset();keys.clear()},marketVendors.setInterior);
+  ()=>{controls.reset();keys.clear()},marketVendors.setInterior,
+  ()=>health.strike(marketVendors.wallet.items['Training shield']>0));
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -555,7 +567,7 @@ engine.runRenderLoop(() => {
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
   const controlsActive = !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
-    !marketVendors?.isOpen() && !expedition?.isModal;
+    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen();
   const blocked=!controlsActive;
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -580,6 +592,7 @@ engine.runRenderLoop(() => {
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
   }
   expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
+  health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   // Smoothly follow the avatar without fighting touch camera rotation.
