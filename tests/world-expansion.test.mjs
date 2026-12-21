@@ -37,6 +37,26 @@ test('30 stable plot addresses form five separated curved groups with four disti
   }
 });
 
+test('the consolidated game keeps the official skater while retaining the chibi as an optional character', () => {
+  const avatar = readFileSync('src/avatar.ts', 'utf8');
+  assert.match(avatar, /let choice:AvatarChoice='skater'/);
+  assert.match(avatar, /file:'avatar-skater.glb'/);
+  assert.match(avatar, /file:'isla-chibi.glb'/);
+});
+
+test('all Farm plots are visibly framed and numbered, and roaming animals are preloaded from the entrance', () => {
+  const farmScene = readFileSync('src/village-scenes.ts', 'utf8');
+  const life = readFileSync('src/island-life.ts', 'utf8');
+  assert.match(farmScene, /for \(const plot of plots\)/);
+  assert.match(farmScene, /label\(root, String\(plot\.id\)\.padStart\(2, '0'\)/);
+  assert.match(farmScene, /Raise and frame every personal parcel/);
+  assert.match(life, /Math\.hypot\(p\.x - x, p\.z - z\) < 72/);
+  for (const species of ['Chicken', 'Duck', 'Goat', 'Rabbit', 'Carabao'])
+    assert.ok(life.includes("['" + species + "'"), species + ' should roam the Farm');
+  for (const plot of plots)
+    assert.ok(Math.hypot(plot.x, plot.z - 205) < 48, 'Farm plot must remain on walkable land');
+});
+
 test('island time follows one epoch, with a configurable day length and continuous dusk and dawn', () => {
   for (const minutes of [15, 60, 90]) {
     const duration = minutes * 60000;
