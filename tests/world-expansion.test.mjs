@@ -40,6 +40,7 @@ test('30 stable plot addresses form five separated curved groups with four disti
 test('the consolidated game keeps the official skater while retaining the chibi as an optional character', () => {
   const avatar = readFileSync('src/avatar.ts', 'utf8');
   assert.match(avatar, /let choice:AvatarChoice='skater'/);
+  assert.match(avatar, /character-v5/);
   assert.match(avatar, /file:'avatar-skater.glb'/);
   assert.match(avatar, /file:'isla-chibi.glb'/);
 });
