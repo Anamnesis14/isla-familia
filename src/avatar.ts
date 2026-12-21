@@ -8,7 +8,9 @@ type AvatarChoice =
   'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' |
   'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
 type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup> };
-const STORAGE = 'isla-familia:character-v4';
+// In production, the old 'isla-chibi' choice actually loaded the skater GLB.
+// Isolate new choices so that persisted v4 data cannot silently switch players to chubby.
+const STORAGE = 'isla-familia:character-v5';
 const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: string }> = {
   'isla-chibi': {label:'Isla Familia Chibi · Animated',file:'isla-chibi.glb'},
   explorer: {label:'Island Explorer',file:'Adventurer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Male/'},
