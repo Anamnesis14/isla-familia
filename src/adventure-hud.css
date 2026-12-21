@@ -1,141 +1,224 @@
-/* Landscape HUD. The center stays open to camera gestures and scenery. */
+/* Frost only the controls. Keep the WebGL canvas and camera gesture area clear. */
+:root {
+  --sea:#a0ffe5; --mist:#ebf6ff; --sun:#ffe099;
+  --edge:max(12px,env(safe-area-inset-left)); --far:max(12px,env(safe-area-inset-right));
+  --top:max(9px,env(safe-area-inset-top)); --base:max(10px,env(safe-area-inset-bottom));
+  --glass:linear-gradient(142deg,#ffffff18,transparent 46%,#90ffd510),rgba(14,32,48,.87);
+  --deep:linear-gradient(130deg,#ffffff10,transparent 53%,#71ffde0a),rgba(13,31,47,.95);
+  --frost:none; --shine:inset 0 1px 0 #ffffff32,inset 1px 0 0 #ffffff0e,inset 0 -1px 0 #ffffff12,0 4px 13px #081a3033;
+  --line:1px solid #ffffff52; --stroke:1px solid #ffffff29; --rad:17px;
+  --map:clamp(86px,25dvh,113px);
+}
+@supports ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))) {
+  :root {
+    --glass:linear-gradient(145deg,#ffffff1f,transparent 48%,#aeffe411),rgba(10,29,45,.57);
+    --deep:linear-gradient(140deg,#ffffff14,transparent 44%,#83ffed0f),rgba(9,26,42,.76);
+    --frost:blur(12px) saturate(135%);
+  }
+}
+@media(prefers-reduced-transparency:reduce){
+  :root {--frost:none;--glass:#1f3949;--deep:#132e41}
+}
 .isla-adventure-hud {
-  --gold:#ecc67b;--rim:1px solid #dab975;--ink:#fffae5;
-  --panel:linear-gradient(160deg,#1a494df7,#0e2839f7 80%);
-  --shade:0 3px 8px #031d2b61,inset 0 0 0 2px #8ddacd12;
-  --edge:max(12px,env(safe-area-inset-left));--top:max(8px,env(safe-area-inset-top));
-  --base:max(9px,env(safe-area-inset-bottom));
+  --status:clamp(188px,25.5vw,228px);
   position:fixed;inset:0;pointer-events:none;z-index:19;user-select:none;
-  font:650 12px system-ui,sans-serif;color:var(--ink);-webkit-user-select:none;
+  font:600 12px/1.2 system-ui,-apple-system,sans-serif;color:white;-webkit-user-select:none;
+  font-variant-numeric:tabular-nums;
 }
 .isla-adventure-hud button {
   display:flex;align-items:center;justify-content:center;gap:5px;cursor:pointer;
   font:inherit;color:inherit;border:none;background:none;pointer-events:auto;
-  touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0
+  touch-action:manipulation;-webkit-tap-highlight-color:transparent;padding:0;
+  text-shadow:0 1px 3px #04162455;
 }
-.isla-adventure-hud button:focus-visible {outline:2px solid #fff5ab;outline-offset:2px}
-.isla-adventure-hud button:active {filter:brightness(1.35)}
-.isla-adventure-hud svg {width:27px;height:27px;flex:none;filter:drop-shadow(0 1px 1px #05212b88)}
-.isla-status,.isla-adventure-hud .isla-location-ribbon,.isla-links button,.isla-hud-menu {
-  background:var(--panel);border:var(--rim);box-shadow:var(--shade);border-radius:11px
+.isla-adventure-hud [hidden] {display:none!important}
+.isla-adventure-hud button:focus-visible {outline:2px solid var(--sea);outline-offset:2px}
+.isla-adventure-hud button:active {background-color:#ffffff36}
+.isla-adventure-hud svg {width:23px;height:23px;flex:none;display:block}
+.isla-adventure-hud :is(.isla-status,.isla-wallet,.isla-location-ribbon,.isla-camera,.isla-links button,.isla-hud-menu,.isla-hud-actions button),
+.jeepney-ui .jeepney-mini,.mobile-ui .stick-base,.residential-ui .residential-navigation {
+  background:var(--glass);border:var(--line);box-shadow:var(--shine);border-radius:var(--rad);
+  -webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost)
 }
-.isla-status {position:absolute;top:var(--top);left:var(--edge);width:clamp(166px,24vw,222px)}
-.isla-status .isla-profile-badge {width:100%;gap:9px;padding:6px 8px 7px}
-.isla-portrait-face {position:relative;width:44px;height:44px;flex:none}
-.isla-portrait-face svg {width:100%;height:100%;border-radius:50%;border:2px solid var(--gold)}
-.isla-portrait-face b {position:absolute;left:50%;bottom:-5px;transform:translateX(-50%);white-space:nowrap;
-  background:linear-gradient(#ffe9a0,#ddaa55);color:#253742;border-radius:8px;padding:1px 6px;font:900 10px system-ui}
+/* Character card, wallet and independent shortcuts follow the left edge. */
+.isla-status {position:absolute;top:var(--top);left:var(--edge);width:var(--status)}
+.isla-status .isla-profile-badge {width:100%;height:62px;gap:10px;padding:7px 11px 8px 8px;border-radius:inherit}
+.isla-portrait-face {position:relative;width:43px;height:43px;flex:none;margin-top:-3px}
+.isla-portrait-face svg {width:100%;height:100%;border-radius:50%;border:1.5px solid #ffffffeb}
+.isla-portrait-face b {position:absolute;left:50%;bottom:-6px;transform:translateX(-50%);white-space:nowrap;
+  background:var(--sea);color:#0c3840;border-radius:9px;padding:2px 6px;font:800 9px/1.15 system-ui;text-shadow:none}
 .isla-profile-copy {flex:1;display:grid;gap:4px;min-width:0}
 .isla-nameplate,.isla-destination>span {display:flex;align-items:center;justify-content:space-between;gap:4px;min-width:0}
 .isla-nameplate strong,.isla-destination strong,.isla-destination small {overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
-.isla-nameplate strong {font-size:12px}
-.isla-nameplate small {font-size:8px;color:var(--gold);letter-spacing:.07em}
-.isla-health,.isla-explore-track {position:relative;overflow:hidden;background:#081f2c;border-radius:5px;box-shadow:0 1px #fff3;height:12px}
-.isla-health i,.isla-explore-fill {display:block;height:100%;background:linear-gradient(#fa9277,#d34d48);border-radius:4px}
-.isla-explore-fill {background:linear-gradient(#65cce4,#2181af)}
-.isla-health b,.isla-explore-track b {position:absolute;inset:0;font:800 9px/12px system-ui;color:white;text-shadow:0 1px 2px #132239,0 0 3px #092335}
-.isla-status .isla-wallet {width:100%;justify-content:space-around;font-size:11px;min-height:30px;border-top:1px solid #e9c27755}
-.isla-wallet span {display:flex;align-items:center;gap:5px}
-.isla-wallet span:first-child:before {content:'';border:2px solid #ffe391;width:10px;height:10px;border-radius:50%;
-  background:linear-gradient(120deg,#fff9c5,#df9023);box-shadow:inset 0 0 0 1px #b17930}
-.isla-wallet span:last-child:before {content:'';width:9px;height:9px;background:#4bcab6;border:1px solid #9ef9e1;transform:rotate(45deg)}
-.isla-adventure-hud .isla-location-ribbon {
-  position:absolute;top:var(--top);left:50%;transform:translateX(-50%);gap:8px;
-  width:clamp(206px,31vw,290px);padding:6px 10px 6px 6px;min-height:48px
+.isla-nameplate strong {font-size:13px;font-weight:750;letter-spacing:-.025em}
+.isla-nameplate small {font-size:8px;color:var(--sea);letter-spacing:.08em;text-transform:uppercase}
+.isla-health,.isla-explore-track {display:flex;align-items:center;gap:5px}
+.isla-health>span,.isla-explore-track>span {flex:1;height:6px;border-radius:9px;background:#03152266;overflow:hidden}
+.isla-health i,.isla-explore-fill {height:100%;display:block;border-radius:9px;background:linear-gradient(90deg,#ff7187,#ffab8d)}
+.isla-explore-fill {background:linear-gradient(90deg,#59c6fc,#8ff1ff)}
+.isla-health b,.isla-explore-track b {font:650 9px/1.2 system-ui;white-space:nowrap}
+.isla-health svg {width:11px;height:11px;color:#ff9d9f}
+.isla-status .isla-wallet {
+  position:absolute;top:calc(100% + 5px);left:-1px;width:var(--status);height:31px;
+  gap:6px;font-size:11px;border-radius:14px
 }
-.isla-ribbon-compass {display:grid;place-items:center;flex:none;background:radial-gradient(#215565,#0f2536);border-radius:50%;border:var(--rim);width:35px;height:35px}
+.isla-wallet svg {width:16px;height:16px;color:var(--sea)}
+.isla-wallet svg:first-child {color:var(--sun)}
+.isla-wallet span:first-of-type {border-right:var(--stroke);padding-right:9%;margin-right:5%}
+.isla-links {position:absolute;top:calc(var(--top) + 108px);left:var(--edge);width:var(--status);display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.isla-links button {height:39px;gap:7px;font-size:11.5px}
+.isla-links button svg {width:19px;height:19px;color:var(--sea)}
+.isla-links [data-shortcut=plots] svg {color:#ffdfad}
+.isla-links [data-shortcut=market] svg {color:#ffc6b5}
+/* Center compass folds down under the arch so its village sign stays readable. */
+.isla-adventure-hud .isla-location-ribbon {
+  position:absolute;top:var(--top);left:50%;transform:translateX(-50%);gap:9px;
+  width:clamp(226px,31vw,286px);padding:5px 12px 5px 6px;min-height:46px
+}
+.isla-ribbon-compass {display:grid;place-items:center;flex:none;position:relative;background:#92fbe521;
+  border-radius:50%;border:1px solid #bdfff78a;width:34px;height:34px;color:var(--sea)}
+.isla-ribbon-compass::before {content:'';position:absolute;inset:2px;border-radius:50%;border:1px dashed #f1fffb67}
+.isla-ribbon-compass svg {width:20px;height:20px}
 .isla-destination {min-width:0;flex:1;display:grid;gap:3px;text-align:left}
-.isla-destination strong {font:700 14px/1.15 Georgia,serif}
-.isla-destination .isla-clock,.isla-nameplate .isla-clock {flex:none;margin:0;font-size:10px}
-.isla-location-ribbon .isla-destination .isla-location-distance {font:600 11px/1.2 system-ui;color:#c1e7d9;max-width:none}
-.isla-destination b {flex:none;color:#ffdf93;font-size:11px}
-.isla-links {position:absolute;top:calc(var(--top) + 100px);left:var(--edge);display:grid;gap:6px;justify-items:start}
-.isla-links span {max-width:140px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.isla-links button {padding:0 13px 0 5px;justify-content:flex-start;gap:8px;min-height:39px;min-width:102px;border-radius:20px;font-size:12px}
-.isla-hud-menu {position:absolute;left:50%;bottom:var(--base);transform:translateX(-50%);padding:4px 6px;display:flex}
-.isla-hud-menu button {width:clamp(44px,6.7vw,62px);height:53px;flex-direction:column;gap:2px}
-.isla-hud-menu svg {width:33px;height:33px;border-radius:50%;padding:3px;border:1px solid #cbab70;
-  background:radial-gradient(ellipse at 40% 20%,#417479,#14283e 85%);box-shadow:inset 0 -2px #0003}
-.isla-hud-menu small {font:700 10px/1.2 system-ui}
-.isla-hud-actions {position:absolute;bottom:var(--base);width:75px;height:75px}
-html[data-joystick-side="right"] .isla-hud-actions {left:calc(var(--edge) + 10px)}
-html[data-joystick-side="left"] .isla-hud-actions {right:max(22px,env(safe-area-inset-right))}
+.isla-destination strong {font:750 13px/1.2 system-ui;letter-spacing:-.02em}
+.isla-destination .isla-clock,.isla-nameplate .isla-clock {flex:none;color:var(--mist);margin:0;font-size:10px;font-weight:600}
+.isla-location-ribbon .isla-destination .isla-location-distance {font:550 11px/1.2 system-ui;color:#f3fffe;max-width:none}
+.isla-destination b {flex:none;color:var(--sea);font-size:11px}
+.at-gate .isla-nameplate small {display:none}
+.at-gate .isla-location-ribbon {top:max(5px,env(safe-area-inset-top));min-height:0;padding-block:3px}
+.at-gate .isla-destination {gap:0}
+.at-gate .isla-destination strong {font-size:12px}
+.at-gate .isla-ribbon-compass {width:28px;height:28px}
+/* Map and camera */
+.jeepney-ui .jeepney-mini {top:var(--top);right:var(--far);padding:0;width:var(--map);height:var(--map);border-radius:50%}
+.jeepney-mini svg>circle {fill:#fff2;stroke:#ffffff75;stroke-width:1}
+.jeepney-mini svg text {font:900 10px system-ui;fill:white;stroke:#173949;stroke-width:2px;paint-order:stroke}
+.jeepney-mini span {display:none}
+.jeepney-mini #isla-mini-heading {fill:#fff;stroke:#13324c;stroke-width:2px}
+.jeepney-mini.opened {outline:2px solid var(--sea)}
+.isla-adventure-hud .isla-camera {
+  position:absolute;top:var(--top);right:calc(var(--far) + var(--map) + 7px);width:41px;height:41px;border-radius:50%
+}
+.isla-camera svg {width:21px;height:21px}
+.isla-clean-view body > :not(#game):not(#rotate-warning) {visibility:hidden!important;pointer-events:none!important}
+/* Translucent dock and contextual controls */
+.isla-hud-menu {
+  position:absolute;left:50%;bottom:var(--base);transform:translateX(-50%);padding:4px;display:flex;
+}
+.isla-adventure-hud .isla-hud-menu {border-radius:23px}
+.isla-hud-menu button {width:clamp(45px,7vw,63px);height:49px;flex-direction:column;gap:3px;border-radius:18px}
+.isla-hud-menu svg {width:23px;height:23px}
+.isla-hud-menu small {font:600 10px/1.2 system-ui}
+.isla-hud-menu .isla-hud-action-look {color:#bdffee;background:linear-gradient(140deg,#a2ffeb45,#84f2fd1f);border:1px solid #9cffe344}
+.isla-hud-menu .isla-hud-action-look[aria-pressed=false] {color:#ffe0ac;background:#ffbe6624;border-color:#ffcf9155}
+.isla-hud-menu [data-shortcut=help] {margin-left:5px;position:relative}
+.isla-hud-menu [data-shortcut=help]::before {content:'';position:absolute;left:-3px;height:55%;border-left:var(--stroke)}
+.isla-hud-actions {position:absolute;bottom:var(--base);width:108px;height:48px}
+html[data-joystick-side="right"] .isla-hud-actions {left:var(--edge)}
+html[data-joystick-side="left"] .isla-hud-actions {right:var(--far)}
+.isla-hud-actions button {height:100%;width:100%;gap:7px}
 html[data-joystick-side="left"] .isla-hud-actions .isla-hud-interact,
 html[data-joystick-side="right"] .isla-hud-actions .isla-hud-interact {
-  position:absolute;left:auto;right:0;bottom:0;width:100%;height:100%;
-  flex-direction:column;gap:0;border-radius:50%;border:3px solid #ffdc94;background:radial-gradient(#338578,#103849);
-  box-shadow:0 0 0 3px #12364bbf,0 5px 10px #001c2d55
+  position:absolute;left:auto;right:0;bottom:0;border-color:#a5ffe8bd;background:linear-gradient(150deg,#b9fff3,#74e3cb);
+  color:#0f3842;text-shadow:none
 }
-.isla-hud-interact small {font-size:11px}
+.isla-hud-actions [data-shortcut=activities] svg {color:var(--sea)}
+.isla-hud-interact small {font-size:13px;font-weight:750}
 .isla-hud-actions .isla-hud-interact:disabled {visibility:hidden;pointer-events:none}
 .isla-adventure-hud .isla-hud-actions .isla-hud-interact[data-caption]::after {
-  bottom:calc(100% + 7px);left:-8px;right:auto;max-width:33vw;overflow:hidden;text-overflow:ellipsis;padding:5px 9px;font-size:11px
+  bottom:calc(100% + 6px);left:0;right:auto;max-width:31vw;overflow:hidden;text-overflow:ellipsis;
+  padding:6px 10px;font-size:11px;color:white;background:var(--deep);border:var(--stroke)
 }
-html[data-joystick-side="left"] .isla-adventure-hud .isla-hud-interact[data-caption]::after {right:-8px;left:auto}
-.isla-journal {pointer-events:auto;width:min(435px,82vw);max-height:85dvh;overflow-y:auto;touch-action:pan-y;
-  color:var(--ink);border:var(--rim);border-radius:18px;padding:0;background:#103642;box-shadow:0 10px 58px #04192380}
-.isla-journal::backdrop {background:#031b28a8}
-.isla-journal header {display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;background:var(--panel);
-  border-bottom:1px solid #efcb7c55;padding:5px 8px 5px 18px;color:#ffde98;font:700 20px Georgia,serif}
-.isla-journal header button {width:42px;height:42px;font:26px system-ui}
-.isla-journal section {display:grid;gap:7px;padding:12px 16px 18px}
-.isla-journal p {margin:2px 1px 7px;color:#e3eee8;font:500 13px/1.45 system-ui}
-.isla-journal .isla-entry {display:flex;align-items:center;justify-content:space-between;gap:6px;
-  text-align:left;font:650 13px system-ui;min-height:44px;padding:9px 12px;border-radius:10px;background:#082a35}
-.isla-journal button.isla-entry {background:#21545a;border:1px solid #a6d8ba4d}
-.isla-journal .isla-entry b {color:#ffdc8b;white-space:nowrap;font-size:12px}
-/* Keep landmark sight lines clear and delegate legacy controls to their original handlers. */
+html[data-joystick-side="left"] .isla-adventure-hud .isla-hud-interact[data-caption]::after {right:0;left:auto}
+/* The inner line matches the walking threshold in joystick-math. */
+.mobile-ui .stick-base {width:108px;height:108px;background:radial-gradient(circle,#12314639,#14304152 63%,#edfaff30 68%,#e7ffff12);
+  border-radius:50%;border:1.5px solid #ffffffa8;box-shadow:var(--shine);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+.stick-run-ring {inset:6px;border:0;background:none}
+.stick-run-ring span {display:none}
+.stick-move-zone {inset:17%;border:1px solid #ffffff70;background:#0f344119}
+.stick-knob {background:linear-gradient(145deg,#fff,#d1f4f4ac);border:1px solid #fffe;box-shadow:0 3px 10px #08203255,inset 1px 1px 4px #ffffffeb}
+.stick-knob::after {content:'';position:absolute;inset:37%;border:1.5px solid #426576a1;border-radius:50%}
+.mobile-ui .stick-base.running .stick-knob {background:linear-gradient(150deg,#fafffe,#68f1d7)}
+.mobile-ui .stick-base.running .stick-run-ring {box-shadow:0 0 10px #91ffe1,inset 0 0 8px #91ffe1;border:1px solid #a4ffea}
+/* Keep camera gestures clear and use the existing control handlers. */
 body:has(.isla-adventure-hud) :is(.guide-objective,.basilica-location,.isla-old-overlay,.isla-old-map-link),
-.isla-adventure-hud.at-gate .isla-location-ribbon,.at-gate .isla-nameplate small,
 body:has(.residential-navigation:not([hidden])) .isla-location-ribbon {display:none}
 .residential-open,.settings-toggle,.guide-talk,.basilica-pray,.basilica-light-candle,.jeepney-board-nearby,.garden-action {
   opacity:0;pointer-events:none!important;position:fixed;left:-200vw!important
 }
 .exploration-hud {display:none!important;}
 .isla-vendor-talk,.residential-nearby {bottom:max(80px,calc(env(safe-area-inset-bottom) + 74px))!important}
-.jeepney-ui .jeepney-mini {top:max(10px,env(safe-area-inset-top));right:max(13px,env(safe-area-inset-right));
-  width:91px;height:91px;border:3px solid #edcc87;background:#102e3a;box-shadow:0 0 0 2px #19454b,0 3px 10px #0b243988}
-.jeepney-mini span {border-color:#efcb81;background:#123540}
-.game-settings {top:max(9px,env(safe-area-inset-top));right:max(12px,env(safe-area-inset-right))}
+.game-settings {top:var(--top);right:var(--far)}
 .settings-panel {max-height:calc(100dvh - 24px)}
-.stick-base {width:108px;height:108px;background:radial-gradient(#17536188,#102836a8);border:2px solid #efcf89dd;box-shadow:0 0 0 3px #09253355,inset 0 0 15px #091e3199}
-.stick-run-ring {border:3px solid #e7c28780}
-.stick-run-ring span {display:none}
-.stick-knob {background:radial-gradient(circle at 40% 30%,#55868e,#133346);border-color:#f4d99d}
-.stick-knob::after {content:'✥';position:absolute;inset:0;display:grid;place-items:center;color:#ffe4a1;font:26px system-ui}
-@media(max-height:410px){
-  .isla-links {top:calc(var(--top) + 100px);gap:3px}
-  .isla-links button {min-height:35px}
-  .isla-hud-actions {width:65px;height:65px}
-  .isla-hud-menu button {height:48px}
-  .jeepney-ui .jeepney-mini {width:78px;height:78px}
-  .stick-base {width:96px;height:96px}
+/* Shared panel surfaces, with a deeper tint for long text. */
+.isla-adventure-hud .isla-journal,.game-settings .settings-panel,.jeepney-ui .jeepney-card,
+.residential-ui .residential-dialog,.guide-ui .guide-card,.basilica-ui .basilica-card,dialog.isla-speech {
+  color:white;background:var(--deep);border:var(--line);border-radius:23px;outline:0;
+  box-shadow:var(--shine),0 12px 46px #05172f4d;-webkit-backdrop-filter:var(--frost);backdrop-filter:var(--frost)
 }
-@media(max-height:360px),(max-width:690px){
-  .isla-status .isla-profile-badge {padding:4px 6px}
+.isla-journal {pointer-events:auto;width:min(425px,86vw);max-height:87dvh;overflow-y:auto;touch-action:pan-y;padding:0;overscroll-behavior:contain}
+.isla-journal::backdrop,.isla-speech::backdrop,.guide-ui .guide-shade,.residential-ui .residential-shade {background:#08192c77}
+.isla-journal header {
+  display:flex;align-items:center;gap:10px;position:sticky;top:0;z-index:1;
+  background:linear-gradient(130deg,#2a4957,#1a3444);border-bottom:var(--stroke);
+  padding:10px 14px 10px 18px;font:700 18px system-ui;letter-spacing:-.02em
+}
+.isla-journal-icon {color:var(--sea)}
+.isla-journal-icon svg {width:25px;height:25px}
+.isla-journal header button {width:38px;height:38px;background:#ffffff1c;border-radius:50%;margin-left:auto}
+.isla-journal header button svg {width:18px;height:18px}
+.isla-journal section {display:grid;gap:7px;padding:12px 16px 18px}
+.isla-journal p {margin:2px 1px 7px;color:var(--mist);font:500 13px/1.45 system-ui}
+.isla-journal .isla-entry {display:flex;align-items:center;justify-content:space-between;gap:6px;
+  text-align:left;font:600 13px system-ui;min-height:44px;padding:9px 12px;border-radius:13px;background:#0002}
+.isla-journal button.isla-entry {background:#ffffff14;border:var(--stroke)}
+.isla-journal button.isla-entry:active {background:#baffef35}
+.isla-journal .isla-entry b {color:var(--sea);white-space:nowrap;font-size:12px}
+.jeepney-ui .jeepney-card {right:calc(var(--far) + var(--map) + 8px);padding:13px}
+.jeepney-card .jeepney-header small,.jeepney-card .jeepney-message,.guide-ui :is(.guide-step,.guide-card header small),
+.residential-ui .residential-dialog header small,.basilica-ui :is(.basilica-card small,.basilica-symbol),.isla-speech strong {color:var(--sea)}
+.jeepney-card :is(.jeepney-instructions,footer,.jeepney-stop-label small),.residential-ui :is(.residential-entrance,.residential-description),
+.game-settings .settings-panel p {color:var(--mist)}
+.jeepney-card .jeepney-stop,.jeepney-card .jeepney-arrival,.residential-ui :is(.residential-map,.residential-detail,.residential-plot,.residential-clear),
+.game-settings .settings-panel select,.guide-ui .guide-back {background:#ffffff12;color:white;border:var(--stroke)}
+.game-settings .settings-panel option {color:#112f44;background:#f6ffff}
+.jeepney-card .jeepney-stop.locked {opacity:.78}
+.jeepney-card :is(.jeepney-stop-icon,.jeepney-close),.residential-ui :is(.residential-cancel,.residential-close),.guide-ui .guide-close {background:#ffffff21;color:white}
+.jeepney-card :is(.jeepney-arrival-title,.jeepney-stop-action),.residential-ui :is(.residential-lane,.residential-arrow) {color:var(--sea)}
+.guide-ui .guide-card h2,.basilica-ui :is(.basilica-card h2,.basilica-close),.residential-ui :is(.residential-dialog h2,.residential-navigation) {color:white}
+.guide-ui .guide-progress span {background:#ffffff36}
+.guide-ui :is(.guide-next,.guide-progress span.active),.residential-ui :is(.residential-guide,.residential-plot[aria-pressed=true]),
+.jeepney-card .jeepney-continue,.settings-panel .settings-close,.basilica-ui .basilica-amen,.isla-speech button {
+  background:var(--sea);border-color:transparent;color:#11383d;text-shadow:none;box-shadow:none
+}
+@media(max-height:380px),(max-width:700px){
+  .isla-adventure-hud {--status:174px}
+  .isla-status .isla-profile-badge {height:55px;gap:7px;padding:4px 8px}
   .isla-nameplate small {display:none}
+  .isla-nameplate strong {font-size:12px}
   .isla-portrait-face {width:36px;height:36px}
-  .isla-links {top:calc(var(--top) + 93px);display:flex;gap:4px}
-  .isla-links button {min-width:43px;height:48px;flex-direction:column;font-size:10px;gap:1px;padding:1px 5px;border-radius:10px}
-  .isla-links span {max-width:117px}
-  .isla-links svg {width:23px;height:23px}
-  .isla-hud-menu {padding:2px}
-  .isla-hud-menu button {height:45px}
-  .isla-hud-menu svg {width:29px;height:29px}
-  .isla-hud-menu small {font-size:9px}
-  .isla-adventure-hud .isla-location-ribbon {left:53%;width:215px}
+  .isla-links {top:calc(var(--top) + 99px);gap:5px}
+  .isla-links button {font-size:11px;gap:5px}
+  .isla-adventure-hud .isla-hud-menu {padding:3px;border-radius:20px}
+  .isla-hud-menu button {height:45px;width:clamp(42px,7vw,56px)}
+  .isla-hud-menu svg {width:21px;height:21px}
+  .isla-adventure-hud .isla-location-ribbon {width:221px}
+  .mobile-ui .stick-base {width:95px;height:95px}
+  .isla-hud-actions {width:96px;height:45px}
+  .isla-camera svg {width:20px;height:20px}
 }
-@media(max-width:600px){
-  .isla-adventure-hud .isla-location-ribbon {left:55%;width:196px}
-  .isla-ribbon-compass {width:26px;height:26px}
+@media(max-width:700px){
+  :root {--map:76px;--edge:max(8px,env(safe-area-inset-left));--far:max(8px,env(safe-area-inset-right))}
+  .isla-adventure-hud .isla-location-ribbon {left:54%;width:202px;gap:5px;padding-inline:5px 9px}
+  .isla-ribbon-compass {width:28px;height:28px}
   .isla-destination strong {font-size:12px}
-  .isla-hud-menu button {width:40px}
-}
-.isla-hud-action-look[aria-pressed=false] svg {border-color:#78fadd;background:#216767}
-
-@media(min-width:691px) and (max-height:360px) {
-  .isla-adventure-hud .isla-location-ribbon {left:50%;width:239px}
-}
-@media(max-width:690px) {
+  .isla-hud-menu button {width:42px}
+  .isla-hud-menu small {font-size:9px}
   .isla-hud-menu {left:calc(50% + (env(safe-area-inset-left) - env(safe-area-inset-right))/2)}
+  .isla-adventure-hud .isla-camera {width:38px;height:38px;right:calc(var(--far) + var(--map) + 3px)}
+  .isla-hud-actions {width:90px}
+}
+@media(max-height:345px) {
+  .at-gate .isla-location-ribbon {top:3px;padding-block:2px}
+  .isla-links button {height:35px}
 }
