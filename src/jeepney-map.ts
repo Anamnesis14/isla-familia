@@ -7,7 +7,10 @@ import {
 } from './travel-routes';
 
 import { keepPlayerVisible } from './clear-view';
-import { isNearJeepneyBoardingPoint } from './bayanihan-landscape-layout';
+import { villageCoastRadius } from './organic-islands';
+import { CHURCH } from './bayanihan-church-state';
+import { routes, lake, lighthouse, dojo, midway, treehouses } from './expansion-layout';
+import { HOME_PLOTS, TREE_PLAN, isNearJeepneyBoardingPoint } from './bayanihan-landscape-layout';
 
 const NS = 'http://www.w3.org/2000/svg';
 type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: number };
@@ -157,7 +160,7 @@ export function createJeepneyMap(
           '<circle cx="-5" cy="6" r="2" fill="#29394a"/><circle cx="5" cy="6" r="2" fill="#29394a"/>',
         '</g>',
         '<g id="jeepney-map-you"><circle r="5" fill="white" stroke="#20546e" stroke-width="2.5"/></g>',
-        '<text x="12" y="14" font-size="10" fill="#27546a" font-weight="bold">N ↑ · BUILT WORLD</text>',
+        '<text x="12" y="14" font-size="10" fill="#27546a" font-weight="bold">N ↑</text>',
       '</svg>',
       '<div class="jeepney-message" aria-live="polite">Walk around to unlock stations.</div>',
       '<div class="jeepney-stop-list"></div>',
@@ -220,16 +223,45 @@ export function createJeepneyMap(
         stroke:'#e9d39e','stroke-width':root===mapWorld?'5':'2'
       }));
     }
-    for(const island of VILLAGE_CENTERS){
-      const p=project(island.x,island.z);
-      const big=root===mapWorld,homeIsland=island.id==='bayanihan';
-      root.appendChild(svg<SVGEllipseElement>('ellipse',{
-        cx:String(p.x),cy:String(p.y),
-        rx:String(big?(homeIsland?46:25):(homeIsland?14:8)),
-        ry:String(big?(homeIsland?31:18):(homeIsland?14:8)),
-        fill:fills[island.id],stroke:'#f6edcf','stroke-width':big?'2.6':'1'
-      }));
+    // Build once per map. Only the camera transform changes while walking.
+    const big=root===mapWorld;
+    const phase={farm:.62,fishing:1.47,market:2.53,forest:3.64,festival:4.52,fighting:5.71};
+    const xy=(x:number,z:number)=>{
+      const p=project(x,z);
+      return p.x.toFixed(2)+','+p.y.toFixed(2);
+    };
+    function line(d:string,stroke:string,width:number,fill='none'){
+      root.appendChild(svg<SVGPathElement>('path',{d,stroke,fill,'stroke-width':String(width),
+        'stroke-linejoin':'round','stroke-linecap':'round','pointer-events':'none'}));
     }
+    for(const {id,x,z} of VILLAGE_CENTERS){
+      const coast=Array.from({length:96},(_,i)=>{
+        const a=i*Math.PI/48,dx=Math.sin(a),dz=Math.cos(a);
+        // Bayanihan has a rounded square shelf and the extended basilica headland.
+        const r=id==='bayanihan'
+          ? .55*89/Math.max(Math.abs(dx),Math.abs(dz))+
+            .45*(106/(Math.abs(dx)**5+Math.abs(dz)**5)**.2+20*Math.max(0,-dz)**12)
+          : villageCoastRadius(id==='farm'?'Farm Island':id+' painted',a,phase[id]);
+        return xy(x+r*dx,z+r*dz);
+      });
+      const d='M'+coast.join('L')+'Z';
+      line(d,'#72c7c7',big?5:1.7);
+      line(d,'#ffe3aa',big?2.4:.85,fills[id]);
+    }
+    const ring=Array.from({length:64},(_,i)=>xy(48*Math.sin(i*Math.PI/32),48*Math.cos(i*Math.PI/32)));
+    line('M'+ring.join('L')+'Z M'+xy(0,89)+'L'+xy(0,CHURCH.front),'#fae1ac',big?2.3:.93);
+    for(const route of routes)line('M'+route.path.map(p=>xy(p.x,p.z)).join('L'),'#ffedc4',big?1:.4);
+    const box=(x:number,z:number,w:number,h:number,color:string)=>{
+      line('M'+[xy(x-w,z-h),xy(x+w,z-h),xy(x+w,z+h),xy(x-w,z+h)].join('L')+'Z',
+        '#554731',big?.35:.12,color);
+    };
+    for(const plot of HOME_PLOTS)box(plot.x,plot.z,3,3,'#f5dca3');
+    for(const tree of [...TREE_PLAN,...treehouses])box(tree.x,tree.z,2,2,'#347759');
+    box(CHURCH.x,(CHURCH.front+CHURCH.back)/2,CHURCH.halfWidth,(CHURCH.front-CHURCH.back)/2,'#c57754');
+    line('M'+xy(0,-69)+'L'+xy(0,-92)+'M'+xy(-6,-78)+'L'+xy(6,-78),'#fff7df',big?1.6:.6);
+    for(const p of [lighthouse,dojo,midway])box(p.x,p.z,5,5,'#b96449');
+    const pond=project(lake.x,lake.z);
+    root.appendChild(svg<SVGCircleElement>('circle',{cx:String(pond.x),cy:String(pond.y),r:big?'4':'1.5',fill:'#69bccc'}));
     const plaza=project(0,0);
     root.appendChild(svg<SVGCircleElement>('circle',{
       cx:String(plaza.x),cy:String(plaza.y),r:root===mapWorld?'6':'3',
@@ -250,7 +282,13 @@ export function createJeepneyMap(
     text.textContent = stop.icon;
     const title = svg<SVGTitleElement>('title', {});
     title.textContent = stop.name;
-    marker.append(circle, text, title);
+    const name=svg<SVGTextElement>('text',{
+      x:String(xy.x),y:String(xy.y+(stop.id==='forest'?-13:18)),
+      'text-anchor':'middle','font-size':'9','font-weight':'700',
+      fill:'#103748',stroke:'#fff8df','stroke-width':'2.6','paint-order':'stroke'
+    });
+    name.textContent=stop.name.replace(' Village','');
+    marker.append(circle, text, title, name);
     marker.addEventListener('click', () => choose(stop));
     marker.addEventListener('keydown', event => {
       if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); choose(stop); }

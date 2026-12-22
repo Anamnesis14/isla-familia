@@ -39,14 +39,13 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <span class="isla-destination"><span><strong class="isla-location-name"></strong></span>
       <span><small class="isla-location-distance"></small><b></b></span></span>
     </button>
-    <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Clean view">${icon('camera')}</button>
+    <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Creator">${icon('camera')}</button>
+    <button class="isla-camera isla-hud-action-look" aria-label="Open World camera. Switch to Follow" aria-pressed="true">${icon('look')}<small hidden>World</small></button>
     <nav class="isla-links" aria-label="Village shortcuts">
       <button data-shortcut="routes">${icon('routes')}<span>Routes</span></button>
-      <button data-shortcut="creator">${icon('camera')}Creator</button>
       <button data-shortcut="catcher">${icon('catch')}Catcher</button>
       <button data-shortcut="grinder">${icon('slash')}Grinder</button>
       <button data-shortcut="market">${icon('market')}Market</button>
-      <button class="isla-hud-action-look" aria-label="Switch camera mode" aria-pressed="true">${icon('look')}<small>World</small></button>
     </nav>
     <div class="isla-hud-actions">
       <button data-shortcut="catch">${icon('catch')}Catch</button>
@@ -203,7 +202,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       }
       row('Find a shop','Market  ›',()=>show('market'));
     }else{
-      text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap World or Follow to switch camera modes.');
+      text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap the eye beside Creator to switch camera modes.');
       text('Tap the camera beside the minimap to hide the controls for a screenshot. Tap the scenery to bring them back.');
       text('Approach a person or activity to reveal its action. Tap the location banner for quests. The arrow points toward your destination in camera view. Distances are straight-line metres.');
       text('Tap Map for jeepneys to discovered stops. Walk down a beach to swim. Summon a banca at a Fishing pier or swim northeast of the piers to dive.');
@@ -250,6 +249,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     const openWorld=toggleCameraMode();
     const label=focus.querySelector('small')!;
     label.textContent=openWorld?'World':'Follow';
+    focus.setAttribute('aria-label',label.textContent+' camera. Switch to '+(openWorld?'Follow':'Open World'));
     focus.setAttribute('aria-pressed',String(openWorld));
   });
   const interact=select<HTMLButtonElement>('.isla-hud-interact');

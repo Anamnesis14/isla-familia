@@ -268,3 +268,36 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
   .isla-links button {height:28px}
   .isla-adventure-hud {--cell:31px}
 }
+
+/* Both camera tools inherit the same modal visibility and safe-area rules. */
+.isla-adventure-hud .isla-camera.isla-hud-action-look {
+  right:calc(var(--far) + var(--map) + 54px);
+  color:#a3f2df;
+}
+.isla-adventure-hud .isla-camera[aria-pressed=false] {
+  color:#ffe0a2;
+  box-shadow:inset 0 0 0 2px #f1c67f;
+}
+@media(max-width:700px) {
+  .isla-adventure-hud .isla-location-ribbon {left:50%;width:min(202px,calc(100vw - 2 * var(--status) - 35px))}
+  .isla-adventure-hud .isla-camera {width:36px;height:36px}
+  .isla-adventure-hud .isla-camera.isla-hud-action-look {right:calc(var(--far) + var(--map) + 48px)}
+}
+
+/* Give the atlas and destination list separate landscape columns. */
+@media (orientation:landscape) {
+  body:has(.jeepney-card:not([hidden])) :is(.isla-adventure-hud,.jeepney-mini) {visibility:hidden;pointer-events:none}
+  .jeepney-ui .jeepney-card {
+    inset:var(--top) var(--far) var(--base) var(--edge);margin:auto;
+    width:min(980px,calc(100vw - var(--edge) - var(--far)));height:min(540px,calc(100dvh - var(--top) - var(--base)));
+    display:grid;grid-template-columns:minmax(0,1fr) 39%;grid-template-rows:auto minmax(0,1fr) auto;
+    gap:8px;padding:10px;
+  }
+  .jeepney-card .jeepney-header {grid-column:1/-1}
+  .jeepney-card :is(.jeepney-instructions,footer) {display:none}
+  .jeepney-card .jeepney-route-map {height:100%;min-height:0;grid-area:2/1}
+  .jeepney-card .jeepney-stop-list {grid-area:2/2/4/3;max-height:none;grid-template-columns:1fr;grid-auto-rows:minmax(40px,1fr);touch-action:pan-y}
+  .jeepney-card .jeepney-message {grid-area:3/1;margin:0}
+  .jeepney-card .jeepney-arrival {grid-area:2/2/4/3;align-content:center;background:#173952;z-index:1;margin:0}
+  .jeepney-card:has(.jeepney-arrival:not([hidden])) .jeepney-stop-list {visibility:hidden}
+}
