@@ -251,7 +251,8 @@ body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-s
 .isla-hud-menu button:disabled {opacity:.5}
 .isla-links button[aria-pressed=true]:not(.isla-hud-action-look),.isla-hud-menu button[aria-pressed=true] {color:#ffedbc;background:linear-gradient(150deg,#97572cf5,#603720e8);box-shadow:inset 0 0 0 1px #ffda87}
 .isla-links {gap:4px}
-.isla-links button {height:clamp(26px,7.2dvh,37px)}
+.isla-links button {height:clamp(24px,6.4dvh,33px);font-size:10.5px;gap:6px}
+.isla-links button svg {width:16px;height:16px}
 .isla-links small {font:inherit}
 .isla-adventure-hud .isla-hud-actions {width:var(--pair);height:calc(2 * var(--cell) + 4px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .isla-hud-actions button {font-size:11px;gap:3px;min-width:0}
@@ -271,6 +272,6 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 }
 @media(max-height:330px) {
   .isla-links {top:calc(var(--top) + 91px);gap:2px}
-  .isla-links button {height:26px}
+  .isla-links button {height:24px}
   .isla-adventure-hud {--cell:31px}
 }
