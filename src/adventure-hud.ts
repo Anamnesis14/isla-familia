@@ -386,7 +386,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     else if(!action&&usable(target))target.click();
     lastUpdate=-Infinity;
   };
-  return {isOpen:()=>dialog.open,update(x:number,z:number){
+  return {isOpen:()=>dialog.open,open(page:string){services.reset();show(page);},update(x:number,z:number){
     const now=performance.now();
     if(now-lastUpdate<150)return;
     lastUpdate=now;

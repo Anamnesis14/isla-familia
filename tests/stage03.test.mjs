@@ -138,6 +138,18 @@ test('saved position never points inside a home interior', () => {
   assert.match(worker, /Math\.max\(-85, Math\.min\(85, Math\.round\(v \* 100\) \/ 100\)\)/);
 });
 
+test('guests are told to sign in before they claim a lot', () => {
+  const main = read('../src/main.ts');
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(housing, /if \(!economy\.isSignedIn\(\)\) \{\s*const note = document\.createElement\('p'\);/);
+  assert.match(housing, /Sign in or create an account to claim this lot and own a home\./);
+  assert.match(housing, /signIn\.onclick = \(\) => \{ shade\.hidden = true; onSignIn\?\.\(\); \};/);
+  assert.match(housing, /onSignIn\?\.\(\)/);
+  assert.match(economy, /state\.message = 'Sign in first\. Open Menu › Account\.'/);
+  assert.match(hud, /open\(page:string\)\{services\.reset\(\);show\(page\);\}/);
+  assert.match(main, /openAccount = \(\) => adventureHud\.open\('account'\);/);
+});
+
 test('trade history shows which items and coins each side gave', () => {
   assert.match(worker, /mine: r\.a_id === player\.id \? "a" : "b"/);
   assert.match(worker, /SELECT a_id,data,at FROM trade_history/);

@@ -412,7 +412,8 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const economy = createEconomy();
 const marketVendors = safeMode ? null : createMarketVendors(scene,player,economy);
-const housing = safeMode ? null : createHousing(scene,player,camera,economy,()=>controls.reset());
+let openAccount = () => {};
+const housing = safeMode ? null : createHousing(scene,player,camera,economy,()=>controls.reset(), () => openAccount());
 const multiplayer = safeMode ? null : new MultiplayerWorld(scene,player,economy);
 const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
 player.position.set(openingView.x, 1.12, openingView.z);
@@ -606,6 +607,7 @@ const adventureHud = createAdventureHud(() => {
   position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
   action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);}
 });
+openAccount = () => adventureHud.open('account');
 // A camera mode change in Settings updates the existing HUD toggle state.
 gameSettings.onChange(() => {
   const world = gameSettings.getOptions().cameraMode !== 'follow';

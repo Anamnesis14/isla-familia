@@ -201,27 +201,42 @@ export function createEconomy() {
       return Array.isArray(data?.plots) ? data.plots : [];
     },
     async claimLot(plotId: number): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/housing/claim', 'POST', { plotId }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Claim failed.'; notify(); return false; }
     },
     async buyHouse(houseId: string): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/housing/house', 'POST', { houseId }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Buy house failed.'; notify(); return false; }
     },
     async placeHouse(plotId: number, rotation: number, offsetX: number, offsetZ: number): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Place failed.'; notify(); return false; }
     },
     async setVisitor(mode: string): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/housing/visitor', 'POST', { mode }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Visitor update failed.'; notify(); return false; }
     },
     async invite(plotId: number, targetName: string, allow = true): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/housing/invite', 'POST', { plotId, targetName, allow }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Invite failed.'; notify(); return false; }
     },
@@ -233,7 +248,10 @@ export function createEconomy() {
       } catch { return []; }
     },
     async setFriend(name: string, allow = true): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/social/friends', 'POST', { name, allow }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Friend update failed.'; notify(); return false; }
     },
@@ -245,7 +263,10 @@ export function createEconomy() {
       } catch { return []; }
     },
     async furniture(action: string, payload: Record<string, unknown>): Promise<boolean> {
-      if (!state.session) return false;
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        notify(); return false;
+      }
       try { await api('/api/furniture', 'POST', { action, ...payload }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Furniture update failed.'; notify(); return false; }
     },

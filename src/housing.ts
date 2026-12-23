@@ -4,7 +4,7 @@ import { HOUSE_DESIGNS, HOUSE_BY_ID, type HouseDesign } from './item-catalog';
 
 type Economy = any;
 
-export function createHousing(scene: Scene, player: any, camera: any, economy: Economy, resetMovement: () => void) {
+export function createHousing(scene: Scene, player: any, camera: any, economy: Economy, resetMovement: () => void, onSignIn?: () => void) {
   const root = document.createElement('div');
   root.className = 'housing-ui';
   root.innerHTML = `
@@ -275,14 +275,23 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     body.appendChild(info);
 
     if (!lot?.ownerId) {
-      const claimBtn = document.createElement('button'); claimBtn.className = 'housing-btn'; claimBtn.textContent = 'Claim this lot';
-      claimBtn.onclick = async () => {
-        const ok = await economy.claimLot(plotId);
-        if (ok) { showToast('Plot claimed.'); await refreshLots(); showPlotDialog(plotId); }
-        else showToast(economy.state.message || 'Claim failed.');
-      };
-      if (economy.state.session?.player?.lot && economy.state.session.player.lot !== plotId) claimBtn.disabled = true;
-      body.appendChild(claimBtn);
+      if (!economy.isSignedIn()) {
+        const note = document.createElement('p');
+        note.textContent = 'You are playing as a guest. Sign in or create an account to claim this lot and own a home.';
+        body.appendChild(note);
+        const signIn = document.createElement('button'); signIn.className = 'housing-btn'; signIn.textContent = 'Sign in or create account';
+        signIn.onclick = () => { shade.hidden = true; onSignIn?.(); };
+        body.appendChild(signIn);
+      } else {
+        const claimBtn = document.createElement('button'); claimBtn.className = 'housing-btn'; claimBtn.textContent = 'Claim this lot';
+        claimBtn.onclick = async () => {
+          const ok = await economy.claimLot(plotId);
+          if (ok) { showToast('Plot claimed.'); await refreshLots(); showPlotDialog(plotId); }
+          else showToast(economy.state.message || 'Claim failed.');
+        };
+        if (economy.state.session?.player?.lot && economy.state.session.player.lot !== plotId) claimBtn.disabled = true;
+        body.appendChild(claimBtn);
+      }
     } else if (lot.ownerId === economy.state.session?.player?.id) {
       // house selector
       const sel = document.createElement('select'); sel.className = 'housing-select';
