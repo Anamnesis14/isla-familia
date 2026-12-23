@@ -1,7 +1,11 @@
 import './opening.css';
 import { tryLandscape } from './orientation';
+import {
+  ACCESSORIES, ARCHETYPES, BOTTOM_COLORS, EXPRESSIONS, EYE_COLORS, HAIR_COLORS, SKIN_TONES, TOP_COLORS,
+  lookFromArchetype, lookSummary, normalizeLook, randomLook, type CharacterLook
+} from './character-look';
 
-export type Profile = { name: string; character: string; x?: number; z?: number };
+export type Profile = { name: string; character: string; look?: CharacterLook; x?: number; z?: number };
 export type CharacterOption = { key: string; label: string; gender: 'male' | 'female' };
 export type OpeningPhase = 'welcome' | 'intro' | 'create' | 'confirm' | 'landing' | 'closed';
 type Services = {
@@ -10,6 +14,9 @@ type Services = {
   chooseCharacter: (key: string) => void;
   characterReady: () => Promise<void>;
   rotatePreview: (deltaX: number) => void;
+  look: () => CharacterLook;
+  chooseLook: (look: CharacterLook) => void;
+  zoomPreview: (delta: number) => void;
   audio: { start: () => void; click: () => void; chime: () => void };
   onBegin: (profile: Profile) => void;
   onContinue: (profile: Profile) => void;
@@ -47,7 +54,8 @@ export function readProfile(): Profile | null {
     if (validateExplorerName(parsed.name)) return null;
     const x = typeof parsed.x === 'number' && Number.isFinite(parsed.x) ? parsed.x : undefined;
     const z = typeof parsed.z === 'number' && Number.isFinite(parsed.z) ? parsed.z : undefined;
-    return { name: parsed.name.trim(), character: parsed.character, x, z };
+    const look = parsed.look ? normalizeLook(parsed.look) : undefined;
+    return { name: parsed.name.trim(), character: parsed.character, look, x, z };
   } catch { return null; }
 }
 
@@ -117,8 +125,30 @@ export function createOpening(services: Services) {
         <button type="button" class="isla-opening-chip" data-gender="female" aria-pressed="false">Female</button>
         <button type="button" class="isla-opening-chip" data-gender="male" aria-pressed="false">Male</button>
       </div>
+      <p class="isla-opening-label">Body</p>
       <div class="isla-opening-models" role="group" aria-label="Choose an explorer model"></div>
-      <p class="isla-opening-hint">Drag the open area of the scene to turn your explorer.</p>
+      <p class="isla-opening-label">Archetype</p>
+      <p class="isla-opening-hint isla-opening-archetype-note"></p>
+      <div class="isla-opening-archetypes" role="group" aria-label="Choose an archetype"></div>
+      <p class="isla-opening-label">Colors</p>
+      <div class="isla-opening-swatches" role="group" aria-label="Character colors">
+        <div class="isla-opening-swatch-row" data-look-group="skin"><span>Skin</span><div></div></div>
+        <div class="isla-opening-swatch-row" data-look-group="hair"><span>Hair</span><div></div></div>
+        <div class="isla-opening-swatch-row" data-look-group="eyes"><span>Eyes</span><div></div></div>
+        <div class="isla-opening-swatch-row" data-look-group="top"><span>Top</span><div></div></div>
+        <div class="isla-opening-swatch-row" data-look-group="bottom"><span>Bottom</span><div></div></div>
+      </div>
+      <p class="isla-opening-label">Expression</p>
+      <div class="isla-opening-expressions" role="group" aria-label="Choose an expression"></div>
+      <p class="isla-opening-label">Accessory</p>
+      <div class="isla-opening-accessories" role="group" aria-label="Choose a cosmetic accessory"></div>
+      <div class="isla-opening-tools">
+        <button type="button" class="isla-opening-mini" data-look-action="random">Randomize</button>
+        <button type="button" class="isla-opening-mini" data-look-action="reset">Reset look</button>
+        <button type="button" class="isla-opening-mini" data-look-action="zoom-out" aria-label="Zoom out preview">−</button>
+        <button type="button" class="isla-opening-mini" data-look-action="zoom-in" aria-label="Zoom in preview">+</button>
+      </div>
+      <p class="isla-opening-hint">Drag the open area of the scene to turn your explorer. Looks are cosmetic only.</p>
       <div class="isla-opening-actions">
         <button type="button" class="isla-opening-btn quiet" data-act="create-back">Back</button>
         <button type="button" class="isla-opening-btn primary" data-act="create-next">Next</button>
@@ -160,6 +190,54 @@ export function createOpening(services: Services) {
   let gender: 'male' | 'female' = 'male';
   let selected = services.currentCharacter();
   let busy = false;
+  let look: CharacterLook = normalizeLook(saved?.look ?? services.look());
+
+  const swatchSets = [
+    { key: 'skin', label: 'Skin tone', options: SKIN_TONES },
+    { key: 'hair', label: 'Hair color', options: HAIR_COLORS },
+    { key: 'eyes', label: 'Eye color', options: EYE_COLORS },
+    { key: 'top', label: 'Top color', options: TOP_COLORS },
+    { key: 'bottom', label: 'Bottom color', options: BOTTOM_COLORS }
+  ] as const;
+
+  const renderLookControls = () => {
+    $('.isla-opening-archetypes').innerHTML = ARCHETYPES.map(item =>
+      `<button type="button" class="isla-opening-archetype" data-archetype="${item.key}" title="${item.tagline}">${item.label}</button>`).join('');
+    for (const set of swatchSets) {
+      const holder = root.querySelector<HTMLElement>(`.isla-opening-swatch-row[data-look-group="${set.key}"] > div`);
+      if (!holder) continue;
+      holder.innerHTML = set.options.map(option =>
+        `<button type="button" class="isla-opening-swatch" data-look-group="${set.key}" data-look-value="${option.key}"
+          style="--swatch:${option.color}" aria-label="${set.label}: ${option.label}" title="${option.label}"></button>`).join('');
+    }
+    $('.isla-opening-expressions').innerHTML = EXPRESSIONS.map(option =>
+      `<button type="button" class="isla-opening-chip" data-look-group="expression" data-look-value="${option.key}">${option.label}</button>`).join('');
+    $('.isla-opening-accessories').innerHTML = ACCESSORIES.map(option =>
+      `<button type="button" class="isla-opening-accessory" data-look-group="accessory" data-look-value="${option.key}">${option.label}</button>`).join('');
+  };
+
+  const syncLook = () => {
+    root.querySelectorAll<HTMLElement>('[data-archetype]').forEach(node => {
+      node.setAttribute('aria-pressed', String(node.dataset.archetype === look.archetype));
+    });
+    root.querySelectorAll<HTMLElement>('[data-look-group]').forEach(node => {
+      const group = node.dataset.lookGroup as keyof CharacterLook | undefined;
+      const value = node.dataset.lookValue;
+      if (!group || !value) return;
+      const active = group === 'expression' || group === 'accessory'
+        ? look[group] === value
+        : (swatchSets.find(set => set.key === group)?.options.find(option => option.key === value)?.color === look[group]);
+      node.setAttribute('aria-pressed', String(active));
+    });
+    const archetype = ARCHETYPES.find(item => item.key === look.archetype);
+    $('.isla-opening-archetype-note').textContent = archetype ? archetype.tagline + '.' : '';
+  };
+
+  const applyLook = (next: CharacterLook) => {
+    look = normalizeLook(next);
+    services.chooseLook(look);
+    syncLook();
+  };
 
   const setPhase = (next: OpeningPhase) => {
     phase = next;
@@ -204,7 +282,9 @@ export function createOpening(services: Services) {
     const input = $<HTMLInputElement>('#isla-create-name');
     if (saved && !input.value) input.value = saved.name;
     $('.isla-opening-error').hidden = true;
+    if (!root.querySelector('.isla-opening-archetype')) renderLookControls();
     renderModels();
+    syncLook();
     setPhase('create');
     if (!input.value) input.focus({ preventScroll: true });
   };
@@ -222,7 +302,9 @@ export function createOpening(services: Services) {
     errorEl.hidden = true;
     $('.isla-opening-summary-name').textContent = input.value.trim();
     const option = services.characters.find(item => item.key === selected);
-    $('.isla-opening-summary-look').textContent = option?.label ?? selected;
+    const accessory = look.accessory !== 'none' ? ' · ' + (ACCESSORIES.find(item => item.key === look.accessory)?.label ?? '') : '';
+    const model = option && option.label !== lookSummary(look) ? ' · ' + option.label : '';
+    $('.isla-opening-summary-look').textContent = lookSummary(look) + accessory + model;
     setPhase('confirm');
   };
 
@@ -252,6 +334,7 @@ export function createOpening(services: Services) {
     services.audio.click();
     askLandscape();
     services.chooseCharacter(profile.character);
+    if (profile.look) { look = normalizeLook(profile.look); services.chooseLook(look); }
     try { await services.characterReady(); } catch { /* keep the current model */ }
     busy = false;
     finish(profile, 'continue');
@@ -323,7 +406,36 @@ export function createOpening(services: Services) {
     begin.disabled = false;
     begin.textContent = 'Begin adventure';
     busy = false;
-    finish({ name: $<HTMLInputElement>('#isla-create-name').value.trim(), character: selected }, 'begin');
+    finish({ name: $<HTMLInputElement>('#isla-create-name').value.trim(), character: selected, look }, 'begin');
+  });
+  $('.isla-opening-create').addEventListener('click', event => {
+    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-archetype],[data-look-group],[data-look-action]');
+    if (!target) return;
+    if (target.dataset.archetype) {
+      services.audio.click();
+      applyLook(lookFromArchetype(target.dataset.archetype));
+      return;
+    }
+    if (target.dataset.lookAction) {
+      services.audio.click();
+      const action = target.dataset.lookAction;
+      if (action === 'random') applyLook(randomLook());
+      else if (action === 'reset') applyLook(lookFromArchetype(look.archetype));
+      else if (action === 'zoom-in') services.zoomPreview(1.6);
+      else if (action === 'zoom-out') services.zoomPreview(-1.6);
+      return;
+    }
+    const group = target.dataset.lookGroup;
+    const value = target.dataset.lookValue;
+    if (!group || !value) return;
+    services.audio.click();
+    if (group === 'expression' || group === 'accessory') {
+      applyLook({ ...look, [group]: value });
+    } else {
+      const set = swatchSets.find(item => item.key === group);
+      const option = set?.options.find(item => item.key === value);
+      if (option?.color) applyLook({ ...look, [group]: option.color });
+    }
   });
   root.querySelectorAll<HTMLButtonElement>('.isla-opening-chip').forEach(chip => {
     chip.addEventListener('click', () => {

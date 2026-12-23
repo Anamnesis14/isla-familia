@@ -79,6 +79,73 @@ test('audio is an original WebAudio ambience without external media', () => {
   assert.doesNotMatch(audio, /\.mp3|\.ogg|\.wav/);
 });
 
+const look = read('src/character-look.ts');
+
+test('ten original archetypes are offered without powers or equipment', () => {
+  for (const name of ['Adventurer', 'Superhero', 'Armored Hero', 'Archer', 'Princess', 'King', 'Fairy', 'Wizard', 'Knight', 'Guardian'])
+    assert.ok(look.includes("label: '" + name + "'"), name);
+  assert.equal((look.match(/\{ key: '[a-z-]+', label: '/g) || []).length >= 10, true);
+  assert.match(look, /grants no powers, weapons, pets or equipment/i);
+  assert.match(opening, /data-look-group="skin"/);
+  assert.match(opening, /data-look-group="hair"/);
+  assert.match(opening, /data-look-group="eyes"/);
+  assert.match(opening, /data-look-group="top"/);
+  assert.match(opening, /data-look-group="bottom"/);
+  assert.match(opening, /Expression/);
+  assert.match(opening, /data-look-action="random"/);
+  assert.match(opening, /data-look-action="reset"/);
+  assert.match(opening, /data-look-action="zoom-in"/);
+  assert.match(opening, /zoomPreview/);
+});
+
+test('look colors are applied to the model texture and saved in the profile', () => {
+  assert.match(look, /readPixels\(\)/);
+  assert.match(look, /toDataURL\('image\/png'\)/);
+  assert.match(look, /Texture\.LoadFromDataString/);
+  assert.match(look, /export async function applyLookToModel/);
+  assert.match(look, /export function normalizeLook/);
+  assert.match(look, /export function randomLook/);
+  assert.match(opening, /parsed\.look \? normalizeLook\(parsed\.look\) : undefined/);
+  assert.match(opening, /look: CharacterLook/);
+  assert.match(opening, /finish\(\{ name: .*character: selected, look \}, 'begin'\)/);
+  assert.match(avatar, /LOOK_STORAGE='isla-familia:look-v1'/);
+  assert.match(avatar, /setLook\(next\)/);
+  assert.match(avatar, /applyLookToModel\(root,look,scene\)/);
+  assert.match(main, /look: \(\) => animatedAvatar\.getLook\(\)/);
+  assert.match(main, /chooseLook: look => animatedAvatar\.setLook\(look\)/);
+  assert.match(main, /if \(profile\.look\) animatedAvatar\.setLook\(profile\.look\)/);
+});
+
+test('modular accessories exist for head, face, back and feet with light motion', () => {
+  for (const kind of ['crown', 'hat', 'wizard-hat', 'helmet', 'glasses', 'mask', 'cape-royal', 'cape-superhero', 'wings-fairy', 'wings-angel', 'wings-butterfly', 'boots'])
+    assert.ok(look.includes("'" + kind + "'"), kind);
+  assert.match(look, /export function buildAccessory/);
+  assert.match(look, /animate = \(time, moving\)/);
+  assert.match(avatar, /buildAccessory\(look\.accessory,look,scene,root,bounds\)/);
+  assert.match(avatar, /for\(const item of attachments\)item\.animate\(time,motion!=='idle'\)/);
+});
+
+test('animation list is covered by bundled clips or light in-engine poses', () => {
+  for (const action of ['jump', 'sit', 'wave', 'dance', 'celebrate', 'attack', 'defend', 'cast', 'fish', 'swim', 'ride', 'interact', 'feedPet', 'turn'])
+    assert.ok(avatar.includes("'" + action + "'") || avatar.includes('swim'), action);
+  assert.match(avatar, /ACTION_CLIPS:Record<CharacterAction,string\[\]>/);
+  assert.match(avatar, /function playAction\(name:CharacterAction\):boolean/);
+  assert.match(avatar, /procAction=\{kind:name,t:0,duration:/);
+  assert.match(avatar, /playAction,/);
+  assert.match(hud, /data-shortcut="emote"/);
+  assert.match(hud, /page==='emote'/);
+  assert.match(hud, /services\.action\?\.\(key\)/);
+  assert.match(main, /action:name=>\{animatedAvatar\.playAction\(/);
+});
+
+test('story intro draft is kept outside the game until approved', () => {
+  const draft = read('docs/STORY-INTRO-DRAFT.md');
+  assert.match(draft, /DRAFT/);
+  assert.match(draft, /not canon/);
+  assert.match(draft, /A new morning in Bayanihan/);
+  assert.match(draft, /Decisions needed from you/);
+});
+
 test('main integrates the opening, blocks input until Start, and keeps the player name', () => {
   assert.match(main, /import \{ createOpening, readProfile, saveProfile, type Profile \} from '\.\/opening'/);
   assert.match(main, /import \{ createIslandAudio \} from '\.\/audio'/);

@@ -1,13 +1,32 @@
-import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion } from '@babylonjs/core';
+import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
+import { applyLookToModel, buildAccessory, normalizeLook, type Attachment, type CharacterLook } from './character-look';
 
 export type TravelPose='land'|'swim'|'dive'|'ride';
 type Motion = 'idle' | 'walk' | 'run';
+export type CharacterAction=
+  'jump'|'sit'|'wave'|'dance'|'celebrate'|'attack'|'defend'|'cast'|'fish'|'ride'|'interact'|'feedPet'|'turn';
+/** Stage 02 animation list. Clips come from the bundled rig when present; else a light in-engine pose. */
+export const CHARACTER_ACTIONS:{key:CharacterAction;label:string}[]=[
+  {key:'jump',label:'Jump'},{key:'sit',label:'Sit'},{key:'wave',label:'Wave'},{key:'dance',label:'Dance'},
+  {key:'celebrate',label:'Celebrate'},{key:'attack',label:'Attack'},{key:'defend',label:'Defend'},
+  {key:'cast',label:'Cast'},{key:'fish',label:'Fish'},{key:'ride',label:'Ride pose'},
+  {key:'interact',label:'Interact'},{key:'feedPet',label:'Feed pet'},{key:'turn',label:'Turn'}
+];
+const ACTION_CLIPS:Record<CharacterAction,string[]> = {
+  jump:['jump'], sit:['sit','crouch'], wave:['emote-yes','wave'], dance:['dance'],
+  celebrate:['emote-yes','jump'], attack:['attack','attack-melee-right','punch','kick'],
+  defend:['crouch','holding-both','guard'], cast:['shoot','holding-both-shoot'],
+  fish:['holding-right','shoot'], ride:['drive','sit','crouch'],
+  interact:['pick-up','interact-right','crouch'], feedPet:['crouch','pick-up'], turn:['idle']
+};
+const HOLD_ACTIONS:CharacterAction[]=['sit','defend','fish','ride','wave','dance','interact','feedPet'];
+const LOOK_STORAGE='isla-familia:look-v1';
 type AvatarChoice =
   'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' |
   'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
-type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup> };
+type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup>; clips: Map<string, AnimationGroup> };
 // In production, the old 'isla-chibi' choice actually loaded the skater GLB.
 // Isolate new choices so that persisted v4 data cannot silently switch players to chubby.
 const STORAGE = 'isla-familia:character-v5';
@@ -42,7 +61,8 @@ export const CHARACTER_OPTIONS: CharacterOption[] = [
  */
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   update:(motion:Motion,dt:number)=>void; setPose:(next:TravelPose,strike:number)=>void;
-  setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>
+  setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
+  setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean
 }{
   // Keep the official production character as the starting appearance.
   let choice:AvatarChoice='skater';
@@ -87,6 +107,22 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   pivot.parent=player;
   let pose:TravelPose='land',time=0,strike=0;
   let limbs:{node:TransformNode,side:number,leg:boolean}[]=[];
+  let look:CharacterLook=normalizeLook((()=>{try{return JSON.parse(localStorage.getItem(LOOK_STORAGE)||'null');}catch{return null;}})());
+  let lookTicket=0, attachments:Attachment[]=[], modelBounds:{min:Vector3,max:Vector3}|null=null;
+  function clearAttachments(){for(const item of attachments){item.root.dispose(false,true);item.root.getChildMeshes().forEach(m=>m.material?.dispose());}attachments=[];}
+  function applyLook(){
+    if(!model||!modelBounds)return;
+    const ticket=++lookTicket, owner=model, root=owner.root, bounds=modelBounds;
+    clearAttachments();
+    try{
+      const accessory=buildAccessory(look.accessory,look,scene,root,bounds);
+      if(accessory)attachments.push(accessory);
+    }catch(error){console.warn('Character accessory failed to build',error);}
+    void applyLookToModel(root,look,scene).then(()=>{if(ticket!==lookTicket&&model!==owner)return;}).catch(error=>console.warn('Character colors failed to apply',error));
+  }
+  // Action playback: bundled clips when the rig has them, else a short pose.
+  let actionGroup:AnimationGroup|null=null, actionRemaining=0;
+  let procAction:{kind:CharacterAction;t:number;duration:number}|null=null;
   // Apply strokes after the rig evaluates its base clip. Restore before the
   // next animation tick so the additive rotation never accumulates.
   const rest=new Map<TransformNode,Quaternion>();
@@ -95,15 +131,33 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     rest.clear();
   });
   scene.onAfterAnimationsObservable.add(()=>{
-    if(pose==='land'&&strike===0)return;
+    const emote=pose==='land'&&!strike?procAction:null;
+    if(pose==='land'&&strike===0&&!emote)return;
     const seated=pose==='ride';
     for(const {node,side,leg} of limbs){
       if(strike>0&&(leg||side===-1))continue;
       const q=node.rotationQuaternion;if(!q)continue;
       rest.set(node,q.clone());
       const cycle=time*5+(side<0?Math.PI:0);
-      const bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):leg?(seated?-1.14:.32*Math.sin(cycle*2)):(seated?-.46:.92*Math.sin(cycle));
-      q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,leg?0:side*(seated?.06:.59+.41*Math.cos(cycle))));
+      let bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):leg?(seated?-1.14:.32*Math.sin(cycle*2)):(seated?-.46:.92*Math.sin(cycle));
+      let roll=leg?0:side*(seated?.06:.59+.41*Math.cos(cycle));
+      if(emote){
+        const t=emote.t;
+        if(emote.kind==='wave'){
+          if(side===1&&!leg){bend=-2.35;roll=.35+Math.sin(t*10)*.55;}
+          else if(leg){bend=.12*Math.sin(t*3);roll=0;}
+        }else if(emote.kind==='dance'){
+          bend=leg?.38*Math.sin(t*7+side):-.85+Math.sin(t*7+side)*.8;
+          roll=leg?0:side*(.5+.45*Math.cos(t*7));
+        }else if(emote.kind==='defend'){
+          bend=leg?.22:-1.55+Math.sin(t*5)*.1;roll=leg?0:side*.15;
+        }else if(emote.kind==='cast'){
+          bend=leg?.1:(side===1?-2.2:-.7);roll=leg?0:side*(side===1?.2:-.35);
+        }else if(emote.kind==='interact'||emote.kind==='feedPet'){
+          bend=leg?.55:side===-1?-1.35+Math.sin(t*6)*.35:-.5;roll=0;
+        }
+      }
+      q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,roll));
     }
   });
   let model:Model|null=null;
@@ -132,6 +186,38 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     target.setWeightForAllAnimatables(fadingFrom?0:1);
     active=target;currentMotion=next;fadeProgress=fadingFrom?0:1;
   }
+  function stopAction(){
+    if(actionGroup){actionGroup.stop();actionGroup=null;}
+    procAction=null;actionRemaining=0;
+  }
+  function cancelAction(){
+    if(!actionGroup&&!procAction)return;
+    stopAction();active=null;fadingFrom=null;changeMotion(requestedMotion);
+  }
+  function playAction(name:CharacterAction):boolean{
+    if(!model||!Object.prototype.hasOwnProperty.call(ACTION_CLIPS,name))return false;
+    const clip=(ACTION_CLIPS[name]||[]).map(key=>model!.clips.get(key)).find(Boolean) as AnimationGroup|undefined;
+    stopAction();
+    if(!clip){
+      if(name==='turn')return false;
+      procAction={kind:name,t:0,duration:name==='dance'?3.2:name==='wave'?2.4:2};
+      actionRemaining=procAction.duration;
+      if(active)active.setWeightForAllAnimatables(.35);
+      return true;
+    }
+    const fps=clip.targetedAnimations?.[0]?.animation?.framePerSecond||60;
+    const raw=(clip.to-clip.from)/fps;
+    const seconds=Number.isFinite(raw)&&raw>0?raw:1.2;
+    const hold=HOLD_ACTIONS.includes(name);
+    if(active)active.setWeightForAllAnimatables(0);
+    if(fadingFrom)fadingFrom.stop();
+    fadingFrom=null;
+    clip.start(hold,1);
+    actionGroup=clip;
+    actionRemaining=hold?Math.max(2.4,Math.min(4.5,seconds)):Math.max(.4,Math.min(4,seconds));
+    if(!hold)clip.onAnimationGroupEndObservable.addOnce(()=>{if(actionGroup===clip){actionGroup=null;active=null;changeMotion(requestedMotion);}});
+    return true;
+  }
   function load(selected:AvatarChoice,retry=true){
     latestLoad=runLoad(selected,retry);
     return latestLoad;
@@ -157,6 +243,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       }
       groups.forEach(g=>g.stop());
       const bounds=root.getHierarchyBoundingVectors();
+      const capturedBounds={min:bounds.min.clone(),max:bounds.max.clone()};
       const height=Math.max(.05,bounds.max.y-bounds.min.y);
       const factor=2.15/height;
       root.scaling.scaleInPlace(factor);
@@ -169,10 +256,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
         mesh.isPickable = false;
         mesh.checkCollisions = false;
       });
+      clearAttachments();
       dispose(model);
-      model={root,groups,actions:{idle,walk,run}};
+      model={root,groups,actions:{idle,walk,run},clips:new Map(groups.map(g=>[g.name.toLowerCase(),g]))};
+      modelBounds=capturedBounds;
       active=null;fadingFrom=null;fadeProgress=1;currentMotion='idle';
+      actionGroup=null;procAction=null;actionRemaining=0;
       changeMotion(requestedMotion);
+      applyLook();
       choice=selected;selector.value=choice;
       try{localStorage.setItem(STORAGE,choice);}catch{/* Optional. */}
       status.textContent='Animated character ready';
@@ -210,19 +301,47 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       if(!Object.prototype.hasOwnProperty.call(CHARACTERS,key))return;
       if(selector.value!==key){selector.value=key;selector.dispatchEvent(new Event('change'));}
     },
+    setLook(next){
+      const normalized=normalizeLook(next);
+      const changed=JSON.stringify(normalized)!==JSON.stringify(look);
+      look=normalized;
+      try{localStorage.setItem(LOOK_STORAGE,JSON.stringify(look));}catch{/* Optional. */}
+      if(changed||!attachments.length)applyLook();
+    },
+    getLook:()=>look,
+    playAction,
     getCharacter:()=>choice,
     ready:()=>latestLoad,
     setPose(next,hit){pose=next;strike=hit},
     update(motion:Motion,dt:number){
       time+=dt;
+      if(actionGroup||procAction){
+        actionRemaining-=dt;
+        if(procAction)procAction.t+=dt;
+        if(motion!=='idle'||pose!=='land')cancelAction();
+        else if(actionRemaining<=0)cancelAction();
+      }
       const swimming=pose==='swim'||pose==='dive';
-      const target=swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0;
+      const idle=pose==='land'&&motion==='idle'&&!actionGroup&&!procAction;
+      let moodX=0,moodY=0,moodZ=0;
+      if(idle){
+        switch(look.expression){
+          case 'bright':moodY=Math.abs(Math.sin(time*4.6))*.045;break;
+          case 'calm':moodZ=Math.sin(time*.9)*.018;break;
+          case 'brave':moodX=.05;break;
+          case 'shy':moodX=.085;moodZ=Math.sin(time*1.3)*.02;break;
+          default:moodZ=Math.sin(time*1.7)*.02;
+        }
+      }
+      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
-      pivot.position.y=swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0;
+      pivot.rotation.z+=(moodZ-pivot.rotation.z)*(1-Math.exp(-7*dt));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0)+moodY;
       if(pose!=='land')motion='idle';
       requestedMotion=motion;
-      if(motion!==previousMotion || !active)changeMotion(motion);
+      if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);
       previousMotion=motion;
+      for(const item of attachments)item.animate(time,motion!=='idle');
       if(lastLoadFailure && model)lastLoadFailure=false;
       if(fadingFrom&&active&&fadeProgress<1){
         fadeProgress=Math.min(1,fadeProgress+dt/.16);
