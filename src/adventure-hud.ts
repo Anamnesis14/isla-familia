@@ -39,14 +39,13 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <span class="isla-destination"><span><strong class="isla-location-name"></strong></span>
       <span><small class="isla-location-distance"></small><b></b></span></span>
     </button>
-    <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Clean view">${icon('camera')}</button>
+    <button class="isla-camera isla-hud-action-look" aria-label="World camera, switch to Follow" aria-pressed="true">${icon('look')}</button>
+    <button class="isla-camera" aria-label="Hide controls for a screenshot" title="Creator">${icon('camera')}</button>
     <nav class="isla-links" aria-label="Village shortcuts">
       <button data-shortcut="routes">${icon('routes')}<span>Routes</span></button>
-      <button data-shortcut="creator">${icon('camera')}Creator</button>
       <button data-shortcut="catcher">${icon('catch')}Catcher</button>
       <button data-shortcut="grinder">${icon('slash')}Grinder</button>
       <button data-shortcut="market">${icon('market')}Market</button>
-      <button class="isla-hud-action-look" aria-label="Switch camera mode" aria-pressed="true">${icon('look')}<small>World</small></button>
     </nav>
     <div class="isla-hud-actions">
       <button data-shortcut="catch">${icon('catch')}Catch</button>
@@ -78,7 +77,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   close.onclick=()=>dialog.close();
   dialog.addEventListener('close',()=>services.reset());
   const gates=VILLAGE_CENTERS.map(gateFrame);
-  const cameraButton=select<HTMLButtonElement>('.isla-camera');
+  const cameraButton=select<HTMLButtonElement>('.isla-camera:not(.isla-hud-action-look)');
   // Babylon can suppress synthetic clicks on the canvas, especially on iOS.
   // Recognize a tap before camera input consumes it. Drags still orbit the view.
   let origin:PointerEvent|undefined;
@@ -203,8 +202,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       }
       row('Find a shop','Market  ›',()=>show('market'));
     }else{
-      text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap World or Follow to switch camera modes.');
-      text('Tap the camera beside the minimap to hide the controls for a screenshot. Tap the scenery to bring them back.');
+      text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap the icon left of Creator to switch between World and Follow camera modes.');
+      text('Tap Creator to hide the controls for a screenshot. Tap the scenery to bring them back.');
       text('Approach a person or activity to reveal its action. Tap the location banner for quests. The arrow points toward your destination in camera view. Distances are straight-line metres.');
       text('Tap Map for jeepneys to discovered stops. Walk down a beach to swim. Summon a banca at a Fishing pier or swim northeast of the piers to dive.');
       text('Use Homes for plot directions. Tap your profile for level and training details.');
@@ -214,7 +213,6 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     close.focus({preventScroll:true});
   }
   function shortcut(action:string){
-    if(action==='creator'){cleanView(true);return;}
     if(action==='pet'){show('pet');return;}
     if(action==='recall'){if(skills.following)skills.recall();else show('pet');return;}
     if(action==='catch'){
@@ -248,8 +246,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const focus=select<HTMLButtonElement>('.isla-hud-action-look');
   focus.addEventListener('click',()=>{
     const openWorld=toggleCameraMode();
-    const label=focus.querySelector('small')!;
-    label.textContent=openWorld?'World':'Follow';
+    focus.setAttribute('aria-label',openWorld?'World camera, switch to Follow':'Follow camera, switch to World');
     focus.setAttribute('aria-pressed',String(openWorld));
   });
   const interact=select<HTMLButtonElement>('.isla-hud-interact');
