@@ -487,14 +487,21 @@ const opening = skipOpening ? null : createOpening({
   chooseCharacter: key => animatedAvatar.setCharacter(key),
   characterReady: () => animatedAvatar.ready(),
   rotatePreview: dx => { player.rotation.y += dx * 0.01; },
+  look: () => animatedAvatar.getLook(),
+  chooseLook: look => animatedAvatar.setLook(look),
+  zoomPreview: delta => { camera.radius = Math.max(5, Math.min(16, camera.radius + delta)); },
   audio,
   onBegin: profile => {
     currentProfile = profile;
+    if (profile.look) animatedAvatar.setLook(profile.look);
+    camera.radius = openingView.radius;
     player.position.set(openingView.x, 1.12, openingView.z);
     cozyCamera.snap();
   },
   onContinue: profile => {
     currentProfile = profile;
+    if (profile.look) animatedAvatar.setLook(profile.look);
+    camera.radius = openingView.radius;
     if (profile.x !== undefined && profile.z !== undefined) player.position.set(profile.x, 1.12, profile.z);
     cozyCamera.snap();
   }
@@ -574,7 +581,8 @@ const adventureHud = createAdventureHud(() => {
   skills, train:(wide)=>expedition?.train(wide), health, market:marketVendors, guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
   reset:()=>{controls.reset();keys.clear()},
-  playerName:()=>currentProfile?.name ?? ''
+  playerName:()=>currentProfile?.name ?? '',
+  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);}
 });
 // A camera mode change in Settings updates the existing HUD toggle state.
 gameSettings.onChange(() => {

@@ -16,6 +16,7 @@ type Services = {
   alpha:()=>number;
   reset:()=>void;
   playerName?:()=>string;
+  action?:(name:string)=>void;
 };
 type Destination = Point & {name:string; done:()=>boolean};
 const guideName='Meet Aling Nena';
@@ -52,6 +53,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <button data-shortcut="catch">${icon('catch')}Catch</button>
       <button data-shortcut="menu">${icon('settings')}Menu</button>
       <button data-shortcut="recall">${icon('recall')}Recall</button>
+      <button data-shortcut="emote">${icon('use')}Emote</button>
       <button data-shortcut="activities">${icon('use')}Actions</button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
     </div>
@@ -138,10 +140,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const {skills}=services;
   let catching=false;
   function show(page:string) {
-    const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
+    const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',emote:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
     select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
     services.reset();
-    const headings:Record<string,string>={activities:'Nearby activities',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
+    const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?'Amikin · Alitaptap':'Menu');
     content.replaceChildren();
     if(page==='menu'){
@@ -165,6 +167,12 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       row('Practice health',health.hp+' / 100 HP');
       text('Each new jeepney stop adds one level. Train at the Arnis targets in Fighting Village. Each strike uses 5 HP, or 2 while guarding or carrying a training shield.');
       row('Character & controls','Settings',()=>{dialog.close();shortcut('settings');});
+    }else if(page==='emote'){
+      text('Choose an action or emote. Your explorer returns to idle after the pose.');
+      const actions:[string,string][]=[['jump','Jump'],['wave','Wave'],['dance','Dance'],['celebrate','Celebrate'],
+        ['sit','Sit'],['attack','Attack'],['defend','Defend'],['cast','Cast'],['fish','Fish'],['ride','Ride pose'],
+        ['interact','Interact'],['feedPet','Feed pet'],['turn','Turn']];
+      for(const [key,label] of actions)row(label,'▶',()=>{services.action?.(key);dialog.close();});
     }else if(page==='activities'){
       text('Choose an activity to follow the compass. When you arrive, tap its action here.');
       const places:[string,Point,number][]=[

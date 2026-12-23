@@ -1,0 +1,467 @@
+import {
+  Color3, MeshBuilder, PBRMaterial, Scene, StandardMaterial, Texture, TransformNode, Vector3,
+  type AbstractMesh, type BaseTexture, type Material
+} from '@babylonjs/core';
+
+/** Stage 02 character look: archetype presets, color options, modular accessories.
+ * Everything here is cosmetic. It grants no powers, weapons, pets or equipment. */
+
+export type Expression = 'smile' | 'bright' | 'calm' | 'brave' | 'shy';
+export type Accessory =
+  'none' | 'crown' | 'hat' | 'wizard-hat' | 'helmet' | 'glasses' | 'mask' |
+  'cape-royal' | 'cape-superhero' | 'wings-fairy' | 'wings-angel' | 'wings-butterfly' | 'boots';
+
+export type CharacterLook = {
+  archetype: string;
+  skin: string;
+  hair: string;
+  eyes: string;
+  expression: Expression;
+  top: string;
+  bottom: string;
+  accessory: Accessory;
+};
+
+export type LookOption = { key: string; label: string; color?: string };
+export type ArchetypeOption = {
+  key: string; label: string; tagline: string;
+  defaults: Omit<CharacterLook, 'archetype'>;
+};
+
+export const SKIN_TONES: LookOption[] = [
+  { key: 'porcelain', label: 'Porcelain', color: '#f7dcc8' },
+  { key: 'peach', label: 'Peach', color: '#f0b08a' },
+  { key: 'honey', label: 'Honey', color: '#d99a6c' },
+  { key: 'amber', label: 'Amber', color: '#b97a4e' },
+  { key: 'cocoa', label: 'Cocoa', color: '#8b5a3c' },
+  { key: 'espresso', label: 'Espresso', color: '#5f3d2a' }
+];
+export const HAIR_COLORS: LookOption[] = [
+  { key: 'raven', label: 'Raven', color: '#2c2430' },
+  { key: 'chestnut', label: 'Chestnut', color: '#5a3624' },
+  { key: 'auburn', label: 'Auburn', color: '#8a4424' },
+  { key: 'honey', label: 'Honey', color: '#c98a3a' },
+  { key: 'gold', label: 'Gold', color: '#e6c368' },
+  { key: 'rose', label: 'Rose', color: '#c25c7a' },
+  { key: 'ocean', label: 'Ocean', color: '#2f6f8f' },
+  { key: 'lilac', label: 'Lilac', color: '#9a7ad1' },
+  { key: 'silver', label: 'Silver', color: '#cfd6dc' }
+];
+export const EYE_COLORS: LookOption[] = [
+  { key: 'dark', label: 'Dark', color: '#2a2020' },
+  { key: 'brown', label: 'Brown', color: '#6b3f1f' },
+  { key: 'hazel', label: 'Hazel', color: '#a86a2c' },
+  { key: 'green', label: 'Green', color: '#3f8f5a' },
+  { key: 'blue', label: 'Blue', color: '#3f6fb5' },
+  { key: 'violet', label: 'Violet', color: '#7a4fa3' }
+];
+export const TOP_COLORS: LookOption[] = [
+  { key: 'coral', label: 'Coral', color: '#e2574c' },
+  { key: 'sunset', label: 'Sunset', color: '#f08a3c' },
+  { key: 'sunflower', label: 'Sunflower', color: '#f2c94c' },
+  { key: 'leaf', label: 'Leaf', color: '#4f9a5f' },
+  { key: 'lagoon', label: 'Lagoon', color: '#3ba3a0' },
+  { key: 'sky', label: 'Sky', color: '#4a86c9' },
+  { key: 'royal', label: 'Royal', color: '#5b53b8' },
+  { key: 'orchid', label: 'Orchid', color: '#b061c9' },
+  { key: 'rose', label: 'Rose', color: '#d8618f' },
+  { key: 'cloud', label: 'Cloud', color: '#e8e4dc' },
+  { key: 'charcoal', label: 'Charcoal', color: '#3a3f47' },
+  { key: 'gold', label: 'Gold', color: '#d4a94a' }
+];
+export const BOTTOM_COLORS: LookOption[] = [
+  { key: 'navy', label: 'Navy', color: '#2f4567' },
+  { key: 'denim', label: 'Denim', color: '#3f6a9f' },
+  { key: 'charcoal', label: 'Charcoal', color: '#33363d' },
+  { key: 'earth', label: 'Earth', color: '#6b4a33' },
+  { key: 'olive', label: 'Olive', color: '#5f6b3a' },
+  { key: 'plum', label: 'Plum', color: '#5b3a63' },
+  { key: 'sand', label: 'Sand', color: '#c9b28a' },
+  { key: 'crimson', label: 'Crimson', color: '#8f2f3a' }
+];
+export const EXPRESSIONS: LookOption[] = [
+  { key: 'smile', label: 'Smile' },
+  { key: 'bright', label: 'Bright' },
+  { key: 'calm', label: 'Calm' },
+  { key: 'brave', label: 'Brave' },
+  { key: 'shy', label: 'Shy' }
+];
+export const ACCESSORIES: LookOption[] = [
+  { key: 'none', label: 'None' },
+  { key: 'crown', label: 'Crown' },
+  { key: 'hat', label: 'Sun hat' },
+  { key: 'wizard-hat', label: 'Wizard hat' },
+  { key: 'helmet', label: 'Helmet' },
+  { key: 'glasses', label: 'Glasses' },
+  { key: 'mask', label: 'Mask' },
+  { key: 'cape-royal', label: 'Royal cape' },
+  { key: 'cape-superhero', label: 'Hero cape' },
+  { key: 'wings-fairy', label: 'Fairy wings' },
+  { key: 'wings-angel', label: 'Angel wings' },
+  { key: 'wings-butterfly', label: 'Butterfly wings' },
+  { key: 'boots', label: 'Boots' }
+];
+
+const skin = '#f0b08a';
+export const ARCHETYPES: ArchetypeOption[] = [
+  { key: 'adventurer', label: 'Adventurer', tagline: 'Ready for the open road', defaults: { skin, hair: '#5a3624', eyes: '#6b3f1f', expression: 'smile', top: '#d9b77a', bottom: '#6b4a33', accessory: 'hat' } },
+  { key: 'superhero', label: 'Superhero', tagline: 'Bright, bold and kind', defaults: { skin, hair: '#2c2430', eyes: '#3f6fb5', expression: 'bright', top: '#3b6fd0', bottom: '#c73f47', accessory: 'cape-superhero' } },
+  { key: 'armored-hero', label: 'Armored Hero', tagline: 'Steady and sturdy', defaults: { skin: '#d99a6c', hair: '#2c2430', eyes: '#6b3f1f', expression: 'brave', top: '#9aa6b0', bottom: '#4c5560', accessory: 'helmet' } },
+  { key: 'archer', label: 'Archer', tagline: 'Sharp eyes for the forest', defaults: { skin, hair: '#8a4424', eyes: '#3f8f5a', expression: 'brave', top: '#4f9a5f', bottom: '#6b4a33', accessory: 'none' } },
+  { key: 'princess', label: 'Princess', tagline: 'Grace with a warm heart', defaults: { skin: '#f7dcc8', hair: '#e6c368', eyes: '#3f6fb5', expression: 'calm', top: '#e681a8', bottom: '#b04a78', accessory: 'crown' } },
+  { key: 'king', label: 'King', tagline: 'A fair and cheerful ruler', defaults: { skin: '#b97a4e', hair: '#5a3624', eyes: '#6b3f1f', expression: 'calm', top: '#6b4fb8', bottom: '#8f2f3a', accessory: 'crown' } },
+  { key: 'fairy', label: 'Fairy', tagline: 'A whisper of island magic', defaults: { skin: '#f7dcc8', hair: '#c25c7a', eyes: '#7a4fa3', expression: 'bright', top: '#7ce0c4', bottom: '#9a7ad1', accessory: 'wings-fairy' } },
+  { key: 'wizard', label: 'Wizard', tagline: 'Curious mind, kind spells', defaults: { skin: '#d99a6c', hair: '#cfd6dc', eyes: '#3f6fb5', expression: 'calm', top: '#4b3f9a', bottom: '#333a63', accessory: 'wizard-hat' } },
+  { key: 'knight', label: 'Knight', tagline: 'Courage with honor', defaults: { skin, hair: '#5a3624', eyes: '#3f8f5a', expression: 'brave', top: '#7e8894', bottom: '#3a3f47', accessory: 'helmet' } },
+  { key: 'guardian', label: 'Guardian', tagline: 'A shield for family and friends', defaults: { skin: '#8b5a3c', hair: '#2c2430', eyes: '#6b3f1f', expression: 'brave', top: '#2f8f8a', bottom: '#6b4a33', accessory: 'cape-royal' } }
+];
+
+export const DEFAULT_LOOK: CharacterLook = {
+  archetype: ARCHETYPES[0].key,
+  ...ARCHETYPES[0].defaults
+};
+
+const HEX = /^#[0-9a-f]{6}$/i;
+const has = (list: LookOption[], value: unknown) => typeof value === 'string' && list.some(item => item.key === value);
+const pickColor = (list: LookOption[], value: unknown, fallback: string) =>
+  has(list, value) ? list.find(item => item.key === value)!.color! : fallback;
+
+export function normalizeLook(value: unknown): CharacterLook {
+  const raw = (value && typeof value === 'object' ? value : {}) as Partial<CharacterLook>;
+  const archetype = ARCHETYPES.find(item => item.key === raw.archetype) ?? ARCHETYPES[0];
+  return {
+    archetype: archetype.key,
+    skin: pickColor(SKIN_TONES, raw.skin, archetype.defaults.skin),
+    hair: pickColor(HAIR_COLORS, raw.hair, archetype.defaults.hair),
+    eyes: pickColor(EYE_COLORS, raw.eyes, archetype.defaults.eyes),
+    expression: (EXPRESSIONS.some(item => item.key === raw.expression) ? raw.expression : archetype.defaults.expression) as Expression,
+    top: pickColor(TOP_COLORS, raw.top, archetype.defaults.top),
+    bottom: pickColor(BOTTOM_COLORS, raw.bottom, archetype.defaults.bottom),
+    accessory: (ACCESSORIES.some(item => item.key === raw.accessory) ? raw.accessory : archetype.defaults.accessory) as Accessory
+  };
+}
+
+export function lookFromArchetype(key: string): CharacterLook {
+  const archetype = ARCHETYPES.find(item => item.key === key) ?? ARCHETYPES[0];
+  return normalizeLook({ ...archetype.defaults, archetype: archetype.key });
+}
+
+export function randomLook(random: () => number = Math.random): CharacterLook {
+  const idx = (list: LookOption[]) => Math.floor(random() * list.length) % list.length;
+  return {
+    archetype: ARCHETYPES[Math.floor(random() * ARCHETYPES.length) % ARCHETYPES.length].key,
+    skin: SKIN_TONES[idx(SKIN_TONES)].color!,
+    hair: HAIR_COLORS[idx(HAIR_COLORS)].color!,
+    eyes: EYE_COLORS[idx(EYE_COLORS)].color!,
+    expression: EXPRESSIONS[idx(EXPRESSIONS)].key as Expression,
+    top: TOP_COLORS[idx(TOP_COLORS)].color!,
+    bottom: BOTTOM_COLORS[idx(BOTTOM_COLORS)].color!,
+    accessory: ACCESSORIES[idx(ACCESSORIES)].key as Accessory
+  };
+}
+
+export function lookSummary(look: CharacterLook): string {
+  const archetype = ARCHETYPES.find(item => item.key === look.archetype)?.label ?? look.archetype;
+  return archetype;
+}
+export function isHexColor(value: unknown): value is string {
+  return typeof value === 'string' && HEX.test(value);
+}
+
+/* ---------- texture color swaps (skin, hair, eyes, top, bottom) ---------- */
+
+type Pixels = { data: Uint8ClampedArray; width: number; height: number; invertY: boolean };
+type MaterialBase = { base: Pixels; invertY: boolean; current: BaseTexture | null; material: Material };
+const materialBases = new WeakMap<Material, MaterialBase>();
+const textureReads = new WeakMap<BaseTexture, Promise<Pixels | null>>();
+
+function getBaseTexture(material: Material): BaseTexture | null {
+  const mat = material as Material & { albedoTexture?: BaseTexture | null; diffuseTexture?: BaseTexture | null };
+  return mat.albedoTexture ?? mat.diffuseTexture ?? null;
+}
+
+function readPixels(texture: BaseTexture): Promise<Pixels | null> {
+  const cached = textureReads.get(texture);
+  if (cached) return cached;
+  const job = (async (): Promise<Pixels | null> => {
+    try {
+      if (typeof ImageData === 'undefined') return null;
+      const size = texture.getSize();
+      const pending = texture.readPixels();
+      if (!pending) return null;
+      const raw = await pending;
+      if (!raw || !size || !size.width || !size.height) return null;
+      const width = size.width, height = size.height;
+      const bytes = raw instanceof Uint8Array
+        ? raw
+        : new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
+      if (bytes.length < width * height * 4) return null;
+      const data = new Uint8ClampedArray(width * height * 4);
+      // WebGL pixels arrive bottom-up; store them top-down for simple 2D drawing.
+      for (let y = 0; y < height; y++) {
+        data.set(bytes.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
+      }
+      return { data, width, height, invertY: (texture as Texture).invertY ?? false };
+    } catch { return null; }
+  })();
+  textureReads.set(texture, job);
+  return job;
+}
+
+const clampByte = (n: number) => Math.max(0, Math.min(255, Math.round(n)));
+
+function paintLook(base: Pixels, look: CharacterLook): string | null {
+  if (typeof document === 'undefined') return null;
+  const { width, height, data } = base;
+  const source = data;
+  const out = new Uint8ClampedArray(source);
+  const swatches = [
+    hexRgb(look.skin), hexRgb(look.hair), hexRgb(look.eyes), hexRgb(look.top), hexRgb(look.bottom)
+  ];
+  const sums = [0, 0, 0, 0, 0], counts = [0, 0, 0, 0, 0];
+  const kind = new Uint8Array(width * height);
+
+  for (let y = 0; y < height; y++) {
+    const fy = (y + 0.5) / height;
+    for (let x = 0; x < width; x++) {
+      const fx = (x + 0.5) / width;
+      const i = (y * width + x) * 4;
+      const r = source[i], g = source[i + 1], b = source[i + 2], a = source[i + 3];
+      if (a < 16) continue;
+      const max = Math.max(r, g, b), min = Math.min(r, g, b);
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      let cat = -1;
+      if (fx > 0.24 && fx < 0.40 && fy > 0.18 && fy < 0.30 && max < 105 && max - min < 55) {
+        cat = 2; // eye and brow pixels in the face area
+      } else if (fy < 0.33 && fx < 0.64 && r >= 24 && r <= 130 && g < 74 && b < 64 && r > g + 10) {
+        cat = 1; // hair
+      } else if (r >= 188 && g >= 112 && g <= 202 && b >= 84 && b <= 178 && r - b > 45 && r - g > 22) {
+        cat = 0; // skin
+      } else if (fx >= 0.145 && fx <= 0.628 && fy >= 0.47 && fy <= 0.995 &&
+        ((r > 145 && g < 118 && b < 118 && r - g > 55 && r - b > 55) || max < 74)) {
+        cat = 3; // shirt and top
+      } else if (fx >= 0.60 && fy >= 0.735 && ((b > r + 22 && b > 84) || max < 74)) {
+        cat = 4; // trousers and leggings
+      }
+      if (cat < 0) continue;
+      kind[y * width + x] = cat + 1;
+      sums[cat] += lum;
+      counts[cat]++;
+    }
+  }
+  let painted = false;
+  for (let y = 0; y < height; y++) {
+    for (let x = 0; x < width; x++) {
+      const k = kind[y * width + x];
+      if (!k) continue;
+      const cat = k - 1;
+      const i = (y * width + x) * 4;
+      const r = source[i], g = source[i + 1], b = source[i + 2];
+      const lum = 0.299 * r + 0.587 * g + 0.114 * b;
+      const mean = counts[cat] ? sums[cat] / counts[cat] : 120;
+      const scale = Math.max(0.5, Math.min(1.45, lum / Math.max(28, mean)));
+      const target = swatches[cat];
+      out[i] = clampByte(target[0] * scale);
+      out[i + 1] = clampByte(target[1] * scale);
+      out[i + 2] = clampByte(target[2] * scale);
+      painted = true;
+    }
+  }
+  if (!painted) return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = width; canvas.height = height;
+  const context = canvas.getContext('2d');
+  if (!context) return null;
+  context.putImageData(new ImageData(out, width, height), 0, 0);
+  return canvas.toDataURL('image/png');
+}
+
+function hexRgb(hex: string): [number, number, number] {
+  const value = isHexColor(hex) ? hex.slice(1) : 'f0b08a';
+  return [parseInt(value.slice(0, 2), 16), parseInt(value.slice(2, 4), 16), parseInt(value.slice(4, 6), 16)];
+}
+
+/** Apply the saved look colors to the loaded model's texture, with a soft tint fallback. */
+export async function applyLookToModel(
+  root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void
+): Promise<void> {
+  const materials = new Set<Material>();
+  const meshes = [root, ...root.getChildMeshes()];
+  for (const mesh of meshes) if (mesh.material) materials.add(mesh.material);
+  for (const material of materials) {
+    let entry = materialBases.get(material);
+    if (!entry) {
+      const texture = getBaseTexture(material);
+      if (!texture) continue;
+      const base = await readPixels(texture);
+      if (!base) {
+        // Fallback: a subtle whole-material tint in the chosen top color.
+        const pbr = material as PBRMaterial;
+        if (pbr.albedoColor) pbr.albedoColor = Color3.Lerp(Color3.White(), Color3.FromHexString(look.top), 0.3);
+        continue;
+      }
+      entry = { base, invertY: base.invertY, current: null, material };
+      materialBases.set(material, entry);
+    }
+    const url = paintLook(entry.base, look);
+    if (!url) continue;
+    const next = Texture.LoadFromDataString('explorer look texture', url, scene, true, undefined, entry.invertY);
+    const pbr = material as PBRMaterial & { diffuseTexture?: BaseTexture | null };
+    if (pbr.albedoTexture) pbr.albedoTexture = next;
+    else if (pbr.diffuseTexture) pbr.diffuseTexture = next;
+    const previous = entry.current;
+    entry.current = next;
+    if (previous && previous !== next) previous.dispose();
+  }
+  onLoad?.();
+}
+
+/* ---------- modular accessories (cosmetic meshes attached to the model) ---------- */
+
+export type Attachment = {
+  kind: Accessory;
+  root: TransformNode;
+  animate: (time: number, moving: boolean) => void;
+};
+type Bounds = { min: Vector3; max: Vector3 };
+
+function solid(scene: Scene, name: string, hex: string, emissive = 0.08, alpha = 1): StandardMaterial {
+  const material = new StandardMaterial(name, scene);
+  material.diffuseColor = Color3.FromHexString(hex);
+  material.specularColor = new Color3(0.18, 0.18, 0.18);
+  material.emissiveColor = Color3.FromHexString(hex).scale(emissive);
+  if (alpha < 1) { material.alpha = alpha; material.backFaceCulling = false; }
+  return material;
+}
+
+export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scene, parent: TransformNode, bounds: Bounds): Attachment | null {
+  if (kind === 'none') return null;
+  const top = bounds.max.y, bottom = bounds.min.y;
+  const h = Math.max(0.2, top - bottom);
+  const cx = (bounds.min.x + bounds.max.x) / 2, cz = (bounds.min.z + bounds.max.z) / 2;
+  const width = Math.max(0.1, bounds.max.x - bounds.min.x);
+  const depth = Math.max(0.1, bounds.max.z - bounds.min.z);
+  const headR = h * 0.132;
+  const headY = top - headR * 1.15;
+  const faceZ = cz + depth * 0.34 + headR * 0.32;
+  const backZ = cz - depth * 0.3 - headR * 0.28;
+  const root = new TransformNode('look ' + kind, scene);
+  root.parent = parent;
+  let animate: Attachment['animate'] = () => {};
+
+  if (kind === 'crown' || kind === 'helmet' || kind === 'hat' || kind === 'wizard-hat') {
+    const group = new TransformNode('look head ' + kind, scene);
+    group.parent = root;
+    group.position.set(cx, top, cz);
+    if (kind === 'crown') {
+      const gold = solid(scene, 'look crown gold', '#f2c85a', 0.35);
+      const band = MeshBuilder.CreateCylinder('look crown band', { diameter: headR * 2.05, height: headR * 0.55, tessellation: 16 }, scene);
+      band.material = gold; band.parent = group; band.position.y = -headR * 0.38;
+      const ruby = solid(scene, 'look crown gem', '#e0485a', 0.4);
+      for (let i = 0; i < 6; i++) {
+        const angle = (i / 6) * Math.PI * 2;
+        const spike = MeshBuilder.CreateCylinder('look crown spike', { diameterTop: 0, diameterBottom: headR * 0.34, height: headR * 0.62, tessellation: 8 }, scene);
+        spike.material = gold; spike.parent = group;
+        spike.position.set(Math.sin(angle) * headR * 1.02, -headR * 0.02, Math.cos(angle) * headR * 1.02);
+        if (i % 2 === 0) {
+          const gem = MeshBuilder.CreateSphere('look crown jewel', { diameter: headR * 0.2, segments: 6 }, scene);
+          gem.material = ruby; gem.parent = group;
+          gem.position.set(Math.sin(angle) * headR * 1.06, headR * 0.32, Math.cos(angle) * headR * 1.06);
+        }
+      }
+    } else if (kind === 'helmet') {
+      const steel = solid(scene, 'look helmet steel', look.top, 0.16);
+      const dark = solid(scene, 'look helmet visor', '#2c3440', 0.05);
+      const dome = MeshBuilder.CreateSphere('look helmet dome', { diameter: headR * 2.55, segments: 16 }, scene);
+      dome.material = steel; dome.parent = group; dome.position.y = -headR * 0.95; dome.scaling.y = 0.82;
+      const visor = MeshBuilder.CreateBox('look helmet visor', { width: headR * 1.7, height: headR * 0.42, depth: headR * 0.2 }, scene);
+      visor.material = dark; visor.parent = group;
+      visor.position.set(0, -headR * 1.12, faceZ - cz - headR * 0.15);
+      const crest = MeshBuilder.CreateBox('look helmet crest', { width: headR * 0.22, height: headR * 0.55, depth: headR * 1.6 }, scene);
+      crest.material = solid(scene, 'look helmet crest', '#e8c95c', 0.3); crest.parent = group; crest.position.y = -headR * 0.18;
+    } else {
+      const straw = kind === 'wizard-hat' ? look.top : '#e2c07c';
+      const hat = solid(scene, 'look hat felt', straw, 0.08);
+      const brim = MeshBuilder.CreateCylinder('look hat brim', { diameter: headR * 3.5, height: headR * 0.14, tessellation: 20 }, scene);
+      brim.material = hat; brim.parent = group; brim.position.y = -headR * 0.28;
+      const cone = MeshBuilder.CreateCylinder('look hat crown', { diameterTop: 0, diameterBottom: headR * 1.75, height: headR * (kind === 'wizard-hat' ? 2.3 : 1.35), tessellation: 16 }, scene);
+      cone.material = hat; cone.parent = group;
+      cone.position.y = headR * (kind === 'wizard-hat' ? 0.85 : 0.36);
+      const band = MeshBuilder.CreateCylinder('look hat band', { diameter: headR * 1.82, height: headR * 0.24, tessellation: 16 }, scene);
+      band.material = solid(scene, 'look hat band', kind === 'wizard-hat' ? '#f2c85a' : look.top, 0.25);
+      band.parent = group; band.position.y = -headR * 0.1;
+    }
+  } else if (kind === 'glasses' || kind === 'mask') {
+    const group = new TransformNode('look face ' + kind, scene);
+    group.parent = root;
+    group.position.set(cx, headY + headR * 0.04, faceZ);
+    if (kind === 'glasses') {
+      const frame = solid(scene, 'look glasses frame', '#2c3440', 0.05, 0.92);
+      for (const side of [-1, 1]) {
+        const ring = MeshBuilder.CreateTorus('look glasses lens', { diameter: headR * 0.72, thickness: headR * 0.1, tessellation: 18 }, scene);
+        ring.material = frame; ring.parent = group;
+        ring.rotation.x = Math.PI / 2;
+        ring.position.x = side * headR * 0.42;
+      }
+      const bridge = MeshBuilder.CreateBox('look glasses bridge', { width: headR * 0.32, height: headR * 0.08, depth: headR * 0.08 }, scene);
+      bridge.material = frame; bridge.parent = group;
+    } else {
+      const mask = MeshBuilder.CreateSphere('look mask', { diameter: headR * 1.62, segments: 12 }, scene);
+      mask.material = solid(scene, 'look mask cloth', look.top, 0.05);
+      mask.parent = group; mask.scaling.set(1, 0.42, 0.22); mask.position.z = headR * 0.12;
+    }
+  } else if (kind === 'cape-royal' || kind === 'cape-superhero') {
+    const hero = kind === 'cape-superhero';
+    const capeH = h * (hero ? 0.46 : 0.56), capeW = h * (hero ? 0.44 : 0.34);
+    const pivot = new TransformNode('look cape pivot', scene);
+    pivot.parent = root;
+    pivot.position.set(cx, top - headR * 1.35, backZ);
+    const plane = MeshBuilder.CreatePlane('look cape cloth', { width: capeW, height: capeH }, scene);
+    plane.parent = pivot;
+    plane.position.y = -capeH / 2 - headR * 0.1;
+    plane.material = solid(scene, 'look cape color', hero ? look.top : '#8f2f3a', 0.05, 0.96);
+    plane.rotation.x = 0.14;
+    const collar = MeshBuilder.CreateTorus('look cape collar', { diameter: headR * 1.95, thickness: headR * 0.16, tessellation: 16 }, scene);
+    collar.material = solid(scene, 'look cape trim', '#f2c85a', 0.3);
+    collar.parent = pivot; collar.position.y = capeH * 0.02;
+    animate = (time, moving) => {
+      pivot.rotation.x = Math.sin(time * (moving ? 6 : 2.2)) * (moving ? 0.12 : 0.04) - 0.06;
+    };
+  } else if (kind === 'wings-fairy' || kind === 'wings-angel' || kind === 'wings-butterfly') {
+    const color = kind === 'wings-angel' ? '#fff8ea' : kind === 'wings-fairy' ? '#9fe8ff' : '#f39ac1';
+    const alpha = kind === 'wings-angel' ? 0.78 : 0.82;
+    const pivot = new TransformNode('look wings pivot', scene);
+    pivot.parent = root;
+    pivot.position.set(cx, top - headR * 1.85, backZ);
+    const wingW = headR * (kind === 'wings-angel' ? 2.9 : 2.4);
+    const wingH = headR * (kind === 'wings-angel' ? 2.1 : 1.75);
+    const pairs: { side: TransformNode; sideDir: number; upper: boolean }[] = [];
+    for (const dir of [-1, 1]) {
+      const node = new TransformNode('look wing side', scene);
+      node.parent = pivot;
+      const wing = MeshBuilder.CreatePlane('look wing cloth', { width: wingW, height: wingH }, scene);
+      wing.parent = node; wing.position.x = dir * (wingW / 2 + headR * 0.08);
+      wing.material = solid(scene, 'look wing color', color, 0.18, alpha);
+      const tip = MeshBuilder.CreatePlane('look wing tip', { width: wingW * 0.55, height: wingH * 0.62 }, scene);
+      tip.parent = node; tip.position.set(dir * (wingW * 0.38 + headR * 0.08), -wingH * 0.42, headR * 0.02);
+      tip.material = solid(scene, 'look wing tip color', look.top, 0.16, alpha * 0.9);
+      pairs.push({ side: node, sideDir: dir, upper: true });
+    }
+    animate = (time, moving) => {
+      const speed = moving ? 9 : 3.2, swing = Math.sin(time * speed) * (moving ? 0.42 : 0.14);
+      for (const item of pairs) item.side.rotation.y = item.sideDir * (0.35 + swing);
+    };
+  } else if (kind === 'boots') {
+    const group = new TransformNode('look boots', scene);
+    group.parent = root;
+    const shade = Color3.FromHexString(look.bottom).scale(0.7).toHexString();
+    const leather = solid(scene, 'look boot leather', shade, 0.05);
+    for (const side of [-1, 1]) {
+      const boot = MeshBuilder.CreateCylinder('look boot', { diameter: headR * 0.95, height: headR * 0.8, tessellation: 10 }, scene);
+      boot.material = leather; boot.parent = group;
+      boot.position.set(cx + side * width * 0.17, bottom + headR * 0.4, cz + depth * 0.05);
+    }
+  }
+  if (!root.getChildMeshes().length) { root.dispose(); return null; }
+  return { kind, root, animate };
+}
