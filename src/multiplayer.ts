@@ -226,6 +226,8 @@ export class MultiplayerWorld {
     const now = performance.now();
     if (!force && now - this.lastSentAt < 250) return;
     const p = this.player.position;
+    // Home interiors sit far outside the island grid. Do not send those as world moves.
+    if (Math.abs(p.x) > 85 || Math.abs(p.z) > 85) return;
     const yaw = this.player.rotation.y;
     if (!force && Math.hypot(p.x - this.lastX, p.z - this.lastZ) < .06 &&
       Math.abs(yaw - this.lastYaw) < .035) return;

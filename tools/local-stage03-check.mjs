@@ -29,6 +29,9 @@ check('wrong password rejected', (await call('/api/account/login', 'POST', { nam
 check('login works', (await call('/api/account/login', 'POST', { name: nameA, password: 'secret123' })).status === 200);
 check('/api/me needs sign in', (await call('/api/me')).status === 401);
 check('/api/me works', (await call('/api/me', 'GET', undefined, tokenA)).data.player.name === nameA);
+await call('/api/me', 'POST', { x: 0, z: 500 }, tokenA);
+check('saved position is clamped to the island', (await call('/api/me', 'GET', undefined, tokenA)).data.player.z === 85);
+await call('/api/me', 'POST', { x: 0, z: 18 }, tokenA);
 
 // Economy
 check('earn errand', (await call('/api/economy/earn', 'POST', { source: 'errand-vendor' }, tokenA)).data.wallet.coins === 12);

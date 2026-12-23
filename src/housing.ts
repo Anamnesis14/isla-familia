@@ -516,6 +516,8 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     isOpen: () => !shade.hidden,
     isInterior: () => interiorMode,
     enterExterior: () => { if (interiorMode) exitInterior(); },
+    // Outdoor position to save, even while the player stands inside a home.
+    savedPosition: () => outdoorState ? { x: outdoorState.x, z: outdoorState.z } : { x: player.position.x, z: player.position.z },
     refreshLots,
   };
 }

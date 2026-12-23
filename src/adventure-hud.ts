@@ -18,6 +18,7 @@ type Services = {
   playerName?:()=>string;
   currentCharacter?:()=>string;
   look?:()=>unknown;
+  position?:()=>{x:number;z:number};
   action?:(name:string)=>void;
   economy?:any;
   multiplayer?:any;
@@ -252,7 +253,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         row('Coins',(e.wallet().coins??0)+' coins');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
         row('Restore from server','Sync',async()=>{ await e.restore(); show('account'); });
-        row('Save now','Sync',async()=>{ await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,level:p.level,xp:p.xp,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:player.x,z:player.z}); status2.textContent='Saved.'; });
+        row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,level:p.level,xp:p.xp,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
         const status2=document.createElement('p');status2.style.cssText='min-height:18px;color:#ffe099';content.append(status2);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
         text('Account data is private. Other players see only your name, level and look.');

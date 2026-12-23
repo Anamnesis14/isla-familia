@@ -142,7 +142,7 @@ export class WorldRoom extends DurableObject {
         if (key === "xp") v = Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0)));
         if (key === "health") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
         if (key === "energy") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
-        if (key === "x" || key === "z") v = Number.isFinite(v) ? Math.round(v * 100) / 100 : player[key];
+        if (key === "x" || key === "z") v = Number.isFinite(v) ? Math.max(-85, Math.min(85, Math.round(v * 100) / 100)) : player[key];
         if (key === "character" && typeof v !== "string") v = player.character;
         if (key === "look" && (v === null || typeof v === "object")) v = v;
         player[key] = v;

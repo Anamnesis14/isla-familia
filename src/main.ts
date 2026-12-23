@@ -515,13 +515,15 @@ const opening = skipOpening ? null : createOpening({
     if (profile.look) animatedAvatar.setLook(profile.look);
     camera.lowerRadiusLimit = 7;
     camera.radius = openingView.radius;
-    if (profile.x !== undefined && profile.z !== undefined) player.position.set(profile.x, 1.12, profile.z);
+    if (profile.x !== undefined && profile.z !== undefined && Math.abs(profile.x) <= 85 && Math.abs(profile.z) <= 85) player.position.set(profile.x, 1.12, profile.z);
     cozyCamera.snap();
     if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,preferences:{},x:player.position.x,z:player.position.z});
   }
 });
 document.addEventListener('pagehide', () => {
   if (!currentProfile || opening?.isOpen()) return;
+  // Step outside first so a home interior never overwrites the outdoor position.
+  if (housing?.isInterior()) housing.enterExterior();
   saveProfile({ ...currentProfile, x: player.position.x, z: player.position.z });
   if (economy.isSignedIn()) void economy.sync({ x: player.position.x, z: player.position.z });
 });
@@ -601,6 +603,7 @@ const adventureHud = createAdventureHud(() => {
   playerName:()=>currentProfile?.name ?? '',
   currentCharacter:()=>animatedAvatar.getCharacter(),
   look:()=>animatedAvatar.getLook(),
+  position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
   action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);}
 });
 // A camera mode change in Settings updates the existing HUD toggle state.

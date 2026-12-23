@@ -126,6 +126,18 @@ test('home access is checked on the server and friend lists stay private', () =>
   assert.match(housing, /economy\.setFriend\(/);
 });
 
+test('saved position never points inside a home interior', () => {
+  const main = read('../src/main.ts');
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(housing, /savedPosition: \(\) => outdoorState \? \{ x: outdoorState\.x, z: outdoorState\.z \}/);
+  assert.match(main, /if \(housing\?\.isInterior\(\)\) housing\.enterExterior\(\);/);
+  assert.match(main, /Math\.abs\(profile\.x\) <= 85 && Math\.abs\(profile\.z\) <= 85/);
+  assert.match(main, /position:\(\)=> housing \? housing\.savedPosition\(\)/);
+  assert.match(hud, /const pos=services\.position\?\.\(\)\?\?\{x:player\.x,z:player\.z\}/);
+  assert.match(multiplayer, /if \(Math\.abs\(p\.x\) > 85 \|\| Math\.abs\(p\.z\) > 85\) return;/);
+  assert.match(worker, /Math\.max\(-85, Math\.min\(85, Math\.round\(v \* 100\) \/ 100\)\)/);
+});
+
 test('trade history shows which items and coins each side gave', () => {
   assert.match(worker, /mine: r\.a_id === player\.id \? "a" : "b"/);
   assert.match(worker, /SELECT a_id,data,at FROM trade_history/);
