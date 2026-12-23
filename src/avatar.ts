@@ -22,12 +22,27 @@ const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: str
   'skater-female': {label:'City Skater (Female)',file:'avatar-skater-female.glb'}
 };
 
+export type CharacterChoice = AvatarChoice;
+export type CharacterOption = { key: AvatarChoice; label: string; gender: 'male' | 'female' };
+/** Playable bundled rigged models. No new modular art is implied here. */
+export const CHARACTER_OPTIONS: CharacterOption[] = [
+  { key: 'skater', label: 'City Skater', gender: 'male' },
+  { key: 'explorer', label: 'Island Explorer', gender: 'male' },
+  { key: 'farmer', label: 'Village Farmer', gender: 'male' },
+  { key: 'hoodie', label: 'Casual Hoodie', gender: 'male' },
+  { key: 'skater-female', label: 'City Skater (Female)', gender: 'female' },
+  { key: 'female-adventurer', label: 'Island Adventurer', gender: 'female' },
+  { key: 'female-casual', label: 'Village Casual', gender: 'female' },
+  { key: 'isla-chibi', label: 'Isla Familia Chibi · Animated', gender: 'female' }
+];
+
 /** One real skinned GLB, not 30 primitive placeholder spheres.
  * KayKit Adventurers model is CC0 and trimmed to the three used clips.
  * Do not reveal the world until the selected model has finished loading.
  */
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
-  update:(motion:Motion,dt:number)=>void; setPose:(next:TravelPose,strike:number)=>void
+  update:(motion:Motion,dt:number)=>void; setPose:(next:TravelPose,strike:number)=>void;
+  setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>
 }{
   // Keep the official production character as the starting appearance.
   let choice:AvatarChoice='skater';
@@ -92,6 +107,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     }
   });
   let model:Model|null=null;
+  let latestLoad:Promise<void>=Promise.resolve();
   let currentMotion:Motion='idle',requestedMotion:Motion='idle',previousMotion:Motion='idle';
   let active:AnimationGroup|null=null, fadingFrom:AnimationGroup|null=null;
   let fadeProgress=1,loadId=0;
@@ -116,7 +132,11 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     target.setWeightForAllAnimatables(fadingFrom?0:1);
     active=target;currentMotion=next;fadeProgress=fadingFrom?0:1;
   }
-  async function load(selected:AvatarChoice,retry=true){
+  function load(selected:AvatarChoice,retry=true){
+    latestLoad=runLoad(selected,retry);
+    return latestLoad;
+  }
+  async function runLoad(selected:AvatarChoice,retry=true){
     const ticket=++loadId;selector.disabled=true;
     status.textContent='Loading '+CHARACTERS[selected].label+'…';
     try{
@@ -186,6 +206,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   // The initial selection is a local GLB: no remote dependency or swap.
   void load(choice);
   return {
+    setCharacter(key){
+      if(!Object.prototype.hasOwnProperty.call(CHARACTERS,key))return;
+      if(selector.value!==key){selector.value=key;selector.dispatchEvent(new Event('change'));}
+    },
+    getCharacter:()=>choice,
+    ready:()=>latestLoad,
     setPose(next,hit){pose=next;strike=hit},
     update(motion:Motion,dt:number){
       time+=dt;

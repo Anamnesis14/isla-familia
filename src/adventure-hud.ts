@@ -15,6 +15,7 @@ type Services = {
   guideDone:()=>boolean;
   alpha:()=>number;
   reset:()=>void;
+  playerName?:()=>string;
 };
 type Destination = Point & {name:string; done:()=>boolean};
 const guideName='Meet Aling Nena';
@@ -277,7 +278,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     select<HTMLButtonElement>('[data-shortcut="dash"]').disabled=skills.cooldown>0||!skills.ready;
     select<HTMLButtonElement>('[data-shortcut="guard"]').disabled=!skills.ready;
     const visited=discoveries();
-    put(name,avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');
+    put(name,services.playerName?.()||avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');
     put(levelLabel,'Lv '+visited.size);
     put(hp,'HP  '+health.hp+' / 100');
     hpFill.style.width=health.hp+'%';
