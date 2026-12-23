@@ -107,7 +107,7 @@ export class MultiplayerWorld {
           // handled by caller via onTrade? store latest
           break;
         case 'anim':
-          // visual emote not rendered in minimal version
+          this.showEmote(packet.id, String(packet.name || ''));
           break;
         case 'time':
           break;
@@ -130,6 +130,8 @@ export class MultiplayerWorld {
         case 'leave': {
           const person = this.others.get(packet.id);
           if (person) { person.root.dispose(); this.others.delete(packet.id); }
+          const em = this.emoteLabels.get(packet.id);
+          if (em) { try { em.plane.dispose(); em.texture.dispose(); em.mat.dispose(); } catch { /* ignore */ } this.emoteLabels.delete(packet.id); }
           this.onlinePlayers.delete(packet.id);
           this.setOnlineCount();
           break;
@@ -204,6 +206,28 @@ export class MultiplayerWorld {
     this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot });
   }
 
+  private emoteLabels = new Map<string, { plane: any; texture: any; mat: any; expires: number }>();
+
+  private showEmote(id: string, name: string) {
+    const person = this.others.get(id);
+    if (!person) return;
+    const existing = this.emoteLabels.get(id);
+    if (existing) { try { existing.plane.dispose(); existing.texture.dispose(); existing.mat.dispose(); } catch { /* ignore */ } }
+    const texture = new DynamicTexture('emote ' + id, { width: 256, height: 64 }, this.scene, false);
+    texture.hasAlpha = true;
+    texture.drawText(name.slice(0, 16), null, 44, 'bold 32px Arial', '#ffffff', 'transparent', true);
+    const mat = new StandardMaterial('emote mat ' + id, this.scene);
+    mat.diffuseTexture = texture;
+    mat.emissiveColor = new Color3(1, 1, 1);
+    mat.backFaceCulling = false;
+    const plane = MeshBuilder.CreatePlane('emote plane ' + id, { width: 2.4, height: 0.6 }, this.scene);
+    plane.parent = person.root;
+    plane.position.y = 3.6;
+    plane.billboardMode = 7;
+    plane.material = mat;
+    this.emoteLabels.set(id, { plane, texture, mat, expires: Date.now() + 2500 });
+  }
+
   private sendPosition(force: boolean) {
     const ws = this.socket;
     if (!this.connected || !ws || ws.readyState !== WebSocket.OPEN) return;
@@ -232,6 +256,13 @@ export class MultiplayerWorld {
 
   update(dt: number) {
     this.sendPosition(false);
+    const now = Date.now();
+    for (const [id, e] of this.emoteLabels) {
+      if (now > e.expires) {
+        try { e.plane.dispose(); e.texture.dispose(); e.mat.dispose(); } catch { /* ignore */ }
+        this.emoteLabels.delete(id);
+      }
+    }
     const amount = Math.min(1, dt * 8);
     for (const other of this.others.values()) {
       other.root.position.copyFrom(Vector3.Lerp(other.root.position, other.target, amount));

@@ -181,7 +181,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       const actions:[string,string][]=[['jump','Jump'],['wave','Wave'],['dance','Dance'],['celebrate','Celebrate'],
         ['sit','Sit'],['attack','Attack'],['defend','Defend'],['cast','Cast'],['fish','Fish'],['ride','Ride pose'],
         ['interact','Interact'],['feedPet','Feed pet'],['turn','Turn']];
-      for(const [key,label] of actions)row(label,'▶',()=>{services.action?.(key);dialog.close();});
+      for(const [key,label] of actions)row(label,'▶',()=>{services.action?.(key);services.multiplayer?.sendAnim?.(key);dialog.close();});
     }else if(page==='activities'){
       text('Choose an activity to follow the compass. When you arrive, tap its action here.');
       const places:[string,Point,number][]=[
@@ -263,22 +263,26 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       else {
         if(pendingTrade){
           row('Trade request from',pendingTrade.from?.name||'player');
-          row('Accept','Yes',()=>{ mp.acceptTrade(pendingTrade.tradeId); activeTrade={id:pendingTrade.tradeId}; pendingTrade=null; lastUpdate=-Infinity; show('trade'); });
+          row('Accept','Yes',()=>{ mp.acceptTrade(pendingTrade.tradeId); activeTrade={id:pendingTrade.tradeId,side:'b',myOffer:null,theirOffer:null,myConfirmed:false,theirConfirmed:false}; pendingTrade=null; lastUpdate=-Infinity; show('trade'); });
           row('Decline','No',()=>{ mp.declineTrade(pendingTrade.tradeId); pendingTrade=null; show('trade'); });
         }
         if(activeTrade){
           text('Trade '+activeTrade.id.slice(0,8)+' in progress.');
+          if(activeTrade.myOffer){ text('Your offer: '+(activeTrade.myOffer.coins||0)+' coins'+(activeTrade.myOffer.items?.length? ' + '+activeTrade.myOffer.items.map((i:any)=>i.qty+'x '+(economy.itemDef(i.id)?.name||i.id)).join(', '):'')); }
+          if(activeTrade.theirOffer){ text('Their offer: '+(activeTrade.theirOffer.coins||0)+' coins'+(activeTrade.theirOffer.items?.length? ' + '+activeTrade.theirOffer.items.map((i:any)=>i.qty+'x '+(economy.itemDef(i.id)?.name||i.id)).join(', '):'')); }
+          text('Confirm: '+(activeTrade.myConfirmed?'you ✓':'you …')+' / '+(activeTrade.theirConfirmed?'them ✓':'them …'));
           const coinsInput=document.createElement('input');coinsInput.type='number';coinsInput.min='0';coinsInput.value='0';coinsInput.style.cssText='padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
           const itemSel=document.createElement('select');itemSel.style.cssText=coinsInput.style.cssText;
           const inv=Object.keys(economy.inventory()||{});
           for(const id of inv){const o=document.createElement('option');o.value=id;o.textContent=economy.itemDef(id)?.name||id;itemSel.appendChild(o);}
+          const qtyInput=document.createElement('input');qtyInput.type='number';qtyInput.min='1';qtyInput.value='1';qtyInput.style.cssText=coinsInput.style.cssText;qtyInput.style.width='70px';
           const offerBtn=document.createElement('button');offerBtn.className='isla-entry';offerBtn.textContent='Send offer';
-          offerBtn.onclick=()=>{ mp.offerTrade(activeTrade.id,{items:itemSel.value?[itemSel.value]:[],coins:Number(coinsInput.value)||0}); };
+          offerBtn.onclick=()=>{ const items=itemSel.value?[{id:itemSel.value,qty:Math.max(1,Number(qtyInput.value)||1)}]:[]; const offer={items,coins:Number(coinsInput.value)||0}; activeTrade.myOffer=offer; mp.offerTrade(activeTrade.id,offer); show('trade'); };
           const confirmBtn=document.createElement('button');confirmBtn.className='isla-entry';confirmBtn.textContent='Confirm trade';
-          confirmBtn.onclick=()=>{ mp.confirmTrade(activeTrade.id); };
+          confirmBtn.onclick=()=>{ activeTrade.myConfirmed=true; mp.confirmTrade(activeTrade.id); show('trade'); };
           const cancelBtn=document.createElement('button');cancelBtn.className='isla-entry';cancelBtn.textContent='Cancel trade';
           cancelBtn.onclick=()=>{ mp.cancelTrade(activeTrade.id); activeTrade=null; show('trade'); };
-          content.append(coinsInput,itemSel,offerBtn,confirmBtn,cancelBtn);
+          content.append(coinsInput,qtyInput,itemSel,offerBtn,confirmBtn,cancelBtn);
         } else {
           text('Online players:');
           const players=mp.getOnlinePlayers();
@@ -349,8 +353,21 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   if(mp){
     mp.onTrade=(packet:any)=>{
       if(packet.action==='request'){ pendingTrade=packet; show('trade'); }
-      else if(packet.action==='complete'||packet.action==='cancelled'||packet.action==='declined'){ activeTrade=null; pendingTrade=null; show('trade'); }
-      else { if(!activeTrade&&packet.tradeId) activeTrade={id:packet.tradeId}; show('trade'); }
+      else if(packet.action==='requested'){ activeTrade={id:packet.tradeId,side:'a',myOffer:null,theirOffer:null,myConfirmed:false,theirConfirmed:false}; show('trade'); }
+      else if(packet.action==='complete'||packet.action==='cancelled'||packet.action==='declined'||packet.action==='failed'){ activeTrade=null; pendingTrade=null; show('trade'); }
+      else if(activeTrade&&packet.tradeId===activeTrade.id){
+        if(packet.action==='offer'&&packet.offer){
+          if(packet.side===activeTrade.side) activeTrade.myOffer=packet.offer;
+          else activeTrade.theirOffer=packet.offer;
+        }
+        if(packet.action==='confirm'){ if(packet.side===activeTrade.side) activeTrade.myConfirmed=true; else activeTrade.theirConfirmed=true; }
+        if(packet.action==='accepted'){ activeTrade.myConfirmed=false; activeTrade.theirConfirmed=false; }
+        show('trade');
+      } else if(!activeTrade&&packet.tradeId){
+        activeTrade={id:packet.tradeId,side:'b',myOffer:null,theirOffer:null,myConfirmed:false,theirConfirmed:false};
+        if(packet.offer){ activeTrade.theirOffer=packet.offer; }
+        show('trade');
+      }
     };
   }
   interact.onclick=()=>{

@@ -410,6 +410,10 @@ export class WorldRoom extends DurableObject {
       return json({ ok: true, invites: next });
     }
 
+    if (url.pathname === "/api/furniture" && request.method === "GET") {
+      const plotId = Number(url.searchParams.get("plotId"));
+      return json({ furniture: this.listFurniture(plotId) });
+    }
     if (url.pathname === "/api/furniture" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const action = String(body?.action || "");

@@ -179,17 +179,63 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     return root;
   }
 
-  function rebuildInteriorFurniture(plotId: number) {
+  function buildFurnitureMesh(plotId: number, item: string, x: number, z: number, rot: number): TransformNode {
+    const root = new TransformNode('furn-' + plotId + '-' + Math.random().toString(36).slice(2), scene);
+    const interior = interiorMeshes.get(plotId);
+    if (interior) root.parent = interior;
+    root.position.set(x, 0, z);
+    root.rotation.y = (rot * Math.PI) / 180;
+    const mat = (name: string, color: string) => { const m = new StandardMaterial(name, scene); m.diffuseColor = Color3.FromHexString(color); return m; };
+    if (item === 'garden-rug' || item === 'bamboo-lantern') {
+      // rug-like flat box
+      if (item === 'garden-rug') {
+        const rug = MeshBuilder.CreateBox('rug', { width: 2.6, height: 0.06, depth: 1.8 }, scene);
+        rug.position.y = 0.03; rug.material = mat('rug ' + plotId, '#b9a6e6'); rug.parent = root;
+      } else {
+        const base = MeshBuilder.CreateCylinder('lantern base', { diameter: 0.5, height: 0.15, tessellation: 12 }, scene);
+        base.position.y = 0.075; base.material = mat('lantern base ' + plotId, '#986445'); base.parent = root;
+        const pole = MeshBuilder.CreateCylinder('lantern pole', { diameter: 0.12, height: 1.2, tessellation: 8 }, scene);
+        pole.position.y = 0.75; pole.material = mat('lantern pole ' + plotId, '#754a32'); pole.parent = root;
+        const glow = MeshBuilder.CreateSphere('lantern glow', { diameter: 0.45, segments: 10 }, scene);
+        glow.position.y = 1.45; glow.material = mat('lantern glow ' + plotId, '#ffe099'); glow.parent = root;
+      }
+    } else if (item === 'house-plant' || item === 'flower-pot') {
+      const pot = MeshBuilder.CreateCylinder('pot', { diameter: 0.7, height: 0.5, tessellation: 12 }, scene);
+      pot.position.y = 0.25; pot.material = mat('pot ' + plotId, '#b77d58'); pot.parent = root;
+      const plant = MeshBuilder.CreateSphere('plant', { diameter: 0.9, segments: 10 }, scene);
+      plant.position.y = 0.85; plant.material = mat('plant ' + plotId, '#5c9a62'); plant.parent = root;
+      plant.scaling.y = 1.2;
+    } else if (item === 'wall-art' || item === 'family-photo') {
+      const frame = MeshBuilder.CreateBox('frame', { width: 1.6, height: 1.2, depth: 0.08 }, scene);
+      frame.position.set(0, 1.6, -4.6); frame.material = mat('frame ' + plotId, '#754a32'); frame.parent = root;
+      const art = MeshBuilder.CreateBox('art', { width: 1.4, height: 1.0, depth: 0.05 }, scene);
+      art.position.set(0, 1.6, -4.55); art.material = mat('art ' + plotId, item === 'family-photo' ? '#ffe0f0' : '#b3d7e5'); art.parent = root;
+    } else if (item === 'storage-chest') {
+      const chest = MeshBuilder.CreateBox('chest', { width: 1.2, height: 0.9, depth: 0.8 }, scene);
+      chest.position.y = 0.45; chest.material = mat('chest ' + plotId, '#986445'); chest.parent = root; chest.checkCollisions = true;
+      const lid = MeshBuilder.CreateBox('lid', { width: 1.2, height: 0.15, depth: 0.8 }, scene);
+      lid.position.y = 0.98; lid.material = mat('lid ' + plotId, '#7a5236'); lid.parent = root;
+    } else {
+      const box = MeshBuilder.CreateBox('furn', { width: 0.8, height: 0.8, depth: 0.8 }, scene);
+      box.position.y = 0.4; box.material = mat('furn ' + plotId, '#d8c8aa'); box.parent = root;
+    }
+    return root;
+  }
+
+  async function rebuildInteriorFurniture(plotId: number) {
     const meshes = interiorFurniture.get(plotId) || [];
     meshes.forEach(m => m.dispose());
     interiorFurniture.set(plotId, []);
     const root = interiorMeshes.get(plotId);
     if (!root) return;
-    const lot = lotById(plotId);
-    // fetch furniture from server? We'll store locally cache in lot? Use economy not; fetch via getLots not furniture. We'll fetch separately.
-    void (async () => {
-      // no direct list endpoint; use a stored cache on window? skip for now; furniture list via server not exposed. We'll store in a local cache updated on actions.
-    })();
+    let items: any[] = [];
+    try { items = await economy.listFurniture(plotId); } catch { items = []; }
+    const built: TransformNode[] = [];
+    for (const f of items) {
+      const m = buildFurnitureMesh(plotId, f.itemId, f.x, f.z, f.rot);
+      built.push(m);
+    }
+    interiorFurniture.set(plotId, built);
   }
 
   function enterInterior(plotId: number) {
@@ -199,6 +245,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     if (!interiorMeshes.has(plotId)) {
       interiorMeshes.set(plotId, buildInterior(plotId, lot.houseId));
     }
+    void rebuildInteriorFurniture(plotId);
     outdoorState = { x: player.position.x, z: player.position.z, rot: player.rotation.y };
     interiorMode = true;
     player.position.set(0, 1.12, 500);
@@ -347,12 +394,33 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         btn.onclick = async () => {
           if (!sel.value) { showToast('No furniture selected.'); return; }
           const ok = await economy.furniture('place', { plotId, itemId: sel.value, x, z, rot: 0 });
-          if (ok) { showToast('Placed.'); await refreshLots(); }
+          if (ok) { showToast('Placed.'); await rebuildInteriorFurniture(plotId); await refreshLots(); showInteriorPanel(plotId); }
           else showToast(economy.state.message || 'Place failed.');
         };
         slots.appendChild(btn);
       }
       body.appendChild(slots);
+
+      // list placed furniture with remove option
+      const listTitle = document.createElement('p'); listTitle.textContent = 'Placed furniture:'; body.appendChild(listTitle);
+      const furnList = document.createElement('div'); furnList.style.cssText = 'display:grid;gap:4px';
+      body.appendChild(furnList);
+      void (async () => {
+        const items = await economy.listFurniture(plotId);
+        if (items.length === 0) { const p = document.createElement('p'); p.textContent = 'None yet.'; furnList.appendChild(p); return; }
+        for (const f of items) {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
+          const label = document.createElement('span'); label.textContent = (economy.itemDef(f.itemId)?.name || f.itemId) + ' @ ' + f.x.toFixed(1) + ',' + f.z.toFixed(1);
+          const rm = document.createElement('button'); rm.className = 'housing-btn'; rm.textContent = 'Remove';
+          rm.onclick = async () => {
+            const ok = await economy.furniture('remove', { id: f.id });
+            if (ok) { showToast('Removed.'); await rebuildInteriorFurniture(plotId); showInteriorPanel(plotId); }
+            else showToast(economy.state.message || 'Remove failed.');
+          };
+          row.append(label, rm); furnList.appendChild(row);
+        }
+      })();
+
       const exitBtn = document.createElement('button'); exitBtn.className = 'housing-btn'; exitBtn.textContent = 'Exit home';
       exitBtn.onclick = () => { shade.hidden = true; exitInterior(); };
       body.appendChild(exitBtn);
