@@ -27,6 +27,9 @@ import { createBayanihanChurch } from './bayanihan-church';
 import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { createMarketVendors } from './market-vendors';
+import { createHousing } from './housing';
+import { MultiplayerWorld } from './multiplayer';
+import { createEconomy } from './economy';
 import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
@@ -407,7 +410,10 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
-const marketVendors = safeMode ? null : createMarketVendors(scene,player);
+const economy = createEconomy();
+const marketVendors = safeMode ? null : createMarketVendors(scene,player,economy);
+const housing = safeMode ? null : createHousing(scene,player,camera,economy,()=>controls.reset());
+const multiplayer = safeMode ? null : new MultiplayerWorld(scene,player,economy);
 const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
 player.position.set(openingView.x, 1.12, openingView.z);
 // Face the town square and fountain on first entry, not the empty outer road.
@@ -502,6 +508,7 @@ const opening = skipOpening ? null : createOpening({
     camera.radius = openingView.radius;
     player.position.set(openingView.x, 1.12, openingView.z);
     cozyCamera.snap();
+    if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,level:1,xp:0,health:100,energy:100,discovered:[],preferences:{},x:player.position.x,z:player.position.z});
   },
   onContinue: profile => {
     currentProfile = profile;
@@ -510,12 +517,15 @@ const opening = skipOpening ? null : createOpening({
     camera.radius = openingView.radius;
     if (profile.x !== undefined && profile.z !== undefined) player.position.set(profile.x, 1.12, profile.z);
     cozyCamera.snap();
+    if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,preferences:{},x:player.position.x,z:player.position.z});
   }
 });
 document.addEventListener('pagehide', () => {
   if (!currentProfile || opening?.isOpen()) return;
   saveProfile({ ...currentProfile, x: player.position.x, z: player.position.z });
+  if (economy.isSignedIn()) void economy.sync({ x: player.position.x, z: player.position.z });
 });
+void economy.restore();
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
@@ -584,10 +594,13 @@ const adventureHud = createAdventureHud(() => {
   cozyCamera.snap();
   return openWorldCamera;
 },()=>expedition?.activity??null,{
-  skills, train:(wide)=>expedition?.train(wide), health, market:marketVendors, guideDone:guide.completed,
+  skills, train:(wide)=>expedition?.train(wide), health,   market:marketVendors, economy, multiplayer,
+  guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
   reset:()=>{controls.reset();keys.clear()},
   playerName:()=>currentProfile?.name ?? '',
+  currentCharacter:()=>animatedAvatar.getCharacter(),
+  look:()=>animatedAvatar.getLook(),
   action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);}
 });
 // A camera mode change in Settings updates the existing HUD toggle state.
@@ -633,7 +646,7 @@ engine.runRenderLoop(() => {
   // While the opening is visible the world is a living wallpaper: slow drift, no input.
   if (opening?.isOpen()) { camera.alpha += dt * 0.06; controls.reset(); }
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
-    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen();
+    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior();
   const blocked=!controlsActive;
   skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried);
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
@@ -646,8 +659,7 @@ engine.runRenderLoop(() => {
     const deltaMove=direction.scale((expedition?.speed||speed)*dt);
     if(expedition?.pose==='dive'||expedition?.pose==='swim')player.position.addInPlace(deltaMove);
     else player.moveWithCollisions(deltaMove);
-    player.position.x = clamp(player.position.x);
-    player.position.z = clamp(player.position.z);
+    if (!housing?.isInterior()) { player.position.x = clamp(player.position.x); player.position.z = clamp(player.position.z); }
     if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z) && !expedition?.walkable(oldX,oldZ)) {
       player.position.x = oldX; player.position.z = oldZ;
     } else if (safeMode) {
@@ -663,8 +675,7 @@ engine.runRenderLoop(() => {
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
-  // Smoothly follow the avatar without fighting touch camera rotation.
-  cozyCamera.update(dt);
+  if (!housing?.isInterior()) cozyCamera.update(dt);
   if(!openWorldCamera&&!expedition?.cameraLocked){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
@@ -673,6 +684,7 @@ engine.runRenderLoop(() => {
     camera.alpha+=turn*(1-Math.exp(-5.5*Math.max(0,dt)));
   }
 
+  if (!housing?.isInterior()) {
   residences.update(player.position.x,player.position.z,dt);
   residentialScenery.update(player.position.x,player.position.z);
   landscape.update(dt);
@@ -681,6 +693,9 @@ engine.runRenderLoop(() => {
   marketVendors?.update(dt);
   roamingVillagers?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
+  }
+  housing?.update(dt);
+  multiplayer?.update(dt);
   sceneryLod?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);

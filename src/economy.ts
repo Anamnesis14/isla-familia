@@ -1,0 +1,245 @@
+import { ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, validateExplorerName, validatePassword, normalizeQuantity, nameKey, type ItemDef, type HouseDesign } from './item-catalog';
+
+export type Wallet = { coins: number; currencies: Record<string, number> };
+export type Equipment = { weapon?: string; armor?: string; tool?: string; accessory?: string };
+export type PlayerProfile = {
+  id: string; name: string; character: string; look?: unknown;
+  level: number; xp: number; health: number; energy: number;
+  companions: string[]; rides: string[]; quests: Record<string, unknown>;
+  achievements: string[]; discovered: string[]; preferences: Record<string, unknown>;
+  x?: number; z?: number; lot?: number | null; house?: string | null;
+  furniture?: Array<{ id: string; item: string; x: number; z: number; rot: number }>;
+  friends?: string[]; invites?: string[];
+};
+
+export type Session = { token: string; player: PlayerProfile };
+export type Inventory = Record<string, number>;
+export type EconomyState = {
+  session: Session | null; wallet: Wallet; inventory: Inventory; equipment: Equipment;
+  status: 'offline' | 'ready' | 'error'; message: string;
+};
+
+const SESSION_KEY = 'isla-familia:session-v1';
+const WALLET_KEY = 'isla-familia:wallet-v1';
+const INVENTORY_KEY = 'isla-familia:inventory-v1';
+
+function readJson<T>(key: string, fallback: T): T {
+  try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
+}
+function writeJson(key: string, value: unknown): void {
+  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private browsing */ }
+}
+function authHeaders(token: string | null): Record<string, string> {
+  const headers: Record<string, string> = { 'content-type': 'application/json' };
+  if (token) headers.authorization = 'Bearer ' + token;
+  return headers;
+}
+async function api<T>(path: string, method = 'GET', body?: unknown, token?: string | null): Promise<T> {
+  const response = await fetch(path, { method, headers: authHeaders(token ?? null), body: body === undefined ? undefined : JSON.stringify(body) });
+  const data = await response.json().catch(() => ({})) as T & { error?: string };
+  if (!response.ok) throw new Error((data as { error?: string }).error || ('HTTP ' + response.status));
+  return data;
+}
+
+export function createEconomy() {
+  const state: EconomyState = {
+    session: readJson<Session | null>(SESSION_KEY, null),
+    wallet: readJson<Wallet>(WALLET_KEY, { coins: 0, currencies: { coins: 0 } }),
+    inventory: readJson<Inventory>(INVENTORY_KEY, {}),
+    equipment: {},
+    status: 'offline',
+    message: ''
+  };
+  const listeners: Array<() => void> = [];
+  const notify = () => listeners.forEach(fn => fn());
+  const persist = () => {
+    writeJson(WALLET_KEY, state.wallet);
+    writeJson(INVENTORY_KEY, state.inventory);
+    if (state.session) writeJson(SESSION_KEY, state.session);
+  };
+  const setSession = (session: Session | null) => {
+    state.session = session;
+    if (session) {
+      state.wallet = { coins: (session.player as PlayerProfile & { coins?: number }).coins ?? state.wallet.coins, currencies: { coins: (session.player as PlayerProfile & { coins?: number }).coins ?? state.wallet.coins } };
+      state.inventory = (session.player as PlayerProfile & { inventory?: Inventory }).inventory ?? state.inventory;
+      state.equipment = (session.player as PlayerProfile & { equipment?: Equipment }).equipment ?? state.equipment;
+    }
+    persist();
+    notify();
+  };
+
+  const service = {
+    state,
+    onChange: (fn: () => void) => listeners.push(fn),
+    items: ITEMS, itemById: ITEM_BY_ID, houses: HOUSE_DESIGNS, houseById: HOUSE_BY_ID,
+    isSignedIn: () => !!state.session,
+    wallet: () => state.wallet,
+    inventory: () => state.inventory,
+    totalItems: () => Object.values(state.inventory).reduce((a, b) => a + (b > 0 ? b : 0), 0),
+    itemDef: (id: string) => ITEM_BY_ID[id],
+    async register(name: string, password: string, character: string, look: unknown): Promise<Session> {
+      const nErr = validateExplorerName(name); if (nErr) throw new Error(nErr);
+      const pErr = validatePassword(password); if (pErr) throw new Error(pErr);
+      const data = await api<{ token: string; player: PlayerProfile }>('/api/account/register', 'POST', { name: name.trim(), password, character, look });
+      const session = { token: data.token, player: data.player };
+      setSession(session);
+      state.status = 'ready'; state.message = 'Account created.';
+      return session;
+    },
+    async login(name: string, password: string): Promise<Session> {
+      const data = await api<{ token: string; player: PlayerProfile }>('/api/account/login', 'POST', { name: name.trim(), password });
+      const session = { token: data.token, player: data.player };
+      setSession(session);
+      state.status = 'ready'; state.message = 'Signed in.';
+      return session;
+    },
+    logout() {
+      state.session = null;
+      state.wallet = { coins: 0, currencies: { coins: 0 } };
+      state.inventory = {};
+      state.equipment = {};
+      try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
+      notify();
+    },
+    async restore(): Promise<boolean> {
+      if (!state.session) return false;
+      try {
+        const data = await api<{ player: PlayerProfile; wallet: Wallet; inventory: Inventory; equipment: Equipment }>('/api/me', 'GET', undefined, state.session.token);
+        state.session.player = data.player;
+        state.wallet = data.wallet ?? state.wallet;
+        state.inventory = data.inventory ?? state.inventory;
+        state.equipment = data.equipment ?? state.equipment;
+        persist(); state.status = 'ready'; state.message = 'Session restored.';
+        notify();
+        return true;
+      } catch (error) {
+        state.status = 'error'; state.message = error instanceof Error ? error.message : 'Restore failed.';
+        notify();
+        return false;
+      }
+    },
+    async sync(profilePatch: Partial<PlayerProfile>): Promise<void> {
+      if (!state.session) return;
+      try {
+        const data = await api<{ player: PlayerProfile }>('/api/me', 'POST', profilePatch, state.session.token);
+        state.session.player = data.player;
+        persist(); notify();
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Sync failed.'; notify(); }
+    },
+    async buy(itemId: string, qty = 1): Promise<boolean> {
+      const def = ITEM_BY_ID[itemId]; if (!def) return false;
+      const q = normalizeQuantity(qty);
+      const total = def.price * q;
+      if (!state.session) {
+        if (state.wallet.coins < total) return false;
+        state.wallet.coins -= total;
+        state.wallet.currencies.coins = state.wallet.coins;
+        state.inventory[itemId] = (state.inventory[itemId] || 0) + q;
+        persist(); notify(); return true;
+      }
+      try {
+        const data = await api<{ wallet: Wallet; inventory: Inventory }>('/api/economy/buy', 'POST', { itemId, qty: q }, state.session.token);
+        state.wallet = data.wallet; state.inventory = data.inventory;
+        persist(); notify(); return true;
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Buy failed.'; notify(); return false; }
+    },
+    async sell(itemId: string, qty = 1): Promise<boolean> {
+      const def = ITEM_BY_ID[itemId]; if (!def || def.sellPrice <= 0) return false;
+      const q = normalizeQuantity(qty);
+      if (!state.session) {
+        if ((state.inventory[itemId] || 0) < q) return false;
+        state.inventory[itemId] -= q; if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+        state.wallet.coins += def.sellPrice * q; state.wallet.currencies.coins = state.wallet.coins;
+        persist(); notify(); return true;
+      }
+      try {
+        const data = await api<{ wallet: Wallet; inventory: Inventory }>('/api/economy/sell', 'POST', { itemId, qty: q }, state.session.token);
+        state.wallet = data.wallet; state.inventory = data.inventory;
+        persist(); notify(); return true;
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Sell failed.'; notify(); return false; }
+    },
+    async earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean }> {
+      if (!state.session) return { awarded: 0, ok: false };
+      try {
+        const data = await api<{ awarded: number; wallet: Wallet }>('/api/economy/earn', 'POST', { source, key }, state.session.token);
+        state.wallet = data.wallet; persist(); notify();
+        return { awarded: data.awarded, ok: true };
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Earn failed.'; notify(); return { awarded: 0, ok: false }; }
+    },
+    async equip(itemId: string): Promise<boolean> {
+      const def = ITEM_BY_ID[itemId]; if (!def?.equipSlot) return false;
+      if ((state.inventory[itemId] || 0) < 1) return false;
+      if (!state.session) { state.equipment[def.equipSlot] = itemId; persist(); notify(); return true; }
+      try {
+        const data = await api<{ equipment: Equipment }>('/api/economy/equip', 'POST', { itemId }, state.session.token);
+        state.equipment = data.equipment; persist(); notify(); return true;
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Equip failed.'; notify(); return false; }
+    },
+    async unequip(slot: string): Promise<boolean> {
+      if (!state.equipment[slot as keyof Equipment]) return false;
+      if (!state.session) { delete state.equipment[slot as keyof Equipment]; persist(); notify(); return true; }
+      try {
+        const data = await api<{ equipment: Equipment }>('/api/economy/unequip', 'POST', { slot }, state.session.token);
+        state.equipment = data.equipment; persist(); notify(); return true;
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Unequip failed.'; notify(); return false; }
+    },
+    async use(itemId: string): Promise<boolean> {
+      const def = ITEM_BY_ID[itemId]; if (!def?.heal) return false;
+      if ((state.inventory[itemId] || 0) < 1) return false;
+      if (!state.session) {
+        state.inventory[itemId]--; if (state.inventory[itemId] <= 0) delete state.inventory[itemId];
+        persist(); notify(); return true;
+      }
+      try {
+        const data = await api<{ inventory: Inventory; health: number }>('/api/economy/use', 'POST', { itemId }, state.session.token);
+        state.inventory = data.inventory; if (state.session) state.session.player.health = data.health;
+        persist(); notify(); return true;
+      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Use failed.'; notify(); return false; }
+    },
+    async getLots(): Promise<Array<{ plotId: number; ownerId: string | null; ownerName: string | null; houseId: string | null; rotation: number; visitor: string; invites?: string[]; offsetX?: number; offsetZ?: number }>> {
+      const data = await api<{ plots: any[] }>('/api/housing/plots', 'GET', undefined, state.session?.token);
+      return Array.isArray(data?.plots) ? data.plots : [];
+    },
+    async claimLot(plotId: number): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/housing/claim', 'POST', { plotId }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Claim failed.'; notify(); return false; }
+    },
+    async buyHouse(houseId: string): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/housing/house', 'POST', { houseId }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Buy house failed.'; notify(); return false; }
+    },
+    async placeHouse(plotId: number, rotation: number, offsetX: number, offsetZ: number): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Place failed.'; notify(); return false; }
+    },
+    async setVisitor(mode: string): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/housing/visitor', 'POST', { mode }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Visitor update failed.'; notify(); return false; }
+    },
+    async furniture(action: string, payload: Record<string, unknown>): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/furniture', 'POST', { action, ...payload }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Furniture update failed.'; notify(); return false; }
+    },
+    async tradeHistory(): Promise<unknown[]> {
+      if (!state.session) return [];
+      try { const data = await api<{ history: unknown[] }>('/api/trades/history', 'GET', undefined, state.session.token); return data.history; }
+      catch { return []; }
+    },
+    nameKey,
+  };
+  return service;
+}
+
+export function itemIconSvg(id: string): string {
+  const def = ITEM_BY_ID[id];
+  const color = def ? ({ common: '#9ed8c8', uncommon: '#ffe099', rare: '#b9a6e6', epic: '#ff9ecf' }[def.rarity]) : '#9ed8c8';
+  const glyph = def ? def.icon.slice(0, 2).toUpperCase() : '??';
+  return `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="3" y="3" width="26" height="26" rx="7" fill="${color}" fill-opacity=".22" stroke="${color}" stroke-width="1.6"/><text x="16" y="20" text-anchor="middle" font-size="11" font-weight="800" fill="#f5fbff">${glyph}</text></svg>`;
+}
+export { ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID };
+export type { ItemDef, HouseDesign };
