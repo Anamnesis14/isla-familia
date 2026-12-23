@@ -25,7 +25,7 @@ try{
   await move({x:0,z:61});
   await wait('.isla-profile-copy .isla-clock');
   await shot('entrance');
-  await tap('.isla-camera');
+  await tap('.isla-camera:not(.isla-hud-action-look)');
   await page.locator('.isla-hud-menu').waitFor({state:'hidden'});
   assert.ok(!await page.locator('.stick-base').isVisible());
   assert.ok(!await page.locator('.jeepney-mini').isVisible());
@@ -66,7 +66,7 @@ try{
   await tap('button.isla-entry:has-text("Farm Village")');
   await wait('.isla-location-distance:has-text("Farm")');
   await tap('.isla-hud-action-look');
-  await wait('.isla-hud-action-look:has-text("Follow")');
+  await wait('.isla-hud-action-look[aria-pressed="false"]');
   await tap('.isla-hud-action-look');
   for(const name of ['profile','help','market','bag','eat']){
     await tap('[data-shortcut="'+name+'"] >> nth=0');

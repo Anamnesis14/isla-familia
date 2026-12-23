@@ -395,6 +395,7 @@ islandLink.textContent = '‹ Island map';
 islandLink.style.cssText = 'position:fixed;left:max(14px,env(safe-area-inset-left));top:43px;z-index:24;padding:7px 12px;border-radius:18px;background:#17465ae8;color:white;text-decoration:none;font:700 12px system-ui;touch-action:manipulation';
 document.body.appendChild(islandLink);
 const help = document.createElement('div');
+help.className = 'isla-controls-hint';
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
 help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
 document.body.appendChild(help);
