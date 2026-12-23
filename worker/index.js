@@ -410,8 +410,32 @@ export class WorldRoom extends DurableObject {
       return json({ ok: true, invites: next });
     }
 
+    if (url.pathname === "/api/social/friends" && request.method === "GET") {
+      const ids = Array.isArray(player.friends) ? player.friends : [];
+      const friends = ids.map(id => { const p = this.getPlayer(id); return p ? { id, name: p.name } : null; }).filter(Boolean);
+      return json({ friends });
+    }
+    if (url.pathname === "/api/social/friends" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const targetName = String(body?.name || "").trim();
+      if (!targetName) return err("Type a player name.");
+      const rows = [...this.sql().exec("SELECT id FROM accounts WHERE name_key=?", nameKey(targetName))];
+      if (!rows.length) return err("Unknown player.", 404);
+      const targetId = rows[0].id;
+      if (targetId === player.id) return err("You cannot add yourself.");
+      if (!Array.isArray(player.friends)) player.friends = [];
+      const allow = body?.allow !== false;
+      player.friends = allow
+        ? [...new Set([...player.friends, targetId])].slice(0, 100)
+        : player.friends.filter(id => id !== targetId);
+      this.savePlayer(player);
+      return json({ ok: true, friends: player.friends });
+    }
+
     if (url.pathname === "/api/furniture" && request.method === "GET") {
       const plotId = Number(url.searchParams.get("plotId"));
+      if (!Number.isInteger(plotId) || plotId < 1 || plotId > 30) return err("Unknown plot.");
+      if (!this.canVisitPlot(plotId, player.id)) return err("This home is private.", 403);
       return json({ furniture: this.listFurniture(plotId) });
     }
     if (url.pathname === "/api/furniture" && request.method === "POST") {
@@ -464,13 +488,34 @@ export class WorldRoom extends DurableObject {
     }
 
     if (url.pathname === "/api/trades/history" && request.method === "GET") {
-      const rows = [...this.sql().exec("SELECT data,at FROM trade_history WHERE a_id=? OR b_id=? ORDER BY at DESC LIMIT 50", player.id, player.id)];
-      return json({ history: rows.map(r => ({ ...JSON.parse(r.data), at: r.at })) });
+      const rows = [...this.sql().exec("SELECT a_id,data,at FROM trade_history WHERE a_id=? OR b_id=? ORDER BY at DESC LIMIT 50", player.id, player.id)];
+      return json({ history: rows.map(r => ({ ...JSON.parse(r.data), at: r.at, mine: r.a_id === player.id ? "a" : "b" })) });
     }
 
     return err("Not Found", 404);
   }
 
+  canVisitLot(row, viewerId) {
+    if (!row) return false;
+    if (!row.owner_id) return true;
+    if (viewerId && row.owner_id === viewerId) return true;
+    const mode = row.visitor || "public";
+    if (mode === "public") return true;
+    if (!viewerId) return false;
+    if (mode === "friends") {
+      const owner = this.getPlayer(row.owner_id);
+      return !!(owner && Array.isArray(owner.friends) && owner.friends.includes(viewerId));
+    }
+    if (mode === "invitees") {
+      let invites = []; try { invites = JSON.parse(row.invites || "[]"); } catch { invites = []; }
+      return Array.isArray(invites) && invites.includes(viewerId);
+    }
+    return false;
+  }
+  canVisitPlot(plotId, viewerId) {
+    const rows = [...this.sql().exec("SELECT * FROM lots WHERE plot_id=?", plotId)];
+    return rows.length ? this.canVisitLot(rows[0], viewerId) : false;
+  }
   getLot(plotId) {
     const rows = [...this.sql().exec("SELECT * FROM lots WHERE plot_id=?", plotId)];
     if (!rows.length) return null;
@@ -490,8 +535,13 @@ export class WorldRoom extends DurableObject {
       let invites = []; try { invites = JSON.parse(r.invites || "[]"); } catch { invites = []; }
       let ownerName = null;
       if (r.owner_id) { const p = this.getPlayer(r.owner_id); ownerName = p ? p.name : null; }
-      // privacy: if visitor mode owner-only and viewer not owner/friend/invitee, hide interior access but still show occupied
-      return { plotId: r.plot_id, ownerId: r.owner_id, ownerName, houseId: r.house_id, rotation: r.rotation, offsetX: r.offset_x, offsetZ: r.offset_z, visitor: r.visitor, invites };
+      // Invitee ids stay private. Each viewer gets only a yes/no access answer.
+      return {
+        plotId: r.plot_id, ownerId: r.owner_id, ownerName, houseId: r.house_id, rotation: r.rotation,
+        offsetX: r.offset_x, offsetZ: r.offset_z, visitor: r.visitor,
+        canVisit: this.canVisitLot(r, viewerId),
+        invites: viewerId && r.owner_id === viewerId ? invites : undefined
+      };
     });
   }
   listFurniture(plotId) {

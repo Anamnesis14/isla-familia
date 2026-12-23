@@ -196,7 +196,7 @@ export function createEconomy() {
         persist(); notify(); return true;
       } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Use failed.'; notify(); return false; }
     },
-    async getLots(): Promise<Array<{ plotId: number; ownerId: string | null; ownerName: string | null; houseId: string | null; rotation: number; visitor: string; invites?: string[]; offsetX?: number; offsetZ?: number }>> {
+    async getLots(): Promise<Array<{ plotId: number; ownerId: string | null; ownerName: string | null; houseId: string | null; rotation: number; visitor: string; canVisit?: boolean; invites?: string[]; offsetX?: number; offsetZ?: number }>> {
       const data = await api<{ plots: any[] }>('/api/housing/plots', 'GET', undefined, state.session?.token);
       return Array.isArray(data?.plots) ? data.plots : [];
     },
@@ -224,6 +224,18 @@ export function createEconomy() {
       if (!state.session) return false;
       try { await api('/api/housing/invite', 'POST', { plotId, targetName, allow }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Invite failed.'; notify(); return false; }
+    },
+    async friends(): Promise<Array<{ id: string; name: string }>> {
+      if (!state.session) return [];
+      try {
+        const data = await api<{ friends: Array<{ id: string; name: string }> }>('/api/social/friends', 'GET', undefined, state.session.token);
+        return Array.isArray(data?.friends) ? data.friends : [];
+      } catch { return []; }
+    },
+    async setFriend(name: string, allow = true): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/social/friends', 'POST', { name, allow }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Friend update failed.'; notify(); return false; }
     },
     async listFurniture(plotId: number): Promise<Array<{ id: string; itemId: string; x: number; z: number; rot: number }>> {
       if (!state.session) return [];

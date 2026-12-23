@@ -34,6 +34,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
   function lotById(id: number) { return lots.find(l => l.plotId === id) || null; }
   function canAccess(lot: any): boolean {
     if (!lot) return false;
+    if (typeof lot.canVisit === 'boolean') return lot.canVisit;
     if (!lot.ownerId) return true;
     if (economy?.state?.session?.player?.id === lot.ownerId) return true;
     const mode = lot.visitor || 'public';
@@ -351,6 +352,35 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         else showToast(economy.state.message || 'Invite failed.');
       };
       body.appendChild(invInput); body.appendChild(invBtn);
+
+      // friends who may visit when access mode is 'friends'
+      const fLabel = document.createElement('label'); fLabel.textContent = 'Friends (can visit in friends mode)';
+      body.appendChild(fLabel);
+      const fInput = document.createElement('input'); fInput.placeholder = 'Friend player name'; fInput.style.cssText = invInput.style.cssText;
+      const fBtn = document.createElement('button'); fBtn.className = 'housing-btn'; fBtn.textContent = 'Add friend';
+      fBtn.onclick = async () => {
+        if (!fInput.value.trim()) { showToast('Type a player name first.'); return; }
+        const ok = await economy.setFriend(fInput.value.trim(), true);
+        if (ok) { showToast('Friend added.'); showPlotDialog(plotId); }
+        else showToast(economy.state.message || 'Friend update failed.');
+      };
+      body.appendChild(fInput); body.appendChild(fBtn);
+      const fList = document.createElement('div'); fList.style.cssText = 'display:grid;gap:4px';
+      body.appendChild(fList);
+      void (async () => {
+        const list = await economy.friends();
+        for (const friend of list) {
+          const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
+          const who = document.createElement('span'); who.textContent = friend.name;
+          const rmFriend = document.createElement('button'); rmFriend.className = 'housing-btn'; rmFriend.textContent = 'Remove';
+          rmFriend.onclick = async () => {
+            const ok = await economy.setFriend(friend.name, false);
+            if (ok) { showToast('Friend removed.'); showPlotDialog(plotId); }
+            else showToast(economy.state.message || 'Friend update failed.');
+          };
+          row.append(who, rmFriend); fList.appendChild(row);
+        }
+      })();
 
       if (lot.houseId) {
         const enterBtn = document.createElement('button'); enterBtn.className = 'housing-btn'; enterBtn.textContent = 'Enter home';

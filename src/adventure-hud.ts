@@ -289,6 +289,15 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           if(players.length===0) text('No other players online right now.');
           for(const p of players) row(p.name,'Request trade',()=>{ mp.requestTrade(p.id); text('Trade request sent to '+p.name+'.'); });
         }
+        void economy.tradeHistory().then((list:any[])=>{
+          if(!Array.isArray(list)||list.length===0) return;
+          text('Recent trades:');
+          const fmt=(o:any)=>{ const items=(o?.items||[]).map((i:any)=>i.qty+'x '+(economy.itemDef(i.id)?.name||i.id)).join(', '); return (o?.coins||0)+' coins'+(items?' + '+items:''); };
+          for(const h of list.slice(0,5)){
+            const mine=h.mine==='a'?h.aOffer:h.bOffer, theirs=h.mine==='a'?h.bOffer:h.aOffer;
+            text('You gave '+fmt(mine)+' · You got '+fmt(theirs));
+          }
+        });
       }
     }else{
       text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap the icon left of Creator to switch between World and Follow camera modes.');

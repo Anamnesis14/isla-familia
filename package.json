@@ -11,7 +11,8 @@
     "test:game": "node --test tests/joystick.test.mjs tests/garden.test.mjs tests/jeepney.test.mjs tests/orientation.test.mjs tests/graphics.test.mjs tests/cozy.test.mjs tests/camera.test.mjs tests/mobile-performance.test.mjs tests/terrain.test.mjs tests/archipelago.test.mjs tests/bridge-shore-clearance.test.mjs tests/basilica-headland.test.mjs tests/forest-access-polish.test.mjs tests/bayanihan-coast-art.test.mjs tests/village-art-direction.test.mjs tests/market-vendors.test.mjs tests/roaming-villagers.test.mjs tests/world-visual-batch.test.mjs tests/world-exploration-regressions.test.mjs tests/structural-collisions.test.mjs tests/mobile-scenery-optimization.test.mjs tests/bayanihan-clearance-and-culling.test.mjs tests/world-expansion.test.mjs tests/opening.test.mjs tests/stage03.test.mjs",
     "predev": "node scripts/materialize-chibi.mjs",
     "prebuild": "node scripts/materialize-chibi.mjs",
-    "test:expansion": "node scripts/verify-expansion.mjs"
+    "test:expansion": "node scripts/verify-expansion.mjs",
+    "test:stage03-local": "node tools/local-stage03-check.mjs"
   },
   "dependencies": {
     "@babylonjs/core": "^7.0.0",

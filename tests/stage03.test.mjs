@@ -112,6 +112,29 @@ test('housing UI places, moves, rotates and removes furniture through the econom
   assert.match(economy, /\/api\/housing\/invite/);
 });
 
+test('home access is checked on the server and friend lists stay private', () => {
+  assert.match(worker, /canVisitLot\(row, viewerId\)/);
+  assert.match(worker, /mode === "friends"/);
+  assert.match(worker, /owner\.friends\.includes\(viewerId\)/);
+  assert.match(worker, /mode === "invitees"/);
+  assert.match(worker, /\/api\/social\/friends/);
+  assert.match(worker, /if \(!this\.canVisitPlot\(plotId, player\.id\)\) return err\("This home is private\.", 403\)/);
+  assert.match(worker, /invites: viewerId && r\.owner_id === viewerId \? invites : undefined/);
+  assert.match(economy, /async friends\(\)/);
+  assert.match(economy, /async setFriend\(name: string/);
+  assert.match(housing, /typeof lot\.canVisit === 'boolean'/);
+  assert.match(housing, /economy\.setFriend\(/);
+});
+
+test('trade history shows which items and coins each side gave', () => {
+  assert.match(worker, /mine: r\.a_id === player\.id \? "a" : "b"/);
+  assert.match(worker, /SELECT a_id,data,at FROM trade_history/);
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(hud, /economy\.tradeHistory\(\)/);
+  assert.match(hud, /Recent trades:/);
+  assert.match(hud, /You gave /);
+});
+
 test('other players show their saved look and character', () => {
   assert.match(multiplayer, /buildRemoteFigure\(this\.scene, root, p\.character/);
   assert.match(remote, /normalizeLook\(rawLook\)/);
