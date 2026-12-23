@@ -90,5 +90,7 @@ test('main integrates the opening, blocks input until Start, and keeps the playe
   assert.match(main, /saveProfile\(\{ \.\.\.currentProfile, x: player\.position\.x, z: player\.position\.z \}\)/);
   assert.match(main, /let openWorldCamera = gameSettings\.getOptions\(\)\.cameraMode !== 'follow'/);
   assert.match(main, /const skipEffects = safeMode \|\| gameSettings\.isReducedEffects\(\)/);
-  assert.match(css, /html\.isla-opening \.isla-adventure-hud/);
+  assert.match(css, /html\.isla-opening-active \.isla-adventure-hud/);
+  assert.match(opening, /classList\.add\('isla-opening-active'\)/);
+  assert.match(opening, /classList\.remove\('isla-opening-active'\)/);
 });
