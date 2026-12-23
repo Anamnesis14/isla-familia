@@ -345,13 +345,10 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       const invInput = document.createElement('input'); invInput.placeholder = 'Invite player name'; invInput.style.cssText = 'padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
       const invBtn = document.createElement('button'); invBtn.className = 'housing-btn'; invBtn.textContent = 'Invite';
       invBtn.onclick = async () => {
-        const ok = await economy.furniture ? true : false;
-        // use direct fetch via economy? economy has no invite method; call housing invite through a helper
-        try {
-          const token = economy.state.session?.token;
-          const res = await fetch('/api/housing/invite', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token }, body: JSON.stringify({ plotId, targetName: invInput.value, allow: true }) });
-          if (res.ok) showToast('Invited.'); else showToast('Invite failed.');
-        } catch { showToast('Invite failed.'); }
+        if (!invInput.value.trim()) { showToast('Type a player name first.'); return; }
+        const ok = await economy.invite(plotId, invInput.value.trim(), true);
+        if (ok) { showToast('Invited.'); await refreshLots(); showPlotDialog(plotId); }
+        else showToast(economy.state.message || 'Invite failed.');
       };
       body.appendChild(invInput); body.appendChild(invBtn);
 
@@ -378,13 +375,13 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     body.appendChild(info);
     const isOwner = lotById(plotId)?.ownerId === economy.state.session?.player?.id;
     if (isOwner) {
-      const items = Object.entries(economy.inventory() || {}).filter(([, n]) => (n as number) > 0 && economy.itemDef((arguments as any)[0])?.category === 'furniture' || true);
       // furniture items only
       const furnItems = Object.entries(economy.inventory() || {}).filter(([id, n]) => (n as number) > 0 && economy.itemDef(id)?.category === 'furniture');
       const sel = document.createElement('select'); sel.className = 'housing-select';
+      if (furnItems.length === 0) { const o = document.createElement('option'); o.value = ''; o.textContent = 'No furniture in bag'; sel.appendChild(o); }
       for (const [id] of furnItems) { const o = document.createElement('option'); o.value = id; o.textContent = economy.itemDef(id).name; sel.appendChild(o); }
       body.appendChild(sel);
-      const slotLabel = document.createElement('p'); slotLabel.textContent = 'Floor slots (8):';
+      const slotLabel = document.createElement('p'); slotLabel.textContent = 'Place new item on a floor slot (8):';
       body.appendChild(slotLabel);
       const slots = document.createElement('div'); slots.style.cssText = 'display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin:6px 0';
       for (let i = 0; i < 8; i++) {
@@ -392,7 +389,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         const z = Math.floor(i / 4) * 2.5 - 1.25;
         const btn = document.createElement('button'); btn.className = 'housing-btn'; btn.textContent = 'Slot ' + (i + 1);
         btn.onclick = async () => {
-          if (!sel.value) { showToast('No furniture selected.'); return; }
+          if (!sel.value) { showToast('Buy furniture at the market first.'); return; }
           const ok = await economy.furniture('place', { plotId, itemId: sel.value, x, z, rot: 0 });
           if (ok) { showToast('Placed.'); await rebuildInteriorFurniture(plotId); await refreshLots(); showInteriorPanel(plotId); }
           else showToast(economy.state.message || 'Place failed.');
@@ -401,23 +398,53 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       }
       body.appendChild(slots);
 
-      // list placed furniture with remove option
+      // list placed furniture with move, rotate and remove options
       const listTitle = document.createElement('p'); listTitle.textContent = 'Placed furniture:'; body.appendChild(listTitle);
-      const furnList = document.createElement('div'); furnList.style.cssText = 'display:grid;gap:4px';
+      const furnList = document.createElement('div'); furnList.style.cssText = 'display:grid;gap:6px';
       body.appendChild(furnList);
       void (async () => {
         const items = await economy.listFurniture(plotId);
         if (items.length === 0) { const p = document.createElement('p'); p.textContent = 'None yet.'; furnList.appendChild(p); return; }
         for (const f of items) {
+          const wrap = document.createElement('div'); wrap.style.cssText = 'display:grid;gap:6px;padding:6px 8px;border:1px solid #aac0a1;border-radius:10px';
           const row = document.createElement('div'); row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;gap:8px';
-          const label = document.createElement('span'); label.textContent = (economy.itemDef(f.itemId)?.name || f.itemId) + ' @ ' + f.x.toFixed(1) + ',' + f.z.toFixed(1);
+          const label = document.createElement('span'); label.textContent = (economy.itemDef(f.itemId)?.name || f.itemId) + ' @ ' + f.x.toFixed(1) + ', ' + f.z.toFixed(1) + ' · ' + Math.round(f.rot) + '°';
+          const tools = document.createElement('div'); tools.style.cssText = 'display:flex;gap:4px';
+          const edit = document.createElement('button'); edit.className = 'housing-btn'; edit.textContent = 'Move / rotate';
           const rm = document.createElement('button'); rm.className = 'housing-btn'; rm.textContent = 'Remove';
+          tools.append(edit, rm); row.append(label, tools);
+          const pad = document.createElement('div'); pad.hidden = true; pad.style.cssText = 'display:grid;grid-template-columns:repeat(3,2.4rem);gap:4px;justify-content:start';
+          const step = 0.5;
+          const apply = async (x: number, z: number, rot: number) => {
+            const cx = Math.max(-5, Math.min(5, x));
+            const cz = Math.max(-4, Math.min(4, z));
+            const ok = await economy.furniture('move', { plotId, id: f.id, x: cx, z: cz, rot: ((rot % 360) + 360) % 360 });
+            if (ok) { showToast('Furniture moved.'); await rebuildInteriorFurniture(plotId); showInteriorPanel(plotId); }
+            else showToast(economy.state.message || 'Move failed.');
+          };
+          const nudge = (text: string, dx: number, dz: number, col: number, rowNum: number) => {
+            const b = document.createElement('button'); b.className = 'housing-btn'; b.textContent = text;
+            b.setAttribute('aria-label', 'Move ' + text);
+            b.style.gridColumn = String(col); b.style.gridRow = String(rowNum);
+            b.onclick = () => { void apply(f.x + dx, f.z + dz, f.rot); };
+            pad.appendChild(b);
+          };
+          nudge('▲', 0, -step, 2, 1);
+          nudge('◀', -step, 0, 1, 2);
+          nudge('▶', step, 0, 3, 2);
+          nudge('▼', 0, step, 2, 3);
+          const rotBtn = document.createElement('button'); rotBtn.className = 'housing-btn'; rotBtn.textContent = 'Rotate 90°';
+          rotBtn.style.gridColumn = '1 / span 3';
+          rotBtn.onclick = () => { void apply(f.x, f.z, f.rot + 90); };
+          pad.appendChild(rotBtn);
+          edit.onclick = () => { pad.hidden = !pad.hidden; };
           rm.onclick = async () => {
             const ok = await economy.furniture('remove', { id: f.id });
             if (ok) { showToast('Removed.'); await rebuildInteriorFurniture(plotId); showInteriorPanel(plotId); }
             else showToast(economy.state.message || 'Remove failed.');
           };
-          row.append(label, rm); furnList.appendChild(row);
+          wrap.append(row, pad);
+          furnList.appendChild(wrap);
         }
       })();
 

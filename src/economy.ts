@@ -220,6 +220,11 @@ export function createEconomy() {
       try { await api('/api/housing/visitor', 'POST', { mode }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Visitor update failed.'; notify(); return false; }
     },
+    async invite(plotId: number, targetName: string, allow = true): Promise<boolean> {
+      if (!state.session) return false;
+      try { await api('/api/housing/invite', 'POST', { plotId, targetName, allow }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Invite failed.'; notify(); return false; }
+    },
     async listFurniture(plotId: number): Promise<Array<{ id: string; itemId: string; x: number; z: number; rot: number }>> {
       if (!state.session) return [];
       try {

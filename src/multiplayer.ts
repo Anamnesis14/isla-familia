@@ -2,9 +2,10 @@ import {
   AbstractMesh, Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial,
   TransformNode, Vector3
 } from '@babylonjs/core';
+import { buildRemoteFigure, type RemoteFigure } from './remote-avatar';
 
 type PlayerState = { id: string; name: string; x: number; z: number; rot: number; level?: number; character?: string; look?: unknown };
-type Remote = { root: TransformNode; target: Vector3; yaw: number };
+type Remote = { root: TransformNode; target: Vector3; yaw: number; figure: RemoteFigure; time: number };
 type Packet =
   | { t: 'welcome'; id: string; limit: number; players: PlayerState[] }
   | { t: 'join'; player: PlayerState }
@@ -34,7 +35,6 @@ export class MultiplayerWorld {
   private readonly onlinePlayers = new Map<string, string>();
   private readonly economy: any;
   private readonly name: string;
-  private readonly avatarMaterial: StandardMaterial;
   private localId = '';
   private connected = false;
   private lastSentAt = 0;
@@ -53,9 +53,6 @@ export class MultiplayerWorld {
     this.status.textContent = 'CONNECTING · Guest preview';
     this.status.setAttribute('aria-live', 'polite');
     document.body.appendChild(this.status);
-    this.avatarMaterial = new StandardMaterial('remote avatar peach', scene);
-    this.avatarMaterial.diffuseColor = Color3.FromHexString('#efab6c');
-    this.avatarMaterial.specularColor = new Color3(0.12, 0.12, 0.12);
     this.connect();
 
     window.addEventListener('online', () => this.connect());
@@ -106,9 +103,12 @@ export class MultiplayerWorld {
         case 'profile':
           // handled by caller via onTrade? store latest
           break;
-        case 'anim':
-          this.showEmote(packet.id, String(packet.name || ''));
+        case 'anim': {
+          const emote = String(packet.name || '');
+          this.showEmote(packet.id, emote);
+          if (/wave|hello|dance|celebrate/i.test(emote)) this.others.get(packet.id)?.figure.wave();
           break;
+        }
         case 'time':
           break;
         case 'trade':
@@ -180,15 +180,7 @@ export class MultiplayerWorld {
     const root = new TransformNode('Guest ' + p.id, this.scene);
     root.position.set(p.x, 0, p.z);
     root.rotation.y = p.rot;
-
-    const torso = MeshBuilder.CreateCapsule('other body', { height: 1.7, radius: .39, tessellation: 10 }, this.scene);
-    torso.parent = root;
-    torso.position.y = 1.12;
-    torso.material = this.avatarMaterial;
-    const head = MeshBuilder.CreateSphere('other head', { diameter: .7, segments: 10 }, this.scene);
-    head.parent = root;
-    head.position.y = 2.14;
-    head.material = this.avatarMaterial;
+    const figure = buildRemoteFigure(this.scene, root, p.character || 'skater', p.look);
 
     const texture = new DynamicTexture('guest name ' + p.id, { width: 384, height: 80 }, this.scene, false);
     texture.hasAlpha = true;
@@ -199,11 +191,11 @@ export class MultiplayerWorld {
     labelMaterial.backFaceCulling = false;
     const label = MeshBuilder.CreatePlane('nameplate ' + p.id, { width: 2.8, height: .56 }, this.scene);
     label.parent = root;
-    label.position.y = 3.0;
+    label.position.y = 2.96;
     label.billboardMode = 7;
     label.material = labelMaterial;
     root.onDisposeObservable.add(() => { labelMaterial.dispose(); texture.dispose(); });
-    this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot });
+    this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot, figure, time: Math.random() * 10 });
   }
 
   private emoteLabels = new Map<string, { plane: any; texture: any; mat: any; expires: number }>();
@@ -265,9 +257,12 @@ export class MultiplayerWorld {
     }
     const amount = Math.min(1, dt * 8);
     for (const other of this.others.values()) {
+      const moving = Vector3.Distance(other.root.position, other.target) > 0.12;
       other.root.position.copyFrom(Vector3.Lerp(other.root.position, other.target, amount));
       const yawDelta = other.yaw - other.root.rotation.y;
       other.root.rotation.y += Math.atan2(Math.sin(yawDelta), Math.cos(yawDelta)) * amount;
+      other.time += dt;
+      other.figure.animate(other.time, moving);
     }
   }
 }
