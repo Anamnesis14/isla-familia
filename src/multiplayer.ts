@@ -16,7 +16,7 @@ type Packet =
   | { t: 'time'; now: number }
   | { t: 'trade'; [key: string]: any };
 
-function getGuestName(): string {
+export function getGuestName(): string {
   const key = 'isla-familia:guest-v0.2';
   let value = '';
   try { value = localStorage.getItem(key) || ''; } catch { /* storage unavailable */ }
@@ -34,7 +34,8 @@ export class MultiplayerWorld {
   private readonly others = new Map<string, Remote>();
   private readonly onlinePlayers = new Map<string, string>();
   private readonly economy: any;
-  private readonly name: string;
+  private name: string;
+  private lastToken = '';
   private localId = '';
   private connected = false;
   private lastSentAt = 0;
@@ -54,6 +55,17 @@ export class MultiplayerWorld {
     this.status.setAttribute('aria-live', 'polite');
     document.body.appendChild(this.status);
     this.connect();
+    // Reconnect with the device profile as soon as it is ready.
+    this.economy?.onChange?.(() => {
+      const session = this.economy?.state?.session;
+      if (session?.player?.name) this.name = session.player.name;
+      const token = session?.token || '';
+      if (token === this.lastToken) return;
+      this.lastToken = token;
+      this.retryMs = 1000;
+      this.disconnect();
+      this.connect();
+    });
 
     window.addEventListener('online', () => this.connect());
     window.addEventListener('offline', () => this.disconnect());

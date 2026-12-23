@@ -245,6 +245,34 @@ export class WorldRoom extends DurableObject {
       return json({ token, player });
     }
 
+    // Device guest profile: no password, no sign-in. Carries over local progress.
+    if (url.pathname === "/api/account/guest" && request.method === "POST") {
+      let body = {}; try { body = await request.json(); } catch { body = {}; }
+      if (!body || typeof body !== "object") body = {};
+      let name = String(body.name || "").trim().replace(/[^a-zA-Z0-9 _-]/g, "").slice(0, 18);
+      if (!/^[a-zA-Z0-9 _-]{2,18}$/.test(name)) name = "Guest-" + Math.floor(1000 + Math.random() * 9000);
+      const id = crypto.randomUUID();
+      const player = defaultPlayer(id, name, typeof body.character === "string" ? body.character.slice(0, 32) : "skater", body.look ?? null);
+      player.guest = true;
+      const seedCoins = Math.floor(Number(body.coins));
+      if (Number.isFinite(seedCoins) && seedCoins > 0) { player.coins = Math.min(1000000, seedCoins); player.currencies.coins = player.coins; }
+      if (body.inventory && typeof body.inventory === "object") {
+        for (const [itemId, qty] of Object.entries(body.inventory)) {
+          const def = ITEM_BY_ID[itemId]; const n = Math.floor(Number(qty));
+          if (def && Number.isFinite(n) && n > 0) player.inventory[itemId] = Math.min(999, n);
+        }
+      }
+      if (body.equipment && typeof body.equipment === "object") {
+        for (const [slot, itemId] of Object.entries(body.equipment)) {
+          const def = ITEM_BY_ID[String(itemId)];
+          if (def && def.equipSlot === slot && (player.inventory[def.id] || 0) > 0) player.equipment[slot] = def.id;
+        }
+      }
+      this.savePlayer(player);
+      const token = await this.createSession(id);
+      return json({ token, player });
+    }
+
     const { token, player } = await this.authFromRequest(request);
     if (!player) {
       // allow unauthenticated lots list

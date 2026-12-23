@@ -138,14 +138,19 @@ test('saved position never points inside a home interior', () => {
   assert.match(worker, /Math\.max\(-85, Math\.min\(85, Math\.round\(v \* 100\) \/ 100\)\)/);
 });
 
-test('guests are told to sign in before they claim a lot', () => {
+test('play is open: the device gets a guest profile and can claim a lot without signing in', () => {
   const main = read('../src/main.ts');
   const hud = read('../src/adventure-hud.ts');
-  assert.match(housing, /if \(!economy\.isSignedIn\(\)\) \{\s*const note = document\.createElement\('p'\);/);
-  assert.match(housing, /Sign in or create an account to claim this lot and own a home\./);
-  assert.match(housing, /signIn\.onclick = \(\) => \{ shade\.hidden = true; onSignIn\?\.\(\); \};/);
-  assert.match(housing, /onSignIn\?\.\(\)/);
-  assert.match(economy, /state\.message = 'Sign in first\. Open Menu › Account\.'/);
+  assert.match(worker, /\/api\/account\/guest/);
+  assert.match(worker, /player\.guest = true/);
+  assert.match(economy, /\/api\/account\/guest/);
+  assert.match(economy, /async ensureGuest\(name: string, character: string, look: unknown\)/);
+  assert.match(economy, /isGuest: \(\) =>/);
+  assert.match(main, /await economy\.ensureGuest\(getGuestName\(\)/);
+  assert.match(multiplayer, /export function getGuestName\(\): string/);
+  assert.doesNotMatch(housing, /Sign in or create an account to claim this lot/);
+  assert.match(housing, /claimBtn\.textContent = 'Claim this lot'/);
+  assert.match(hud, /No sign-in needed\. Your home, coins and items stay on this device\./);
   assert.match(hud, /open\(page:string\)\{services\.reset\(\);show\(page\);\}/);
   assert.match(main, /openAccount = \(\) => adventureHud\.open\('account'\);/);
 });

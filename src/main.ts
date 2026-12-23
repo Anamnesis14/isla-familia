@@ -28,7 +28,7 @@ import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { createMarketVendors } from './market-vendors';
 import { createHousing } from './housing';
-import { MultiplayerWorld } from './multiplayer';
+import { MultiplayerWorld, getGuestName } from './multiplayer';
 import { createEconomy } from './economy';
 import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
@@ -528,7 +528,11 @@ document.addEventListener('pagehide', () => {
   saveProfile({ ...currentProfile, x: player.position.x, z: player.position.z });
   if (economy.isSignedIn()) void economy.sync({ x: player.position.x, z: player.position.z });
 });
-void economy.restore();
+// Open play: restore the saved profile, or make a device guest profile.
+void (async () => {
+  const restored = await economy.restore();
+  if (!restored) await economy.ensureGuest(getGuestName(), animatedAvatar.getCharacter(), animatedAvatar.getLook());
+})();
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 

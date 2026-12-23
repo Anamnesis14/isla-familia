@@ -73,6 +73,7 @@ export function createEconomy() {
     onChange: (fn: () => void) => listeners.push(fn),
     items: ITEMS, itemById: ITEM_BY_ID, houses: HOUSE_DESIGNS, houseById: HOUSE_BY_ID,
     isSignedIn: () => !!state.session,
+    isGuest: () => !!(state.session?.player as (PlayerProfile & { guest?: boolean }))?.guest,
     wallet: () => state.wallet,
     inventory: () => state.inventory,
     totalItems: () => Object.values(state.inventory).reduce((a, b) => a + (b > 0 ? b : 0), 0),
@@ -100,6 +101,25 @@ export function createEconomy() {
       state.equipment = {};
       try { localStorage.removeItem(SESSION_KEY); } catch { /* ignore */ }
       notify();
+    },
+    async guest(name: string, character: string, look: unknown): Promise<Session> {
+      if (state.session) return state.session;
+      const data = await api<{ token: string; player: PlayerProfile }>('/api/account/guest', 'POST', {
+        name, character, look,
+        coins: state.wallet.coins || 0,
+        inventory: state.inventory,
+        equipment: state.equipment
+      });
+      const session = { token: data.token, player: data.player };
+      setSession(session);
+      state.status = 'ready'; state.message = 'Guest profile ready.';
+      return session;
+    },
+    // Open play: the device gets its own profile with no sign-in step.
+    async ensureGuest(name: string, character: string, look: unknown): Promise<boolean> {
+      if (state.session) return true;
+      try { await service.guest(name, character, look); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Guest profile failed.'; notify(); return false; }
     },
     async restore(): Promise<boolean> {
       if (!state.session) return false;
@@ -202,7 +222,7 @@ export function createEconomy() {
     },
     async claimLot(plotId: number): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/housing/claim', 'POST', { plotId }, state.session.token); return true; }
@@ -210,7 +230,7 @@ export function createEconomy() {
     },
     async buyHouse(houseId: string): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/housing/house', 'POST', { houseId }, state.session.token); return true; }
@@ -218,7 +238,7 @@ export function createEconomy() {
     },
     async placeHouse(plotId: number, rotation: number, offsetX: number, offsetZ: number): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ }, state.session.token); return true; }
@@ -226,7 +246,7 @@ export function createEconomy() {
     },
     async setVisitor(mode: string): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/housing/visitor', 'POST', { mode }, state.session.token); return true; }
@@ -234,7 +254,7 @@ export function createEconomy() {
     },
     async invite(plotId: number, targetName: string, allow = true): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/housing/invite', 'POST', { plotId, targetName, allow }, state.session.token); return true; }
@@ -249,7 +269,7 @@ export function createEconomy() {
     },
     async setFriend(name: string, allow = true): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/social/friends', 'POST', { name, allow }, state.session.token); return true; }
@@ -264,7 +284,7 @@ export function createEconomy() {
     },
     async furniture(action: string, payload: Record<string, unknown>): Promise<boolean> {
       if (!state.session) {
-        state.status = 'error'; state.message = 'Sign in first. Open Menu › Account.';
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
       try { await api('/api/furniture', 'POST', { action, ...payload }, state.session.token); return true; }

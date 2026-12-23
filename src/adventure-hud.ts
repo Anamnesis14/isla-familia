@@ -248,6 +248,14 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         content.append(form);
       }else{
         const p=e.state.session.player;
+        if(e.state.session.player.guest){
+          row('Playing as',p.name);
+          row('Coins',(e.wallet().coins??0)+' coins');
+          row('Items',Object.keys(e.inventory()||{}).length+' kinds');
+          row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,x:pos.x,z:pos.z}); text('Saved.'); });
+          text('No sign-in needed. Your home, coins and items stay on this device.');
+          return;
+        }
         row('Signed in as',p.name);
         row('Level',String(p.level||1));
         row('Coins',(e.wallet().coins??0)+' coins');
