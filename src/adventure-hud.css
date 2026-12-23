@@ -250,8 +250,8 @@ body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-s
 .isla-hud-menu button svg {border-radius:50%;padding:3px;background:radial-gradient(circle at 45% 20%,#65e5ff4a,#172741aa);box-shadow:inset 0 0 0 1px #beeaff70}
 .isla-hud-menu button:disabled {opacity:.5}
 .isla-links button[aria-pressed=true]:not(.isla-hud-action-look),.isla-hud-menu button[aria-pressed=true] {color:#ffedbc;background:linear-gradient(150deg,#97572cf5,#603720e8);box-shadow:inset 0 0 0 1px #ffda87}
-.isla-links {gap:4px}
-.isla-links button {height:clamp(24px,6.4dvh,33px);font-size:10.5px;gap:6px}
+.isla-links {gap:4px;justify-items:start}
+.isla-links button {height:clamp(24px,6.4dvh,33px);padding:0 12px 0 9px;font-size:10.5px;gap:6px}
 .isla-links button svg {width:16px;height:16px}
 .isla-links small {font:inherit}
 .isla-adventure-hud .isla-hud-actions {width:var(--pair);height:calc(2 * var(--cell) + 4px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
