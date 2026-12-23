@@ -359,7 +359,7 @@ export function createOpening(services: Services) {
   root.addEventListener('pointercancel', stopDrag);
 
   document.body.appendChild(root);
-  document.documentElement.classList.add('isla-opening');
+  document.documentElement.classList.add('isla-opening-active');
   const syncGender = () => {
     const option = services.characters.find(item => item.key === selected);
     if (option) gender = option.gender;
@@ -377,7 +377,7 @@ export function createOpening(services: Services) {
     phase = 'closed';
     root.hidden = true;
     root.dataset.phase = 'closed';
-    document.documentElement.classList.remove('isla-opening');
+    document.documentElement.classList.remove('isla-opening-active');
   }
 
   return {

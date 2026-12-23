@@ -1,17 +1,17 @@
 /* Stage 02 opening: cinematic live-world wallpaper, glass buttons and first-play flow. */
-html.isla-opening .isla-adventure-hud,
-html.isla-opening .mobile-ui,
-html.isla-opening .jeepney-ui,
-html.isla-opening .jeepney-mini,
-html.isla-opening .isla-controls-hint,
-html.isla-opening .isla-old-overlay,
-html.isla-opening .isla-old-map-link,
-html.isla-opening .residential-open,
-html.isla-opening .guide-objective,
-html.isla-opening .guide-talk,
-html.isla-opening .isla-character-curtain { visibility: hidden !important; pointer-events: none !important; }
-html.isla-opening .game-settings { z-index: 95; }
-html.isla-opening .game-settings .settings-toggle { display: none; }
+html.isla-opening-active .isla-adventure-hud,
+html.isla-opening-active .mobile-ui,
+html.isla-opening-active .jeepney-ui,
+html.isla-opening-active .jeepney-mini,
+html.isla-opening-active .isla-controls-hint,
+html.isla-opening-active .isla-old-overlay,
+html.isla-opening-active .isla-old-map-link,
+html.isla-opening-active .residential-open,
+html.isla-opening-active .guide-objective,
+html.isla-opening-active .guide-talk,
+html.isla-opening-active .isla-character-curtain { visibility: hidden !important; pointer-events: none !important; }
+html.isla-opening-active .game-settings { z-index: 95; }
+html.isla-opening-active .game-settings .settings-toggle { display: none; }
 
 .isla-opening {
   position: fixed; inset: 0; z-index: 80; box-sizing: border-box;
@@ -151,7 +151,7 @@ html.isla-opening .game-settings .settings-toggle { display: none; }
 .isla-opening-landing .isla-opening-copy { color: #d6efee; text-shadow: none; }
 
 /* The in-game settings panel floats above the opening while it is open. */
-html.isla-opening .game-settings .settings-panel { max-height: calc(100dvh - 20px); }
+html.isla-opening-active .game-settings .settings-panel { max-height: calc(100dvh - 20px); }
 
 @media (max-width: 640px) {
   .isla-opening-create { width: min(300px, 48vw); padding: 12px 13px 11px; border-radius: 18px; }
