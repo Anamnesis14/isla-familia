@@ -5,7 +5,9 @@ import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
-import { createAnimatedAvatar } from './avatar';
+import { createAnimatedAvatar, CHARACTER_OPTIONS } from './avatar';
+import { createOpening, readProfile, saveProfile, type Profile } from './opening';
+import { createIslandAudio } from './audio';
 import { practiceHealth } from './explorer-state';
 import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
@@ -467,6 +469,40 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     scene.onAfterRenderObservable.remove(capture);
   });
 }
+// Stage 02 opening and first-play flow. Local QA fixtures skip it so they can
+// reach gameplay directly; normal players always see the welcome screen.
+const audio = createIslandAudio(() => ({
+  music: gameSettings.getOptions().musicVolume,
+  effects: gameSettings.getOptions().effectsVolume
+}));
+gameSettings.onChange(() => audio.applyVolumes());
+let currentProfile: Profile | null = readProfile();
+if (currentProfile) animatedAvatar.setCharacter(currentProfile.character);
+const openingParam = new URLSearchParams(location.search);
+const skipOpening = openingParam.get('skipWelcome') === '1' ||
+  ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !!openingParam.get('qaVillage'));
+const opening = skipOpening ? null : createOpening({
+  characters: CHARACTER_OPTIONS,
+  currentCharacter: () => animatedAvatar.getCharacter(),
+  chooseCharacter: key => animatedAvatar.setCharacter(key),
+  characterReady: () => animatedAvatar.ready(),
+  rotatePreview: dx => { player.rotation.y += dx * 0.01; },
+  audio,
+  onBegin: profile => {
+    currentProfile = profile;
+    player.position.set(openingView.x, 1.12, openingView.z);
+    cozyCamera.snap();
+  },
+  onContinue: profile => {
+    currentProfile = profile;
+    if (profile.x !== undefined && profile.z !== undefined) player.position.set(profile.x, 1.12, profile.z);
+    cozyCamera.snap();
+  }
+});
+document.addEventListener('pagehide', () => {
+  if (!currentProfile || opening?.isOpen()) return;
+  saveProfile({ ...currentProfile, x: player.position.x, z: player.position.z });
+});
 const controls = new MobileControls();
 const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
 
@@ -489,8 +525,9 @@ if (!safeMode) polishRecoveredBayanihan(scene);
 const outdoorArt = safeMode ? { update: (_dt: number) => {} } : enhanceBayanihanOutdoors(scene,player);
 const sceneArt = safeMode ? { update: (_dt: number) => {} } : dressBayanihanScene(scene);
 // Scenery only: original gradient sky and distant bird flocks, no pet systems.
-const atmosphere = safeMode ? { update: (_dt: number) => {} } : createIslandAtmosphere(scene,gameSettings.getQuality);
-const shadows = safeMode ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
+const skipEffects = safeMode || gameSettings.isReducedEffects();
+const atmosphere = skipEffects ? { update: (_dt: number) => {} } : createIslandAtmosphere(scene,gameSettings.getQuality);
+const shadows = skipEffects ? { update: (_dt: number) => {} } : createVillageShadows(scene,sun,player,gameSettings.getQuality);
 addLandmarkContactShadows(scene);
 void installBayanihanLandmarks(scene, landmarkFallback);
 buildBayanihanJeepney(scene);
@@ -508,7 +545,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   outerIslands?.preload(x,z);
 });
 const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
-let openWorldCamera = true;
+let openWorldCamera = gameSettings.getOptions().cameraMode !== 'follow';
 let followCameraRadius = camera.radius;
 let followCameraBeta = camera.beta;
 let expedition:ReturnType<typeof createExpedition>|null=null;
@@ -536,7 +573,17 @@ const adventureHud = createAdventureHud(() => {
 },()=>expedition?.activity??null,{
   skills, train:(wide)=>expedition?.train(wide), health, market:marketVendors, guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
-  reset:()=>{controls.reset();keys.clear()}
+  reset:()=>{controls.reset();keys.clear()},
+  playerName:()=>currentProfile?.name ?? ''
+});
+// A camera mode change in Settings updates the existing HUD toggle state.
+gameSettings.onChange(() => {
+  const world = gameSettings.getOptions().cameraMode !== 'follow';
+  if (world === openWorldCamera) return;
+  openWorldCamera = world;
+  const look = document.querySelector<HTMLButtonElement>('.isla-hud-action-look');
+  look?.setAttribute('aria-pressed', String(world));
+  look?.setAttribute('aria-label', world ? 'World camera, switch to Follow' : 'Follow camera, switch to World');
 });
 if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,daylight,sun,cozyCamera.snap,
   ()=>{controls.reset();keys.clear()},marketVendors.setInterior,
@@ -569,7 +616,9 @@ engine.runRenderLoop(() => {
   forward.normalize();
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
-  const controlsActive = !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
+  // While the opening is visible the world is a living wallpaper: slow drift, no input.
+  if (opening?.isOpen()) { camera.alpha += dt * 0.06; controls.reset(); }
+  const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen();
   const blocked=!controlsActive;
   skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried);

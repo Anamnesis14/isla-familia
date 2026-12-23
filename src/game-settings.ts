@@ -1,13 +1,28 @@
 import { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
 
-type Quality = 'battery' | 'balanced' | 'sharp';
-type Options = { quality: Quality; invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean; joystickSide: 'right' | 'left' };
+export type Quality = 'battery' | 'balanced' | 'sharp';
+export type CameraMode = 'world' | 'follow';
+export type Options = {
+  quality: Quality;
+  invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean;
+  joystickSide: 'right' | 'left';
+  musicVolume: number; effectsVolume: number; sensitivity: number;
+  cameraMode: CameraMode; reducedEffects: boolean;
+};
 const STORAGE_KEY = 'isla-familia:graphics-v2';
 const LEGACY_STORAGE_KEY = 'isla-familia:graphics-v1';
-const defaults: Options = { quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false, joystickSide: 'right' };
+const defaults: Options = {
+  quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false,
+  musicVolume: 60, effectsVolume: 70, sensitivity: 1,
+  cameraMode: 'world', reducedEffects: false,
+  joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
 const MAX_RENDER_PIXELS: Record<Quality, number> = { battery: 650_000, balanced: 1_000_000, sharp: 1_750_000 };
 const MIN_RENDER_SCALE = 0.65;
+const clampPercent = (value: unknown, fallback: number) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0, Math.min(100, Math.round(value))) : fallback;
+const clampSensitivity = (value: unknown) =>
+  typeof value === 'number' && Number.isFinite(value) ? Math.max(0.4, Math.min(2, value)) : defaults.sensitivity;
 
 function readOptions(): Options {
   try {
@@ -21,14 +36,25 @@ function readOptions(): Options {
       invertY: stored.invertY === true,
       invertMoveX: stored.invertMoveX === true,
       invertMoveY: stored.invertMoveY === true,
-      joystickSide: stored.joystickSide === 'left' || stored.joystickSide === 'right' ? stored.joystickSide : defaults.joystickSide
+      joystickSide: stored.joystickSide === 'left' || stored.joystickSide === 'right' ? stored.joystickSide : defaults.joystickSide,
+      musicVolume: clampPercent(stored.musicVolume, defaults.musicVolume),
+      effectsVolume: clampPercent(stored.effectsVolume, defaults.effectsVolume),
+      sensitivity: clampSensitivity(stored.sensitivity),
+      cameraMode: stored.cameraMode === 'follow' ? 'follow' : 'world',
+      reducedEffects: stored.reducedEffects === true
     };
   } catch { return { ...defaults }; }
 }
 
 /** Phone-first graphics and touch-camera preferences, without third-party UI dependencies. */
-export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { updateResolution: () => void; adaptiveResolution: () => void; getQuality: () => Quality; mapMovement: (axis: {x: number; y: number}) => {x: number; y: number} } {
+export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
+  updateResolution: () => void; adaptiveResolution: () => void; getQuality: () => Quality;
+  mapMovement: (axis: {x: number; y: number}) => {x: number; y: number};
+  getOptions: () => Readonly<Options>; isReducedEffects: () => boolean;
+  onChange: (listener: () => void) => void
+} {
   const options = readOptions();
+  const listeners: (() => void)[] = [];
   const pointers = camera.inputs.attached.pointers as ArcRotateCameraPointersInput | undefined;
   const baseX = Math.abs(pointers?.angularSensibilityX || 1000);
   const baseY = Math.abs(pointers?.angularSensibilityY || 1000);
@@ -69,12 +95,15 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   };
   const apply = () => {
     document.documentElement.dataset.joystickSide = options.joystickSide;
+    document.documentElement.classList.toggle('isla-reduced-effects', options.reducedEffects);
     if (pointers) {
-      pointers.angularSensibilityX = (options.invertX ? -1 : 1) * baseX;
-      pointers.angularSensibilityY = (options.invertY ? -1 : 1) * baseY;
+      // Higher sensitivity lowers the pointer resistance value.
+      pointers.angularSensibilityX = (options.invertX ? -1 : 1) * baseX / options.sensitivity;
+      pointers.angularSensibilityY = (options.invertY ? -1 : 1) * baseY / options.sensitivity;
     }
     updateResolution();
     try { window.localStorage.setItem(STORAGE_KEY, JSON.stringify(options)); } catch { /* Private browsing may disable storage. */ }
+    for (const listener of listeners) listener();
   };
 
   const root = document.createElement('div');
@@ -89,6 +118,17 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
         <option value="balanced">Balanced</option>
         <option value="sharp">Sharp</option>
       </select>
+      <label class="settings-check"><input type="checkbox" id="reduced-effects"> Reduced effects</label>
+      <div class="settings-heading">Sound</div>
+      <label for="music-volume">Music volume</label>
+      <input type="range" id="music-volume" min="0" max="100" step="5" />
+      <label for="effects-volume">Effects volume</label>
+      <input type="range" id="effects-volume" min="0" max="100" step="5" />
+      <div class="settings-heading">Camera</div>
+      <label for="camera-mode">Camera mode</label>
+      <select id="camera-mode"><option value="world">World camera</option><option value="follow">Follow camera</option></select>
+      <label for="camera-sensitivity">Camera sensitivity</label>
+      <input type="range" id="camera-sensitivity" min="0.4" max="2" step="0.1" />
       <label class="settings-check"><input type="checkbox" id="invert-horizontal"> Invert horizontal camera</label>
       <label class="settings-check"><input type="checkbox" id="invert-vertical"> Invert vertical camera</label>
       <div class="settings-heading">Movement Joystick</div>
@@ -104,14 +144,25 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
   const toggle = root.querySelector<HTMLButtonElement>('.settings-toggle');
   const panel = root.querySelector<HTMLDivElement>('.settings-panel');
   const quality = root.querySelector<HTMLSelectElement>('#graphics-quality');
+  const reduced = root.querySelector<HTMLInputElement>('#reduced-effects');
+  const music = root.querySelector<HTMLInputElement>('#music-volume');
+  const effects = root.querySelector<HTMLInputElement>('#effects-volume');
+  const cameraMode = root.querySelector<HTMLSelectElement>('#camera-mode');
+  const sensitivity = root.querySelector<HTMLInputElement>('#camera-sensitivity');
   const x = root.querySelector<HTMLInputElement>('#invert-horizontal');
   const y = root.querySelector<HTMLInputElement>('#invert-vertical');
   const mx = root.querySelector<HTMLInputElement>('#invert-move-horizontal');
   const my = root.querySelector<HTMLInputElement>('#invert-move-vertical');
   const side = root.querySelector<HTMLSelectElement>('#joystick-side');
   const close = root.querySelector<HTMLButtonElement>('.settings-close');
-  if (!toggle || !panel || !quality || !x || !y || !mx || !my || !side || !close) throw new Error('Settings UI missing');
+  if (!toggle || !panel || !quality || !reduced || !music || !effects || !cameraMode || !sensitivity ||
+      !x || !y || !mx || !my || !side || !close) throw new Error('Settings UI missing');
   quality.value = options.quality;
+  reduced.checked = options.reducedEffects;
+  music.value = String(options.musicVolume);
+  effects.value = String(options.effectsVolume);
+  cameraMode.value = options.cameraMode;
+  sensitivity.value = String(options.sensitivity);
   x.checked = options.invertX;
   y.checked = options.invertY;
   mx.checked = options.invertMoveX;
@@ -121,6 +172,11 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
     options.quality = quality.value as Quality;
     apply();
   });
+  reduced.addEventListener('change', () => { options.reducedEffects = reduced.checked; apply(); });
+  music.addEventListener('input', () => { options.musicVolume = clampPercent(Number(music.value), defaults.musicVolume); apply(); });
+  effects.addEventListener('input', () => { options.effectsVolume = clampPercent(Number(effects.value), defaults.effectsVolume); apply(); });
+  cameraMode.addEventListener('change', () => { options.cameraMode = cameraMode.value === 'follow' ? 'follow' : 'world'; apply(); });
+  sensitivity.addEventListener('input', () => { options.sensitivity = clampSensitivity(Number(sensitivity.value)); apply(); });
   x.addEventListener('change', () => { options.invertX = x.checked; apply(); });
   y.addEventListener('change', () => { options.invertY = y.checked; apply(); });
   mx.addEventListener('change', () => { options.invertMoveX = mx.checked; apply(); });
@@ -138,10 +194,12 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): { u
     updateResolution,
     adaptiveResolution,
     getQuality: () => options.quality,
+    getOptions: () => options,
+    isReducedEffects: () => options.reducedEffects,
+    onChange: listener => { listeners.push(listener); },
     mapMovement: axis => ({
       x: axis.x * (options.invertMoveX ? -1 : 1),
       y: axis.y * (options.invertMoveY ? -1 : 1)
     })
   };
 }
-
