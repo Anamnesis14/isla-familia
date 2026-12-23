@@ -65,7 +65,7 @@
 .isla-wallet svg {width:16px;height:16px;color:var(--sea)}
 .isla-wallet svg:first-child {color:var(--sun)}
 .isla-wallet span:first-of-type {border-right:var(--stroke);padding-right:9%;margin-right:5%}
-.isla-links {position:absolute;top:calc(var(--top) + 108px);left:var(--edge);width:var(--status);display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.isla-links {position:absolute;top:calc(var(--top) + 108px);left:var(--edge);width:var(--status);display:grid;grid-template-columns:1fr;gap:7px}
 .isla-links button {height:39px;gap:7px;font-size:11.5px}
 .isla-links button svg {width:19px;height:19px;color:var(--sea)}
 .isla-links [data-shortcut=plots] svg {color:#ffdfad}
@@ -251,7 +251,7 @@ body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-s
 .isla-hud-menu button:disabled {opacity:.5}
 .isla-links button[aria-pressed=true]:not(.isla-hud-action-look),.isla-hud-menu button[aria-pressed=true] {color:#ffedbc;background:linear-gradient(150deg,#97572cf5,#603720e8);box-shadow:inset 0 0 0 1px #ffda87}
 .isla-links {gap:4px}
-.isla-links button {height:clamp(30px,10dvh,39px)}
+.isla-links button {height:clamp(26px,7.2dvh,37px)}
 .isla-links small {font:inherit}
 .isla-adventure-hud .isla-hud-actions {width:var(--pair);height:calc(2 * var(--cell) + 4px);display:grid;grid-template-columns:1fr 1fr;gap:4px}
 .isla-hud-actions button {font-size:11px;gap:3px;min-width:0}
@@ -271,6 +271,6 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 }
 @media(max-height:330px) {
   .isla-links {top:calc(var(--top) + 91px);gap:2px}
-  .isla-links button {height:28px}
+  .isla-links button {height:26px}
   .isla-adventure-hud {--cell:31px}
 }
