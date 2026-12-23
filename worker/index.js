@@ -1,12 +1,81 @@
 import { reserveBoat } from "./harbor.js";
 import { DurableObject } from "cloudflare:workers";
+import {
+  ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, EARNINGS, ENABLED_CURRENCIES,
+  validateExplorerName, validatePassword, nameKey, normalizeQuantity,
+  canClaimLot, canBuyHouse, canPlaceHouse, canTrade, exchangeTrade
+} from "./catalog.js";
 
-// Guest multiplayer preview. Accounts and progress are not authenticated or persistent.
 const CAPACITY = 30;
-const ROOM_NAME = "main-island-v0.2";
 const MAX_UPDATE_LENGTH = 300;
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
+
+function json(data, status = 200) {
+  return Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+}
+function err(message, status = 400) { return json({ error: message }, status); }
+function b64(bytes) { return btoa(String.fromCharCode(...bytes)); }
+function fromB64(s) { return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
+async function sha256(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return b64(new Uint8Array(buf));
+}
+async function pbkdf2(password, saltBytes) {
+  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveBits"]);
+  const bits = await crypto.subtle.deriveBits({ name: "PBKDF2", salt: saltBytes, iterations: 100000, hash: "SHA-256" }, key, 256);
+  return b64(new Uint8Array(bits));
+}
+function randomToken() { return crypto.randomUUID() + "-" + crypto.randomUUID(); }
+function now() { return Date.now(); }
+
+function sanitizeName(value) {
+  const name = String(value || "").trim();
+  return validateExplorerName(name) ? null : name;
+}
+
+function defaultPlayer(id, name, character, look) {
+  return {
+    id, name, character: character || "skater", look: look || null,
+    level: 1, xp: 0, health: 100, energy: 100,
+    coins: 0, currencies: { coins: 0 },
+    inventory: {}, equipment: {}, companions: [], rides: [],
+    quests: {}, achievements: [], discovered: [], preferences: {},
+    x: 0, z: 18, lot: null, house: null, ownedHouses: [],
+    furniture: [], friends: [], invites: [], visitor: "public",
+    lastErrands: {}, lastHarvestAt: 0
+  };
+}
 
 export class WorldRoom extends DurableObject {
+  constructor(ctx, env) {
+    super(ctx, env);
+    this.ctx = ctx;
+    this.env = env;
+    this.players = new Map(); // playerId -> { ws, profile, name, publicProfile }
+    this.trades = new Map();
+    this.ensureSchema();
+    this.timeTimer = setInterval(() => {
+      try { this.broadcast({ t: "time", now: Date.now() }); } catch { /* ignore */ }
+    }, 30000);
+  }
+
+  ensureSchema() {
+    const sql = this.ctx.storage.sql;
+    sql.exec(`CREATE TABLE IF NOT EXISTS accounts (id TEXT PRIMARY KEY, name TEXT NOT NULL, name_key TEXT NOT NULL UNIQUE, pass_salt TEXT NOT NULL, pass_hash TEXT NOT NULL, created INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS sessions (token_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, created INTEGER NOT NULL, expires INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS players (id TEXT PRIMARY KEY, data TEXT NOT NULL, updated INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS lots (plot_id INTEGER PRIMARY KEY, owner_id TEXT, house_id TEXT, rotation REAL NOT NULL DEFAULT 0, offset_x REAL NOT NULL DEFAULT 0, offset_z REAL NOT NULL DEFAULT 0, visitor TEXT NOT NULL DEFAULT 'public', invites TEXT NOT NULL DEFAULT '[]', updated INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS furniture (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, plot_id INTEGER NOT NULL, item_id TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL, rot INTEGER NOT NULL, updated INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS trade_history (id TEXT PRIMARY KEY, a_id TEXT NOT NULL, a_name TEXT NOT NULL, b_id TEXT NOT NULL, b_name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)`);
+    // seed lots
+    const count = [...sql.exec("SELECT COUNT(*) AS c FROM lots")][0]?.c || 0;
+    if (count === 0) {
+      for (let i = 1; i <= 30; i++) sql.exec("INSERT INTO lots (plot_id, rotation, offset_x, offset_z, updated) VALUES (?,?,?,?,?)", i, 0, 0, 0, now());
+    }
+  }
+
+  sql() { return this.ctx.storage.sql; }
+
   active() {
     return this.ctx.getWebSockets()
       .filter(ws => ws.readyState === 1)
@@ -17,23 +86,100 @@ export class WorldRoom extends DurableObject {
   send(ws, data) {
     if (ws.readyState === 1) ws.send(JSON.stringify(data));
   }
-
   broadcast(data, except) {
     const message = JSON.stringify(data);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except || ws.readyState !== 1) continue;
-      try { ws.send(message); } catch { /* closed peers are removed by close events */ }
+      try { ws.send(message); } catch { /* closed peers removed by close events */ }
     }
   }
 
+  getPlayer(id) {
+    const rows = [...this.sql().exec("SELECT data FROM players WHERE id=?", id)];
+    if (!rows.length) return null;
+    try { return JSON.parse(rows[0].data); } catch { return null; }
+  }
+  savePlayer(p) {
+    this.sql().exec("INSERT INTO players (id,data,updated) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated=excluded.updated", p.id, JSON.stringify(p), now());
+  }
+  getSession(token) {
+    if (!token) return null;
+    const hash = null; // filled below sync; we store hash
+    return null;
+  }
+  async getSessionAsync(token) {
+    if (!token || typeof token !== "string") return null;
+    const tokenHash = await sha256(token);
+    const rows = [...this.sql().exec("SELECT player_id, expires FROM sessions WHERE token_hash=?", tokenHash)];
+    if (!rows.length) return null;
+    if (rows[0].expires < now()) { this.sql().exec("DELETE FROM sessions WHERE token_hash=?", tokenHash); return null; }
+    return rows[0].player_id;
+  }
+  async createSession(playerId) {
+    const token = randomToken();
+    const tokenHash = await sha256(token);
+    this.sql().exec("INSERT INTO sessions (token_hash,player_id,created,expires) VALUES (?,?,?,?)", tokenHash, playerId, now(), now() + SESSION_TTL_MS);
+    return token;
+  }
+  async authFromRequest(request) {
+    const header = request.headers.get("authorization") || "";
+    let token = header.startsWith("Bearer ") ? header.slice(7).trim() : "";
+    if (!token) {
+      const url = new URL(request.url);
+      token = url.searchParams.get("token") || "";
+    }
+    const playerId = await this.getSessionAsync(token);
+    if (!playerId) return { token: null, player: null };
+    return { token, player: this.getPlayer(playerId) };
+  }
+
+  sanitizePlayerPatch(player, patch) {
+    const allowed = ["character", "look", "level", "xp", "health", "energy", "companions", "rides", "quests", "achievements", "discovered", "preferences", "x", "z"];
+    for (const key of allowed) {
+      if (Object.prototype.hasOwnProperty.call(patch, key)) {
+        let v = patch[key];
+        if (key === "level") v = Math.max(1, Math.min(99, Math.floor(Number(v) || 1)));
+        if (key === "xp") v = Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0)));
+        if (key === "health") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
+        if (key === "energy") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
+        if (key === "x" || key === "z") v = Number.isFinite(v) ? Math.round(v * 100) / 100 : player[key];
+        if (key === "character" && typeof v !== "string") v = player.character;
+        if (key === "look" && (v === null || typeof v === "object")) v = v;
+        player[key] = v;
+      }
+    }
+    // merge preferences shallow
+    if (patch.preferences && typeof patch.preferences === "object") player.preferences = { ...player.preferences, ...patch.preferences };
+    if (patch.quests && typeof patch.quests === "object") player.quests = { ...player.quests, ...patch.quests };
+    if (Array.isArray(patch.companions)) player.companions = patch.companions.filter(s => typeof s === "string").slice(0, 20);
+    if (Array.isArray(patch.rides)) player.rides = patch.rides.filter(s => typeof s === "string").slice(0, 20);
+    if (Array.isArray(patch.achievements)) player.achievements = [...new Set(patch.achievements.filter(s => typeof s === "string"))].slice(0, 100);
+    if (Array.isArray(patch.discovered)) player.discovered = [...new Set(patch.discovered.filter(s => typeof s === "string"))].slice(0, 100);
+    player.updated = now();
+    this.savePlayer(player);
+    return player;
+  }
+
+  publicProfile(p) {
+    return { id: p.id, name: p.name, level: p.level, character: p.character, look: p.look, achievements: (p.achievements || []).slice(0, 10) };
+  }
+
   async fetch(request) {
-    if (new URL(request.url).pathname === "/api/harbor") {
+    this.ensureSchema();
+    const url = new URL(request.url);
+    // clock
+    if (url.pathname === "/api/clock") {
+      const dayMinutes = Number(this.env.ISLAND_DAY_MINUTES);
+      return json({ now: Date.now(), dayMinutes: dayMinutes > 0 ? dayMinutes : 60 });
+    }
+    // harbor
+    if (url.pathname === "/api/harbor") {
+      // delegate not needed; handle here using harbor logic? Reuse module
       if (request.method !== "POST" || !request.headers.get("content-type")?.startsWith("application/json"))
         return new Response("Expected JSON", { status: 400 });
       const body = await request.text();
       if (body.length > 250) return new Response("Too large", { status: 413 });
-      let action;
-      try { action = JSON.parse(body); } catch { return new Response("Invalid JSON", { status: 400 }); }
+      let action; try { action = JSON.parse(body); } catch { return new Response("Invalid JSON", { status: 400 }); }
       if (!action || typeof action !== "object") return new Response("Invalid request", { status: 400 });
       const result = await this.ctx.storage.transaction(async tx => {
         const fleet = await tx.get("fleet") || {};
@@ -41,68 +187,464 @@ export class WorldRoom extends DurableObject {
         await tx.put("fleet", fleet);
         return change;
       });
-      return Response.json(result, { status: result.error ? 409 : 200, headers: {"Cache-Control": "no-store"} });
+      return json(result, result.error ? 409 : 200);
     }
-    if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
-      return new Response("WebSocket upgrade required", { status: 426 });
-    const existing = this.active();
-    if (existing.length >= CAPACITY)
-      return new Response("Island is full (30 players)", { status: 503 });
+    // websocket upgrade
+    if (url.pathname === "/api/world") {
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
+        return new Response("WebSocket upgrade required", { status: 426 });
+      const existing = this.active();
+      if (existing.length >= CAPACITY) return new Response("Island is full (30 players)", { status: 503 });
+      const token = url.searchParams.get("token") || "";
+      const { player } = await this.authFromRequest(new Request(request.url, { headers: { authorization: token ? "Bearer " + token : "" } }));
+      let identity;
+      if (player) {
+        identity = { id: player.id, name: player.name, x: player.x ?? 0, z: player.z ?? 18, rot: 0, level: player.level, character: player.character, look: player.look, guest: false };
+      } else {
+        const name = (url.searchParams.get("name") || "Guest").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Guest";
+        identity = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, level: 1, character: "skater", look: null, guest: true };
+      }
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      this.ctx.acceptWebSocket(server);
+      server.serializeAttachment(identity);
+      if (!identity.guest) this.players.set(identity.id, { ws: server, profile: identity, name: identity.name });
+      this.send(server, { t: "welcome", id: identity.id, limit: CAPACITY, players: existing.map(({ player: p }) => ({ id: p.id, name: p.name, x: p.x, z: p.z, rot: p.rot, level: p.level, character: p.character, look: p.look })), serverTime: Date.now() });
+      this.broadcast({ t: "join", player: { id: identity.id, name: identity.name, x: identity.x, z: identity.z, rot: 0, level: identity.level, character: identity.character, look: identity.look } }, server);
+      return new Response(null, { status: 101, webSocket: client });
+    }
 
-    const url = new URL(request.url);
-    const name = (url.searchParams.get("name") || "Guest")
-      .replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Guest";
-    const player = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, last: 0 };
-    const pair = new WebSocketPair();
-    const [client, server] = Object.values(pair);
-    this.ctx.acceptWebSocket(server);
-    server.serializeAttachment(player);
-    this.send(server, {
-      t: "welcome", id: player.id, limit: CAPACITY,
-      players: existing.map(({ player: p }) => ({
-        id: p.id, name: p.name, x: p.x, z: p.z, rot: p.rot
-      }))
-    });
-    this.broadcast({ t: "join", player: {
-      id: player.id, name: player.name, x: player.x, z: player.z, rot: 0
-    } }, server);
-    return new Response(null, { status: 101, webSocket: client });
+    // Account register
+    if (url.pathname === "/api/account/register" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const name = sanitizeName(body?.name);
+      if (!name) return err(validateExplorerName(body?.name) || "Invalid name");
+      const pErr = validatePassword(body?.password); if (pErr) return err(pErr);
+      const nameK = nameKey(name);
+      const exists = [...this.sql().exec("SELECT id FROM accounts WHERE name_key=?", nameK)];
+      if (exists.length) return err("That name is already used.", 409);
+      const id = crypto.randomUUID();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const hash = await pbkdf2(body.password, salt);
+      this.sql().exec("INSERT INTO accounts (id,name,name_key,pass_salt,pass_hash,created) VALUES (?,?,?,?,?,?)", id, name, nameK, b64(salt), hash, now());
+      const player = defaultPlayer(id, name, body.character, body.look);
+      this.savePlayer(player);
+      const token = await this.createSession(id);
+      return json({ token, player });
+    }
+    if (url.pathname === "/api/account/login" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const name = String(body?.name || "").trim();
+      const rows = [...this.sql().exec("SELECT id,pass_salt,pass_hash FROM accounts WHERE name_key=?", nameKey(name))];
+      if (!rows.length) return err("Unknown account.", 401);
+      const hash = await pbkdf2(body?.password || "", fromB64(rows[0].pass_salt));
+      if (hash !== rows[0].pass_hash) return err("Wrong password.", 401);
+      const player = this.getPlayer(rows[0].id);
+      if (!player) return err("Profile missing.", 500);
+      const token = await this.createSession(rows[0].id);
+      return json({ token, player });
+    }
+
+    const { token, player } = await this.authFromRequest(request);
+    if (!player) {
+      // allow unauthenticated lots list
+      if (url.pathname === "/api/housing/plots" && request.method === "GET") {
+        return json({ plots: this.listLots(null) });
+      }
+      return err("Sign in required.", 401);
+    }
+
+    // /api/me
+    if (url.pathname === "/api/me") {
+      if (request.method === "GET") {
+        return json({ player, wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory, equipment: player.equipment });
+      }
+      if (request.method === "POST") {
+        let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+        const updated = this.sanitizePlayerPatch(player, body || {});
+        return json({ player: updated });
+      }
+    }
+
+    // economy buy
+    if (url.pathname === "/api/economy/buy" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const itemId = String(body?.itemId || "");
+      const def = ITEM_BY_ID[itemId];
+      if (!def) return err("Unknown item.");
+      const qty = normalizeQuantity(body?.qty);
+      const cost = def.price * qty;
+      if (player.coins < cost) return err("Not enough coins.", 409);
+      player.coins -= cost; player.currencies.coins = player.coins;
+      player.inventory[itemId] = (player.inventory[itemId] || 0) + qty;
+      this.savePlayer(player);
+      return json({ wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory });
+    }
+    if (url.pathname === "/api/economy/sell" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const itemId = String(body?.itemId || "");
+      const def = ITEM_BY_ID[itemId];
+      if (!def || def.sellPrice <= 0) return err("Cannot sell this item.");
+      const qty = normalizeQuantity(body?.qty);
+      if ((player.inventory[itemId] || 0) < qty) return err("Not enough items.", 409);
+      // cannot sell equipped
+      const equipped = Object.values(player.equipment || {}).includes(itemId);
+      if (equipped) return err("Unequip before selling.", 409);
+      player.inventory[itemId] -= qty; if (player.inventory[itemId] <= 0) delete player.inventory[itemId];
+      player.coins += def.sellPrice * qty; player.currencies.coins = player.coins;
+      this.savePlayer(player);
+      return json({ wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory });
+    }
+    if (url.pathname === "/api/economy/earn" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const source = String(body?.source || "");
+      const rule = EARNINGS[source];
+      if (!rule) return err("Unknown earning source.");
+      const key = body?.key ? String(body.key) : "";
+      const storeKey = rule.perKey ? source + ":" + key : source;
+      const last = player.lastErrands[storeKey] || 0;
+      if (rule.once && last > 0) return err("Already claimed.", 409);
+      if (rule.perKey && !key) return err("Missing key.");
+      if (rule.perKey && last > 0) return err("Already claimed.", 409);
+      if (!rule.once && !rule.perKey && last && (now() - last) < rule.cooldownMs) return err("Cooldown active.", 429);
+      if (rule.perKey && last && (now() - last) < rule.cooldownMs) return err("Cooldown active.", 429);
+      player.lastErrands[storeKey] = now();
+      player.coins += rule.coins; player.currencies.coins = player.coins;
+      this.savePlayer(player);
+      return json({ awarded: rule.coins, wallet: { coins: player.coins, currencies: player.currencies } });
+    }
+    if (url.pathname === "/api/economy/equip" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const itemId = String(body?.itemId || "");
+      const def = ITEM_BY_ID[itemId];
+      if (!def?.equipSlot) return err("Not equippable.");
+      if ((player.inventory[itemId] || 0) < 1) return err("You do not own this item.", 409);
+      player.equipment = player.equipment || {};
+      player.equipment[def.equipSlot] = itemId;
+      this.savePlayer(player);
+      return json({ equipment: player.equipment });
+    }
+    if (url.pathname === "/api/economy/unequip" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const slot = String(body?.slot || "");
+      if (!player.equipment || !player.equipment[slot]) return err("Nothing equipped.", 409);
+      delete player.equipment[slot];
+      this.savePlayer(player);
+      return json({ equipment: player.equipment });
+    }
+    if (url.pathname === "/api/economy/use" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const itemId = String(body?.itemId || "");
+      const def = ITEM_BY_ID[itemId];
+      if (!def?.heal) return err("Not usable.");
+      if ((player.inventory[itemId] || 0) < 1) return err("You do not own this item.", 409);
+      player.inventory[itemId]--; if (player.inventory[itemId] <= 0) delete player.inventory[itemId];
+      player.health = Math.min(100, player.health + def.heal);
+      this.savePlayer(player);
+      return json({ inventory: player.inventory, health: player.health });
+    }
+
+    // housing
+    if (url.pathname === "/api/housing/plots" && request.method === "GET") {
+      return json({ plots: this.listLots(player.id) });
+    }
+    if (url.pathname === "/api/housing/claim" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const plotId = Number(body?.plotId);
+      const check = canClaimLot(player, plotId, this.getLot(plotId));
+      if (!check.ok) return err(check.error, 409);
+      const lot = this.getLot(plotId);
+      this.sql().exec("UPDATE lots SET owner_id=?, updated=? WHERE plot_id=?", player.id, now(), plotId);
+      player.lot = plotId;
+      if (!player.house) player.house = null;
+      this.savePlayer(player);
+      return json({ ok: true, plot: this.getLot(plotId) });
+    }
+    if (url.pathname === "/api/housing/house" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const houseId = String(body?.houseId || "");
+      const check = canBuyHouse(player, houseId, { coins: player.coins });
+      if (!check.ok) return err(check.error, 409);
+      const house = HOUSE_BY_ID[houseId];
+      player.coins -= house.price; player.currencies.coins = player.coins;
+      if (!Array.isArray(player.ownedHouses)) player.ownedHouses = [];
+      if (!player.ownedHouses.includes(houseId)) player.ownedHouses.push(houseId);
+      player.house = houseId;
+      this.savePlayer(player);
+      return json({ ok: true, house: houseId, wallet: { coins: player.coins, currencies: player.currencies } });
+    }
+    if (url.pathname === "/api/housing/place" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const plotId = Number(body?.plotId);
+      const lot = this.getLot(plotId);
+      const check = canPlaceHouse(lot, player.id, body?.rotation, body?.offsetX, body?.offsetZ);
+      if (!check.ok) return err(check.error, 409);
+      const houseId = String(body?.houseId || player.house || "");
+      if (!player.ownedHouses?.includes(houseId)) return err("You do not own this house design.", 409);
+      this.sql().exec("UPDATE lots SET house_id=?, rotation=?, offset_x=?, offset_z=?, updated=? WHERE plot_id=?", houseId, check.rotation, body.offsetX, body.offsetZ, now(), plotId);
+      player.lot = plotId; player.house = houseId;
+      this.savePlayer(player);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/api/housing/visitor" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const mode = String(body?.mode || "public");
+      if (!["owner", "friends", "invitees", "public"].includes(mode)) return err("Invalid visitor mode.");
+      if (!player.lot) return err("Claim a lot first.", 409);
+      this.sql().exec("UPDATE lots SET visitor=?, updated=? WHERE plot_id=?", mode, now(), player.lot);
+      return json({ ok: true });
+    }
+    if (url.pathname === "/api/housing/invite" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const plotId = Number(body?.plotId);
+      const lot = this.getLot(plotId);
+      if (!lot || lot.ownerId !== player.id) return err("You do not own this lot.", 403);
+      const targetName = String(body?.targetName || "").trim();
+      const targetRows = [...this.sql().exec("SELECT id FROM accounts WHERE name_key=?", nameKey(targetName))];
+      if (!targetRows.length) return err("Unknown player.", 404);
+      const targetId = targetRows[0].id;
+      const invites = Array.isArray(lot.invites) ? lot.invites : [];
+      const allow = body?.allow !== false;
+      const next = allow ? [...new Set([...invites, targetId])] : invites.filter(id => id !== targetId);
+      this.sql().exec("UPDATE lots SET invites=?, updated=? WHERE plot_id=?", JSON.stringify(next), now(), plotId);
+      return json({ ok: true, invites: next });
+    }
+
+    if (url.pathname === "/api/furniture" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const action = String(body?.action || "");
+      const plotId = Number(body?.plotId);
+      const lot = this.getLot(plotId);
+      if (!lot || lot.ownerId !== player.id) return err("You do not own this lot.", 403);
+      if (action === "place") {
+        const itemId = String(body?.itemId || "");
+        const def = ITEM_BY_ID[itemId];
+        if (!def || def.category !== "furniture") return err("Not furniture.");
+        if ((player.inventory[itemId] || 0) < 1) return err("You do not own this item.", 409);
+        const x = Number(body?.x); const z = Number(body?.z); const rot = Number(body?.rot ?? 0);
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return err("Invalid position.");
+        if (Math.abs(x) > 5 || Math.abs(z) > 4) return err("Placement out of bounds.");
+        const existing = this.listFurniture(plotId);
+        if (existing.some(f => Math.hypot(f.x - x, f.z - z) < 1.4)) return err("Too close to another item.", 409);
+        const id = crypto.randomUUID();
+        this.sql().exec("INSERT INTO furniture (id,owner_id,plot_id,item_id,x,z,rot,updated) VALUES (?,?,?,?,?,?,?,?)", id, player.id, plotId, itemId, x, z, Math.round(rot / 90) * 90, now());
+        player.inventory[itemId]--; if (player.inventory[itemId] <= 0) delete player.inventory[itemId];
+        this.savePlayer(player);
+        return json({ ok: true, id });
+      }
+      if (action === "move" || action === "rotate") {
+        const id = String(body?.id || "");
+        const rows = [...this.sql().exec("SELECT * FROM furniture WHERE id=? AND owner_id=?", id, player.id)];
+        if (!rows.length) return err("Unknown furniture.", 404);
+        const x = body?.x !== undefined ? Number(body.x) : rows[0].x;
+        const z = body?.z !== undefined ? Number(body.z) : rows[0].z;
+        const rot = body?.rot !== undefined ? Number(body.rot) : rows[0].rot;
+        if (!Number.isFinite(x) || !Number.isFinite(z)) return err("Invalid position.");
+        if (Math.abs(x) > 5 || Math.abs(z) > 4) return err("Placement out of bounds.");
+        const existing = this.listFurniture(plotId).filter(f => f.id !== id);
+        if (existing.some(f => Math.hypot(f.x - x, f.z - z) < 1.4)) return err("Too close to another item.", 409);
+        this.sql().exec("UPDATE furniture SET x=?,z=?,rot=?,updated=? WHERE id=?", x, z, Math.round(rot / 90) * 90, now(), id);
+        return json({ ok: true });
+      }
+      if (action === "remove") {
+        const id = String(body?.id || "");
+        const rows = [...this.sql().exec("SELECT item_id FROM furniture WHERE id=? AND owner_id=?", id, player.id)];
+        if (!rows.length) return err("Unknown furniture.", 404);
+        this.sql().exec("DELETE FROM furniture WHERE id=?", id);
+        const itemId = rows[0].item_id;
+        player.inventory[itemId] = (player.inventory[itemId] || 0) + 1;
+        this.savePlayer(player);
+        return json({ ok: true });
+      }
+      return err("Unknown action.");
+    }
+
+    if (url.pathname === "/api/trades/history" && request.method === "GET") {
+      const rows = [...this.sql().exec("SELECT data,at FROM trade_history WHERE a_id=? OR b_id=? ORDER BY at DESC LIMIT 50", player.id, player.id)];
+      return json({ history: rows.map(r => ({ ...JSON.parse(r.data), at: r.at })) });
+    }
+
+    return err("Not Found", 404);
   }
 
+  getLot(plotId) {
+    const rows = [...this.sql().exec("SELECT * FROM lots WHERE plot_id=?", plotId)];
+    if (!rows.length) return null;
+    const r = rows[0];
+    let invites = []; try { invites = JSON.parse(r.invites || "[]"); } catch { invites = []; }
+    // owner name
+    let ownerName = null;
+    if (r.owner_id) {
+      const p = this.getPlayer(r.owner_id);
+      ownerName = p ? p.name : null;
+    }
+    return { plotId: r.plot_id, ownerId: r.owner_id, ownerName, houseId: r.house_id, rotation: r.rotation, offsetX: r.offset_x, offsetZ: r.offset_z, visitor: r.visitor, invites };
+  }
+  listLots(viewerId) {
+    const rows = [...this.sql().exec("SELECT * FROM lots")];
+    return rows.map(r => {
+      let invites = []; try { invites = JSON.parse(r.invites || "[]"); } catch { invites = []; }
+      let ownerName = null;
+      if (r.owner_id) { const p = this.getPlayer(r.owner_id); ownerName = p ? p.name : null; }
+      // privacy: if visitor mode owner-only and viewer not owner/friend/invitee, hide interior access but still show occupied
+      return { plotId: r.plot_id, ownerId: r.owner_id, ownerName, houseId: r.house_id, rotation: r.rotation, offsetX: r.offset_x, offsetZ: r.offset_z, visitor: r.visitor, invites };
+    });
+  }
+  listFurniture(plotId) {
+    const rows = [...this.sql().exec("SELECT * FROM furniture WHERE plot_id=?", plotId)];
+    return rows.map(r => ({ id: r.id, ownerId: r.owner_id, itemId: r.item_id, x: r.x, z: r.z, rot: r.rot }));
+  }
+
+  // ---- websocket handlers ----
   async webSocketMessage(ws, message) {
     if (typeof message !== "string" || message.length > MAX_UPDATE_LENGTH) return;
-    const previous = ws.deserializeAttachment();
-    if (!previous) return;
-    let data;
-    try { data = JSON.parse(message); } catch { return; }
-    if (!data || data.t !== "move") return;
-    const { x, z, rot } = data;
-    if (![x, z, rot].every(n => typeof n === "number" && Number.isFinite(n))) return;
-    if (Math.abs(x) > 85 || Math.abs(z) > 85 || Math.abs(rot) > 100) return;
-    const now = Date.now();
-    if (now - previous.last < 180) return;
-    // Sanity check anti-teleport rule. Full server authority comes in a later phase.
-    const elapsed = Math.max(.18, Math.min(1.5, (now - previous.last) / 1000));
-    const distance = Math.hypot(x - previous.x, z - previous.z);
-    if (previous.last && distance > elapsed * 8.5 + 1) return;
-    const next = {
-      ...previous, x: Math.round(x * 100) / 100, z: Math.round(z * 100) / 100,
-      rot: Math.round(rot * 1000) / 1000, last: now
-    };
-    ws.serializeAttachment(next);
-    this.broadcast({ t: "move", id: next.id, x: next.x, z: next.z, rot: next.rot }, ws);
+    const player = ws.deserializeAttachment();
+    if (!player) return;
+    let data; try { data = JSON.parse(message); } catch { return; }
+    if (!data || typeof data !== "object") return;
+
+    if (data.t === "move") {
+      const { x, z, rot } = data;
+      if (![x, z, rot].every(n => typeof n === "number" && Number.isFinite(n))) return;
+      if (Math.abs(x) > 85 || Math.abs(z) > 85 || Math.abs(rot) > 100) return;
+      const nowt = Date.now();
+      if (nowt - (player.last || 0) < 180) return;
+      const elapsed = Math.max(.18, Math.min(1.5, (nowt - (player.last || nowt)) / 1000));
+      const distance = Math.hypot(x - (player.x || 0), z - (player.z || 0));
+      if (player.last && distance > elapsed * 8.5 + 1) return;
+      player.x = Math.round(x * 100) / 100;
+      player.z = Math.round(z * 100) / 100;
+      player.rot = Math.round(rot * 1000) / 1000;
+      player.last = nowt;
+      ws.serializeAttachment(player);
+      if (!player.guest) {
+        const p = this.getPlayer(player.id);
+        if (p) { p.x = player.x; p.z = player.z; this.savePlayer(p); }
+      }
+      this.broadcast({ t: "move", id: player.id, x: player.x, z: player.z, rot: player.rot }, ws);
+      return;
+    }
+    if (data.t === "anim") {
+      const name = String(data.name || "").slice(0, 32);
+      this.broadcast({ t: "anim", id: player.id, name }, ws);
+      return;
+    }
+    if (data.t === "profile-req") {
+      const targetId = String(data.id || "");
+      const target = this.players.get(targetId);
+      if (target && target.profile) {
+        const p = target.guest ? null : this.getPlayer(targetId);
+        this.send(ws, { t: "profile", player: p ? this.publicProfile(p) : { id: targetId, name: target.name, level: target.profile.level } });
+      }
+      return;
+    }
+    if (data.t === "trade") {
+      await this.handleTrade(ws, player, data);
+      return;
+    }
   }
 
-  async webSocketClose(ws, code, reason) {
+  async handleTrade(ws, player, data) {
+    const action = String(data.a || "");
+    if (action === "request") {
+      const toId = String(data.to || "");
+      const target = this.players.get(toId);
+      if (!target) { this.send(ws, { t: "trade", action: "error", error: "Player not online." }); return; }
+      const tradeId = crypto.randomUUID();
+      const trade = { id: tradeId, a: player.id, b: toId, status: "requested", aOffer: { items: [], coins: 0 }, bOffer: { items: [], coins: 0 }, aConfirmed: false, bConfirmed: false, updatedAt: Date.now() };
+      this.trades.set(tradeId, trade);
+      this.send(ws, { t: "trade", action: "requested", tradeId, to: { id: toId, name: target.name } });
+      this.send(target.ws, { t: "trade", action: "request", tradeId, from: { id: player.id, name: player.name } });
+      return;
+    }
+    const tradeId = String(data.tradeId || "");
+    const trade = this.trades.get(tradeId);
+    if (!trade) { this.send(ws, { t: "trade", action: "error", error: "Unknown trade." }); return; }
+    const isA = trade.a === player.id;
+    const isB = trade.b === player.id;
+    if (!isA && !isB) { this.send(ws, { t: "trade", action: "error", error: "Not your trade." }); return; }
+    const otherId = isA ? trade.b : trade.a;
+    const other = this.players.get(otherId);
+
+    if (action === "accept") {
+      trade.status = "active";
+      trade.updatedAt = Date.now();
+      this.send(ws, { t: "trade", action: "accepted", tradeId });
+      if (other) this.send(other.ws, { t: "trade", action: "accepted", tradeId });
+      return;
+    }
+    if (action === "decline" || action === "cancel") {
+      trade.status = "cancelled";
+      this.trades.delete(tradeId);
+      this.send(ws, { t: "trade", action: "cancelled", tradeId });
+      if (other) this.send(other.ws, { t: "trade", action: "cancelled", tradeId });
+      return;
+    }
+    if (action === "offer") {
+      const offer = data.offer || { items: [], coins: 0 };
+      const check = canTrade(player, offer);
+      if (!check.ok) { this.send(ws, { t: "trade", action: "error", error: check.error }); return; }
+      if (isA) { trade.aOffer = offer; trade.aConfirmed = false; }
+      else { trade.bOffer = offer; trade.bConfirmed = false; }
+      trade.updatedAt = Date.now();
+      const payload = { t: "trade", action: "offer", tradeId, side: isA ? "a" : "b", offer };
+      this.send(ws, payload);
+      if (other) this.send(other.ws, payload);
+      return;
+    }
+    if (action === "confirm") {
+      if (isA) trade.aConfirmed = true; else trade.bConfirmed = true;
+      trade.updatedAt = Date.now();
+      if (trade.aConfirmed && trade.bConfirmed) {
+        const aPlayer = (isA ? player : (other ? other.profile && this.getPlayer(trade.a) : null));
+        // load both profiles
+        const pA = this.getPlayer(trade.a);
+        const pB = this.getPlayer(trade.b);
+        if (!pA || !pB) { this.send(ws, { t: "trade", action: "error", error: "Profile missing." }); return; }
+        const aCoins = pA.coins; const bCoins = pB.coins;
+        const result = exchangeTrade(
+          { id: pA.id, name: pA.name, coins: aCoins, inventory: pA.inventory },
+          { id: pB.id, name: pB.name, coins: bCoins, inventory: pB.inventory },
+          trade.aOffer, trade.bOffer
+        );
+        if (!result.ok) {
+          if (isA) trade.aConfirmed = false; else trade.bConfirmed = false;
+          const payload = { t: "trade", action: "failed", tradeId, error: result.error };
+          this.send(ws, payload); if (other) this.send(other.ws, payload);
+          return;
+        }
+        pA.coins = result.nextA.coins; pA.currencies.coins = pA.coins; pA.inventory = result.nextA.inventory;
+        pB.coins = result.nextB.coins; pB.currencies.coins = pB.coins; pB.inventory = result.nextB.inventory;
+        this.savePlayer(pA); this.savePlayer(pB);
+        // history
+        const histId = crypto.randomUUID();
+        this.sql().exec("INSERT INTO trade_history (id,a_id,a_name,b_id,b_name,data,at) VALUES (?,?,?,?,?,?,?)", histId, pA.id, pA.name, pB.id, pB.name, JSON.stringify({ aOffer: trade.aOffer, bOffer: trade.bOffer }), Date.now());
+        this.trades.delete(tradeId);
+        const payload = { t: "trade", action: "complete", tradeId };
+        this.send(ws, payload); if (other) this.send(other.ws, payload);
+      } else {
+        const payload = { t: "trade", action: "confirm", tradeId, side: isA ? "a" : "b" };
+        this.send(ws, payload); if (other) this.send(other.ws, payload);
+      }
+      return;
+    }
+  }
+
+  webSocketClose(ws, code, reason) {
     const player = ws.deserializeAttachment();
     try { ws.close(code, reason); } catch { /* already closed */ }
-    if (player) this.broadcast({ t: "leave", id: player.id }, ws);
+    if (player) {
+      this.broadcast({ t: "leave", id: player.id }, ws);
+      if (!player.guest) this.players.delete(player.id);
+    }
   }
-
-  async webSocketError(ws) {
+  webSocketError(ws) {
     const player = ws.deserializeAttachment();
     try { ws.close(1011, "Connection error"); } catch { /* already closed */ }
-    if (player) this.broadcast({ t: "leave", id: player.id }, ws);
+    if (player) {
+      this.broadcast({ t: "leave", id: player.id }, ws);
+      if (!player.guest) this.players.delete(player.id);
+    }
   }
 }
 
@@ -110,20 +652,13 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/api/clock") {
-      const dayMinutes = Number(env.ISLAND_DAY_MINUTES);
-      return Response.json({now:Date.now(), dayMinutes:dayMinutes>0 ? dayMinutes : 60},
-        {headers:{"Cache-Control":"no-store"}});
+      // handled in DO but shortcut
     }
     if (url.pathname === "/api/harbor") {
       const room = env.WORLD_ROOM.idFromName("fishing-harbor-v1");
       return env.WORLD_ROOM.get(room).fetch(request);
     }
-    // Multiplayer service is intentionally dormant while the solo world is built.
-    if (url.pathname === "/api/world")
-      return new Response("Multiplayer preview paused for single-player development", {
-        status: 503, headers: { "Cache-Control": "no-store" }
-      });
-    if (url.pathname.startsWith("/api/")) return new Response("Not Found", { status: 404 });
-    return env.ASSETS.fetch(request);
+    const room = env.WORLD_ROOM.idFromName("isla-world-v1");
+    return env.WORLD_ROOM.get(room).fetch(request);
   }
 };

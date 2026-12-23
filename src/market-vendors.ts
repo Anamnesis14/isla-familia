@@ -56,7 +56,13 @@ const initial=():Save=>{
   }catch{/* private browsing or invalid save */}
   return {coins:200,items:{}};
 };
-export function createMarketVendors(scene:Scene,player:{position:Vector3}){
+const PRODUCT_ITEM_ID:Record<string,string>={
+  'Flower seeds':'flower-seeds','Fishing bait':'fishing-bait','Training shield':'training-shield',
+  'Bamboo lantern':'bamboo-lantern','Bibingka':'bibingka','Pet bowl':'pet-bowl',
+  'Herbal tea':'herbal-tea','Festival scarf':'festival-scarf','Wooden figurine':'wooden-figurine',
+  'Travel map':'travel-map'
+};
+export function createMarketVendors(scene:Scene,player:{position:Vector3},economy:any=null){
   let save=initial(),open=false,nearest=-1;
   const positions=Array.from({length:20},(_,i)=>marketFront(i));
   let interior=-1;
@@ -87,8 +93,16 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3}){
     const refresh=()=>{balance.textContent='Your coins: '+save.coins+' · '+p.item+' owned: '+(save.items[p.item]||0);};
     refresh();buy.textContent='Buy '+p.item+' · '+p.price+' coins';
     buy.disabled=save.coins<p.price;
-    buy.onclick=()=>{
+    buy.onclick=async()=>{
       if(save.coins<p.price){speech.textContent='You need more coins for this item.';return;}
+      if(economy){
+        const itemId=PRODUCT_ITEM_ID[p.item];
+        const ok=itemId?await economy.buy(itemId,1):false;
+        if(!ok){speech.textContent='Purchase failed. Try again.';return;}
+        save.coins=economy.wallet().coins;save.items[p.item]=economy.inventory()[itemId]||0;
+        persist();speech.textContent='Salamat! You bought '+p.item+'.';refresh();
+        buy.disabled = save.coins < p.price; return;
+      }
       save.coins-=p.price;save.items[p.item]=(save.items[p.item]||0)+1;
       persist();speech.textContent='Salamat! You bought '+p.item+'.';refresh();
       buy.disabled=save.coins<p.price;

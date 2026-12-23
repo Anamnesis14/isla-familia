@@ -16,12 +16,21 @@ type Services = {
   alpha:()=>number;
   reset:()=>void;
   playerName?:()=>string;
+  currentCharacter?:()=>string;
+  look?:()=>unknown;
   action?:(name:string)=>void;
+  economy?:any;
+  multiplayer?:any;
 };
 type Destination = Point & {name:string; done:()=>boolean};
 const guideName='Meet Aling Nena';
 export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>import('./expedition').Activity|null,services:Services) {
   const {market,health,guideDone,discoveries}=services;
+  const economy=services.economy;
+  let pendingTrade:any=null;
+  let activeTrade:any=null;
+  const wallet=()=> (economy ? economy.wallet() : (market?.wallet ?? {coins:0,items:{}}));
+  const inventoryItems=()=> (economy ? economy.inventory() : (market?.wallet?.items ?? {}));
   const root=document.createElement('div');
   root.className='isla-adventure-hud';
   root.innerHTML=`
@@ -136,18 +145,18 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     if(action)el.onclick=action;
     content.append(el);
   }
-  const inventory=()=>Object.entries(market?.wallet.items??{}).filter(([,n])=>n>0);
+  const inventory=()=>Object.entries(inventoryItems()??{}).filter(([,n])=>(n as number)>0);
   const {skills}=services;
   let catching=false;
   function show(page:string) {
     const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',emote:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
     select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
     services.reset();
-    const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',help:'Island guide'};
+    const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?'Amikin · Alitaptap':'Menu');
     content.replaceChildren();
     if(page==='menu'){
-      for(const [label,id] of [['Homes','plots'],['Help','help'],['Settings','settings'],['Actions','activities']])
+      for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
         row(label,'›',()=>{dialog.close();shortcut(id);});
       text('Creator hides the interface for photos. Tap the scenery to restore it.');
       text('Catcher tracks a firefly. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
@@ -198,10 +207,13 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       });
     }else if(page==='eat'||page==='bag'){
       const food=page==='eat';
-      text(food?health.hp+' / 100 HP · Rest on land for 5 seconds to restore 5 HP.':(market?.wallet.coins??0)+' coins · Purchases are saved on this device.');
+      text(food?health.hp+' / 100 HP · Rest on land for 5 seconds to restore 5 HP.':(wallet().coins??0)+' coins · Purchases are saved on this device.');
       const entries=inventory().filter(([item])=>!food||Object.hasOwn(meals,item));
       if(!entries.length)text(food?'Find bibingka or herbal tea at the Market.':'Your bag is empty. Visit Market Village to buy supplies.');
       for(const [item,n] of entries) {
+        if(economy && (economy.itemDef(item)?.sellPrice||0)>0){
+          row('Sell '+item, (economy.itemDef(item).sellPrice)+' coins', ()=>{ void economy.sell(item,1).then(()=>{lastUpdate=-Infinity;show(page);}); });
+        }
         if(Object.hasOwn(meals,item)){
           const meal=item as Meal;
           row(item+' × '+n,health.hp===100?'Full HP':'Use  +'+meals[meal]+' HP',health.hp===100?undefined:()=>{
@@ -210,6 +222,70 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         }else row(item+' × '+n,item==='Training shield'?'Equipped':'Owned');
       }
       row('Find a shop','Market  ›',()=>show('market'));
+    }else if(page==='account'){
+      const e=economy;
+      if(!e||!e.isSignedIn()){
+        text('Sign in or create an account to save progress on any device.');
+        const form=document.createElement('div');
+        form.style.cssText='display:grid;gap:8px;margin:8px 0';
+        const nameInput=document.createElement('input');nameInput.placeholder='Explorer name';nameInput.style.cssText='padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
+        const passInput=document.createElement('input');passInput.type='password';passInput.placeholder='Password (6+ characters)';passInput.style.cssText=nameInput.style.cssText;
+        const status=document.createElement('p');status.style.cssText='min-height:18px;color:#ffe099';
+        const regBtn=document.createElement('button');regBtn.className='isla-entry';regBtn.textContent='Create account';
+        const loginBtn=document.createElement('button');loginBtn.className='isla-entry';loginBtn.textContent='Sign in';
+        regBtn.onclick=async()=>{
+          status.textContent='Creating account...';
+          try{ await e.register(nameInput.value,passInput.value,services.currentCharacter?.()??'skater',services.look?.()??null); status.textContent='Account created.'; show('account'); }
+          catch(err){ status.textContent=err instanceof Error?err.message:'Failed.'; }
+        };
+        loginBtn.onclick=async()=>{
+          status.textContent='Signing in...';
+          try{ await e.login(nameInput.value,passInput.value); status.textContent='Signed in.'; show('account'); }
+          catch(err){ status.textContent=err instanceof Error?err.message:'Failed.'; }
+        };
+        form.append(nameInput,passInput,regBtn,loginBtn,status);
+        content.append(form);
+      }else{
+        const p=e.state.session.player;
+        row('Signed in as',p.name);
+        row('Level',String(p.level||1));
+        row('Coins',(e.wallet().coins??0)+' coins');
+        row('Items',Object.keys(e.inventory()||{}).length+' kinds');
+        row('Restore from server','Sync',async()=>{ await e.restore(); show('account'); });
+        row('Save now','Sync',async()=>{ await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,level:p.level,xp:p.xp,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:player.x,z:player.z}); status2.textContent='Saved.'; });
+        const status2=document.createElement('p');status2.style.cssText='min-height:18px;color:#ffe099';content.append(status2);
+        row('Sign out','End session',()=>{ e.logout(); show('account'); });
+        text('Account data is private. Other players see only your name, level and look.');
+      }
+    }else if(page==='trade'){
+      const mp=services.multiplayer;
+      if(!mp||!economy?.isSignedIn()){ text('Sign in and connect to trade with nearby players.'); }
+      else {
+        if(pendingTrade){
+          row('Trade request from',pendingTrade.from?.name||'player');
+          row('Accept','Yes',()=>{ mp.acceptTrade(pendingTrade.tradeId); activeTrade={id:pendingTrade.tradeId}; pendingTrade=null; lastUpdate=-Infinity; show('trade'); });
+          row('Decline','No',()=>{ mp.declineTrade(pendingTrade.tradeId); pendingTrade=null; show('trade'); });
+        }
+        if(activeTrade){
+          text('Trade '+activeTrade.id.slice(0,8)+' in progress.');
+          const coinsInput=document.createElement('input');coinsInput.type='number';coinsInput.min='0';coinsInput.value='0';coinsInput.style.cssText='padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
+          const itemSel=document.createElement('select');itemSel.style.cssText=coinsInput.style.cssText;
+          const inv=Object.keys(economy.inventory()||{});
+          for(const id of inv){const o=document.createElement('option');o.value=id;o.textContent=economy.itemDef(id)?.name||id;itemSel.appendChild(o);}
+          const offerBtn=document.createElement('button');offerBtn.className='isla-entry';offerBtn.textContent='Send offer';
+          offerBtn.onclick=()=>{ mp.offerTrade(activeTrade.id,{items:itemSel.value?[itemSel.value]:[],coins:Number(coinsInput.value)||0}); };
+          const confirmBtn=document.createElement('button');confirmBtn.className='isla-entry';confirmBtn.textContent='Confirm trade';
+          confirmBtn.onclick=()=>{ mp.confirmTrade(activeTrade.id); };
+          const cancelBtn=document.createElement('button');cancelBtn.className='isla-entry';cancelBtn.textContent='Cancel trade';
+          cancelBtn.onclick=()=>{ mp.cancelTrade(activeTrade.id); activeTrade=null; show('trade'); };
+          content.append(coinsInput,itemSel,offerBtn,confirmBtn,cancelBtn);
+        } else {
+          text('Online players:');
+          const players=mp.getOnlinePlayers();
+          if(players.length===0) text('No other players online right now.');
+          for(const p of players) row(p.name,'Request trade',()=>{ mp.requestTrade(p.id); text('Trade request sent to '+p.name+'.'); });
+        }
+      }
     }else{
       text('Walk with the inner joystick ring and run with the outer ring. Swipe the scenery to look around. Tap the icon left of Creator to switch between World and Follow camera modes.');
       text('Tap Creator to hide the controls for a screenshot. Tap the scenery to bring them back.');
@@ -269,6 +345,14 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     !!node&&!node.disabled&&!node.closest('[hidden]')&&getComputedStyle(node).display!=='none';
   let target:HTMLButtonElement|null=null;
   let lastUpdate=-Infinity;
+  const mp=services.multiplayer;
+  if(mp){
+    mp.onTrade=(packet:any)=>{
+      if(packet.action==='request'){ pendingTrade=packet; show('trade'); }
+      else if(packet.action==='complete'||packet.action==='cancelled'||packet.action==='declined'){ activeTrade=null; pendingTrade=null; show('trade'); }
+      else { if(!activeTrade&&packet.tradeId) activeTrade={id:packet.tradeId}; show('trade'); }
+    };
+  }
   interact.onclick=()=>{
     const action=activity();
     if(action&&action.title===caption.textContent)action.perform();
@@ -292,8 +376,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     hpFill.style.width=health.hp+'%';
     progressFill.style.width=(visited.size/STOPS.length*100)+'%';
     put(progress,visited.size+' / '+STOPS.length+' villages');
-    put(coins,(market?.wallet.coins??0)+' coins');
-    put(items,inventory().reduce((sum,[,n])=>sum+n,0)+' in bag');
+    put(coins,(wallet().coins??0)+' coins');
+    put(items,inventory().reduce((sum,[,n])=>sum+(n as number),0)+' in bag');
     let nearest=VILLAGE_CENTERS[0],best=Infinity;
     for(const center of VILLAGE_CENTERS){
       const d=distance(player,center);

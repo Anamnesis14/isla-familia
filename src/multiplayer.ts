@@ -3,13 +3,17 @@ import {
   TransformNode, Vector3
 } from '@babylonjs/core';
 
-type PlayerState = { id: string; name: string; x: number; z: number; rot: number };
+type PlayerState = { id: string; name: string; x: number; z: number; rot: number; level?: number; character?: string; look?: unknown };
 type Remote = { root: TransformNode; target: Vector3; yaw: number };
 type Packet =
   | { t: 'welcome'; id: string; limit: number; players: PlayerState[] }
   | { t: 'join'; player: PlayerState }
   | { t: 'move'; id: string; x: number; z: number; rot: number }
-  | { t: 'leave'; id: string };
+  | { t: 'leave'; id: string }
+  | { t: 'profile'; player: any }
+  | { t: 'anim'; id: string; name: string }
+  | { t: 'time'; now: number }
+  | { t: 'trade'; [key: string]: any };
 
 function getGuestName(): string {
   const key = 'isla-familia:guest-v0.2';
@@ -27,7 +31,9 @@ export class MultiplayerWorld {
   private socket: WebSocket | null = null;
   private readonly status: HTMLDivElement;
   private readonly others = new Map<string, Remote>();
-  private readonly name = getGuestName();
+  private readonly onlinePlayers = new Map<string, string>();
+  private readonly economy: any;
+  private readonly name: string;
   private readonly avatarMaterial: StandardMaterial;
   private localId = '';
   private connected = false;
@@ -37,8 +43,11 @@ export class MultiplayerWorld {
   private lastYaw = NaN;
   private retryMs = 1000;
   private retryTimer: number | undefined;
+  public onTrade: ((packet: any) => void) | null = null;
 
-  constructor(private readonly scene: Scene, private readonly player: AbstractMesh) {
+  constructor(private readonly scene: Scene, private readonly player: AbstractMesh, economy: any = null) {
+    this.economy = economy;
+    this.name = economy?.state?.session?.player?.name || getGuestName();
     this.status = document.createElement('div');
     this.status.className = 'online-hud';
     this.status.textContent = 'CONNECTING · Guest preview';
@@ -65,7 +74,8 @@ export class MultiplayerWorld {
         this.socket.readyState === WebSocket.CONNECTING))) return;
     window.clearTimeout(this.retryTimer);
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(protocol + '//' + location.host + '/api/world?name=' + encodeURIComponent(this.name));
+    const token = this.economy?.state?.session?.token || '';
+    const ws = new WebSocket(protocol + '//' + location.host + '/api/world?name=' + encodeURIComponent(this.name) + (token ? '&token=' + encodeURIComponent(token) : ''));
     this.socket = ws;
     this.show('CONNECTING · Guest preview');
 
@@ -89,11 +99,24 @@ export class MultiplayerWorld {
         case 'welcome':
           this.localId = packet.id;
           this.removeEveryone();
-          if (Array.isArray(packet.players)) packet.players.forEach(p => this.add(p));
+          this.onlinePlayers.clear();
+          if (Array.isArray(packet.players)) packet.players.forEach(p => { this.add(p); this.onlinePlayers.set(p.id, p.name); });
           this.setOnlineCount(packet.limit);
+          break;
+        case 'profile':
+          // handled by caller via onTrade? store latest
+          break;
+        case 'anim':
+          // visual emote not rendered in minimal version
+          break;
+        case 'time':
+          break;
+        case 'trade':
+          this.onTrade?.(packet);
           break;
         case 'join':
           this.add(packet.player);
+          this.onlinePlayers.set(packet.player.id, packet.player.name);
           this.setOnlineCount();
           break;
         case 'move': {
@@ -107,6 +130,7 @@ export class MultiplayerWorld {
         case 'leave': {
           const person = this.others.get(packet.id);
           if (person) { person.root.dispose(); this.others.delete(packet.id); }
+          this.onlinePlayers.delete(packet.id);
           this.setOnlineCount();
           break;
         }
@@ -195,6 +219,16 @@ export class MultiplayerWorld {
     this.lastYaw = yaw;
     this.lastSentAt = now;
   }
+
+  getOnlinePlayers() { return [...this.onlinePlayers.entries()].map(([id,name])=>({id,name})).filter(p=>p.id!==this.localId); }
+  getLocalId() { return this.localId; }
+  requestTrade(targetId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'request', to:targetId })); }
+  acceptTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'accept', tradeId })); }
+  declineTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'decline', tradeId })); }
+  offerTrade(tradeId: string, offer: {items:string[];coins:number}) { this.socket?.send(JSON.stringify({ t:'trade', a:'offer', tradeId, offer })); }
+  confirmTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'confirm', tradeId })); }
+  cancelTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'cancel', tradeId })); }
+  sendAnim(name: string) { this.socket?.send(JSON.stringify({ t:'anim', name })); }
 
   update(dt: number) {
     this.sendPosition(false);
