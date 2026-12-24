@@ -90,10 +90,12 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3},econom
     const p=MARKET_PRODUCTS[nearest%10];
     title.textContent=shopkeeper(nearest)+' · '+p.name;
     speech.textContent=welcomes[nearest];
-    const refresh=()=>{balance.textContent='Your coins: '+save.coins+' · '+p.item+' owned: '+(save.items[p.item]||0);};
+    const refresh=()=>{const itemId=PRODUCT_ITEM_ID[p.item];const coins=economy? (economy.wallet()?.coins??0):save.coins;const owned=economy? (economy.inventory()?.[itemId]||0):(save.items[p.item]||0);balance.textContent='Your coins: '+coins+' · '+p.item+' owned: '+owned;};
     refresh();buy.textContent='Buy '+p.item+' · '+p.price+' coins';
     buy.disabled=save.coins<p.price;
+    if(economy) buy.disabled=(economy.wallet()?.coins??0)<p.price;
     buy.onclick=async()=>{
+      if(economy && (economy.wallet()?.coins??0)<p.price){speech.textContent='You need more coins for this item.';return;}
       if(save.coins<p.price){speech.textContent='You need more coins for this item.';return;}
       if(economy){
         const itemId=PRODUCT_ITEM_ID[p.item];
@@ -101,7 +103,7 @@ export function createMarketVendors(scene:Scene,player:{position:Vector3},econom
         if(!ok){speech.textContent='Purchase failed. Try again.';return;}
         save.coins=economy.wallet().coins;save.items[p.item]=economy.inventory()[itemId]||0;
         persist();speech.textContent='Salamat! You bought '+p.item+'.';refresh();
-        buy.disabled = save.coins < p.price; return;
+        buy.disabled = (economy.wallet()?.coins??save.coins) < p.price; return;
       }
       save.coins-=p.price;save.items[p.item]=(save.items[p.item]||0)+1;
       persist();speech.textContent='Salamat! You bought '+p.item+'.';refresh();

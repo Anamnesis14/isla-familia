@@ -208,7 +208,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       });
     }else if(page==='eat'||page==='bag'){
       const food=page==='eat';
-      text(food?health.hp+' / 100 HP · Rest on land for 5 seconds to restore 5 HP.':(wallet().coins??0)+' coins · Purchases are saved on this device.');
+      text(food?health.hp+' / 100 HP · Rest on land for 5 seconds to restore 5 HP.':(wallet().coins??0)+' coins · '+(economy?'Purchases are saved to your account.':'Purchases are saved on this device.'));
       const entries=inventory().filter(([item])=>!food||Object.hasOwn(meals,item));
       if(!entries.length)text(food?'Find bibingka or herbal tea at the Market.':'Your bag is empty. Visit Market Village to buy supplies.');
       for(const [item,n] of entries) {
