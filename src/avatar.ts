@@ -103,7 +103,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     card.dataset.key=key;
     card.setAttribute('role','radio');
     card.setAttribute('aria-checked',String(key===choice));
-    card.innerHTML='<span class="avatar-card-glyph" aria-hidden="true">'+(female?'♀':'♂')+'</span><span class="avatar-card-name">'+opt.label+'</span>';
+    const artColor = female ? '#d97a9a' : '#5a8fd9';
+    card.innerHTML='<svg class="avatar-card-art" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="'+artColor+'"/><path d="M5 21c0-4 3.5-7 7-7s7 3 7 7" fill="'+artColor+'"/></svg><span class="avatar-card-glyph" aria-hidden="true">'+(female?'♀':'♂')+'</span><span class="avatar-card-name">'+opt.label+'</span>';
     card.addEventListener('click',()=>{
       if(selector.disabled)return;
       if(selector.value!==key){selector.value=key;selector.dispatchEvent(new Event('change'));}

@@ -40,6 +40,7 @@
   border-radius:10px;background:#fffdf2;color:#284d46;font:600 11px system-ui;
   cursor:pointer;text-align:left;touch-action:manipulation;
 }
+.avatar-card .avatar-card-art{width:22px;height:22px;flex:0 0 22px}
 .avatar-card .avatar-card-glyph{font-size:14px;line-height:1}
 .avatar-card .avatar-card-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .avatar-card.is-selected{background:#367b69;color:#fff;border-color:#367b69}

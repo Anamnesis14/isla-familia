@@ -303,6 +303,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         card.dataset.id = h.id;
         const owned = economy.state.session?.player?.ownedHouses?.includes(h.id);
         card.innerHTML =
+          '<svg class="housing-house-art" viewBox="0 0 40 30" aria-hidden="true"><polygon points="20,2 38,16 2,16" fill="' + h.roof + '"/><rect x="4" y="16" width="32" height="12" fill="' + h.wall + '"/><rect x="16" y="20" width="8" height="8" fill="#754a32"/></svg>' +
           '<span class="housing-house-swatch" style="background:linear-gradient(135deg,' + h.wall + ',' + h.roof + ')"></span>' +
           '<span class="housing-house-name">' + h.name + '</span>' +
           '<span class="housing-house-meta">' + h.price + ' coins' + (owned ? ' · owned' : '') + '</span>' +
@@ -579,7 +580,8 @@ style.textContent = `
 .housing-select,.housing-input{padding:8px;border-radius:10px;border:1px solid #aac0a1;background:#fffdf2;color:#284d46;font:13px system-ui}
 .housing-house-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}
 .housing-house-card{display:grid;gap:2px;padding:8px;border:1px solid #c9d9c4;border-radius:12px;background:#fffdf2;color:#284d46;font:600 11px system-ui;cursor:pointer;text-align:left;touch-action:manipulation}
-.housing-house-card .housing-house-swatch{width:100%;height:26px;border-radius:8px;border:1px solid #b9a98a;margin-bottom:2px}
+.housing-house-card .housing-house-art{width:100%;height:34px;border-radius:8px;border:1px solid #b9a98a;margin-bottom:2px;background:#fffdf2}
+.housing-house-card .housing-house-swatch{width:100%;height:8px;border-radius:4px;border:1px solid #b9a98a;margin-bottom:2px}
 .housing-house-card .housing-house-name{font:700 12px system-ui}
 .housing-house-card .housing-house-meta{font:600 10px system-ui;color:#5a7970}
 .housing-house-card .housing-house-desc{font:500 10px system-ui;color:#5a7970;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
