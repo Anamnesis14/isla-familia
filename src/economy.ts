@@ -9,7 +9,7 @@ export type PlayerProfile = {
   achievements: string[]; discovered: string[]; preferences: Record<string, unknown>;
   x?: number; z?: number; lot?: number | null; house?: string | null;
   furniture?: Array<{ id: string; item: string; x: number; z: number; rot: number }>;
-  friends?: string[]; invites?: string[];
+  friends?: string[]; invites?: string[]; guest?: boolean;
 };
 
 export type Session = { token: string; player: PlayerProfile };
@@ -243,6 +243,14 @@ export function createEconomy() {
       }
       try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Place failed.'; notify(); return false; }
+    },
+    async releaseLot(plotId: number): Promise<boolean> {
+      if (!state.session) {
+        state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
+        notify(); return false;
+      }
+      try { await api('/api/housing/release', 'POST', { plotId }, state.session.token); return true; }
+      catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Leave lot failed.'; notify(); return false; }
     },
     async setVisitor(mode: string): Promise<boolean> {
       if (!state.session) {

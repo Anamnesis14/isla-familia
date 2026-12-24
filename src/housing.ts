@@ -387,6 +387,18 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         enterBtn.onclick = () => { shade.hidden = true; enterInterior(plotId); };
         body.appendChild(enterBtn);
       }
+
+      // Leave a lot: clears the plot, keeps owned house designs, returns furniture.
+      const leaveBtn = document.createElement('button'); leaveBtn.className = 'housing-btn'; leaveBtn.textContent = 'Leave this lot';
+      const leaveNote = document.createElement('p'); leaveNote.textContent = 'Leaving frees the plot and returns placed furniture to your bag.'; leaveNote.hidden = true;
+      const leaveYes = document.createElement('button'); leaveYes.className = 'housing-btn'; leaveYes.textContent = 'Yes, leave lot'; leaveYes.hidden = true;
+      leaveBtn.onclick = () => { leaveNote.hidden = false; leaveYes.hidden = false; };
+      leaveYes.onclick = async () => {
+        const ok = await economy.releaseLot(plotId);
+        if (ok) { showToast('Lot left.'); await refreshLots(); showPlotDialog(plotId); }
+        else showToast(economy.state.message || 'Leave lot failed.');
+      };
+      body.append(leaveBtn, leaveNote, leaveYes);
     } else {
       const visitBtn = document.createElement('button'); visitBtn.className = 'housing-btn'; visitBtn.textContent = 'Visit home';
       visitBtn.disabled = !canAccess(lot);

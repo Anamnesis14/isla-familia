@@ -99,6 +99,19 @@ export class WorldRoom extends DurableObject {
     if (!rows.length) return null;
     try { return JSON.parse(rows[0].data); } catch { return null; }
   }
+  // Find any player by name, including guests who have no account row.
+  findPlayerByName(name) {
+    const key = nameKey(name);
+    if (!key) return null;
+    const rows = [...this.sql().exec("SELECT data FROM players")];
+    for (const r of rows) {
+      try {
+        const p = JSON.parse(r.data);
+        if (p && nameKey(p.name) === key) return p;
+      } catch { /* skip bad row */ }
+    }
+    return null;
+  }
   savePlayer(p) {
     this.sql().exec("INSERT INTO players (id,data,updated) VALUES (?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data, updated=excluded.updated", p.id, JSON.stringify(p), now());
   }
@@ -414,6 +427,22 @@ export class WorldRoom extends DurableObject {
       this.savePlayer(player);
       return json({ ok: true });
     }
+    if (url.pathname === "/api/housing/release" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const plotId = Number(body?.plotId ?? player.lot);
+      const lot = this.getLot(plotId);
+      if (!lot || lot.ownerId !== player.id) return err("You do not own this lot.", 403);
+      // Give placed furniture back to the owner before the lot is cleared.
+      for (const f of this.listFurniture(plotId)) {
+        if (!ITEM_BY_ID[f.itemId]) continue;
+        player.inventory[f.itemId] = (player.inventory[f.itemId] || 0) + 1;
+      }
+      this.sql().exec("DELETE FROM furniture WHERE plot_id=?", plotId);
+      this.sql().exec("UPDATE lots SET owner_id=NULL, house_id=NULL, rotation=0, offset_x=0, offset_z=0, visitor='public', invites='[]', updated=? WHERE plot_id=?", now(), plotId);
+      player.lot = null; player.house = null;
+      this.savePlayer(player);
+      return json({ ok: true, plot: this.getLot(plotId) });
+    }
     if (url.pathname === "/api/housing/visitor" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const mode = String(body?.mode || "public");
@@ -428,9 +457,9 @@ export class WorldRoom extends DurableObject {
       const lot = this.getLot(plotId);
       if (!lot || lot.ownerId !== player.id) return err("You do not own this lot.", 403);
       const targetName = String(body?.targetName || "").trim();
-      const targetRows = [...this.sql().exec("SELECT id FROM accounts WHERE name_key=?", nameKey(targetName))];
-      if (!targetRows.length) return err("Unknown player.", 404);
-      const targetId = targetRows[0].id;
+      const target = this.findPlayerByName(targetName);
+      if (!target) return err("Unknown player.", 404);
+      const targetId = target.id;
       const invites = Array.isArray(lot.invites) ? lot.invites : [];
       const allow = body?.allow !== false;
       const next = allow ? [...new Set([...invites, targetId])] : invites.filter(id => id !== targetId);
@@ -447,9 +476,9 @@ export class WorldRoom extends DurableObject {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const targetName = String(body?.name || "").trim();
       if (!targetName) return err("Type a player name.");
-      const rows = [...this.sql().exec("SELECT id FROM accounts WHERE name_key=?", nameKey(targetName))];
-      if (!rows.length) return err("Unknown player.", 404);
-      const targetId = rows[0].id;
+      const target = this.findPlayerByName(targetName);
+      if (!target) return err("Unknown player.", 404);
+      const targetId = target.id;
       if (targetId === player.id) return err("You cannot add yourself.");
       if (!Array.isArray(player.friends)) player.friends = [];
       const allow = body?.allow !== false;

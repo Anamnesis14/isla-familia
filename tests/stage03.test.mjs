@@ -164,6 +164,21 @@ test('trade history shows which items and coins each side gave', () => {
   assert.match(hud, /You gave /);
 });
 
+test('a player can leave a lot and friends or invites find guests by name', () => {
+  assert.match(worker, /\/api\/housing\/release/);
+  assert.match(worker, /findPlayerByName\(name\)/);
+  assert.match(worker, /for \(const f of this\.listFurniture\(plotId\)\)/);
+  assert.match(worker, /DELETE FROM furniture WHERE plot_id=\?/);
+  assert.match(worker, /owner_id=NULL, house_id=NULL/);
+  assert.match(worker, /const target = this\.findPlayerByName\(targetName\)/);
+  assert.doesNotMatch(worker, /const targetRows = \.\.\.this\.sql\(\)\.exec\("SELECT id FROM accounts/);
+  assert.doesNotMatch(worker, /const rows = \.\.\.this\.sql\(\)\.exec\("SELECT id FROM accounts WHERE name_key=\?", nameKey\(targetName\)\)/);
+  assert.match(economy, /async releaseLot\(plotId: number\)/);
+  assert.match(economy, /\/api\/housing\/release/);
+  assert.match(housing, /Leave this lot/);
+  assert.match(housing, /economy\.releaseLot\(plotId\)/);
+});
+
 test('other players show their saved look and character', () => {
   assert.match(multiplayer, /buildRemoteFigure\(this\.scene, root, p\.character/);
   assert.match(remote, /normalizeLook\(rawLook\)/);

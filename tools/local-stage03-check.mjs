@@ -123,6 +123,25 @@ check('invitee can visit', (await call('/api/housing/plots', 'GET', undefined, t
 const ownerView = (await call('/api/housing/plots', 'GET', undefined, tokenA)).data.plots.find(p => p.plotId === freePlot.plotId);
 check('owner sees invitee ids', Array.isArray(ownerView.invites) && ownerView.invites.includes(idB));
 
+// Guest profile, guest names in social lists, and leaving a lot
+const guestName = 'Guest-' + (1000 + (seed % 9000));
+const guestReg = await call('/api/account/guest', 'POST', { name: guestName, character: 'skater', look: null, coins: 33, inventory: { bibingka: 2, 'house-plant': 1 } });
+const tokenG = guestReg.data.token;
+check('guest profile made with no sign-in', guestReg.status === 200 && guestReg.data.player.guest === true && guestReg.data.player.coins === 33 && guestReg.data.player.inventory.bibingka === 2 && guestReg.data.player.inventory['house-plant'] === 1, JSON.stringify(guestReg.data));
+check('owner can invite a guest by name', (await call('/api/housing/invite', 'POST', { plotId: freePlot.plotId, targetName: guestName, allow: true }, tokenA)).status === 200);
+check('guest can add a friend by name', (await call('/api/social/friends', 'POST', { name: nameB, allow: true }, tokenG)).status === 200);
+const guestPlot = (await call('/api/housing/plots', 'GET', undefined, tokenG)).data.plots.find(p => !p.ownerId);
+check('guest claims a plot', (await call('/api/housing/claim', 'POST', { plotId: guestPlot.plotId }, tokenG)).status === 200);
+check('guest places furniture', (await call('/api/furniture', 'POST', { action: 'place', plotId: guestPlot.plotId, itemId: 'house-plant', x: 0, z: 0, rot: 0 }, tokenG)).status === 200);
+check('other player cannot release the lot', (await call('/api/housing/release', 'POST', { plotId: guestPlot.plotId }, tokenB)).status === 403);
+check('guest releases the plot', (await call('/api/housing/release', 'POST', { plotId: guestPlot.plotId }, tokenG)).status === 200);
+const released = (await call('/api/housing/plots', 'GET', undefined, tokenB)).data.plots.find(p => p.plotId === guestPlot.plotId);
+check('released plot is vacant and public', released.ownerId === null && released.houseId === null && released.visitor === 'public', JSON.stringify(released));
+check('released plot furniture is gone', (await call('/api/furniture?plotId=' + guestPlot.plotId, 'GET', undefined, tokenG)).data.furniture.length === 0);
+const guestMe = (await call('/api/me', 'GET', undefined, tokenG)).data;
+check('furniture returned and lot cleared', guestMe.player.lot === null && guestMe.inventory['house-plant'] === 1, JSON.stringify({ lot: guestMe.player.lot, inv: guestMe.inventory }));
+check('guest can claim a new plot after leaving', (await call('/api/housing/claim', 'POST', { plotId: guestPlot.plotId }, tokenG)).status === 200);
+
 // Remove furniture returns item
 check('remove furniture', (await call('/api/furniture', 'POST', { action: 'remove', id: fid, plotId: freePlot.plotId }, tokenA)).status === 200);
 check('removed item returned', (await call('/api/furniture?plotId=' + freePlot.plotId, 'GET', undefined, tokenA)).data.furniture.length === 0);
