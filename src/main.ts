@@ -32,6 +32,7 @@ import { createFamilyGarden } from './garden-gameplay';
 import { createCoinRewards } from './coin-rewards';
 import { MultiplayerWorld, getGuestName } from './multiplayer';
 import { createEconomy } from './economy';
+import { mountTempGrantButton } from './temp-grant';
 import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
@@ -413,6 +414,8 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const economy = createEconomy();
+// TEMPORARY: one-time coin grant button. Remove after use.
+mountTempGrantButton(() => economy.restore());
 const coinRewards = createCoinRewards(economy);
 const DELIVERY_KEY = 'isla-familia:delivery-v1';
 let delivery: 'none' | 'to-farm' | 'done' = 'none';
