@@ -27,6 +27,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
   let interiorMode = false;
   let outdoorState: { x: number; z: number; rot: number } | null = null;
   const houseMeshes = new Map<number, TransformNode>();
+  const houseSignatures = new Map<number, string>();
   const interiorMeshes = new Map<number, TransformNode>();
   const interiorFurniture = new Map<number, TransformNode[]>();
 
@@ -135,16 +136,20 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
 
   function rebuildHouses() {
     for (const [id, mesh] of houseMeshes) {
-      if (!lots.find(l => l.plotId === id && l.houseId)) { mesh.dispose(); houseMeshes.delete(id); }
+      if (!lots.find(l => l.plotId === id && l.houseId)) { mesh.dispose(); houseMeshes.delete(id); houseSignatures.delete(id); }
     }
     for (const lot of lots) {
       if (!lot.houseId) continue;
-      if (houseMeshes.has(lot.plotId)) continue;
+      const sig = [lot.houseId, lot.rotation || 0, lot.offsetX || 0, lot.offsetZ || 0, lot.ownerName || ''].join('|');
+      const existing = houseMeshes.get(lot.plotId);
+      if (existing && houseSignatures.get(lot.plotId) === sig) continue;
+      if (existing) { existing.dispose(); houseMeshes.delete(lot.plotId); }
       const m = buildHouseModel(lot.plotId, lot.houseId);
       if (lot.rotation) m.rotation.y += (lot.rotation * Math.PI) / 180;
       m.position.x += lot.offsetX || 0;
       m.position.z += lot.offsetZ || 0;
       houseMeshes.set(lot.plotId, m);
+      houseSignatures.set(lot.plotId, sig);
     }
   }
 
@@ -291,11 +296,19 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       }
       if (lot.houseId) sel.value = lot.houseId;
       body.appendChild(sel);
+      // placement controls (created first so the buttons can read them)
+      const rotLabel = document.createElement('label'); rotLabel.textContent = 'Rotation (15° steps)';
+      const rot = document.createElement('input'); rot.type = 'range'; rot.min = '-180'; rot.max = '180'; rot.step = '15'; rot.value = String(lot.rotation || 0);
+      const oxLabel = document.createElement('label'); oxLabel.textContent = 'Side offset';
+      const ox = document.createElement('input'); ox.type = 'range'; ox.min = '-1.5'; ox.max = '1.5'; ox.step = '0.25'; ox.value = String(lot.offsetX || 0);
+      const ozLabel = document.createElement('label'); ozLabel.textContent = 'Forward offset';
+      const oz = document.createElement('input'); oz.type = 'range'; oz.min = '-2'; oz.max = '2'; oz.step = '0.25'; oz.value = String(lot.offsetZ || 0);
+
       const buyBtn = document.createElement('button'); buyBtn.className = 'housing-btn'; buyBtn.textContent = 'Buy & build here';
       buyBtn.onclick = async () => {
         const ok = await economy.buyHouse(sel.value);
         if (!ok) { showToast(economy.state.message || 'Buy failed.'); return; }
-        const placeOk = await economy.placeHouse(plotId, 0, 0, 0);
+        const placeOk = await economy.placeHouse(plotId, 0, 0, 0, sel.value);
         if (placeOk) { showToast('House built.'); await refreshLots(); showPlotDialog(plotId); }
         else showToast(economy.state.message || 'Place failed.');
       };
@@ -304,21 +317,14 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       const buildBtn = document.createElement('button'); buildBtn.className = 'housing-btn'; buildBtn.textContent = 'Rebuild selected design here';
       buildBtn.onclick = async () => {
         if (!economy.state.session?.player?.ownedHouses?.includes(sel.value)) { showToast('Buy this design first.'); return; }
-        const placeOk = await economy.placeHouse(plotId, 0, 0, 0);
+        const placeOk = await economy.placeHouse(plotId, Number(rot.value), Number(ox.value), Number(oz.value), sel.value);
         if (placeOk) { showToast('House placed.'); await refreshLots(); showPlotDialog(plotId); }
         else showToast(economy.state.message || 'Place failed.');
       };
       body.appendChild(buildBtn);
 
-      // placement controls
-      const rotLabel = document.createElement('label'); rotLabel.textContent = 'Rotation (15° steps)';
-      const rot = document.createElement('input'); rot.type = 'range'; rot.min = '-180'; rot.max = '180'; rot.step = '15'; rot.value = String(lot.rotation || 0);
       body.appendChild(rotLabel); body.appendChild(rot);
-      const oxLabel = document.createElement('label'); oxLabel.textContent = 'Side offset';
-      const ox = document.createElement('input'); ox.type = 'range'; ox.min = '-1.5'; ox.max = '1.5'; ox.step = '0.25'; ox.value = String(lot.offsetX || 0);
       body.appendChild(oxLabel); body.appendChild(ox);
-      const ozLabel = document.createElement('label'); ozLabel.textContent = 'Forward offset';
-      const oz = document.createElement('input'); oz.type = 'range'; oz.min = '-2'; oz.max = '2'; oz.step = '0.25'; oz.value = String(lot.offsetZ || 0);
       body.appendChild(ozLabel); body.appendChild(oz);
       const savePlace = document.createElement('button'); savePlace.className = 'housing-btn'; savePlace.textContent = 'Save placement';
       savePlace.onclick = async () => {
@@ -343,7 +349,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       body.appendChild(vBtn);
 
       // invite
-      const invInput = document.createElement('input'); invInput.placeholder = 'Invite player name'; invInput.style.cssText = 'padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
+      const invInput = document.createElement('input'); invInput.className = 'housing-input'; invInput.placeholder = 'Invite player name';
       const invBtn = document.createElement('button'); invBtn.className = 'housing-btn'; invBtn.textContent = 'Invite';
       invBtn.onclick = async () => {
         if (!invInput.value.trim()) { showToast('Type a player name first.'); return; }
@@ -356,7 +362,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       // friends who may visit when access mode is 'friends'
       const fLabel = document.createElement('label'); fLabel.textContent = 'Friends (can visit in friends mode)';
       body.appendChild(fLabel);
-      const fInput = document.createElement('input'); fInput.placeholder = 'Friend player name'; fInput.style.cssText = invInput.style.cssText;
+      const fInput = document.createElement('input'); fInput.className = 'housing-input'; fInput.placeholder = 'Friend player name';
       const fBtn = document.createElement('button'); fBtn.className = 'housing-btn'; fBtn.textContent = 'Add friend';
       fBtn.onclick = async () => {
         if (!fInput.value.trim()) { showToast('Type a player name first.'); return; }
@@ -540,7 +546,7 @@ style.textContent = `
 .housing-ui [hidden]{display:none!important}
 .housing-nearby{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:24;padding:9px 16px;border:2px solid #f4d396;border-radius:22px;background:#315d58ee;color:#fff8e6;font:700 13px system-ui;touch-action:manipulation;cursor:pointer}
 .housing-shade{position:fixed;inset:0;z-index:46;background:#123f4d78;display:grid;place-items:center;padding:10px}
-.housing-dialog{width:min(420px,94vw);max-height:calc(100dvh-20px);overflow:auto;background:#fff6dd;border:2px solid #dbbe8e;border-radius:20px;padding:14px 18px;color:#284d46}
+.housing-dialog{width:min(420px,94vw);box-sizing:border-box;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fff6dd;border:2px solid #dbbe8e;border-radius:20px;padding:14px 18px;color:#284d46}
 .housing-dialog header{display:flex;justify-content:space-between;align-items:center}
 .housing-dialog h2{margin:0;font-size:20px}
 .housing-dialog h3{margin:0 0 6px;font-size:18px}
@@ -548,7 +554,9 @@ style.textContent = `
 .housing-body p{margin:0;font-size:12px;color:#5a7970}
 .housing-btn{padding:9px 12px;border:0;border-radius:10px;background:#367b69;color:white;font:700 12px system-ui;cursor:pointer;touch-action:manipulation}
 .housing-btn:disabled{opacity:.5}
-.housing-select{padding:8px;border-radius:10px;border:1px solid #aac0a1;background:#fffdf2;color:#284d46;font:13px system-ui}
+.housing-select,.housing-input{padding:8px;border-radius:10px;border:1px solid #aac0a1;background:#fffdf2;color:#284d46;font:13px system-ui}
+.housing-body label{font-size:12px;font-weight:700}
+.housing-body input[type=range]{width:100%;margin:0;accent-color:#367b69}
 .housing-toast{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:50;padding:9px 16px;border-radius:16px;background:#fff0b9f5;border:2px solid #fff7dd;color:#174052;font:700 13px system-ui}
 `;
 document.head.appendChild(style);

@@ -236,12 +236,12 @@ export function createEconomy() {
       try { await api('/api/housing/house', 'POST', { houseId }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Buy house failed.'; notify(); return false; }
     },
-    async placeHouse(plotId: number, rotation: number, offsetX: number, offsetZ: number): Promise<boolean> {
+    async placeHouse(plotId: number, rotation: number, offsetX: number, offsetZ: number, houseId?: string): Promise<boolean> {
       if (!state.session) {
         state.status = 'error'; state.message = 'Not connected yet. Try again in a moment.';
         notify(); return false;
       }
-      try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ }, state.session.token); return true; }
+      try { await api('/api/housing/place', 'POST', { plotId, rotation, offsetX, offsetZ, ...(houseId ? { houseId } : {}) }, state.session.token); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Place failed.'; notify(); return false; }
     },
     async releaseLot(plotId: number): Promise<boolean> {
