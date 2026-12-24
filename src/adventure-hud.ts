@@ -262,6 +262,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         if(e.state.session.player.guest){
           row('Playing as',p.name);
           row('Coins',(e.wallet().coins??0)+' coins');
+          row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
           row('Items',Object.keys(e.inventory()||{}).length+' kinds');
           row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,x:pos.x,z:pos.z}); text('Saved.'); });
           const codeStatus=document.createElement('p');codeStatus.style.cssText='min-height:18px;color:#ffe099;word-break:break-all';
@@ -274,6 +275,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         row('Signed in as',p.name);
         row('Level',String(p.level||1));
         row('Coins',(e.wallet().coins??0)+' coins');
+        row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
         row('Restore from server','Sync',async()=>{ await e.restore(); show('account'); });
         row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,level:p.level,xp:p.xp,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });

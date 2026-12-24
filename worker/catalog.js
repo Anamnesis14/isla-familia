@@ -22,7 +22,8 @@ export const ITEMS = [
   { id:'wooden-fence', name:'Wooden fence', category:'furniture', description:'A short fence for a garden.', rarity:'common', price:18, sellPrice:6, stackable:true, icon:'fence' },
   { id:'family-photo', name:'Family photo', category:'collectible', description:'A framed family photo.', rarity:'rare', price:60, sellPrice:20, stackable:true, icon:'photo' },
   { id:'quest-letter', name:'Errand letter', category:'quest', description:'A letter to deliver.', rarity:'common', price:0, sellPrice:0, stackable:true, icon:'letter' },
-  { id:'pearl-shard', name:'Pearl shard', category:'material', description:'A rare future currency token. Not yet active.', rarity:'epic', price:0, sellPrice:0, stackable:true, icon:'pearl', futureCurrency:'pearls' }
+  { id:'pearl-necklace', name:'Pearl necklace', category:'accessory', description:'A necklace of island pearls.', rarity:'rare', price:0, sellPrice:0, stackable:false, icon:'pearl', equipSlot:'accessory', pearlPrice:10 },
+  { id:'pearl-shard', name:'Pearl shard', category:'material', description:'A shard of island pearl.', rarity:'epic', price:0, sellPrice:0, stackable:true, icon:'pearl' }
 ];
 export const ITEM_BY_ID = Object.fromEntries(ITEMS.map(i => [i.id, i]));
 export const HOUSE_DESIGNS = [
@@ -38,8 +39,8 @@ export const HOUSE_DESIGNS = [
   { id:'arabian-palace', name:'Arabian Palace', description:'Dubai-inspired arches, domes and luxurious finishes.', price:1100, theme:'arabian', accent:'#ffe39a', roof:'#b77d58', wall:'#f9edda' }
 ];
 export const HOUSE_BY_ID = Object.fromEntries(HOUSE_DESIGNS.map(h => [h.id, h]));
-export const ENABLED_CURRENCIES = ['coins'];
-export const FUTURE_CURRENCIES = ['pearls'];
+export const ENABLED_CURRENCIES = ['coins', 'pearls'];
+export const FUTURE_CURRENCIES = [];
 export const EARNINGS = {
   'errand-vendor': { coins: 12, cooldownMs: 60000, once: false },
   'garden-harvest': { coins: 8, cooldownMs: 30000, once: false },
@@ -47,7 +48,8 @@ export const EARNINGS = {
   'jeepney-discovery': { coins: 10, cooldownMs: 0, once: true, perKey: true },
   'arnis-practice': { coins: 5, cooldownMs: 45000, once: false },
   'fishing-catch': { coins: 15, cooldownMs: 45000, once: false },
-  'delivery-complete': { coins: 20, cooldownMs: 120000, once: false }
+  'delivery-complete': { coins: 20, cooldownMs: 120000, once: false },
+  'reef-dive': { coins: 0, pearls: 1, cooldownMs: 60000, once: false }
 };
 
 export function validateExplorerName(value) {

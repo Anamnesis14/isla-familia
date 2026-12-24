@@ -6,7 +6,7 @@ export type ItemDef = {
   id: string; name: string; category: ItemCategory; description: string;
   rarity: ItemRarity; price: number; sellPrice: number; stackable: boolean;
   icon: string; equipSlot?: 'weapon' | 'armor' | 'tool' | 'accessory';
-  heal?: number; futureCurrency?: string;
+  heal?: number; futureCurrency?: string; pearlPrice?: number;
 };
 
 export const ITEM_CATEGORIES: ItemCategory[] = [
@@ -38,12 +38,13 @@ export const ITEMS: ItemDef[] = [
   { id: 'wooden-fence', name: 'Wooden fence', category: 'furniture', description: 'A short fence for a garden.', rarity: 'common', price: 18, sellPrice: 6, stackable: true, icon: 'fence' },
   { id: 'family-photo', name: 'Family photo', category: 'collectible', description: 'A framed family photo.', rarity: 'rare', price: 60, sellPrice: 20, stackable: true, icon: 'photo' },
   { id: 'quest-letter', name: 'Errand letter', category: 'quest', description: 'A letter to deliver.', rarity: 'common', price: 0, sellPrice: 0, stackable: true, icon: 'letter' },
-  { id: 'pearl-shard', name: 'Pearl shard', category: 'material', description: 'A rare future currency token. Not yet active.', rarity: 'epic', price: 0, sellPrice: 0, stackable: true, icon: 'pearl', futureCurrency: 'pearls' }
+  { id: 'pearl-necklace', name: 'Pearl necklace', category: 'accessory', description: 'A necklace of island pearls.', rarity: 'rare', price: 0, sellPrice: 0, stackable: false, icon: 'pearl', equipSlot: 'accessory', pearlPrice: 10 },
+  { id: 'pearl-shard', name: 'Pearl shard', category: 'material', description: 'A shard of island pearl.', rarity: 'epic', price: 0, sellPrice: 0, stackable: true, icon: 'pearl' }
 ];
 
 export const ITEM_BY_ID: Record<string, ItemDef> = Object.fromEntries(ITEMS.map(i => [i.id, i]));
-export const FUTURE_CURRENCIES = ['pearls'];
-export const ENABLED_CURRENCIES = ['coins'];
+export const FUTURE_CURRENCIES = [];
+export const ENABLED_CURRENCIES = ['coins', 'pearls'];
 
 export type HouseDesign = {
   id: string; name: string; description: string; price: number; theme: string;

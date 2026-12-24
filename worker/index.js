@@ -44,7 +44,7 @@ function defaultPlayer(id, name, character, look) {
   return {
     id, name, character: character || "skater", look: look || null,
     level: 1, xp: 0, health: 100, energy: 100,
-    coins: 0, currencies: { coins: 0 },
+    coins: 0, currencies: { coins: 0, pearls: 0 },
     inventory: {}, equipment: {}, companions: [], rides: [],
     quests: {}, achievements: [], discovered: [], preferences: {},
     x: 0, z: 18, lot: null, house: null, ownedHouses: [],
@@ -277,6 +277,8 @@ export class WorldRoom extends DurableObject {
       player.guest = true;
       const seedCoins = Math.floor(Number(body.coins));
       if (Number.isFinite(seedCoins) && seedCoins > 0) { player.coins = Math.min(1000000, seedCoins); player.currencies.coins = player.coins; }
+      const seedPearls = Math.floor(Number(body.pearls));
+      if (Number.isFinite(seedPearls) && seedPearls > 0) { player.currencies.pearls = Math.min(1000000, seedPearls); }
       if (body.inventory && typeof body.inventory === "object") {
         for (const [itemId, qty] of Object.entries(body.inventory)) {
           const def = ITEM_BY_ID[itemId]; const n = Math.floor(Number(qty));
@@ -351,9 +353,12 @@ export class WorldRoom extends DurableObject {
       const def = ITEM_BY_ID[itemId];
       if (!def) return err("Unknown item.");
       const qty = normalizeQuantity(body?.qty);
-      const cost = def.price * qty;
-      if (player.coins < cost) return err("Not enough coins.", 409);
-      player.coins -= cost; player.currencies.coins = player.coins;
+      const coinCost = (def.price || 0) * qty;
+      const pearlCost = (def.pearlPrice || 0) * qty;
+      if (coinCost > 0 && player.coins < coinCost) return err("Not enough coins.", 409);
+      if (pearlCost > 0 && (player.currencies.pearls || 0) < pearlCost) return err("Not enough pearls.", 409);
+      player.coins -= coinCost; player.currencies.coins = player.coins;
+      player.currencies.pearls = (player.currencies.pearls || 0) - pearlCost;
       player.inventory[itemId] = (player.inventory[itemId] || 0) + qty;
       this.savePlayer(player);
       return json({ wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory });
@@ -390,9 +395,12 @@ export class WorldRoom extends DurableObject {
         return json({ error: "Come back in " + secs + " second" + (secs === 1 ? "" : "s") + ".", retryIn: secs }, 429);
       }
       player.lastErrands[storeKey] = now();
-      player.coins += rule.coins; player.currencies.coins = player.coins;
+      player.coins += rule.coins || 0; player.currencies.coins = player.coins;
+      player.currencies.pearls = (player.currencies.pearls || 0) + (rule.pearls || 0);
       this.savePlayer(player);
-      return json({ awarded: rule.coins, wallet: { coins: player.coins, currencies: player.currencies } });
+      const awarded = (rule.pearls || 0) > 0 ? (rule.pearls || 0) : (rule.coins || 0);
+      const currency = (rule.pearls || 0) > 0 ? 'pearls' : 'coins';
+      return json({ awarded, currency, wallet: { coins: player.coins, currencies: player.currencies } });
     }
     if (url.pathname === "/api/economy/equip" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }

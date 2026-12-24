@@ -218,12 +218,12 @@ export function createEconomy() {
         persist(); notify(); return true;
       } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Sell failed.'; notify(); return false; }
     },
-    async earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number }> {
+    async earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number; currency?: string }> {
       if (!state.session) return { awarded: 0, ok: false };
       try {
-        const data = await api<{ awarded: number; wallet: Wallet }>('/api/economy/earn', 'POST', { source, key }, state.session.token);
+        const data = await api<{ awarded: number; currency?: string; wallet: Wallet }>('/api/economy/earn', 'POST', { source, key }, state.session.token);
         state.wallet = data.wallet; persist(); notify();
-        return { awarded: data.awarded, ok: true };
+        return { awarded: data.awarded, ok: true, currency: data.currency };
       } catch (error) {
         const status = (error as { status?: number }).status;
         const data = (error as { data?: { error?: string; retryIn?: number } }).data;

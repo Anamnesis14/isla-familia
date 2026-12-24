@@ -28,9 +28,8 @@ test('client and server catalogs list the same items and ten house designs', () 
 });
 
 test('coins are the only active currency and pearls stay a future token', () => {
-  assert.deepEqual(ENABLED_CURRENCIES, ['coins']);
-  assert.deepEqual(FUTURE_CURRENCIES, ['pearls']);
-  assert.equal(ITEM_BY_ID['pearl-shard'].futureCurrency, 'pearls');
+  assert.deepEqual(ENABLED_CURRENCIES, ['coins', 'pearls']);
+  assert.deepEqual(FUTURE_CURRENCIES, []);
   assert.ok(Object.keys(EARNINGS).length >= 5);
 });
 

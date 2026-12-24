@@ -2,8 +2,7 @@ import './coin-rewards.css';
 
 type CoinEconomy = {
   isSignedIn(): boolean;
-  earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number }>;
-};
+    earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number; currency?: string }>; };
 
 export type CoinRewards = {
   earn(source: string, opts: { key?: string; label: string }): Promise<{ ok: boolean; awarded: number }>;
@@ -40,7 +39,10 @@ export function createCoinRewards(economy: CoinEconomy): CoinRewards {
 
     const result = await economy.earn(source, opts.key);
     if (result.ok) {
-      show('🪙 +' + result.awarded + ' coins · ' + opts.label, 'reward');
+      const currency = result.currency || 'coins';
+      const symbol = currency === 'pearls' ? '✨' : '🪙';
+      const unit = currency === 'pearls' ? 'pearls' : 'coins';
+      show(symbol + ' +' + result.awarded + ' ' + unit + ' · ' + opts.label, 'reward');
       return { ok: true, awarded: result.awarded };
     }
     if (result.retryIn && result.retryIn > 0) {
