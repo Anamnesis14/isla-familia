@@ -22,7 +22,7 @@ test('opening screen has logo, subtitle, welcome, Start, Continue, Settings and 
 });
 
 test('first play follows intro, creation, confirmation and arrival', () => {
-  const order = ['A new morning in Bayanihan', 'Family Day 2027', 'Your own explorer'];
+  const order = ['A new morning in Bayanihan', 'A village getting ready', 'Your own explorer'];
   let last = -1;
   for (const title of order) {
     const at = opening.indexOf(title);

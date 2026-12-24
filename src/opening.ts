@@ -26,15 +26,15 @@ const PROFILE_KEY = 'isla-familia:profile-v1';
 const INTRO_CARDS = [
   {
     title: 'A new morning in Bayanihan',
-    body: 'The sun rises over the islands. Today, you begin your story in Bayanihan Village, the warm heart of Isla Familia.'
+    body: 'The sun rises over the islands. The bells of Bayanihan ring out across the bay. Today, Isla Familia wakes for Family Day 2027.'
   },
   {
-    title: 'Family Day 2027',
-    body: 'Seven villages are getting ready for a celebration of family, food and friendship. Every path is open for you to explore.'
+    title: 'A village getting ready',
+    body: 'Flags go up along the plaza. The market opens its stalls. The farms and fishing piers fill with morning work. Every village has its own way to celebrate.'
   },
   {
     title: 'Your own explorer',
-    body: 'Choose how you look and what you will be called. You start with simple clothes and an open road. Everything else comes through play.'
+    body: 'Choose how you look and what you will be called. You start with simple clothes and an open road. Coins, tools and a home come later, through play.'
   }
 ];
 
