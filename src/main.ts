@@ -544,7 +544,7 @@ void (async () => {
   if (!restored) await economy.ensureGuest(getGuestName(), animatedAvatar.getCharacter(), animatedAvatar.getLook());
 })();
 const controls = new MobileControls();
-const residences = createResidentialDirectory(scene,camera,()=>controls.reset());
+const residences = createResidentialDirectory(scene,camera,()=>controls.reset(),economy);
 
 const keys = new Set<string>();
 // Keep the village playable even if an optional landmark fails on a mobile GPU.
