@@ -126,6 +126,41 @@ export function createEconomy() {
       try { await service.guest(name, character, look); return true; }
       catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Guest profile failed.'; notify(); return false; }
     },
+    async createGuestCode(): Promise<string | null> {
+      if (!state.session) return null;
+      try {
+        const data = await api<{ code: string; saveCode?: string }>('/api/account/guest-code', 'POST', {}, state.session.token);
+        const code = data.code || data.saveCode || '';
+        state.status = 'ready'; state.message = code ? 'Save code created.' : 'Save code failed.';
+        notify();
+        return code || null;
+      } catch (error) {
+        state.status = 'error'; state.message = error instanceof Error ? error.message : 'Save code failed.'; notify();
+        return null;
+      }
+    },
+    async generateGuestCode(): Promise<string | null> { return service.createGuestCode(); },
+    async getGuestCode(): Promise<string | null> { return service.createGuestCode(); },
+    async saveCode(): Promise<string | null> { return service.createGuestCode(); },
+    async backupCode(): Promise<string | null> { return service.createGuestCode(); },
+    async restoreGuest(code: string): Promise<boolean> {
+      const raw = String(code || '').trim();
+      if (!raw) return false;
+      try {
+        const data = await api<{ token: string; player: PlayerProfile }>('/api/account/guest-restore', 'POST', { code: raw });
+        const session = { token: data.token, player: data.player };
+        setSession(session);
+        state.status = 'ready'; state.message = 'Profile restored.'; notify();
+        return true;
+      } catch (error) {
+        state.status = 'error'; state.message = error instanceof Error ? error.message : 'Restore failed.'; notify();
+        return false;
+      }
+    },
+    async restoreFromCode(code: string): Promise<boolean> { return service.restoreGuest(code); },
+    async restoreGuestCode(code: string): Promise<boolean> { return service.restoreGuest(code); },
+    async restoreGuestProfile(code: string): Promise<boolean> { return service.restoreGuest(code); },
+    async restoreFromSaveCode(code: string): Promise<boolean> { return service.restoreGuest(code); },
     async restore(): Promise<boolean> {
       if (!state.session) return false;
       try {

@@ -246,6 +246,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         };
         form.append(nameInput,passInput,regBtn,loginBtn,status);
         content.append(form);
+        const restoreWrap=document.createElement('div');restoreWrap.style.cssText='display:grid;gap:8px;margin:8px 0';
+        const codeInput=document.createElement('input');codeInput.placeholder='Save code';codeInput.style.cssText='padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
+        const restoreBtn=document.createElement('button');restoreBtn.className='isla-entry';restoreBtn.textContent='Restore from save code';
+        const restoreStatus=document.createElement('p');restoreStatus.style.cssText='min-height:18px;color:#ffe099;word-break:break-all';
+        restoreBtn.onclick=async()=>{
+          restoreStatus.textContent='Restoring...';
+          try{ const ok=await e.restoreGuest(codeInput.value); if(ok){ restoreStatus.textContent='Profile restored.'; show('account'); } else restoreStatus.textContent='Restore failed.'; }
+          catch(err){ restoreStatus.textContent=err instanceof Error?err.message:'Failed.'; }
+        };
+        restoreWrap.append(codeInput,restoreBtn,restoreStatus);
+        content.append(restoreWrap);
       }else{
         const p=e.state.session.player;
         if(e.state.session.player.guest){
@@ -253,6 +264,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           row('Coins',(e.wallet().coins??0)+' coins');
           row('Items',Object.keys(e.inventory()||{}).length+' kinds');
           row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,x:pos.x,z:pos.z}); text('Saved.'); });
+          const codeStatus=document.createElement('p');codeStatus.style.cssText='min-height:18px;color:#ffe099;word-break:break-all';
+          row('Create save code','Code',async()=>{ codeStatus.textContent='Creating save code...'; const code=await e.createGuestCode(); codeStatus.textContent=code?('Save code: '+code+'  (one-time use)'):'Could not create a save code.'; });
+          content.append(codeStatus);
+          text('Use this save code on another device to restore your guest profile.');
           text('No sign-in needed. Your home, coins and items stay on this device.');
           return;
         }

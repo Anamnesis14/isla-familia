@@ -27,6 +27,13 @@ async function pbkdf2(password, saltBytes) {
 }
 function randomToken() { return crypto.randomUUID() + "-" + crypto.randomUUID(); }
 function now() { return Date.now(); }
+function generateGuestCode() {
+  const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  let code = '';
+  for (let i = 0; i < 16; i++) code += alphabet[bytes[i] % alphabet.length];
+  return code.match(/.{4}/g).join('-');
+}
 
 function sanitizeName(value) {
   const name = String(value || "").trim();
@@ -67,6 +74,7 @@ export class WorldRoom extends DurableObject {
     sql.exec(`CREATE TABLE IF NOT EXISTS lots (plot_id INTEGER PRIMARY KEY, owner_id TEXT, house_id TEXT, rotation REAL NOT NULL DEFAULT 0, offset_x REAL NOT NULL DEFAULT 0, offset_z REAL NOT NULL DEFAULT 0, visitor TEXT NOT NULL DEFAULT 'public', invites TEXT NOT NULL DEFAULT '[]', updated INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS furniture (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, plot_id INTEGER NOT NULL, item_id TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL, rot INTEGER NOT NULL, updated INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS trade_history (id TEXT PRIMARY KEY, a_id TEXT NOT NULL, a_name TEXT NOT NULL, b_id TEXT NOT NULL, b_name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS guest_codes (code_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL)`);
     // seed lots
     const count = [...sql.exec("SELECT COUNT(*) AS c FROM lots")][0]?.c || 0;
     if (count === 0) {
@@ -286,6 +294,24 @@ export class WorldRoom extends DurableObject {
       return json({ token, player });
     }
 
+    // Restore a guest profile from a one-time save code (no auth).
+    if (url.pathname === "/api/account/guest-restore" && request.method === "POST") {
+      let body = {}; try { body = await request.json(); } catch { body = {}; }
+      if (!body || typeof body !== "object") body = {};
+      const raw = String(body.code ?? body.saveCode ?? body.save_code ?? "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "");
+      if (raw.length < 8) return err("Invalid save code.");
+      const codeHash = await sha256(raw);
+      const rows = [...this.sql().exec("SELECT player_id, used, expires FROM guest_codes WHERE code_hash=?", codeHash)];
+      if (!rows.length) return err("Unknown save code.", 404);
+      if (Number(rows[0].used) === 1) return err("This save code was already used.", 409);
+      if (Number(rows[0].expires) < now()) return err("This save code expired.", 410);
+      const restoredPlayer = this.getPlayer(rows[0].player_id);
+      if (!restoredPlayer) return err("Profile missing.", 500);
+      this.sql().exec("UPDATE guest_codes SET used=1 WHERE code_hash=?", codeHash);
+      const newToken = await this.createSession(restoredPlayer.id);
+      return json({ token: newToken, player: restoredPlayer });
+    }
+
     const { token, player } = await this.authFromRequest(request);
     if (!player) {
       // allow unauthenticated lots list
@@ -293,6 +319,17 @@ export class WorldRoom extends DurableObject {
         return json({ plots: this.listLots(null) });
       }
       return err("Sign in required.", 401);
+    }
+
+    // One-time save code for a guest profile (authed, guest only).
+    if (url.pathname === "/api/account/guest-code" && request.method === "POST") {
+      if (!player.guest) return err("Guest accounts only.", 403);
+      // Revoke any unused codes for this player before issuing a new one.
+      this.sql().exec("DELETE FROM guest_codes WHERE player_id=? AND used=0", player.id);
+      const code = generateGuestCode();
+      const codeHash = await sha256(code.replace(/-/g, ""));
+      this.sql().exec("INSERT INTO guest_codes (code_hash,player_id,created,used,expires) VALUES (?,?,?,?,?)", codeHash, player.id, now(), 0, now() + 30 * 24 * 60 * 60 * 1000);
+      return json({ code, saveCode: code });
     }
 
     // /api/me
