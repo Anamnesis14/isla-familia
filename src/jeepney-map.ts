@@ -15,7 +15,8 @@ type Journey = { start: { x: number; z: number }; destination: Stop; elapsed: nu
 /** In-game circular map and guest-friendly discovered-station jeepney rides. */
 export function createJeepneyMap(
   scene: Scene, player: AbstractMesh, onArrival: (x: number, z: number) => void,
-  onDeparture?: (destinationX:number,destinationZ:number)=>void
+  onDeparture?: (destinationX:number,destinationZ:number)=>void,
+  onDiscover?: (stopId: StopId) => void
 ): { update: (dt: number) => void; discoveries: () => ReadonlySet<StopId>; isTraveling: () => boolean; isOpen: () => boolean } {
   let unlocked = safeUnlocks(null);
   try {
@@ -343,9 +344,11 @@ export function createJeepneyMap(
     setMessage('🚌 Jeepney traveling to ' + stop.name + '…');
   }
 
-  for (const id of discoverStops(player.position.x, player.position.z, unlocked)) unlocked.add(id);
+  const firstDiscoveries = discoverStops(player.position.x, player.position.z, unlocked);
+  for (const id of firstDiscoveries) unlocked.add(id);
   save();
   renderStops();
+  for (const id of firstDiscoveries) onDiscover?.(id);
 
   let elapsed = 0;
   return {
@@ -403,6 +406,7 @@ export function createJeepneyMap(
         for (const id of unlockedNow) unlocked.add(id);
         save();
         renderStops();
+        for (const id of unlockedNow) onDiscover?.(id);
         if (!journey) {
           const stop = STOPS.find(s => s.id === unlockedNow[0]);
           if (stop) setMessage('🚏 Station unlocked: ' + stop.name);

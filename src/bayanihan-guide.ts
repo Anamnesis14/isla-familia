@@ -3,7 +3,7 @@ import '@babylonjs/loaders/glTF';
 import { GUIDE, GUIDE_STEPS, GUIDE_STORAGE_KEY, canTalkToGuide, nextGuideStep, readGuideProgress, type GuideProgress } from './bayanihan-guide-state';
 import './bayanihan-guide.css';
 
-export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMovement:()=>void,blocked:()=>boolean) {
+export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMovement:()=>void,blocked:()=>boolean,onFinish?:()=>void) {
  let progress:GuideProgress=readGuideProgress(null);
  try{progress=readGuideProgress(JSON.parse(localStorage.getItem(GUIDE_STORAGE_KEY)||'null'));}catch{}
  const save=()=>{try{localStorage.setItem(GUIDE_STORAGE_KEY,JSON.stringify(progress));}catch{}};
@@ -70,7 +70,7 @@ export function createBayanihanGuide(scene:Scene,player:AbstractMesh,resetMoveme
  back.addEventListener('click',()=>{if(current>0){current--;render();}});
  next.addEventListener('click',()=>{
   if(!progress.completed){const advanced=nextGuideStep({...progress,step:current});progress={...advanced,step:Math.max(advanced.step,progress.step)};save();}
-  if(current===GUIDE_STEPS.length-1){hide();return;}current++;render();
+  if(current===GUIDE_STEPS.length-1){hide();onFinish?.();return;}current++;render();
  });
  shade.addEventListener('click',e=>{if(e.target===shade)hide();});
  ui.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden){e.preventDefault();e.stopPropagation();hide();}});

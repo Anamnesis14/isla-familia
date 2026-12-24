@@ -36,8 +36,13 @@ function authHeaders(token: string | null): Record<string, string> {
 }
 async function api<T>(path: string, method = 'GET', body?: unknown, token?: string | null): Promise<T> {
   const response = await fetch(path, { method, headers: authHeaders(token ?? null), body: body === undefined ? undefined : JSON.stringify(body) });
-  const data = await response.json().catch(() => ({})) as T & { error?: string };
-  if (!response.ok) throw new Error((data as { error?: string }).error || ('HTTP ' + response.status));
+  const data = await response.json().catch(() => ({})) as T & { error?: string; retryIn?: number };
+  if (!response.ok) {
+    const error = new Error((data as { error?: string }).error || ('HTTP ' + response.status)) as Error & { status?: number; data?: unknown };
+    error.status = response.status;
+    error.data = data;
+    throw error;
+  }
   return data;
 }
 
@@ -178,13 +183,23 @@ export function createEconomy() {
         persist(); notify(); return true;
       } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Sell failed.'; notify(); return false; }
     },
-    async earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean }> {
+    async earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number }> {
       if (!state.session) return { awarded: 0, ok: false };
       try {
         const data = await api<{ awarded: number; wallet: Wallet }>('/api/economy/earn', 'POST', { source, key }, state.session.token);
         state.wallet = data.wallet; persist(); notify();
         return { awarded: data.awarded, ok: true };
-      } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Earn failed.'; notify(); return { awarded: 0, ok: false }; }
+      } catch (error) {
+        const status = (error as { status?: number }).status;
+        const data = (error as { data?: { error?: string; retryIn?: number } }).data;
+        if (status === 429 || status === 409) {
+          return { awarded: 0, ok: false,
+            error: data?.error || (error instanceof Error ? error.message : 'Coins not ready.'),
+            retryIn: data?.retryIn };
+        }
+        state.status = 'error'; state.message = error instanceof Error ? error.message : 'Earn failed.'; notify();
+        return { awarded: 0, ok: false, error: 'Coins are not available right now.' };
+      }
     },
     async equip(itemId: string): Promise<boolean> {
       const def = ITEM_BY_ID[itemId]; if (!def?.equipSlot) return false;

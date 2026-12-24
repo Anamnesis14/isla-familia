@@ -347,8 +347,11 @@ export class WorldRoom extends DurableObject {
       if (rule.once && last > 0) return err("Already claimed.", 409);
       if (rule.perKey && !key) return err("Missing key.");
       if (rule.perKey && last > 0) return err("Already claimed.", 409);
-      if (!rule.once && !rule.perKey && last && (now() - last) < rule.cooldownMs) return err("Cooldown active.", 429);
-      if (rule.perKey && last && (now() - last) < rule.cooldownMs) return err("Cooldown active.", 429);
+      const waitMs = last ? rule.cooldownMs - (now() - last) : 0;
+      if (waitMs > 0) {
+        const secs = Math.max(1, Math.ceil(waitMs / 1000));
+        return json({ error: "Come back in " + secs + " second" + (secs === 1 ? "" : "s") + ".", retryIn: secs }, 429);
+      }
       player.lastErrands[storeKey] = now();
       player.coins += rule.coins; player.currencies.coins = player.coins;
       this.savePlayer(player);

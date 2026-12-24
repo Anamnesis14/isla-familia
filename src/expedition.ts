@@ -50,6 +50,7 @@ export function createExpedition(
   reset: () => void,
   setInterior: (i: number) => void,
   practice: () => boolean,
+  onEarn?: (source: 'arnis-practice' | 'fishing-catch') => void,
 ) {
   const p = player.position,
     districts = createDistricts(scene),
@@ -99,7 +100,8 @@ export function createExpedition(
     raised = false,
     lastPing = 0,
     jump = 0,
-    hit = 0;
+    hit = 0,
+    fishingWait = 0;
   let saved: {
     alpha: number;
     beta: number;
@@ -153,6 +155,7 @@ export function createExpedition(
     jump = 0;
     level = 0.11;
     raised = false;
+    fishingWait = 0;
     mode = 'land';
     best = null;
     rescue.hidden = true;
@@ -317,6 +320,18 @@ export function createExpedition(
             5,
           );
         }
+        if (distance(p, point(176, 164)) < 4.2) {
+          offer(
+            'Cast line',
+            'Fishing',
+            () => {
+              if (fishingWait > 0) return;
+              fishingWait = 1.6;
+              notify('Line cast. Wait for a bite…');
+            },
+            3.5,
+          );
+        }
         if (distance(p, midway) < 4.2) offer('Play', 'Perya • Can toss', () => startToss(), 5);
         if (distance(p, point(-149, 134)) < 17 && !jump)
           offer('Jump', 'Bamboo trail', () => (jump = 0.81), 1);
@@ -406,6 +421,14 @@ export function createExpedition(
           : leave;
     }
     if (hit > 0) hit = Math.max(0, hit - dt);
+    if (fishingWait > 0) {
+      const before = fishingWait;
+      fishingWait = Math.max(0, fishingWait - dt);
+      if (before > 0 && fishingWait === 0) {
+        notify('A fish bites! You caught a reef fish.');
+        onEarn?.('fishing-catch');
+      }
+    }
     if (!canAct) best = null;
   }
   const { sin } = Math;
@@ -436,6 +459,7 @@ export function createExpedition(
     if(!practice()){notify('Rest or eat before your next strike.');return;}
     hit = wide ? 0.85 : 0.5;
     notify(wide?'Cleave · '+count+' target'+(count===1?'':'s'):'Tama! Nice hit.');
+    onEarn?.('arnis-practice');
   }
   return {
     train,

@@ -28,6 +28,8 @@ import { buildFarmIsland } from './farm-island';
 import { buildOuterIslands, canExploreArchipelago } from './outer-islands';
 import { createMarketVendors } from './market-vendors';
 import { createHousing } from './housing';
+import { createFamilyGarden } from './garden-gameplay';
+import { createCoinRewards } from './coin-rewards';
 import { MultiplayerWorld, getGuestName } from './multiplayer';
 import { createEconomy } from './economy';
 import { createRoamingVillagers } from './roaming-villagers';
@@ -411,7 +413,15 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const economy = createEconomy();
+const coinRewards = createCoinRewards(economy);
+const DELIVERY_KEY = 'isla-familia:delivery-v1';
+let delivery: 'none' | 'to-farm' | 'done' = 'none';
+try { const saved = localStorage.getItem(DELIVERY_KEY); if (saved === 'to-farm' || saved === 'done') delivery = saved; } catch { /* no storage */ }
 const marketVendors = safeMode ? null : createMarketVendors(scene,player,economy);
+const familyGarden = safeMode ? null : createFamilyGarden(scene, player, (firstHarvest) => {
+  void coinRewards.earn('garden-harvest', { label: 'Garden harvest' });
+  if (firstHarvest) void coinRewards.earn('garden-first-harvest', { label: 'First harvest bonus' });
+});
 let openAccount = () => {};
 const housing = safeMode ? null : createHousing(scene,player,camera,economy,()=>controls.reset(), () => openAccount());
 const multiplayer = safeMode ? null : new MultiplayerWorld(scene,player,economy);
@@ -573,8 +583,23 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // The whole 3D village is staged while the map's jeepney animation runs.
   farmIsland?.preload(x,z);
   outerIslands?.preload(x,z);
+}, (stopId) => {
+  const stop = STOPS.find(s => s.id === stopId);
+  void coinRewards.earn('jeepney-discovery', { key: stopId, label: (stop?.name ?? 'New jeepney stop') });
 });
-const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying());
+const guide = createBayanihanGuide(scene, player, () => { controls.reset(); keys.clear(); }, () => residences.isOpen() || jeepneyMap.isOpen() || church.isPraying(), () => {
+  if (delivery === 'none') {
+    delivery = 'to-farm';
+    try { localStorage.setItem(DELIVERY_KEY, delivery); } catch { /* no storage */ }
+    expedition?.pinGuide('farm', true);
+    void coinRewards.earn('errand-vendor', { label: 'Errand for Aling Nena' });
+    coinRewards.note('Aling Nena asks you to bring her letter to Lolo Ambo at the Farm.');
+  } else if (delivery === 'to-farm') {
+    coinRewards.note('Bring the letter to Lolo Ambo at the Farm Village.');
+  } else {
+    void coinRewards.earn('errand-vendor', { label: 'Errand for Aling Nena' });
+  }
+});
 let openWorldCamera = gameSettings.getOptions().cameraMode !== 'follow';
 let followCameraRadius = camera.radius;
 let followCameraBeta = camera.beta;
@@ -623,7 +648,11 @@ gameSettings.onChange(() => {
 });
 if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,daylight,sun,cozyCamera.snap,
   ()=>{controls.reset();keys.clear()},marketVendors.setInterior,
-  ()=>health.strike(skills.guarding || marketVendors.wallet.items['Training shield']>0));
+  ()=>health.strike(skills.guarding || marketVendors.wallet.items['Training shield']>0),
+  (source) => {
+    if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
+    else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
+  });
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -700,6 +729,7 @@ engine.runRenderLoop(() => {
   farmIsland?.update(player.position.x,player.position.z);
   outerIslands?.update(player.position.x,player.position.z);
   marketVendors?.update(dt);
+  familyGarden?.update(dt);
   roamingVillagers?.update(dt);
   villageArt?.update(player.position.x,player.position.z);
   }
@@ -713,6 +743,13 @@ engine.runRenderLoop(() => {
   jeepneyMap.update(dt);
   adventureHud.update(player.position.x, player.position.z);
   guide.update(dt);
+  if (delivery === 'to-farm' && Math.hypot(player.position.x + 3, player.position.z - 184) < 6) {
+    delivery = 'done';
+    try { localStorage.setItem(DELIVERY_KEY, delivery); } catch { /* no storage */ }
+    expedition?.pinGuide('farm', false);
+    coinRewards.note('Letter delivered to Lolo Ambo.');
+    void coinRewards.earn('delivery-complete', { label: 'Delivery to Lolo Ambo' });
+  }
   church.update(dt);
   scene.render();
   if(perfMeter){

@@ -9,7 +9,10 @@ import {
 const STORAGE = 'isla-familia:garden-v1';
 const LOCATIONS: [number, number][] = [[-29, 11], [-23, 11], [-29, 17], [-23, 17]];
 
-export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update: (dt: number) => void } {
+export function createFamilyGarden(
+  scene: Scene, player: AbstractMesh,
+  onHarvest?: (firstHarvest: boolean) => void
+): { update: (dt: number) => void } {
   let state: GardenState = newGarden();
   try {
     state = loadGarden(JSON.parse(localStorage.getItem(STORAGE) || 'null'));
@@ -104,10 +107,10 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
       p.fruit.setEnabled(plot.stage === 'ready');
     });
     inventory.textContent =
-      'Seeds ' + state.seeds + '  ·  Harvest ' + state.vegetables + '  ·  ★ ' + state.coins;
+      'Seeds ' + state.seeds + '  ·  Harvest ' + state.vegetables;
     hint.textContent = state.harvests
       ? 'Harvested ' + state.harvests + ' · Walk close to a bed'
-      : 'Plant → Water → Harvest · First crop +10 ★';
+      : 'Plant → Water → Harvest · Earn coins each harvest';
   };
   redraw();
 
@@ -144,11 +147,11 @@ export function createFamilyGarden(scene: Scene, player: AbstractMesh): { update
     state = result.state;
     persist();
     redraw();
+    if (result.event === 'harvest') onHarvest?.(state.harvests === 1);
     refreshButton(index, Date.now());
     toast.textContent = result.event === 'plant' ? 'Seed planted · Now water the crop!'
       : result.event === 'water' ? 'Watered! Crops grow in 15 seconds.'
-      : 'Harvest complete! +1 crop, +2 seeds, +5 ★' +
-        (state.harvests === 1 ? ' + 10 ★ first harvest bonus!' : '');
+      : 'Harvest complete! +1 crop, +2 seeds';
     toast.hidden = false;
     toastTimeout = Date.now() + 3500;
   });
