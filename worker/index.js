@@ -378,6 +378,14 @@ export class WorldRoom extends DurableObject {
       this.savePlayer(player);
       return json({ wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory });
     }
+    // TEMPORARY: one-time 10,000 coin grant for the owner. Remove after use.
+    if (url.pathname === "/api/economy/grant-10000" && request.method === "POST") {
+      if (player.tempGrant10000) return err("Already claimed.", 409);
+      player.tempGrant10000 = now();
+      player.coins += 10000; player.currencies.coins = player.coins;
+      this.savePlayer(player);
+      return json({ ok: true, granted: 10000, wallet: { coins: player.coins, currencies: player.currencies } });
+    }
     if (url.pathname === "/api/economy/earn" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const source = String(body?.source || "");
