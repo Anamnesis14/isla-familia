@@ -32,6 +32,10 @@ export const ITEMS: ItemDef[] = [
   { id: 'wall-art', name: 'Wall art', category: 'furniture', description: 'A framed island scene.', rarity: 'uncommon', price: 28, sellPrice: 10, stackable: true, icon: 'art' },
   { id: 'storage-chest', name: 'Storage chest', category: 'furniture', description: 'A sturdy wooden chest.', rarity: 'uncommon', price: 40, sellPrice: 14, stackable: true, icon: 'chest' },
   { id: 'flower-pot', name: 'Flower pot', category: 'furniture', description: 'A clay pot for flowers.', rarity: 'common', price: 12, sellPrice: 4, stackable: true, icon: 'pot' },
+  { id: 'wooden-table', name: 'Wooden table', category: 'furniture', description: 'A small table for a home.', rarity: 'common', price: 35, sellPrice: 12, stackable: true, icon: 'table' },
+  { id: 'wooden-chair', name: 'Wooden chair', category: 'furniture', description: 'A simple chair for a home.', rarity: 'common', price: 20, sellPrice: 7, stackable: true, icon: 'chair' },
+  { id: 'oil-lamp', name: 'Oil lamp', category: 'furniture', description: 'A warm lamp for a home.', rarity: 'uncommon', price: 28, sellPrice: 10, stackable: true, icon: 'lamp' },
+  { id: 'wooden-fence', name: 'Wooden fence', category: 'furniture', description: 'A short fence for a garden.', rarity: 'common', price: 18, sellPrice: 6, stackable: true, icon: 'fence' },
   { id: 'family-photo', name: 'Family photo', category: 'collectible', description: 'A framed family photo.', rarity: 'rare', price: 60, sellPrice: 20, stackable: true, icon: 'photo' },
   { id: 'quest-letter', name: 'Errand letter', category: 'quest', description: 'A letter to deliver.', rarity: 'common', price: 0, sellPrice: 0, stackable: true, icon: 'letter' },
   { id: 'pearl-shard', name: 'Pearl shard', category: 'material', description: 'A rare future currency token. Not yet active.', rarity: 'epic', price: 0, sellPrice: 0, stackable: true, icon: 'pearl', futureCurrency: 'pearls' }

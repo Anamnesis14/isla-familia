@@ -421,6 +421,8 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     const title = document.createElement('h3'); title.textContent = 'Inside Plot ' + plotNumber(plotId); body.appendChild(title);
     const info = document.createElement('p'); info.textContent = 'Place, move, rotate or remove furniture. Only the owner can change the layout.';
     body.appendChild(info);
+    const hint = document.createElement('p'); hint.textContent = 'Furniture stands on the 8 floor slots. Items stay at least 1.4 m apart.';
+    body.appendChild(hint);
     const isOwner = lotById(plotId)?.ownerId === economy.state.session?.player?.id;
     if (isOwner) {
       // furniture items only
