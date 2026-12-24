@@ -29,3 +29,19 @@
 .isla-character-retry{padding:9px 15px;border-radius:12px;border:1px solid #417b6d;
   background:#3a8271;color:white;font-weight:700}
 @media(prefers-reduced-motion:reduce){.isla-character-pulse{animation:none}}
+
+/* Compact character selector cards */
+.avatar-card-grid{
+  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;
+  margin:4px 0 8px;max-height:220px;overflow:auto;
+}
+.avatar-card{
+  display:flex;align-items:center;gap:6px;padding:6px 8px;border:1px solid #c9d9c4;
+  border-radius:10px;background:#fffdf2;color:#284d46;font:600 11px system-ui;
+  cursor:pointer;text-align:left;touch-action:manipulation;
+}
+.avatar-card .avatar-card-glyph{font-size:14px;line-height:1}
+.avatar-card .avatar-card-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.avatar-card.is-selected{background:#367b69;color:#fff;border-color:#367b69}
+.avatar-card:disabled{opacity:.5}
+" 

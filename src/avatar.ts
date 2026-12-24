@@ -77,6 +77,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   const panel=document.querySelector<HTMLElement>('#isla-settings-panel');
   const selector=document.createElement('select');
   selector.id='avatar-choice';
+  selector.hidden=true;
   for(const key of Object.keys(CHARACTERS) as AvatarChoice[]){
     const option=document.createElement('option');
     option.value=key;option.textContent=CHARACTERS[key].label;
@@ -87,11 +88,44 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   status.className='avatar-load-status';
   status.setAttribute('aria-live','polite');
   status.textContent='Preparing character…';
+  // Compact visual character cards (replaces the old dropdown).
+  const cardGrid=document.createElement('div');
+  cardGrid.className='avatar-card-grid';
+  cardGrid.setAttribute('role','radiogroup');
+  cardGrid.setAttribute('aria-label','Character');
+  const cards=new Map<AvatarChoice,HTMLButtonElement>();
+  for(const key of Object.keys(CHARACTERS) as AvatarChoice[]){
+    const opt=CHARACTERS[key];
+    const female=/female|chibi/i.test(key);
+    const card=document.createElement('button');
+    card.type='button';
+    card.className='avatar-card';
+    card.dataset.key=key;
+    card.setAttribute('role','radio');
+    card.setAttribute('aria-checked',String(key===choice));
+    card.innerHTML='<span class="avatar-card-glyph" aria-hidden="true">'+(female?'♀':'♂')+'</span><span class="avatar-card-name">'+opt.label+'</span>';
+    card.addEventListener('click',()=>{
+      if(selector.disabled)return;
+      if(selector.value!==key){selector.value=key;selector.dispatchEvent(new Event('change'));}
+      updateCardSelection(key);
+    });
+    cards.set(key,card);
+    cardGrid.appendChild(card);
+  }
+  function updateCardSelection(key:AvatarChoice){
+    for(const [k,c] of cards){
+      const on=k===key;
+      c.classList.toggle('is-selected',on);
+      c.setAttribute('aria-checked',String(on));
+    }
+  }
+  updateCardSelection(choice);
   if(panel){
     const label=document.createElement('label');
     label.htmlFor=selector.id;label.textContent='Character';
     const before=panel.querySelector('p');
     panel.insertBefore(label,before);
+    panel.insertBefore(cardGrid,before);
     panel.insertBefore(selector,before);
     panel.insertBefore(status,before);
   }
@@ -265,6 +299,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       changeMotion(requestedMotion);
       applyLook();
       choice=selected;selector.value=choice;
+      try{updateCardSelection(choice);}catch{/* Optional. */}
       try{localStorage.setItem(STORAGE,choice);}catch{/* Optional. */}
       status.textContent='Animated character ready';
       lastLoadFailure=false;

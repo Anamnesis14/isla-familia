@@ -289,13 +289,33 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       if (economy.state.session?.player?.lot && economy.state.session.player.lot !== plotId) claimBtn.disabled = true;
       body.appendChild(claimBtn);
     } else if (lot.ownerId === economy.state.session?.player?.id) {
-      // house selector
-      const sel = document.createElement('select'); sel.className = 'housing-select';
+      // house selector (visual cards)
+      const sel = document.createElement('select'); sel.className = 'housing-select'; sel.hidden = true;
       for (const h of HOUSE_DESIGNS) {
         const opt = document.createElement('option'); opt.value = h.id; opt.textContent = h.name + ' — ' + h.price + ' coins'; sel.appendChild(opt);
       }
       if (lot.houseId) sel.value = lot.houseId;
       body.appendChild(sel);
+      const houseGrid = document.createElement('div'); houseGrid.className = 'housing-house-grid';
+      const houseCards = new Map<string, HTMLButtonElement>();
+      for (const h of HOUSE_DESIGNS) {
+        const card = document.createElement('button'); card.type = 'button'; card.className = 'housing-house-card';
+        card.dataset.id = h.id;
+        const owned = economy.state.session?.player?.ownedHouses?.includes(h.id);
+        card.innerHTML =
+          '<span class="housing-house-swatch" style="background:linear-gradient(135deg,' + h.wall + ',' + h.roof + ')"></span>' +
+          '<span class="housing-house-name">' + h.name + '</span>' +
+          '<span class="housing-house-meta">' + h.price + ' coins' + (owned ? ' · owned' : '') + '</span>' +
+          '<span class="housing-house-desc">' + h.description + '</span>';
+        card.addEventListener('click', () => {
+          sel.value = h.id;
+          for (const [id, c] of houseCards) c.classList.toggle('is-selected', id === h.id);
+        });
+        houseCards.set(h.id, card);
+        houseGrid.appendChild(card);
+      }
+      if (sel.value) { const c = houseCards.get(sel.value); if (c) c.classList.add('is-selected'); }
+      body.appendChild(houseGrid);
       // placement controls (created first so the buttons can read them)
       const rotLabel = document.createElement('label'); rotLabel.textContent = 'Rotation (15° steps)';
       const rot = document.createElement('input'); rot.type = 'range'; rot.min = '-180'; rot.max = '180'; rot.step = '15'; rot.value = String(lot.rotation || 0);
@@ -557,6 +577,13 @@ style.textContent = `
 .housing-btn{padding:9px 12px;border:0;border-radius:10px;background:#367b69;color:white;font:700 12px system-ui;cursor:pointer;touch-action:manipulation}
 .housing-btn:disabled{opacity:.5}
 .housing-select,.housing-input{padding:8px;border-radius:10px;border:1px solid #aac0a1;background:#fffdf2;color:#284d46;font:13px system-ui}
+.housing-house-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:6px 0}
+.housing-house-card{display:grid;gap:2px;padding:8px;border:1px solid #c9d9c4;border-radius:12px;background:#fffdf2;color:#284d46;font:600 11px system-ui;cursor:pointer;text-align:left;touch-action:manipulation}
+.housing-house-card .housing-house-swatch{width:100%;height:26px;border-radius:8px;border:1px solid #b9a98a;margin-bottom:2px}
+.housing-house-card .housing-house-name{font:700 12px system-ui}
+.housing-house-card .housing-house-meta{font:600 10px system-ui;color:#5a7970}
+.housing-house-card .housing-house-desc{font:500 10px system-ui;color:#5a7970;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.housing-house-card.is-selected{border-color:#367b69;background:#e8f3ee;box-shadow:0 0 0 2px #367b69 inset}
 .housing-body label{font-size:12px;font-weight:700}
 .housing-body input[type=range]{width:100%;margin:0;accent-color:#367b69}
 .housing-toast{position:fixed;left:50%;bottom:26%;transform:translateX(-50%);z-index:50;padding:9px 16px;border-radius:16px;background:#fff0b9f5;border:2px solid #fff7dd;color:#174052;font:700 13px system-ui}
