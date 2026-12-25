@@ -1,50 +1,257 @@
-import { MeshBuilder, StandardMaterial, Color3, type Scene, type Mesh } from '@babylonjs/core';
+import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
+import { Craft } from './village-craft';
+import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef } from './pet-catalog';
 
-export function fieldSkills(scene:Scene,player:Mesh) {
-  const key='isla-familia:alitaptap-v1';
-  let caught=false,following=false,guard=0,dash=0,recharge=0,time=0,land=false;
-  try { caught=localStorage.getItem(key)==='caught'; } catch {}
-  const light=MeshBuilder.CreateSphere('Alitaptap',{diameter:.36,segments:8},scene);
-  const gold=new StandardMaterial('firefly gold',scene);
-  gold.emissiveColor=new Color3(1,.76,.16);
-  light.material=gold;
-  light.isPickable=false;
-  const pearl=new StandardMaterial('firefly pearl',scene);
-  pearl.emissiveColor=new Color3(.44,.85,.8);
-  const wings=[-1,1].map(side=>{
-    const wing=MeshBuilder.CreateSphere('firefly wing',{diameterX:.32,diameterY:.12,diameterZ:.19,segments:6},scene);
-    wing.material=pearl;wing.parent=light;wing.position.set(side*.23,.12,0);wing.isPickable=false;
-    return wing;
-  });
-  return {
-    get guarding(){return guard>0;},
-    get dashing(){return dash>0;},
-    get caught(){return caught;},
-    get following(){return following;},
-    get ready(){return land;},
-    get cooldown(){return recharge;},
-    guard(){if(land)guard=3;},
-    dash(){if(land&&!recharge){dash=.24;recharge=2;}},
-    recall(){following=false;},
-    summon(){following=caught;},
-    catch(){
-      if(!land||caught||Math.hypot(player.position.x-GUIDE.x,player.position.z-GUIDE.z)>5)return false;
-      caught=following=true;
-      try {localStorage.setItem(key,'caught');} catch {}
-      return true;
-    },
-    update(dt:number,allowed:boolean){
-      time+=dt;land=allowed;
-      dash=land?Math.max(0,dash-dt):0;
-      guard=Math.max(0,guard-dt);
-      recharge=Math.max(0,recharge-dt);
-      const visible=land&&(!caught||following);
-      if(light.isEnabled()!==visible)light.setEnabled(visible);
-      if(!visible)return;
-      const p=player.position;
-      light.position.set(following?p.x+.85:GUIDE.x+1.2,(following?p.y:0)+1.4+.16*Math.sin(time*3),following?p.z+.4:GUIDE.z);
-      wings[0].rotation.z=-(wings[1].rotation.z=.65*Math.sin(time*27));
+type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
+type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
+
+function buildPetModel(scene: Scene, pet: PetDef): PetModel {
+  const root = new TransformNode('Amikin ' + pet.name, scene);
+  const { color, accent } = pet;
+  const ink = '#241f2b';
+  const wings: Wing[] = [];
+  const addWing = (
+    side: number,
+    x: number,
+    y: number,
+    z: number,
+    draw: (c: Craft) => void,
+    base: number,
+    amp: number,
+    speed: number,
+  ) => {
+    const wing = new Craft();
+    draw(wing);
+    const mesh = wing.finish(root, pet.name + ' wing', true);
+    mesh.position.set(x, y, z);
+    wings.push({ mesh, side, base, amp, speed });
+  };
+  const c = new Craft();
+  let hover = 0;
+  if (pet.shape === 'firefly') {
+    c.oval(color, 0, 0, 0, 0.4, 0.36, 0.5);
+    c.oval(accent, 0, 0.02, -0.26, 0.3, 0.28, 0.3);
+    c.oval(ink, 0.12, 0.06, 0.17, 0.09, 0.11, 0.07);
+    c.oval(ink, -0.12, 0.06, 0.17, 0.09, 0.11, 0.07);
+    c.oval(accent, 0.22, -0.02, 0.16, 0.08, 0.09, 0.2);
+    for (const side of [-1, 1])
+      addWing(side, side * 0.2, 0.1, 0, (w) => {
+        w.oval(accent, 0, 0, 0, 0.38, 0.1, 0.28);
+        w.oval(color, 0, 0, 0.02, 0.2, 0.08, 0.16);
+      }, 0, 0.7, 26);
+    hover = 0.75;
+  } else if (pet.shape === 'bird' || pet.shape === 'rooster' || pet.shape === 'crow') {
+    const rooster = pet.shape === 'rooster';
+    c.oval(color, 0, 0.54, 0, 0.72, 0.66, 1.06);
+    c.oval(accent, 0, 0.48, 0.26, 0.5, 0.46, 0.52);
+    c.oval(color, 0, 0.99, 0.4, 0.5, 0.48, 0.5);
+    c.oval('#f2b632', 0, 0.94, 0.7, 0.2, 0.16, 0.34);
+    c.oval(ink, 0.16, 1.07, 0.6, 0.09, 0.11, 0.07);
+    c.oval(ink, -0.16, 1.07, 0.6, 0.09, 0.11, 0.07);
+    if (rooster) {
+      for (let i = 0; i < 3; i++) c.oval('#e65651', 0, 1.27 - i * 0.03, 0.28 + i * 0.11, 0.16, 0.3, 0.16);
+      c.oval('#e65651', 0, 0.82, 0.62, 0.14, 0.22, 0.12);
+      for (let i = 0; i < 4; i++)
+        c.oval(i % 2 ? accent : color, 0, 0.48 + i * 0.13, -0.62 - i * 0.05, 0.3, 0.14, 0.62, 0, 0.35 + i * 0.12);
+    } else {
+      c.block(color, 0, 0.46, -0.6, 0.36, 0.13, 0.52, 0, -0.28, 0);
+      c.block(accent, 0, 0.4, -0.82, 0.26, 0.09, 0.3, 0, -0.28, 0);
     }
+    c.oval('#f2b632', 0.16, 0.08, 0, 0.1, 0.34, 0.12);
+    c.oval('#f2b632', -0.16, 0.08, 0, 0.1, 0.34, 0.12);
+    for (const side of [-1, 1])
+      addWing(side, side * 0.4, 0.66, 0, (w) => {
+        w.oval(color, 0, 0, 0, 0.56, 0.08, 0.46);
+        w.oval(accent, 0, 0, -0.1, 0.36, 0.07, 0.26);
+      }, 0.1, 0.55, 7);
+    hover = 0.35;
+  } else if (pet.shape === 'carabao') {
+    c.oval(color, 0, 0.78, 0, 1.06, 0.86, 1.46);
+    c.oval(color, 0, 0.84, 0.66, 0.6, 0.56, 0.62);
+    c.oval(accent, 0, 0.72, 0.93, 0.4, 0.28, 0.28);
+    c.oval(ink, 0.2, 0.93, 0.86, 0.09, 0.11, 0.07);
+    c.oval(ink, -0.2, 0.93, 0.86, 0.09, 0.11, 0.07);
+    for (const side of [-1, 1]) {
+      c.block(accent, side * 0.36, 1.08, 0.6, 0.46, 0.13, 0.13, 0, 0, -side * 0.6);
+      c.oval(color, side * 0.3, 0.98, 0.62, 0.2, 0.16, 0.12);
+      for (const front of [-1, 1]) {
+        c.block(color, side * 0.34, 0.28, front * 0.46, 0.24, 0.56, 0.26);
+        c.block(ink, side * 0.34, 0.05, front * 0.46, 0.26, 0.14, 0.28);
+      }
+    }
+    c.block(color, 0, 0.68, -0.76, 0.14, 0.5, 0.14, 0, 0.35, 0);
+    c.oval(ink, 0, 0.42, -0.86, 0.16, 0.24, 0.16);
+    hover = 0;
+  } else if (pet.shape === 'cat' || pet.shape === 'dog') {
+    const dog = pet.shape === 'dog';
+    c.oval(color, 0, 0.46, 0, dog ? 0.72 : 0.6, dog ? 0.6 : 0.54, dog ? 1.08 : 0.96);
+    c.oval(color, 0, 0.84, 0.4, dog ? 0.6 : 0.56, dog ? 0.54 : 0.5, 0.54);
+    c.oval(dog ? accent : color, 0, 0.74, dog ? 0.7 : 0.63, dog ? 0.36 : 0.2, dog ? 0.26 : 0.16, dog ? 0.3 : 0.16);
+    c.oval(ink, 0.13, 0.9, 0.62, 0.09, 0.11, 0.07);
+    c.oval(ink, -0.13, 0.9, 0.62, 0.09, 0.11, 0.07);
+    c.oval(ink, 0, 0.78, dog ? 0.84 : 0.69, 0.08, 0.06, 0.06);
+    if (dog) {
+      for (const side of [-1, 1]) c.oval(color, side * 0.3, 0.9, 0.36, 0.18, 0.34, 0.16, 0, side * 0.3);
+    } else {
+      for (const side of [-1, 1]) {
+        c.round(color, side * 0.19, 1.07, 0.39, 0.18, 0.3, 0.14, true);
+        c.oval(accent, side * 0.19, 1.04, 0.4, 0.09, 0.14, 0.07);
+        c.block(accent, side * 0.32, 0.8, 0.62, 0.2, 0.03, 0.03);
+      }
+    }
+    for (const side of [-1, 1])
+      for (const front of [-1, 1]) c.oval(color, side * 0.19, 0.16, front * 0.3, 0.2, 0.34, 0.22);
+    c.oval(color, 0, 0.68, -0.48, 0.13, 0.13, 0.42, 0, 0.5);
+    c.oval(accent, 0, 0.83, -0.67, 0.15, 0.15, 0.15);
+    hover = 0;
+  } else if (pet.shape === 'ray') {
+    c.oval(color, 0, 0.62, 0, 1.2, 0.16, 1.02);
+    c.oval(accent, 0, 0.68, 0.06, 0.7, 0.12, 0.6);
+    c.oval(ink, 0.26, 0.68, 0.2, 0.09, 0.1, 0.07);
+    c.oval(ink, -0.26, 0.68, 0.2, 0.09, 0.1, 0.07);
+    c.pole(color, { x: 0, y: 0.62, z: -0.46 }, { x: 0, y: 0.72, z: -1.3 }, 0.08);
+    c.oval(accent, 0, 0.72, -1.32, 0.12, 0.12, 0.18);
+    for (const side of [-1, 1]) addWing(side, side * 0.55, 0.62, 0, (w) => {
+      w.oval(color, 0, 0, 0, 0.46, 0.1, 0.6);
+      w.oval(accent, 0, 0.01, 0, 0.24, 0.08, 0.32);
+    }, 0.05, 0.25, 4);
+    hover = 0.7;
+  } else if (pet.shape === 'butterfly') {
+    c.oval(color, 0, 0.6, 0, 0.16, 0.18, 0.62);
+    c.oval(color, 0, 0.72, 0.3, 0.2, 0.18, 0.2);
+    c.oval(ink, 0.08, 0.74, 0.39, 0.06, 0.07, 0.05);
+    c.oval(ink, -0.08, 0.74, 0.39, 0.06, 0.07, 0.05);
+    c.pole(ink, { x: 0.06, y: 0.8, z: 0.3 }, { x: 0.16, y: 0.98, z: 0.44 }, 0.03);
+    c.pole(ink, { x: -0.06, y: 0.8, z: 0.3 }, { x: -0.16, y: 0.98, z: 0.44 }, 0.03);
+    for (const side of [-1, 1]) addWing(side, side * 0.07, 0.62, 0, (w) => {
+      w.oval(accent, side * 0.26, 0.06, 0.02, 0.5, 0.07, 0.42);
+      w.oval(color, side * 0.22, 0.02, -0.26, 0.36, 0.06, 0.3);
+      w.oval('#fff7d6', side * 0.3, 0.09, 0.06, 0.14, 0.06, 0.12);
+    }, 0, 0.6, 15);
+    hover = 0.8;
+  } else {
+    // Frog.
+    c.oval(color, 0, 0.4, 0, 0.74, 0.54, 0.74);
+    c.oval(accent, 0, 0.33, 0.26, 0.48, 0.3, 0.34);
+    for (const side of [-1, 1]) {
+      c.oval(color, side * 0.22, 0.7, 0.2, 0.28, 0.26, 0.26);
+      c.oval('#fff7d6', side * 0.22, 0.73, 0.32, 0.14, 0.14, 0.1);
+      c.oval(ink, side * 0.22, 0.75, 0.37, 0.07, 0.08, 0.06);
+      c.oval(color, side * 0.36, 0.16, 0.28, 0.2, 0.28, 0.34);
+      c.oval(color, side * 0.32, 0.2, -0.34, 0.22, 0.36, 0.42, 0, side * 0.3);
+    }
+    c.block(ink, 0, 0.5, 0.36, 0.3, 0.03, 0.04);
+    hover = 0;
+  }
+  c.finish(root, pet.name + ' body', true);
+  return {
+    root,
+    hover,
+    flap(t: number) {
+      for (const wing of wings)
+        wing.mesh.rotation.z = wing.base + wing.side * wing.amp * Math.sin(t * wing.speed);
+    },
   };
 }
+
+export function fieldSkills(scene: Scene, player: Mesh) {
+  let chosenId: string | null = null;
+  let following = false;
+  let guard = 0,
+    dash = 0,
+    recharge = 0,
+    time = 0,
+    land = false;
+  try {
+    const saved = localStorage.getItem(PET_STORAGE_KEY);
+    if (saved && PET_BY_ID[saved]) chosenId = saved;
+    else if (localStorage.getItem(LEGACY_ALITAPTAP_KEY) === 'caught') chosenId = 'alitaptap';
+    following = !!chosenId;
+  } catch {
+    /* storage is optional */
+  }
+  let model: PetModel | null = chosenId ? buildPetModel(scene, PET_BY_ID[chosenId]) : null;
+  return {
+    get guarding() {
+      return guard > 0;
+    },
+    get dashing() {
+      return dash > 0;
+    },
+    get caught() {
+      return !!chosenId;
+    },
+    get following() {
+      return following;
+    },
+    get ready() {
+      return land;
+    },
+    get cooldown() {
+      return recharge;
+    },
+    get pet() {
+      return chosenId ? PET_BY_ID[chosenId] : null;
+    },
+    /** A player can obtain only one Amikin. The choice is permanent. */
+    choose(id: string) {
+      if (chosenId || !PET_BY_ID[id]) return false;
+      chosenId = id;
+      following = true;
+      try {
+        localStorage.setItem(PET_STORAGE_KEY, id);
+        if (id === 'alitaptap') localStorage.setItem(LEGACY_ALITAPTAP_KEY, 'caught');
+      } catch {
+        /* storage is optional */
+      }
+      model?.root.dispose();
+      model = buildPetModel(scene, PET_BY_ID[id]);
+      model.root.setEnabled(land);
+      return true;
+    },
+    guard() {
+      if (land) guard = 3;
+    },
+    dash() {
+      if (land && !recharge) {
+        dash = 0.24;
+        recharge = 2;
+      }
+    },
+    recall() {
+      following = false;
+    },
+    summon() {
+      if (!chosenId) return false;
+      following = true;
+      return true;
+    },
+    update(dt: number, allowed: boolean) {
+      time += dt;
+      land = allowed;
+      dash = land ? Math.max(0, dash - dt) : 0;
+      guard = Math.max(0, guard - dt);
+      recharge = Math.max(0, recharge - dt);
+      if (!model) return;
+      const visible = land && !!chosenId && following;
+      if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
+      if (!visible) return;
+      const p = player.position,
+        rot = player.rotation.y;
+      const fx = Math.sin(rot),
+        fz = Math.cos(rot),
+        rx = Math.cos(rot),
+        rz = -Math.sin(rot);
+      model.root.position.set(
+        p.x - fx * 0.95 + rx * 0.85,
+        p.y - 1.01 + model.hover + 0.09 * Math.sin(time * 3),
+        p.z - fz * 0.95 + rz * 0.85,
+      );
+      model.root.rotation.y = rot;
+      model.flap(time);
+    },
+  };
+}
+
+export { GUIDE };

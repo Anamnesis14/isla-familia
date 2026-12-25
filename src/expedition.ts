@@ -25,6 +25,7 @@ import type { TravelPose } from './avatar';
 import './expedition.css';
 
 export type Activity = { title: string; caption: string; perform: () => void; priority: number };
+type Offer = (title: string, caption: string, perform: () => void, priority?: number) => void;
 const shops = Array.from({ length: 20 }, (_, i) => marketFront(i));
 type Mode = 'land' | 'swim' | 'dive' | 'ride' | 'boat' | 'room';
 type Boat = ReturnType<typeof callBanca> & { token: string; dock: number };
@@ -51,6 +52,7 @@ export function createExpedition(
   setInterior: (i: number) => void,
   practice: () => boolean,
   onEarn?: (source: 'arnis-practice' | 'fishing-catch') => void,
+  extraOffer?: (offer: Offer) => void,
 ) {
   const p = player.position,
     districts = createDistricts(scene),
@@ -342,6 +344,7 @@ export function createExpedition(
               say('Bukid ' + plot.id, 'Four beds for a future personal garden. Balikan natin!'),
             );
         }
+        extraOffer?.(offer);
       }
     } else if (mode === 'room') {
       room?.constrain();

@@ -1,6 +1,7 @@
 import { fieldSkills } from './field-skills';
 import { openingView } from './expansion-layout';
-import {createExpedition} from './expedition';
+import { createExpedition } from './expedition';
+import { createPetBattle } from './pet-battle';
 import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
@@ -611,6 +612,7 @@ const health=practiceHealth(savedHP,hp=>{
   try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
 });
 const skills=fieldSkills(scene,player);
+const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -652,7 +654,8 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
   (source) => {
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
-  });
+  },
+  offer => petBattle?.offers(offer));
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -684,7 +687,7 @@ engine.runRenderLoop(() => {
   // While the opening is visible the world is a living wallpaper: slow drift, no input.
   if (opening?.isOpen()) { camera.alpha += dt * 0.06; controls.reset(); }
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
-    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior();
+    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
   skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried);
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
@@ -710,6 +713,7 @@ engine.runRenderLoop(() => {
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
   }
   expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
+  petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);

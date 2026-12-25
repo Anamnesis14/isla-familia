@@ -4,6 +4,7 @@ import { GUIDE } from './bayanihan-guide-state';
 import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
 import { icon } from './hud-art';
+import { PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import './adventure-hud.css';
 
 type Services = {
@@ -148,28 +149,74 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   }
   const inventory=()=>Object.entries(inventoryItems()??{}).filter(([,n])=>(n as number)>0);
   const {skills}=services;
-  let catching=false;
+  let confirmPet:string|null=null;
+  const petWins=()=>{try{return Number(localStorage.getItem(PET_WINS_KEY))||0;}catch{return 0;}};
+  function petCard(pet:PetDef){
+    const card=document.createElement('div');card.className='isla-pet-card';
+    const title=document.createElement('div');title.className='isla-pet-title';
+    const strong=document.createElement('strong');strong.textContent=pet.name+' · '+pet.kind;
+    const element=document.createElement('span');element.textContent=pet.element;
+    title.append(strong,element);
+    card.append(title);
+    const add=(label:string,value:string)=>{
+      const line=document.createElement('p');line.className='isla-pet-line';
+      const b=document.createElement('b');b.textContent=label+' ';
+      line.append(b,document.createTextNode(value));card.append(line);
+    };
+    add('Trait:',pet.trait);
+    add('Ability:',pet.ability.name+' — '+pet.ability.detail);
+    add('Strength:',pet.strength.text);
+    add('Weakness:',pet.weakness.text);
+    add('Stats:','HP '+pet.stats.hp+' · Attack '+pet.stats.attack+' · Defense '+pet.stats.defense+' · Speed '+pet.stats.speed);
+    if(confirmPet===pet.id){
+      const warn=document.createElement('p');warn.className='isla-pet-warn';
+      warn.textContent='You can obtain only one Amikin. This choice is permanent.';
+      card.append(warn);
+      const buttons=document.createElement('div');buttons.className='isla-pet-buttons';
+      const yes=document.createElement('button');yes.type='button';yes.className='isla-entry';yes.textContent='Confirm '+pet.name;
+      yes.onclick=()=>{if(skills.choose(pet.id)){confirmPet=null;lastUpdate=-Infinity;show('pet');}};
+      const no=document.createElement('button');no.type='button';no.className='isla-entry';no.textContent='Cancel';
+      no.onclick=()=>{confirmPet=null;show('pet');};
+      buttons.append(yes,no);card.append(buttons);
+    }else{
+      const pick=document.createElement('button');pick.type='button';pick.className='isla-entry';pick.textContent='Choose '+pet.name;
+      pick.onclick=()=>{confirmPet=pet.id;show('pet');};
+      card.append(pick);
+    }
+    content.append(card);
+  }
   function show(page:string) {
     const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',emote:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
     select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
     services.reset();
     const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
-    select('#isla-journal-title').textContent=headings[page]??(page==='pet'?'Amikin · Alitaptap':'Menu');
+    select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Amikin · Choose one partner'):'Menu');
     content.replaceChildren();
     if(page==='menu'){
       for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
         row(label,'›',()=>{dialog.close();shortcut(id);});
       text('Creator hides the interface for photos. Tap the scenery to restore it.');
-      text('Catcher tracks a firefly. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
+      text('Amikin lets you choose one pet partner, then summon or recall it. Each Amikin has its own ability, strength and weakness. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
     }else if(page==='pet'){
-      if(skills.caught){
-        row('Alitaptap',skills.following?'Recall':'Summon',()=>{
+      const chosen=skills.pet;
+      if(chosen){
+        text('You can have only one Amikin partner. '+chosen.name+' stays with you for life.');
+        row(chosen.name+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
           if(skills.following)skills.recall();else skills.summon();
           dialog.close();
         });
+        text('Characteristic: '+chosen.trait);
+        text('Ability — '+chosen.ability.name+': '+chosen.ability.detail);
+        text('Strength: '+chosen.strength.text);
+        text('Weakness: '+chosen.weakness.text);
+        text('HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed);
+        text('Battle wins: '+petWins());
+        text('Wild animals live at the Farm. Walk near one and tap Battle. Your Amikin fights the wild animals to protect the farm animals.');
+        text('Other Amikin are locked because you already chose '+chosen.name+'.');
+        for(const pet of PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
       }else{
-        text('Find the golden firefly near Aling Nena in Bayanihan. Tap Catch within five metres of her.');
-        row('Track Alitaptap','Catcher  ›',()=>{dialog.close();shortcut('catcher');});
+        text('Choose ONE Amikin partner. You can obtain only one. Each has its own ability, characteristic, strength and weakness. Walk to the Farm to battle wild animals.');
+        for(const pet of PETS) petCard(pet);
       }
     }else if(page==='profile'){
       row(name.textContent||'Explorer','Level '+discoveries().size);
@@ -337,18 +384,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     close.focus({preventScroll:true});
   }
   function shortcut(action:string){
-    if(action==='pet'){show('pet');return;}
+    if(action==='pet'||action==='catch'||action==='catcher'){show('pet');return;}
     if(action==='recall'){if(skills.following)skills.recall();else show('pet');return;}
-    if(action==='catch'){
-      if(!skills.catch())show('pet');
-      else {catching=false;pinned=undefined;show('pet');}
-      return;
-    }
-    if(action==='catcher'||action==='grinder'){
-      catching=action==='catcher';
-      if(catching&&skills.caught){catching=false;show('pet');return;}
-      const point=catching?GUIDE:targets[0];
-      track({...point,name:catching?'Alitaptap':'Arnis practice',done:()=>distance(player,point)<3.5});
+    if(action==='grinder'){
+      track({...targets[0],name:'Arnis practice',done:()=>distance(player,targets[0])<3.5});
       return;
     }
     if(action==='dash'){skills.dash();return;}
@@ -418,7 +457,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     if(now-lastUpdate<150)return;
     lastUpdate=now;
     player.x=x;player.z=z;
-    for(const [id,on] of Object.entries({catcher:catching,grinder:!catching,guard:skills.guarding,pet:skills.following})){
+    for(const [id,on] of Object.entries({guard:skills.guarding,pet:skills.following})){
       select('[data-shortcut="'+id+'"]').setAttribute('aria-pressed',String(on));
     }
     select<HTMLButtonElement>('[data-shortcut="dash"]').disabled=skills.cooldown>0||!skills.ready;

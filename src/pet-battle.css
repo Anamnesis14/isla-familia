@@ -1,0 +1,145 @@
+.isla-duel {
+  width: min(420px, 90vw);
+  max-height: 88dvh;
+  overflow-y: auto;
+  margin: auto auto 5vh;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 1px solid #ffffff2e;
+  border-radius: 23px;
+  background: linear-gradient(160deg, #254355, #152c3a);
+  color: #fff;
+  font: 600 13px/1.4 system-ui;
+  box-shadow: 0 12px 46px #05172f4d;
+}
+.isla-duel::backdrop {
+  background: #08192c99;
+}
+.isla-duel-board {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 8px;
+  align-items: center;
+}
+.isla-duel-side {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+.isla-duel-side:last-child {
+  text-align: right;
+}
+.isla-duel-side strong {
+  font-size: 15px;
+  overflow-wrap: anywhere;
+}
+.isla-duel-element {
+  color: #9fe2d6;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+.isla-duel-vs {
+  color: #ffd37e;
+  font-size: 12px;
+  font-weight: 800;
+}
+.isla-duel-hp {
+  height: 10px;
+  border-radius: 99px;
+  background: #ffffff22;
+  overflow: hidden;
+}
+.isla-duel-hp i {
+  display: block;
+  height: 100%;
+  width: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #ff8a6a, #ffc35e);
+  transition: width 0.25s ease;
+}
+.isla-duel-hp.pet i {
+  background: linear-gradient(90deg, #59d6a0, #9fe870);
+}
+.isla-duel-side span {
+  font-size: 11px;
+  color: #d8e7ee;
+}
+.isla-duel-tip {
+  margin: 10px 0 6px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #0000002e;
+  color: #ffe6a8;
+  font-size: 12px;
+}
+.isla-duel-log {
+  display: grid;
+  gap: 4px;
+  max-height: 92px;
+  overflow-y: auto;
+  margin: 6px 0 10px;
+  padding: 8px 10px;
+  border-radius: 12px;
+  background: #0003;
+  font-size: 12px;
+  color: #eaf4f8;
+}
+.isla-duel-log p {
+  margin: 0;
+}
+.isla-duel-log p:last-child {
+  color: #fff;
+  font-weight: 700;
+}
+.isla-duel-actions {
+  display: grid;
+  grid-template-columns: 1fr 1.35fr 0.8fr;
+  gap: 8px;
+}
+.isla-duel-actions button,
+.isla-duel-close {
+  min-height: 44px;
+  padding: 9px 8px;
+  border-radius: 14px;
+  border: 1px solid #ffffff30;
+  background: #ffffff16;
+  color: #fff;
+  font: 700 13px system-ui;
+  touch-action: manipulation;
+}
+.isla-duel-actions button[data-act='strike'] {
+  background: #1b756d;
+  border-color: #63d9c3;
+}
+.isla-duel-actions button[data-act='ability'] {
+  background: #2a5d8e;
+  border-color: #86c4ff;
+}
+.isla-duel-actions button:disabled {
+  opacity: 0.45;
+}
+.isla-duel-result {
+  margin: 10px 0 8px;
+  padding: 9px 11px;
+  border-radius: 12px;
+  background: #ffffff1a;
+  color: #ffe29a;
+}
+.isla-duel-close {
+  width: 100%;
+  background: #1b756d;
+}
+.isla-duel [hidden] {
+  display: none !important;
+}
+@media (max-height: 420px) {
+  .isla-duel {
+    margin: auto;
+    max-height: 94dvh;
+    padding: 10px 12px;
+  }
+  .isla-duel-log {
+    max-height: 58px;
+  }
+}

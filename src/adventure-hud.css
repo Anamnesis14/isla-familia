@@ -187,6 +187,15 @@ body:has(.isla-adventure-hud) .garden-hud {
 .isla-journal button.isla-entry {background:#ffffff14;border:var(--stroke)}
 .isla-journal button.isla-entry:active {background:#baffef35}
 .isla-journal .isla-entry b {color:var(--sea);white-space:nowrap;font-size:12px}
+.isla-pet-card {display:grid;gap:5px;margin:9px 0;padding:10px 12px;border-radius:14px;background:#ffffff10;border:1px solid #ffffff1f;font:600 12px/1.4 system-ui}
+.isla-pet-title {display:flex;align-items:baseline;justify-content:space-between;gap:8px;font-size:13px}
+.isla-pet-title strong {color:#fff}
+.isla-pet-title span {color:var(--sea);font-size:11px;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap}
+.isla-pet-line {margin:0;color:#e7f1f5}
+.isla-pet-line b {color:#ffdf9b;font-weight:700}
+.isla-pet-warn {margin:2px 0 0;color:#ffd58a;font-size:12px}
+.isla-pet-buttons {display:grid;grid-template-columns:1.3fr .8fr;gap:8px;margin-top:3px}
+.isla-pet-card .isla-entry {width:100%;margin:0;min-height:40px}
 .jeepney-ui .jeepney-card {right:calc(var(--far) + var(--map) + 8px);padding:13px}
 .jeepney-card .jeepney-header small,.jeepney-card .jeepney-message,.guide-ui :is(.guide-step,.guide-card header small),
 .residential-ui .residential-dialog header small,.basilica-ui :is(.basilica-card small,.basilica-symbol),.isla-speech strong {color:var(--sea)}
