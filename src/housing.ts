@@ -1,4 +1,4 @@
-import { Color3, DynamicTexture, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 import { HOME_PLOTS, plotEntrance, findPlot, plotNumber } from './bayanihan-landscape-layout';
 import { HOUSE_DESIGNS, HOUSE_BY_ID, type HouseDesign } from './item-catalog';
 
@@ -68,37 +68,105 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     root.rotation.y = angle;
     const wallMat = material('house wall ' + plotId, design.wall);
     const roofMat = material('house roof ' + plotId, design.roof);
+    roofMat.specularColor = new Color3(0.11, 0.1, 0.09);
+    roofMat.specularPower = 26;
     const trimMat = material('house trim ' + plotId, design.accent);
     const doorMat = material('house door ' + plotId, '#754a32');
     const glassMat = material('house glass ' + plotId, '#6a9b9b');
+    glassMat.specularColor = new Color3(.55, .72, .78);
+    glassMat.specularPower = 64;
+    const stoneMat = material('house plinth ' + plotId, '#cfc8ba');
+    const ivoryMat = material('house ivory trim ' + plotId, '#f9edda');
+    const shutterMat = material('house shutters ' + plotId, design.theme === 'japanese' ? '#5a3624' : '#57958c');
+    const isPalace = design.theme === 'royal' || design.theme === 'arabian';
+    const isEnchanted = design.theme === 'magic' || design.theme === 'fairy';
+    if (isEnchanted) {
+      glassMat.emissiveColor = new Color3(.42, .34, .18);
+      trimMat.emissiveColor = new Color3(.12, .1, .14);
+    }
     const w = 7.2, d = 8.4, h = 3.6;
-    // foundation
-    const foundation = MeshBuilder.CreateBox('foundation', { width: w + 0.6, height: 0.3, depth: d + 0.6 }, scene);
-    foundation.position.set(0, 0.15, 0); foundation.material = material('foundation ' + plotId, '#d9d4c8'); foundation.parent = root;
+    const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, mat: StandardMaterial) => {
+      const b = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
+      b.position.set(x, y, z); b.material = mat; b.parent = root; return b;
+    };
+    // Foundation and a raised plinth band give the house a settled base.
+    box('foundation', w + 0.7, 0.3, d + 0.7, 0, 0.15, 0, stoneMat);
+    box('plinth band', w + 0.18, 0.14, d + 0.18, 0, 0.37, 0, trimMat);
     // walls
-    const walls = MeshBuilder.CreateBox('walls', { width: w, height: h, depth: d }, scene);
-    walls.position.set(0, h / 2 + 0.3, 0); walls.material = wallMat; walls.parent = root;
+    const walls = box('walls', w, h, d, 0, h / 2 + 0.3, 0, wallMat);
     walls.checkCollisions = true;
-    // roof (pitched)
+    // Pitched roof: deep panels with overhanging eaves, a ridge cap with
+    // finials, and solid gable triangles so no hollow gap shows from outside.
+    const rise = 2.05, roofBase = h + 0.3, slope = Math.atan2(rise, w / 2);
     for (const side of [-1, 1]) {
-      const panel = MeshBuilder.CreateBox('roof panel', { width: w / 2 + 0.4, height: 0.2, depth: d + 0.6 }, scene);
-      panel.position.set(side * w / 4, h + 0.9, 0); panel.rotation.z = -side * 0.55; panel.material = roofMat; panel.parent = root;
+      const half = w / 2 + 0.62;
+      const panel = box('roof panel', Math.hypot(half, rise) + 0.2, 0.22, d + 0.95,
+        side * half / 2, roofBase + rise / 2, 0, roofMat);
+      panel.rotation.z = -side * slope;
+      box('roof eave fascia', 0.2, 0.24, d + 1.0, side * (half + 0.05), roofBase + 0.05, 0, ivoryMat);
     }
-    const ridge = MeshBuilder.CreateBox('ridge', { width: 0.3, height: 0.3, depth: d + 0.6 }, scene);
-    ridge.position.set(0, h + 1.5, 0); ridge.material = roofMat; ridge.parent = root;
-    // door
-    const door = MeshBuilder.CreateBox('door', { width: 1.4, height: 2.4, depth: 0.15 }, scene);
-    door.position.set(0, 1.5, d / 2 + 0.08); door.material = doorMat; door.parent = root;
-    // windows
+    box('ridge', 0.42, 0.28, d + 1.04, 0, roofBase + rise + 0.05, 0, roofMat);
+    wallMat.backFaceCulling = false;
+    for (const end of [-1, 1]) {
+      box('ridge end finial', 0.58, 0.42, 0.34, 0, roofBase + rise + 0.08, end * (d / 2 + 0.48), trimMat);
+      const positions = [-w / 2, roofBase - 0.04, end * (d / 2 + 0.02),
+        w / 2, roofBase - 0.04, end * (d / 2 + 0.02),
+        0, roofBase + rise - 0.04, end * (d / 2 + 0.02)];
+      const indices = [0, 1, 2];
+      const normals: number[] = [];
+      VertexData.ComputeNormals(positions, indices, normals);
+      const gable = new Mesh('gable', scene);
+      const data = new VertexData();
+      data.positions = positions; data.indices = indices; data.normals = normals;
+      data.applyToMesh(gable);
+      gable.material = wallMat; gable.parent = root; gable.checkCollisions = false;
+    }
+    // Small round attic vent on the street-facing gable.
+    const vent = MeshBuilder.CreateCylinder('gable vent', { diameter: 0.62, height: 0.16, tessellation: 18 }, scene);
+    vent.rotation.x = Math.PI / 2;
+    vent.position.set(0, roofBase + rise * 0.42, d / 2 + 0.11);
+    vent.material = trimMat; vent.parent = root;
+    // Door with frame, knob, sloped canopy and entrance step.
+    box('door', 1.4, 2.4, 0.15, 0, 1.55, d / 2 + 0.08, doorMat);
+    for (const side of [-1, 1]) box('door surround', 0.18, 2.62, 0.24, side * 0.79, 1.6, d / 2 + 0.12, trimMat);
+    box('door lintel', 2.0, 0.22, 0.28, 0, 2.96, d / 2 + 0.13, trimMat);
+    const knob = MeshBuilder.CreateSphere('door knob', { diameter: 0.15, segments: 10 }, scene);
+    knob.position.set(0.46, 1.5, d / 2 + 0.19); knob.material = isPalace ? trimMat : ivoryMat; knob.parent = root;
+    const canopy = box('door canopy', 2.4, 0.14, 1.1, 0, 3.22, d / 2 + 0.5, trimMat);
+    canopy.rotation.x = 0.14;
+    for (const side of [-1, 1]) box('canopy bracket', 0.12, 0.12, 0.9, side * 1.02, 3.06, d / 2 + 0.42, ivoryMat);
+    box('entrance step', 2.3, 0.14, 0.54, 0, 0.07, d / 2 + 0.36, stoneMat);
+    // Framed windows with mullions, shutters, sills and a flower box.
     for (const dx of [-w * 0.28, w * 0.28]) {
-      const win = MeshBuilder.CreateBox('window', { width: 1.2, height: 1.2, depth: 0.15 }, scene);
-      win.position.set(dx, h * 0.55, d / 2 + 0.09); win.material = glassMat; win.parent = root;
+      const wy = h * 0.56 + 0.3;
+      box('window', 1.16, 1.16, 0.14, dx, wy, d / 2 + 0.09, glassMat);
+      for (const side of [-1, 1]) box('window jamb', 0.12, 1.44, 0.2, dx + side * 0.64, wy, d / 2 + 0.11, ivoryMat);
+      box('window lintel', 1.46, 0.12, 0.22, dx, wy + 0.66, d / 2 + 0.12, ivoryMat);
+      box('window sill', 1.62, 0.14, 0.36, dx, wy - 0.67, d / 2 + 0.16, ivoryMat);
+      box('window mullion', 0.07, 1.18, 0.16, dx, wy, d / 2 + 0.17, ivoryMat);
+      box('window transom', 1.18, 0.07, 0.16, dx, wy, d / 2 + 0.17, ivoryMat);
+      for (const side of [-1, 1]) {
+        const shutter = box('window shutter', 0.42, 1.46, 0.15, dx + side * 1.02, wy, d / 2 + 0.13, shutterMat);
+        shutter.rotation.y = side * 0.1;
+      }
+      box('window flower box', 1.24, 0.24, 0.34, dx, wy - 0.86, d / 2 + 0.26, doorMat);
+      for (let i = 0; i < 3; i++) {
+        const bloom = MeshBuilder.CreateSphere('window bloom', { diameter: 0.28, segments: 8 }, scene);
+        bloom.position.set(dx + (i - 1) * 0.36, wy - 0.68, d / 2 + 0.28);
+        bloom.material = trimMat; bloom.parent = root;
+      }
     }
-    // accent trim
-    const trim = MeshBuilder.CreateBox('trim', { width: w + 0.2, height: 0.15, depth: 0.15 }, scene);
-    trim.position.set(0, h + 0.3, d / 2 + 0.1); trim.material = trimMat; trim.parent = root;
+    // Corner boards finish the wall edges.
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      box('corner board', 0.2, h, 0.2, sx * (w / 2 - 0.02), h / 2 + 0.3, sz * (d / 2 - 0.02), isPalace ? trimMat : ivoryMat);
+    }
+    // Chimney for the everyday and woodland homes.
+    if (['modern', 'tropical', 'villa', 'woodland'].includes(design.theme)) {
+      box('chimney', 0.72, 1.5, 0.72, w * 0.22, roofBase + rise * 0.62 + 0.55, -d * 0.18, stoneMat);
+      box('chimney cap', 0.94, 0.16, 0.94, w * 0.22, roofBase + rise * 0.62 + 1.36, -d * 0.18, trimMat);
+    }
     // theme extras
-    if (design.theme === 'magic' || design.theme === 'fairy') {
+    if (isEnchanted) {
       for (let i = 0; i < 4; i++) {
         const orb = MeshBuilder.CreateSphere('orb', { diameter: 0.35, segments: 8 }, scene);
         orb.position.set((i - 1.5) * 1.6, 0.6, d / 2 + 0.6); orb.material = trimMat; orb.parent = root;
@@ -108,17 +176,22 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       const trunk = MeshBuilder.CreateCylinder('trunk', { diameter: 0.9, height: h + 1, tessellation: 8 }, scene);
       trunk.position.set(-w / 2 - 0.6, (h + 1) / 2, 0); trunk.material = material('trunk ' + plotId, '#70513b'); trunk.parent = root;
     }
-    if (design.theme === 'royal' || design.theme === 'arabian') {
+    if (isPalace) {
       for (const side of [-1, 1]) {
         const tower = MeshBuilder.CreateCylinder('tower', { diameter: 1.6, height: h + 2, tessellation: 12 }, scene);
         tower.position.set(side * (w / 2 + 0.5), (h + 2) / 2, -d / 2 + 0.5); tower.material = wallMat; tower.parent = root;
         const dome = MeshBuilder.CreateSphere('dome', { diameter: 1.8, segments: 12 }, scene);
+        dome.scaling.y = 0.85;
         dome.position.set(side * (w / 2 + 0.5), h + 2.2, -d / 2 + 0.5); dome.material = roofMat; dome.parent = root;
+        const finial = MeshBuilder.CreateCylinder('tower finial', { diameterTop: 0, diameterBottom: 0.22, height: 0.5, tessellation: 8 }, scene);
+        finial.position.set(side * (w / 2 + 0.5), h + 3.1, -d / 2 + 0.5); finial.material = trimMat; finial.parent = root;
       }
     }
     if (design.theme === 'mushroom') {
-      const cap = MeshBuilder.CreateSphere('cap', { diameter: w + 2, segments: 12 }, scene);
-      cap.scaling.y = 0.5; cap.position.set(0, h + 0.6, 0); cap.material = roofMat; cap.parent = root;
+      const cap = MeshBuilder.CreateSphere('cap', { diameter: w + 2, segments: 16 }, scene);
+      cap.scaling.y = 0.5; cap.position.set(0, h + 0.7, 0); cap.material = roofMat; cap.parent = root;
+      const rim = MeshBuilder.CreateTorus('cap rim', { diameter: w + 1.62, thickness: 0.16, tessellation: 24 }, scene);
+      rim.position.set(0, h + 0.72, 0); rim.material = trimMat; rim.parent = root;
     }
     // owner nameplate
     const plate = MeshBuilder.CreatePlane('nameplate', { width: 3.2, height: 0.7 }, scene);
@@ -169,6 +242,16 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     }
     const ceil = MeshBuilder.CreateBox('ceil', { width: w, height: 0.15, depth: d }, scene);
     ceil.position.set(0, h, 0); ceil.material = roofMat; ceil.parent = root;
+    // Skirting boards and a beam across the ceiling give the room depth.
+    const intTrim = material('int trim ' + plotId, design.accent);
+    for (const side of [-1, 1]) {
+      const skirtingZ = MeshBuilder.CreateBox('int skirting', { width: w - 0.3, height: 0.22, depth: 0.12 }, scene);
+      skirtingZ.position.set(0, 0.26, side * (d / 2 - 0.14)); skirtingZ.material = intTrim; skirtingZ.parent = root;
+      const skirtingX = MeshBuilder.CreateBox('int skirting', { width: 0.12, height: 0.22, depth: d - 0.3 }, scene);
+      skirtingX.position.set(side * (w / 2 - 0.14), 0.26, 0); skirtingX.material = intTrim; skirtingX.parent = root;
+    }
+    const beam = MeshBuilder.CreateBox('int ceiling beam', { width: w - 0.2, height: 0.16, depth: 0.2 }, scene);
+    beam.position.set(0, h - 0.14, 0); beam.material = intTrim; beam.parent = root;
     // door opening at front
     const door = MeshBuilder.CreateBox('door', { width: 1.4, height: 2.4, depth: 0.2 }, scene);
     door.position.set(0, 1.2, -d / 2 - 0.1); door.material = material('door ' + plotId, '#754a32'); door.parent = root;
@@ -221,6 +304,50 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       chest.position.y = 0.45; chest.material = mat('chest ' + plotId, '#986445'); chest.parent = root; chest.checkCollisions = true;
       const lid = MeshBuilder.CreateBox('lid', { width: 1.2, height: 0.15, depth: 0.8 }, scene);
       lid.position.y = 0.98; lid.material = mat('lid ' + plotId, '#7a5236'); lid.parent = root;
+    } else if (item === 'wooden-table') {
+      const wood = mat('table wood ' + plotId, '#8a5a3b');
+      const top = MeshBuilder.CreateBox('table top', { width: 1.6, height: 0.12, depth: 0.9 }, scene);
+      top.position.y = 0.78; top.material = wood; top.parent = root;
+      for (const sx of [-0.65, 0.65]) for (const sz of [-0.33, 0.33]) {
+        const leg = MeshBuilder.CreateBox('table leg', { width: 0.12, height: 0.72, depth: 0.12 }, scene);
+        leg.position.set(sx, 0.36, sz); leg.material = wood; leg.parent = root;
+      }
+    } else if (item === 'wooden-chair') {
+      const wood = mat('chair wood ' + plotId, '#8a5a3b');
+      const seat = MeshBuilder.CreateBox('chair seat', { width: 0.68, height: 0.1, depth: 0.68 }, scene);
+      seat.position.y = 0.5; seat.material = wood; seat.parent = root;
+      for (const sx of [-0.26, 0.26]) for (const sz of [-0.26, 0.26]) {
+        const leg = MeshBuilder.CreateBox('chair leg', { width: 0.09, height: 0.5, depth: 0.09 }, scene);
+        leg.position.set(sx, 0.25, sz); leg.material = wood; leg.parent = root;
+      }
+      const back = MeshBuilder.CreateBox('chair back', { width: 0.68, height: 0.72, depth: 0.09 }, scene);
+      back.position.set(0, 0.9, -0.3); back.material = wood; back.parent = root;
+    } else if (item === 'oil-lamp') {
+      const base = MeshBuilder.CreateCylinder('lamp base', { diameter: 0.4, height: 0.14, tessellation: 14 }, scene);
+      base.position.y = 0.07; base.material = mat('lamp base ' + plotId, '#986445'); base.parent = root;
+      const stem = MeshBuilder.CreateCylinder('lamp stem', { diameter: 0.1, height: 0.85, tessellation: 8 }, scene);
+      stem.position.y = 0.56; stem.material = mat('lamp stem ' + plotId, '#754a32'); stem.parent = root;
+      const glowMat = mat('lamp glow ' + plotId, '#ffe099');
+      glowMat.emissiveColor = new Color3(.62, .45, .18);
+      const globe = MeshBuilder.CreateSphere('lamp globe', { diameter: 0.42, segments: 12 }, scene);
+      globe.position.y = 1.14; globe.material = glowMat; globe.parent = root;
+      const cap = MeshBuilder.CreateCylinder('lamp cap', { diameterTop: 0.16, diameterBottom: 0.32, height: 0.18, tessellation: 12 }, scene);
+      cap.position.y = 1.42; cap.material = mat('lamp cap ' + plotId, '#986445'); cap.parent = root;
+    } else if (item === 'wooden-fence') {
+      const wood = mat('fence wood ' + plotId, '#b0824f');
+      for (const y of [0.42, 0.78]) {
+        const rail = MeshBuilder.CreateBox('fence rail', { width: 1.8, height: 0.11, depth: 0.08 }, scene);
+        rail.position.y = y; rail.material = wood; rail.parent = root;
+      }
+      for (const x of [-0.82, 0, 0.82]) {
+        const post = MeshBuilder.CreateBox('fence post', { width: 0.13, height: 0.95, depth: 0.13 }, scene);
+        post.position.set(x, 0.475, 0); post.material = wood; post.parent = root;
+      }
+    } else if (item === 'pet-bowl') {
+      const bowl = MeshBuilder.CreateCylinder('pet bowl', { diameter: 0.56, height: 0.2, tessellation: 16 }, scene);
+      bowl.position.y = 0.1; bowl.material = mat('pet bowl ' + plotId, '#d8c8aa'); bowl.parent = root;
+      const water = MeshBuilder.CreateCylinder('pet bowl water', { diameter: 0.44, height: 0.05, tessellation: 16 }, scene);
+      water.position.y = 0.19; water.material = mat('pet bowl water ' + plotId, '#63b8cf'); water.parent = root;
     } else {
       const box = MeshBuilder.CreateBox('furn', { width: 0.8, height: 0.8, depth: 0.8 }, scene);
       box.position.y = 0.4; box.material = mat('furn ' + plotId, '#d8c8aa'); box.parent = root;

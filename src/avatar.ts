@@ -190,6 +190,17 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
           bend=leg?.1:(side===1?-2.2:-.7);roll=leg?0:side*(side===1?.2:-.35);
         }else if(emote.kind==='interact'||emote.kind==='feedPet'){
           bend=leg?.55:side===-1?-1.35+Math.sin(t*6)*.35:-.5;roll=0;
+        }else if(emote.kind==='jump'){
+          // Crouch, spring and land: a short read rather than a frozen pose.
+          const phase=Math.min(1,emote.t/.8);
+          const hop=Math.sin(phase*Math.PI);
+          bend=leg?-.72*hop:side*(.32*hop);
+          roll=leg?0:side*(.95*hop);
+        }else if(emote.kind==='celebrate'){
+          // Both arms raised and a lively little bounce.
+          const pulse=.5+.5*Math.sin(t*8);
+          bend=leg?.28*Math.sin(t*8):-2.15-.35*pulse;
+          roll=leg?0:side*(.4+.28*pulse);
         }
       }
       q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,roll));
@@ -290,6 +301,11 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       root.getChildMeshes().forEach(mesh=>{
         mesh.isPickable = false;
         mesh.checkCollisions = false;
+        // Sharper character textures without changing the bundled art.
+        try{
+          const mats=Array.isArray(mesh.material)?mesh.material:mesh.material?[mesh.material]:[];
+          for(const mat of mats)for(const tex of mat.getActiveTextures())tex.anisotropicFilteringLevel=4;
+        }catch{/* Optional polish. */}
       });
       clearAttachments();
       dispose(model);
@@ -369,10 +385,16 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
           default:moodZ=Math.sin(time*1.7)*.02;
         }
       }
-      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX;
+      // Lean into a walk/run and add a gentle body sway + footfall bounce so
+      // movement reads clearly even when a clip is subtle on a small screen.
+      const free=pose==='land'&&!actionGroup&&!procAction;
+      const stride=free?(motion==='run'?.09:motion==='walk'?.04:0):0;
+      const sway=free?(motion==='run'?Math.sin(time*9)*.035:motion==='walk'?Math.sin(time*6)*.02:0):0;
+      const bounce=free&&motion!=='idle'?Math.abs(Math.sin(time*(motion==='run'?9:6)))*.045:0;
+      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
-      pivot.rotation.z+=(moodZ-pivot.rotation.z)*(1-Math.exp(-7*dt));
-      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0)+moodY;
+      pivot.rotation.z+=(moodZ+sway-pivot.rotation.z)*(1-Math.exp(-7*dt));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0)+moodY+bounce;
       if(pose!=='land')motion='idle';
       requestedMotion=motion;
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);

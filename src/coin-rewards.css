@@ -1,7 +1,8 @@
 /* Small coin note shown when a server reward is earned. */
 .coin-note {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
+  /* Sits below the location ribbon so the two centered labels never overlap. */
+  top: calc(max(9px, env(safe-area-inset-top)) + 60px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 90;
