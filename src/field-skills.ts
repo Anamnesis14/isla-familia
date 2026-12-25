@@ -2,7 +2,7 @@ import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
 import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef, type WildDef } from './pet-catalog';
-import { PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
+import { LEVEL_GAIN, PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
 
 type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
 type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
@@ -182,6 +182,34 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     }
   }
   let model: PetModel | null = chosenId ? buildPetModel(scene, PET_BY_ID[chosenId]) : null;
+  // A short golden burst for a level up, shown beside the player.
+  const LEVEL_MOMENT = 1.4;
+  const burstRoot = new TransformNode('Amikin level burst', scene);
+  const burst = new Craft();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    burst.oval('#ffe27a', Math.cos(a) * 0.85, 0, Math.sin(a) * 0.85, 0.22, 0.22, 0.22);
+    burst.oval('#fff7d6', Math.cos(a) * 1.15, 0.12, Math.sin(a) * 1.15, 0.1, 0.1, 0.1);
+  }
+  burst.oval('#ffd45e', 0, 0.25, 0, 0.42, 0.52, 0.42);
+  burst.finish(burstRoot, 'Amikin level burst', true);
+  burstRoot.setEnabled(false);
+  let pendingLevel = 0,
+    celebrateTime = 0;
+  const levelToast = document.createElement('output');
+  levelToast.className = 'isla-toast isla-levelup';
+  levelToast.hidden = true;
+  document.body.append(levelToast);
+  let levelToastTimer = 0;
+  function showLevelToast(level: number) {
+    const pet = chosenId ? PET_BY_ID[chosenId] : null;
+    if (!pet) return;
+    levelToast.textContent =
+      `Level up! ${pet.name} reached level ${level}. +${LEVEL_GAIN.hp} HP, +${LEVEL_GAIN.attack} Attack, +${LEVEL_GAIN.defense} Defense, +${LEVEL_GAIN.speed} Speed.`;
+    levelToast.hidden = false;
+    clearTimeout(levelToastTimer);
+    levelToastTimer = window.setTimeout(() => (levelToast.hidden = true), 4200);
+  }
   return {
     get guarding() {
       return guard > 0;
@@ -219,6 +247,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         /* storage is optional */
       }
       return result;
+    },
+    /** Celebrate a level up beside the player. Plays when the pet is next seen. */
+    celebrate(level: number) {
+      if (level > 1) pendingLevel = level;
     },
     /** A player can obtain only one Amikin. The choice is permanent. */
     choose(id: string) {
@@ -263,7 +295,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       if (!model) return;
       const visible = land && !!chosenId && following;
       if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
-      if (!visible) return;
+      if (!visible) {
+        if (burstRoot.isEnabled()) burstRoot.setEnabled(false);
+        return;
+      }
       const p = player.position,
         rot = player.rotation.y;
       const fx = Math.sin(rot),
@@ -277,6 +312,31 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       );
       model.root.rotation.y = rot;
       model.flap(time);
+      if (pendingLevel) {
+        const level = pendingLevel;
+        pendingLevel = 0;
+        celebrateTime = LEVEL_MOMENT;
+        showLevelToast(level);
+      }
+      if (celebrateTime > 0) {
+        celebrateTime = Math.max(0, celebrateTime - dt);
+        const k = 1 - celebrateTime / LEVEL_MOMENT;
+        const beat = Math.abs(Math.sin(k * Math.PI * 3)) * (1 - k);
+        model.root.scaling.setAll(1 + 0.38 * beat);
+        const ease = 1 - (1 - k) * (1 - k);
+        burstRoot.setEnabled(true);
+        burstRoot.position.set(
+          model.root.position.x,
+          model.root.position.y + 0.45 + 0.9 * ease,
+          model.root.position.z,
+        );
+        burstRoot.rotation.y = ease * 3.2;
+        burstRoot.scaling.setAll(0.35 + 1.15 * ease);
+        if (celebrateTime <= 0) {
+          model.root.scaling.setAll(1);
+          burstRoot.setEnabled(false);
+        }
+      }
     },
   };
 }

@@ -133,6 +133,26 @@
 .isla-duel [hidden] {
   display: none !important;
 }
+.isla-levelup {
+  max-width: min(90vw, 420px);
+  padding: 11px 18px;
+  text-align: center;
+  background: linear-gradient(135deg, #fff6cf, #ffd45e);
+  color: #4d3108;
+  border: 2px solid #fffdf2;
+  box-shadow: 0 0 0 4px #ffcf5e66, 0 8px 24px #05172f55;
+  animation: isla-levelup-pop 0.4s cubic-bezier(0.2, 1.4, 0.4, 1);
+}
+@keyframes isla-levelup-pop {
+  from {
+    transform: translateX(-50%) scale(0.72);
+    opacity: 0.4;
+  }
+  to {
+    transform: translateX(-50%) scale(1);
+    opacity: 1;
+  }
+}
 @media (max-height: 420px) {
   .isla-duel {
     margin: auto;

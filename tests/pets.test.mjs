@@ -65,3 +65,18 @@ test('the chosen Amikin earns XP and levels from battle wins', () => {
   assert.match(duel, /s\.cooldown = s\.pet\.abilityCooldown;/);
   assert.match(hud, /skills\.growth/);
 });
+
+test('a level up shows a toast and a brief effect on the pet beside the player', () => {
+  const field = read('../src/field-skills.ts');
+  const battle = read('../src/pet-battle.ts');
+  const css = read('../src/pet-battle.css');
+  assert.match(field, /celebrate\(level: number\)/);
+  assert.match(field, /if \(level > 1\) pendingLevel = level;/);
+  assert.match(field, /Amikin level burst/);
+  assert.match(field, /isla-toast isla-levelup/);
+  assert.match(field, /showLevelToast\(level\)/);
+  assert.match(field, /model\.root\.scaling\.setAll\(1 \+ 0\.38 \* beat\)/);
+  assert.match(battle, /skills\.celebrate\(reward\.leveledTo\)/);
+  assert.match(css, /\.isla-levelup/);
+  assert.match(css, /@keyframes isla-levelup-pop/);
+});

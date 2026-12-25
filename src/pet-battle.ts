@@ -230,7 +230,10 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
           : null;
         if (reward) {
           duel.log.push(`${duel.pet.name} gains ${reward.gained} XP.`);
-          if (reward.leveledTo) duel.log.push(`Level up! ${duel.pet.name} reached level ${reward.leveledTo}.`);
+          if (reward.leveledTo) {
+            duel.log.push(`Level up! ${duel.pet.name} reached level ${reward.leveledTo}.`);
+            skills.celebrate(reward.leveledTo);
+          }
         }
         active.dead = true;
         active.respawn = 45;
