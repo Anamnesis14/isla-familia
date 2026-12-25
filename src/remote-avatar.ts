@@ -104,11 +104,18 @@ export function buildRemoteFigure(scene: Scene, parent: TransformNode, character
     const color = accessory === 'wings-angel' ? '#fff8ea' : accessory === 'wings-fairy' ? '#9fe8ff' : '#f39ac1';
     const wingMat = mat('remote wings', color);
     wingMat.backFaceCulling = false;
+    wingMat.alpha = 0.82;
+    const tipMat = mat('remote wing tips', look.top);
+    tipMat.alpha = 0.78;
     for (const side of [-1, 1]) {
       const node = new TransformNode('remote wing side', scene);
       node.parent = body; node.position.set(0, 1.6, -0.25);
-      const wing = MeshBuilder.CreatePlane('remote wing', { width: 0.68, height: 0.52 }, scene);
-      wing.parent = node; wing.position.x = side * 0.42; wing.rotation.y = side * 0.25; wing.material = wingMat;
+      const upper = MeshBuilder.CreateSphere('remote wing upper', { diameter: 1, segments: 10 }, scene);
+      upper.parent = node; upper.position.set(side * 0.24, 0.1, 0);
+      upper.scaling.set(0.48, 0.34, 0.05); upper.rotation.z = side * 0.42; upper.material = wingMat;
+      const lower = MeshBuilder.CreateSphere('remote wing lower', { diameter: 1, segments: 10 }, scene);
+      lower.parent = node; lower.position.set(side * 0.19, -0.16, 0);
+      lower.scaling.set(0.34, 0.27, 0.045); lower.rotation.z = -side * 0.3; lower.material = tipMat;
       wings.push(node);
     }
   }

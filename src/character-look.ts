@@ -432,19 +432,26 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     const alpha = kind === 'wings-angel' ? 0.78 : 0.82;
     const pivot = new TransformNode('look wings pivot', scene);
     pivot.parent = root;
-    pivot.position.set(cx, top - headR * 1.85, backZ);
+    pivot.position.set(cx, top - h * 0.33, backZ);
     const wingW = headR * (kind === 'wings-angel' ? 2.9 : 2.4);
     const wingH = headR * (kind === 'wings-angel' ? 2.1 : 1.75);
+    const wingMat = solid(scene, 'look wing color', color, 0.18, alpha);
+    const tipMat = solid(scene, 'look wing tip color', look.top, 0.16, alpha * 0.9);
+    const lobe = (node: TransformNode, material: typeof wingMat, name: string, w: number, l: number, x: number, y: number, tilt: number) => {
+      const leaf = MeshBuilder.CreateSphere(name, { diameter: 1, segments: 10 }, scene);
+      leaf.parent = node; leaf.position.set(x, y, 0);
+      leaf.scaling.set(w, l, Math.min(w, l) * 0.12); leaf.rotation.z = tilt;
+      leaf.material = material;
+      return leaf;
+    };
     const pairs: { side: TransformNode; sideDir: number; upper: boolean }[] = [];
     for (const dir of [-1, 1]) {
       const node = new TransformNode('look wing side', scene);
       node.parent = pivot;
-      const wing = MeshBuilder.CreatePlane('look wing cloth', { width: wingW, height: wingH }, scene);
-      wing.parent = node; wing.position.x = dir * (wingW / 2 + headR * 0.08);
-      wing.material = solid(scene, 'look wing color', color, 0.18, alpha);
-      const tip = MeshBuilder.CreatePlane('look wing tip', { width: wingW * 0.55, height: wingH * 0.62 }, scene);
-      tip.parent = node; tip.position.set(dir * (wingW * 0.38 + headR * 0.08), -wingH * 0.42, headR * 0.02);
-      tip.material = solid(scene, 'look wing tip color', look.top, 0.16, alpha * 0.9);
+      // Two rounded lobes per side read as wings, not one flat rectangle.
+      lobe(node, wingMat, 'look wing upper', wingW * 0.7, wingH * 0.62, dir * wingW * 0.34, wingH * 0.2, dir * 0.42);
+      lobe(node, wingMat, 'look wing lower', wingW * 0.5, wingH * 0.5, dir * wingW * 0.28, -wingH * 0.3, -dir * 0.3);
+      lobe(node, tipMat, 'look wing tip', wingW * 0.34, wingH * 0.3, dir * wingW * 0.5, wingH * 0.36, dir * 0.5);
       pairs.push({ side: node, sideDir: dir, upper: true });
     }
     animate = (time, moving) => {

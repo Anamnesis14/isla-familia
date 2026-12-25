@@ -154,10 +154,15 @@ body:has(.residential-navigation:not([hidden])) .isla-location-ribbon {display:n
 .residential-open,.settings-toggle,.guide-talk,.basilica-pray,.basilica-light-candle,.jeepney-board-nearby,.garden-action {
   opacity:0;pointer-events:none!important;position:fixed;left:-200vw!important
 }
-/* Keep garden inventory clear of the shortcut buttons on the left edge. */
+/* Online status and garden card stack under the center ribbon, clear of the
+   left shortcuts, joystick and bottom dock. */
+body:has(.isla-adventure-hud) .online-hud {
+  top:calc(var(--top) + 51px);left:50%;transform:translateX(-50%);
+  z-index:19;font-size:10px;letter-spacing:.02em;padding:4px 10px;white-space:nowrap;border-radius:14px
+}
 body:has(.isla-adventure-hud) .garden-hud {
-  top:calc(var(--top) + 108px + 4 * (var(--cell) + 4px) + 8px);left:var(--edge);
-  max-width:var(--status);font-size:11px;z-index:19
+  top:calc(var(--top) + 81px);left:50%;transform:translateX(-50%);
+  max-width:min(330px,60vw);font-size:11px;padding:5px 10px;z-index:19;text-align:left
 }
 .exploration-hud {display:none!important;}
 .isla-vendor-talk,.residential-nearby,.housing-nearby,.housing-nearby-row,.housing-inside {bottom:max(80px,calc(env(safe-area-inset-bottom) + 74px))!important}
