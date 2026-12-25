@@ -42,3 +42,26 @@ test('a player can obtain only one Amikin and battle wild animals with it', () =
   assert.match(duel, /export function duelAbility/);
   assert.match(duel, /export function duelFlee/);
 });
+
+test('the chosen Amikin earns XP and levels from battle wins', () => {
+  const field = read('../src/field-skills.ts');
+  const battle = read('../src/pet-battle.ts');
+  const duel = read('../src/pet-duel.ts');
+  const progress = read('../src/pet-progress.ts');
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(progress, /export const PET_XP_KEY = 'isla-familia:pet-xp-v1'/);
+  assert.match(progress, /export const MAX_PET_LEVEL = 10/);
+  assert.match(progress, /export function growthFor/);
+  assert.match(progress, /export function xpForWild/);
+  assert.match(progress, /export function addPetXp/);
+  assert.match(progress, /export function abilityTier/);
+  assert.match(field, /get growth\(\)/);
+  assert.match(field, /gainWin\(wild: WildDef\)/);
+  assert.match(field, /localStorage\.setItem\(PET_XP_KEY, JSON\.stringify\(\{ pet: chosenId, xp \}\)\)/);
+  assert.match(field, /if \(chosenId \|\| !PET_BY_ID\[id\]\) return false;/);
+  assert.match(battle, /startDuel\(pet, def, \(Date\.now\(\) % 100000\) \+ 1, skills\.growth\)/);
+  assert.match(battle, /skills\.gainWin\(active\.def\)/);
+  assert.match(battle, /Level up!/);
+  assert.match(duel, /s\.cooldown = s\.pet\.abilityCooldown;/);
+  assert.match(hud, /skills\.growth/);
+});

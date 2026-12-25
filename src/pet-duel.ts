@@ -1,4 +1,5 @@
 import { elementMultiplier, type AbilityEffect, type PetDef, type PetElement, type WildDef } from './pet-catalog';
+import type { PetGrowth } from './pet-progress';
 
 export type DuelFighter = {
   name: string;
@@ -10,7 +11,7 @@ export type DuelFighter = {
   speed: number;
 };
 export type DuelState = {
-  pet: DuelFighter & { abilityName: string; abilityDetail: string; abilityEffect: AbilityEffect; abilityPower: number };
+  pet: DuelFighter & { abilityName: string; abilityDetail: string; abilityEffect: AbilityEffect; abilityPower: number; abilityTier: number; abilityCooldown: number; level: number };
   foe: DuelFighter & { intro: string };
   round: number;
   cooldown: number;
@@ -25,20 +26,24 @@ export type DuelState = {
   over: 'win' | 'lose' | 'fled' | null;
 };
 
-export function startDuel(pet: PetDef, wild: WildDef, seed = 20261225): DuelState {
+export function startDuel(pet: PetDef, wild: WildDef, seed = 20261225, growth?: PetGrowth | null): DuelState {
+  const stats = growth?.stats ?? pet.stats;
   return {
     pet: {
       name: pet.name,
       element: pet.element,
-      hp: pet.stats.hp,
-      maxHp: pet.stats.hp,
-      atk: pet.stats.attack,
-      def: pet.stats.defense,
-      speed: pet.stats.speed,
+      hp: stats.hp,
+      maxHp: stats.hp,
+      atk: stats.attack,
+      def: stats.defense,
+      speed: stats.speed,
       abilityName: pet.ability.name,
       abilityDetail: pet.ability.detail,
       abilityEffect: pet.ability.effect,
-      abilityPower: pet.ability.power,
+      abilityPower: growth?.abilityPower ?? pet.ability.power,
+      abilityTier: growth?.abilityTier ?? 0,
+      abilityCooldown: growth?.abilityCooldown ?? 3,
+      level: growth?.level ?? 1,
     },
     foe: {
       name: wild.name,
@@ -181,7 +186,7 @@ function useAbility(s: DuelState) {
       s.log.push(`${p.name} heals ${heal} HP. ${s.foe.name} is numbed.`);
     }
   } else if (effect === 'heal') {
-    const heal = Math.max(8, Math.round(s.pet.maxHp * 0.35));
+    const heal = Math.max(8, Math.round(s.pet.maxHp * (0.35 + 0.04 * s.pet.abilityTier)));
     s.pet.hp = Math.min(s.pet.maxHp, s.pet.hp + heal);
     s.atkDown = 2;
     s.log.push(`${p.name} heals ${heal} HP. ${s.foe.name} is calmed.`);
@@ -192,7 +197,7 @@ function useAbility(s: DuelState) {
       s.log.push(`${s.foe.name} is poisoned.`);
     }
   }
-  s.cooldown = 3;
+  s.cooldown = s.pet.abilityCooldown;
 }
 
 export function duelStrike(s: DuelState): DuelState {

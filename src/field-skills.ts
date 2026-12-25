@@ -1,7 +1,8 @@
 import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
-import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef } from './pet-catalog';
+import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef, type WildDef } from './pet-catalog';
+import { PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
 
 type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
 type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
@@ -157,6 +158,7 @@ function buildPetModel(scene: Scene, pet: PetDef): PetModel {
 
 export function fieldSkills(scene: Scene, player: Mesh) {
   let chosenId: string | null = null;
+  let xp = 0;
   let following = false;
   let guard = 0,
     dash = 0,
@@ -170,6 +172,14 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     following = !!chosenId;
   } catch {
     /* storage is optional */
+  }
+  if (chosenId) {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PET_XP_KEY) || 'null');
+      if (saved && saved.pet === chosenId && Number.isFinite(saved.xp)) xp = Math.max(0, Math.floor(saved.xp));
+    } catch {
+      /* storage is optional */
+    }
   }
   let model: PetModel | null = chosenId ? buildPetModel(scene, PET_BY_ID[chosenId]) : null;
   return {
@@ -194,10 +204,27 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     get pet() {
       return chosenId ? PET_BY_ID[chosenId] : null;
     },
+    /** Level, XP and upgraded stats of the chosen Amikin. */
+    get growth() {
+      return chosenId ? growthFor(PET_BY_ID[chosenId], xp) : null;
+    },
+    /** Add XP from a battle win to the chosen Amikin. */
+    gainWin(wild: WildDef) {
+      if (!chosenId) return null;
+      const result = addPetXp(PET_BY_ID[chosenId], xp, xpForWild(wild));
+      xp = result.xp;
+      try {
+        localStorage.setItem(PET_XP_KEY, JSON.stringify({ pet: chosenId, xp }));
+      } catch {
+        /* storage is optional */
+      }
+      return result;
+    },
     /** A player can obtain only one Amikin. The choice is permanent. */
     choose(id: string) {
       if (chosenId || !PET_BY_ID[id]) return false;
       chosenId = id;
+      xp = 0;
       following = true;
       try {
         localStorage.setItem(PET_STORAGE_KEY, id);

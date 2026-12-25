@@ -141,6 +141,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
   let duel: DuelState | null = null;
   let active: (typeof wilds)[number] | null = null;
   let settled = false;
+  let reward: { gained: number; leveledTo: number | null } | null = null;
 
   function render() {
     if (!duel) return;
@@ -148,7 +149,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     put(foeName, d.foe.name);
     put(petName, d.pet.name);
     put(foeElement, d.foe.element);
-    put(petElement, d.pet.element + ' · your Amikin');
+    put(petElement, d.pet.element + ' · Lv ' + d.pet.level + ' · your Amikin');
     foeHp.style.width = (d.foe.hp / d.foe.maxHp) * 100 + '%';
     petHp.style.width = (d.pet.hp / d.pet.maxHp) * 100 + '%';
     put(foeHpText, 'HP ' + d.foe.hp + ' / ' + d.foe.maxHp);
@@ -173,10 +174,15 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     run.disabled = !!d.over;
     if (d.over) {
       result.hidden = false;
+      let winCopy = `Victory! ${d.pet.name} drove ${d.foe.name} away from the farm animals.`;
+      if (d.over === 'win' && reward) {
+        winCopy += ` +${reward.gained} XP.`;
+        if (reward.leveledTo) winCopy += ` Level up! ${d.pet.name} is now level ${reward.leveledTo}.`;
+      }
       put(
         result,
         d.over === 'win'
-          ? `Victory! ${d.pet.name} drove ${d.foe.name} away from the farm animals.`
+          ? winCopy
           : d.over === 'fled'
             ? 'You stepped away. Your Amikin is safe.'
             : `${d.pet.name} needs rest. You retreat together.`,
@@ -198,7 +204,8 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     }
     active = wilds.find((w) => w.def === def) ?? null;
     settled = false;
-    duel = startDuel(pet, def, (Date.now() % 100000) + 1);
+    reward = null;
+    duel = startDuel(pet, def, (Date.now() % 100000) + 1, skills.growth);
     render();
     dialog.showModal();
   }
@@ -216,6 +223,14 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
           localStorage.setItem(PET_WINS_KEY, String(wins));
         } catch {
           /* storage is optional */
+        }
+        const gain = skills.gainWin(active.def);
+        reward = gain
+          ? { gained: gain.gained, leveledTo: gain.levelAfter > gain.levelBefore ? gain.levelAfter : null }
+          : null;
+        if (reward) {
+          duel.log.push(`${duel.pet.name} gains ${reward.gained} XP.`);
+          if (reward.leveledTo) duel.log.push(`Level up! ${duel.pet.name} reached level ${reward.leveledTo}.`);
         }
         active.dead = true;
         active.respawn = 45;

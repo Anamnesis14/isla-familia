@@ -5,6 +5,7 @@ import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
 import { icon } from './hud-art';
 import { PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
+import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
 
 type Services = {
@@ -205,11 +206,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           if(skills.following)skills.recall();else skills.summon();
           dialog.close();
         });
+        const growth=skills.growth;
+        if(growth){
+          text('Level '+growth.level+(growth.level>=MAX_PET_LEVEL?' · Max level':' · XP '+growth.xpIntoLevel+' / '+growth.xpForNext));
+          text('HP '+growth.stats.hp+' · Attack '+growth.stats.attack+' · Defense '+growth.stats.defense+' · Speed '+growth.stats.speed);
+          text('Battle wins give XP. Each level adds +'+LEVEL_GAIN.hp+' HP, +'+LEVEL_GAIN.attack+' Attack, +'+LEVEL_GAIN.defense+' Defense and +'+LEVEL_GAIN.speed+' Speed. The ability grows stronger at level 4, 7 and 10, and its cooldown drops at level 7.');
+        }
         text('Characteristic: '+chosen.trait);
         text('Ability — '+chosen.ability.name+': '+chosen.ability.detail);
         text('Strength: '+chosen.strength.text);
         text('Weakness: '+chosen.weakness.text);
-        text('HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed);
+        text('Base stats: HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed);
         text('Battle wins: '+petWins());
         text('Wild animals live at the Farm. Walk near one and tap Battle. Your Amikin fights the wild animals to protect the farm animals.');
         text('Other Amikin are locked because you already chose '+chosen.name+'.');
