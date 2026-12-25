@@ -8,7 +8,15 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
   const root = document.createElement('div');
   root.className = 'housing-ui';
   root.innerHTML = `
-    <button type="button" class="housing-nearby" hidden></button>
+    <div class="housing-nearby-row" hidden>
+      <button type="button" class="housing-nearby"></button>
+      <button type="button" class="housing-nearby-enter" hidden></button>
+    </div>
+    <div class="housing-inside" hidden>
+      <span class="housing-inside-title">Inside home</span>
+      <button type="button" class="housing-btn housing-inside-furnish">Furnish</button>
+      <button type="button" class="housing-btn housing-inside-exit">Exit home</button>
+    </div>
     <div class="housing-shade" hidden>
       <section class="housing-dialog" role="dialog" aria-modal="true" aria-labelledby="housing-title">
         <header><div><small>HOME PLOTS</small><h2 id="housing-title">Plot details</h2></div><button type="button" class="housing-close" aria-label="Close">×</button></header>
@@ -19,17 +27,24 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
   document.body.appendChild(root);
   const shade = root.querySelector<HTMLElement>('.housing-shade')!;
   const body = root.querySelector<HTMLElement>('.housing-body')!;
+  const nearbyRow = root.querySelector<HTMLElement>('.housing-nearby-row')!;
   const nearby = root.querySelector<HTMLButtonElement>('.housing-nearby')!;
+  const nearbyEnter = root.querySelector<HTMLButtonElement>('.housing-nearby-enter')!;
+  const insideBar = root.querySelector<HTMLElement>('.housing-inside')!;
+  const insideFurnish = root.querySelector<HTMLButtonElement>('.housing-inside-furnish')!;
+  const insideExit = root.querySelector<HTMLButtonElement>('.housing-inside-exit')!;
   const closeBtn = root.querySelector<HTMLButtonElement>('.housing-close')!;
   const toast = root.querySelector<HTMLElement>('.housing-toast')!;
   let lots: any[] = [];
   let selectedPlot: number | null = null;
   let interiorMode = false;
-  let outdoorState: { x: number; z: number; rot: number } | null = null;
+  let activeInteriorPlot: number | null = null;
+  let outdoorState: { x: number; y: number; z: number; rot: number } | null = null;
   const houseMeshes = new Map<number, TransformNode>();
   const houseSignatures = new Map<number, string>();
   const interiorMeshes = new Map<number, TransformNode>();
   const interiorFurniture = new Map<number, TransformNode[]>();
+  const interiorShell = new Map<number, { walls: { axis: 'x' | 'z'; side: number; mesh: Mesh }[]; ceiling: Mesh; w: number; d: number; h: number }>();
 
   function showToast(msg: string) { toast.textContent = msg; toast.hidden = false; window.setTimeout(() => { toast.hidden = true; }, 3200); }
   function lotById(id: number) { return lots.find(l => l.plotId === id) || null; }
@@ -236,12 +251,22 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     const w = 12, d = 10, h = 3.2;
     const floor = MeshBuilder.CreateBox('floor', { width: w, height: 0.15, depth: d }, scene);
     floor.position.set(0, 0.075, 0); floor.material = floorMat; floor.parent = root; floor.checkCollisions = true;
-    for (const [x, z, ww, dd] of [[0, -d / 2, w, 0.15], [0, d / 2, w, 0.15], [-w / 2, 0, 0.15, d], [w / 2, 0, 0.15, d]] as any[]) {
-      const wall = MeshBuilder.CreateBox('wall', { width: ww === 0.15 ? 0.15 : ww, height: h, depth: ww === 0.15 ? d : 0.15 }, scene);
-      wall.position.set(x, h / 2, z); wall.material = wallMat; wall.parent = root; wall.checkCollisions = true;
+    const shell = { walls: [] as { axis: 'x' | 'z'; side: number; mesh: Mesh }[], ceiling: null as unknown as Mesh, w, d, h };
+    const wallSpecs: { axis: 'x' | 'z'; side: number; x: number; z: number; width: number; depth: number }[] = [
+      { axis: 'z', side: -1, x: 0, z: -d / 2, width: w, depth: 0.15 },
+      { axis: 'z', side: 1, x: 0, z: d / 2, width: w, depth: 0.15 },
+      { axis: 'x', side: -1, x: -w / 2, z: 0, width: 0.15, depth: d },
+      { axis: 'x', side: 1, x: w / 2, z: 0, width: 0.15, depth: d },
+    ];
+    for (const spec of wallSpecs) {
+      const wall = MeshBuilder.CreateBox('wall', { width: spec.width, height: h, depth: spec.depth }, scene);
+      wall.position.set(spec.x, h / 2, spec.z); wall.material = wallMat; wall.parent = root; wall.checkCollisions = true;
+      shell.walls.push({ axis: spec.axis, side: spec.side, mesh: wall });
     }
     const ceil = MeshBuilder.CreateBox('ceil', { width: w, height: 0.15, depth: d }, scene);
     ceil.position.set(0, h, 0); ceil.material = roofMat; ceil.parent = root;
+    shell.ceiling = ceil;
+    interiorShell.set(plotId, shell);
     // Skirting boards and a beam across the ceiling give the room depth.
     const intTrim = material('int trim ' + plotId, design.accent);
     for (const side of [-1, 1]) {
@@ -371,6 +396,31 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     interiorFurniture.set(plotId, built);
   }
 
+  // Cutaway: hide the wall between the camera and the room, and the ceiling
+  // when the camera is above it, so the inside of the house is always visible.
+  function updateInteriorView() {
+    if (activeInteriorPlot === null) return;
+    const shell = interiorShell.get(activeInteriorPlot);
+    const root = interiorMeshes.get(activeInteriorPlot);
+    if (!shell || !root) return;
+    const lx = camera.position.x - root.position.x;
+    const lz = camera.position.z - root.position.z;
+    const ly = camera.position.y - root.position.y;
+    for (const wall of shell.walls) {
+      const local = wall.axis === 'x' ? lx : lz;
+      const half = (wall.axis === 'x' ? shell.w : shell.d) / 2;
+      const hidden = wall.side > 0 ? local > half : local < -half;
+      wall.mesh.setEnabled(!hidden);
+    }
+    shell.ceiling.setEnabled(ly < shell.h - 0.1);
+  }
+  function resetInteriorView() {
+    if (activeInteriorPlot === null) return;
+    const shell = interiorShell.get(activeInteriorPlot);
+    if (!shell) return;
+    for (const wall of shell.walls) wall.mesh.setEnabled(true);
+    shell.ceiling.setEnabled(true);
+  }
   function enterInterior(plotId: number) {
     const lot = lotById(plotId);
     if (!lot || !lot.houseId) { showToast('No house here yet.'); return; }
@@ -379,23 +429,32 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       interiorMeshes.set(plotId, buildInterior(plotId, lot.houseId));
     }
     void rebuildInteriorFurniture(plotId);
-    outdoorState = { x: player.position.x, z: player.position.z, rot: player.rotation.y };
+    outdoorState = { x: player.position.x, y: player.position.y, z: player.position.z, rot: player.rotation.y };
     interiorMode = true;
+    activeInteriorPlot = plotId;
     player.position.set(0, 1.12, 500);
     camera.alpha = 0; camera.radius = 12; camera.beta = 1.2;
+    // The follow camera is paused indoors, so point its target at the room.
+    camera.target.set(0, 2.15, 500);
     resetMovement();
-    showInteriorPanel(plotId);
+    shade.hidden = true;
+    nearbyRow.hidden = true;
+    insideBar.hidden = false;
+    updateInteriorView();
   }
   function exitInterior() {
     if (!outdoorState) return;
+    resetInteriorView();
+    activeInteriorPlot = null;
     interiorMode = false;
-    player.position.set(outdoorState.x, 1.12, outdoorState.z);
+    player.position.set(outdoorState.x, outdoorState.y, outdoorState.z);
     player.rotation.y = outdoorState.rot;
+    camera.target.set(outdoorState.x, outdoorState.y + 1.03, outdoorState.z);
     outdoorState = null;
     hidePanels();
   }
 
-  function hidePanels() { shade.hidden = true; nearby.hidden = true; }
+  function hidePanels() { shade.hidden = true; nearbyRow.hidden = true; insideBar.hidden = true; }
 
   function showPlotDialog(plotId: number) {
     selectedPlot = plotId;
@@ -405,6 +464,12 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     const title = document.createElement('h3'); title.textContent = 'Plot ' + plotNumber(plotId); body.appendChild(title);
     const info = document.createElement('p'); info.textContent = (lot?.ownerName ? 'Home of ' + lot.ownerName : 'Vacant') + ' · ' + (lot?.houseId ? (HOUSE_BY_ID[lot.houseId]?.name || lot.houseId) : 'No house yet');
     body.appendChild(info);
+
+    if (lot?.houseId && lot.ownerId === economy.state.session?.player?.id) {
+      const enterBtn = document.createElement('button'); enterBtn.className = 'housing-btn housing-enter-home'; enterBtn.textContent = 'Enter home';
+      enterBtn.onclick = () => { shade.hidden = true; enterInterior(plotId); };
+      body.appendChild(enterBtn);
+    }
 
     if (!lot?.ownerId) {
       const claimBtn = document.createElement('button'); claimBtn.className = 'housing-btn'; claimBtn.textContent = 'Claim this lot';
@@ -536,12 +601,6 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
         }
       })();
 
-      if (lot.houseId) {
-        const enterBtn = document.createElement('button'); enterBtn.className = 'housing-btn'; enterBtn.textContent = 'Enter home';
-        enterBtn.onclick = () => { shade.hidden = true; enterInterior(plotId); };
-        body.appendChild(enterBtn);
-      }
-
       // Leave a lot: clears the plot, keeps owned house designs, returns furniture.
       const leaveBtn = document.createElement('button'); leaveBtn.className = 'housing-btn'; leaveBtn.textContent = 'Leave this lot';
       const leaveNote = document.createElement('p'); leaveNote.textContent = 'Leaving frees the plot and returns placed furniture to your bag.'; leaveNote.hidden = true;
@@ -666,19 +725,28 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       const d = Math.hypot(player.position.x - e.x, player.position.z - e.z);
       if (d < best) { best = d; nearest = plot; }
     }
-    if (!nearest) { nearby.hidden = true; return; }
+    if (!nearest) { nearbyRow.hidden = true; return; }
     const lot = lotById(nearest.id);
-    nearby.hidden = false;
+    nearbyRow.hidden = false;
     nearby.textContent = 'Plot ' + plotNumber(nearest.id) + ' · ' + (lot?.ownerName ? lot.ownerName + ' home' : 'Vacant');
     nearby.onclick = () => showPlotDialog(nearest.id);
+    const canEnter = !!(lot?.houseId && canAccess(lot));
+    nearbyEnter.hidden = !canEnter;
+    if (canEnter) {
+      const own = lot.ownerId === economy.state.session?.player?.id;
+      nearbyEnter.textContent = own ? 'Enter home' : 'Visit home';
+      nearbyEnter.onclick = () => { nearbyRow.hidden = true; enterInterior(nearest.id); };
+    }
   }
 
+  insideFurnish.onclick = () => { if (activeInteriorPlot !== null) showInteriorPanel(activeInteriorPlot); };
+  insideExit.onclick = () => { exitInterior(); };
   closeBtn.onclick = () => { shade.hidden = true; };
   shade.addEventListener('click', e => { if (e.target === shade) shade.hidden = true; });
 
   return {
     update(dt: number) {
-      if (interiorMode) return;
+      if (interiorMode) { updateInteriorView(); return; }
       updateNearby();
     },
     isOpen: () => !shade.hidden,
@@ -694,7 +762,12 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
 const style = document.createElement('style');
 style.textContent = `
 .housing-ui [hidden]{display:none!important}
-.housing-nearby{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:24;padding:9px 16px;border:2px solid #f4d396;border-radius:22px;background:#315d58ee;color:#fff8e6;font:700 13px system-ui;touch-action:manipulation;cursor:pointer}
+.housing-nearby-row{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:24;display:flex;gap:8px;align-items:center;justify-content:center;max-width:94vw}
+.housing-nearby,.housing-nearby-enter{padding:9px 16px;border:2px solid #f4d396;border-radius:22px;background:#315d58ee;color:#fff8e6;font:700 13px system-ui;touch-action:manipulation;cursor:pointer;white-space:nowrap}
+.housing-nearby-enter{background:#d9952fee;border-color:#fff0c4;color:#2b1c07}
+.housing-inside{position:fixed;left:50%;bottom:18%;transform:translateX(-50%);z-index:25;display:flex;gap:8px;align-items:center;padding:6px 8px 6px 14px;border:2px solid #f4d396;border-radius:22px;background:#1c3b46e6;color:#fff8e6;font:700 12px system-ui;max-width:94vw}
+.housing-inside-title{white-space:nowrap}
+.housing-enter-home{font-size:14px;padding:11px 14px;background:#b97a1f}
 .housing-shade{position:fixed;inset:0;z-index:46;background:#123f4d78;display:grid;place-items:center;padding:10px}
 .housing-dialog{width:min(420px,94vw);box-sizing:border-box;max-height:calc(100vh - 20px);max-height:calc(100dvh - 20px);overflow:auto;overscroll-behavior:contain;touch-action:pan-y;background:#fff6dd;border:2px solid #dbbe8e;border-radius:20px;padding:14px 18px;color:#284d46}
 .housing-dialog header{display:flex;justify-content:space-between;align-items:center}

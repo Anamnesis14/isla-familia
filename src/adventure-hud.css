@@ -160,7 +160,7 @@ body:has(.isla-adventure-hud) .garden-hud {
   max-width:var(--status);font-size:11px;z-index:19
 }
 .exploration-hud {display:none!important;}
-.isla-vendor-talk,.residential-nearby,.housing-nearby {bottom:max(80px,calc(env(safe-area-inset-bottom) + 74px))!important}
+.isla-vendor-talk,.residential-nearby,.housing-nearby,.housing-nearby-row,.housing-inside {bottom:max(80px,calc(env(safe-area-inset-bottom) + 74px))!important}
 .game-settings {top:var(--top);right:var(--far)}
 .settings-panel {max-height:calc(100dvh - 24px)}
 /* Shared panel surfaces, with a deeper tint for long text. */
