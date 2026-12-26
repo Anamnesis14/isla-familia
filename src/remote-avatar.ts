@@ -109,13 +109,16 @@ export function buildRemoteFigure(scene: Scene, parent: TransformNode, character
     tipMat.alpha = 0.78;
     for (const side of [-1, 1]) {
       const node = new TransformNode('remote wing side', scene);
-      node.parent = body; node.position.set(0, 1.6, -0.25);
+      node.parent = body; node.position.set(0, 1.62, -0.2);
+      const root = MeshBuilder.CreateSphere('remote wing root', { diameter: 1, segments: 8 }, scene);
+      root.parent = node; root.position.set(0, 0.07, 0);
+      root.scaling.set(0.2, 0.36, 0.14); root.material = wingMat;
       const upper = MeshBuilder.CreateSphere('remote wing upper', { diameter: 1, segments: 10 }, scene);
-      upper.parent = node; upper.position.set(side * 0.24, 0.1, 0);
-      upper.scaling.set(0.48, 0.34, 0.05); upper.rotation.z = side * 0.42; upper.material = wingMat;
+      upper.parent = node; upper.position.set(side * 0.32, 0.13, 0);
+      upper.scaling.set(0.65, 0.46, 0.06); upper.rotation.z = side * 0.42; upper.material = wingMat;
       const lower = MeshBuilder.CreateSphere('remote wing lower', { diameter: 1, segments: 10 }, scene);
-      lower.parent = node; lower.position.set(side * 0.19, -0.16, 0);
-      lower.scaling.set(0.34, 0.27, 0.045); lower.rotation.z = -side * 0.3; lower.material = tipMat;
+      lower.parent = node; lower.position.set(side * 0.25, -0.21, 0);
+      lower.scaling.set(0.46, 0.36, 0.05); lower.rotation.z = -side * 0.3; lower.material = tipMat;
       wings.push(node);
     }
   }

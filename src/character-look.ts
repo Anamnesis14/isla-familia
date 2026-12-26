@@ -432,9 +432,9 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     const alpha = kind === 'wings-angel' ? 0.78 : 0.82;
     const pivot = new TransformNode('look wings pivot', scene);
     pivot.parent = root;
-    pivot.position.set(cx, top - h * 0.33, backZ);
-    const wingW = headR * (kind === 'wings-angel' ? 2.9 : 2.4);
-    const wingH = headR * (kind === 'wings-angel' ? 2.1 : 1.75);
+    pivot.position.set(cx, top - h * 0.34, cz - depth * 0.24 - headR * 0.16);
+    const wingW = headR * (kind === 'wings-angel' ? 3.9 : 3.25);
+    const wingH = headR * (kind === 'wings-angel' ? 2.8 : 2.35);
     const wingMat = solid(scene, 'look wing color', color, 0.18, alpha);
     const tipMat = solid(scene, 'look wing tip color', look.top, 0.16, alpha * 0.9);
     const lobe = (node: TransformNode, material: typeof wingMat, name: string, w: number, l: number, x: number, y: number, tilt: number) => {
@@ -444,6 +444,8 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
       leaf.material = material;
       return leaf;
     };
+    // Wing root sits inside the back so the wings stay joined to the body.
+    lobe(pivot, wingMat, 'look wing root', wingW * 0.3, wingH * 0.5, 0, wingH * 0.04, 0);
     const pairs: { side: TransformNode; sideDir: number; upper: boolean }[] = [];
     for (const dir of [-1, 1]) {
       const node = new TransformNode('look wing side', scene);
