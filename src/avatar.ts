@@ -142,6 +142,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   pivot.parent=player;
   let pose:TravelPose='land',time=0,strike=0;
   let limbs:{node:TransformNode,side:number,leg:boolean}[]=[];
+  let toes:{node:TransformNode,side:number,foot:boolean}[]=[];
+  // Winged characters float a little and stand on tip-toe while hovering.
+  let flying=false,hovering=false;
   let look:CharacterLook=normalizeLook((()=>{try{return JSON.parse(localStorage.getItem(LOOK_STORAGE)||'null');}catch{return null;}})());
   let lookTicket=0, attachments:Attachment[]=[], modelBounds:{min:Vector3,max:Vector3}|null=null;
   function clearAttachments(){for(const item of attachments){item.root.dispose(false,true);item.root.getChildMeshes().forEach(m=>m.material?.dispose());}attachments=[];}
@@ -167,9 +170,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   });
   scene.onAfterAnimationsObservable.add(()=>{
     const emote=pose==='land'&&!strike?procAction:null;
-    if(pose==='land'&&strike===0&&!emote)return;
+    const hover=flying&&hovering&&strike===0&&!emote;
+    if(pose==='land'&&strike===0&&!emote&&!hover)return;
     const seated=pose==='ride';
-    for(const {node,side,leg} of limbs){
+    for(const {node,side,leg} of (hover?[]:limbs)){
       if(strike>0&&(leg||side===-1))continue;
       const q=node.rotationQuaternion;if(!q)continue;
       rest.set(node,q.clone());
@@ -204,6 +208,15 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
         }
       }
       q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,roll));
+    }
+    if(hover){
+      // Point the feet down and ease the knees, like a light tip-toe in air.
+      for(const {node,side,foot} of toes){
+        const q=node.rotationQuaternion;if(!q)continue;
+        rest.set(node,q.clone());
+        const wobble=Math.sin(time*2.1+side)*.05;
+        q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,foot?-0.62+wobble:-0.22+wobble,0));
+      }
     }
   });
   let model:Model|null=null;
@@ -298,6 +311,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       root.parent=pivot;
       limbs=result.transformNodes.filter(n=>/^(upper(arm|leg)\.[lr]|(Left|Right)(Arm|UpLeg))$/i.test(n.name))
         .map(node=>({node,side:/left|\.l$/i.test(node.name)?-1:1,leg:/leg/i.test(node.name)}));
+      toes=result.transformNodes.filter(n=>/^(Left|Right)(Foot|Toes|Leg)$|^(foot|toes|lowerleg)\.(l|r)$/i.test(n.name))
+        .map(node=>({node,side:/left|\.l$/i.test(node.name)?-1:1,foot:/foot|toes/i.test(node.name)}));
       root.getChildMeshes().forEach(mesh=>{
         mesh.isPickable = false;
         mesh.checkCollisions = false;
@@ -375,6 +390,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       }
       const swimming=pose==='swim'||pose==='dive';
       const idle=pose==='land'&&motion==='idle'&&!actionGroup&&!procAction;
+      const winged=look.accessory==='wings-fairy'||look.accessory==='wings-angel'||look.accessory==='wings-butterfly';
+      flying=winged&&pose==='land';
+      hovering=flying&&idle;
       let moodX=0,moodY=0,moodZ=0;
       if(idle){
         switch(look.expression){
@@ -394,7 +412,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
       pivot.rotation.z+=(moodZ+sway-pivot.rotation.z)*(1-Math.exp(-7*dt));
-      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:0)+moodY+bounce;
+      // Wings lift the feet off the ground, with a slow bob while hovering.
+      const lift=flying?(hovering?.17+.03*Math.sin(time*2.1):.05):0;
+      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce;
       if(pose!=='land')motion='idle';
       requestedMotion=motion;
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);

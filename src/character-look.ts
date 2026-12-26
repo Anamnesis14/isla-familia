@@ -433,7 +433,9 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     const alpha = kind === 'wings-angel' ? 0.78 : 0.82;
     const pivot = new TransformNode('look wings pivot', scene);
     pivot.parent = root;
-    pivot.position.set(cx, top - h * 0.34, cz - depth * 0.24 - headR * 0.16);
+    // The wing pair joins between the shoulder blades. Put that join on the
+    // upper back so the wings touch the body instead of floating behind it.
+    pivot.position.set(cx, top - h * 0.32, cz - depth * 0.22 - headR * 0.05);
     const wingW = headR * (kind === 'wings-angel' ? 3.9 : 3.25);
     const wingH = headR * (kind === 'wings-angel' ? 2.8 : 2.35);
     const wingMat = solid(scene, 'look wing color', color, 0.18, alpha);
@@ -462,17 +464,24 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     // The simple shapes above show until the model is ready and are a fallback.
     const mount = new TransformNode('look wing model', scene);
     mount.parent = pivot;
-    mount.rotation.y = Math.PI;
+    // The model's arch faces forward over the shoulders and its long feathers
+    // hang behind, so it faces the same way as the character.
+    const tilt = new TransformNode('look wing tilt', scene);
+    tilt.parent = mount;
+    tilt.rotation.x = 0.16;
     const span = headR * (kind === 'wings-angel' ? 8.6 : 7.6);
+    const wingScale = span / 1.89;
+    // The model's join point is above its origin; offset it onto the pivot.
+    const joinY = 0.29 * wingScale, joinZ = 0.02 * wingScale;
     let modelReady = false, released = false;
     root.onDisposeObservable.add(() => { released = true; });
     void SceneLoader.ImportMeshAsync('', '/models/', 'wing-pair.glb', scene).then((loaded) => {
       const holder = loaded.meshes[0];
       if (released) { holder.dispose(false, true); return; }
-      holder.parent = mount;
-      holder.position.set(0, 0, 0);
+      holder.parent = tilt;
+      holder.position.set(0, -joinY, -joinZ);
       holder.rotation.set(0, 0, 0);
-      holder.scaling.setAll(span / 1.89);
+      holder.scaling.setAll(wingScale);
       for (const mesh of loaded.meshes) {
         mesh.isPickable = false;
         const pbr = mesh.material as PBRMaterial | null;
@@ -488,7 +497,11 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     }).catch((error) => console.warn('Wing model failed to load', error));
     animate = (time, moving) => {
       const speed = moving ? 9 : 3.2, swing = Math.sin(time * speed) * (moving ? 0.42 : 0.14);
-      if (modelReady) { mount.rotation.y = Math.PI + swing * 0.9; return; }
+      if (modelReady) {
+        mount.rotation.y = swing * 0.9;
+        tilt.rotation.x = 0.16 + Math.sin(time * speed + 0.6) * 0.06;
+        return;
+      }
       for (const item of pairs) item.side.rotation.y = item.sideDir * (0.35 + swing);
     };
   } else if (kind === 'boots') {
