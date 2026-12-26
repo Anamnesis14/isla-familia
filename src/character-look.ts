@@ -1,7 +1,8 @@
 import {
-  Color3, MeshBuilder, PBRMaterial, Scene, StandardMaterial, Texture, TransformNode, Vector3,
-  type AbstractMesh, type BaseTexture, type Material
+  Color3, Material, MeshBuilder, PBRMaterial, Scene, SceneLoader, StandardMaterial, Texture, TransformNode, Vector3,
+  type AbstractMesh, type BaseTexture, type Mesh
 } from '@babylonjs/core';
+import '@babylonjs/loaders/glTF';
 
 /** Stage 02 character look: archetype presets, color options, modular accessories.
  * Everything here is cosmetic. It grants no powers, weapons, pets or equipment. */
@@ -437,11 +438,12 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     const wingH = headR * (kind === 'wings-angel' ? 2.8 : 2.35);
     const wingMat = solid(scene, 'look wing color', color, 0.18, alpha);
     const tipMat = solid(scene, 'look wing tip color', look.top, 0.16, alpha * 0.9);
+    const shapeMeshes: Mesh[] = [];
     const lobe = (node: TransformNode, material: typeof wingMat, name: string, w: number, l: number, x: number, y: number, tilt: number) => {
       const leaf = MeshBuilder.CreateSphere(name, { diameter: 1, segments: 10 }, scene);
       leaf.parent = node; leaf.position.set(x, y, 0);
       leaf.scaling.set(w, l, Math.min(w, l) * 0.12); leaf.rotation.z = tilt;
-      leaf.material = material;
+      leaf.material = material; shapeMeshes.push(leaf);
       return leaf;
     };
     // Wing root sits inside the back so the wings stay joined to the body.
@@ -456,8 +458,37 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
       lobe(node, tipMat, 'look wing tip', wingW * 0.34, wingH * 0.3, dir * wingW * 0.5, wingH * 0.36, dir * 0.5);
       pairs.push({ side: node, sideDir: dir, upper: true });
     }
+    // CC0 wing pair (Mint, white angel wings) with the game's tint per kind.
+    // The simple shapes above show until the model is ready and are a fallback.
+    const mount = new TransformNode('look wing model', scene);
+    mount.parent = pivot;
+    mount.rotation.y = Math.PI;
+    const span = headR * (kind === 'wings-angel' ? 8.6 : 7.6);
+    let modelReady = false, released = false;
+    root.onDisposeObservable.add(() => { released = true; });
+    void SceneLoader.ImportMeshAsync('', '/models/', 'wing-pair.glb', scene).then((loaded) => {
+      const holder = loaded.meshes[0];
+      if (released) { holder.dispose(false, true); return; }
+      holder.parent = mount;
+      holder.position.set(0, 0, 0);
+      holder.rotation.set(0, 0, 0);
+      holder.scaling.setAll(span / 1.89);
+      for (const mesh of loaded.meshes) {
+        mesh.isPickable = false;
+        const pbr = mesh.material as PBRMaterial | null;
+        if (pbr && 'albedoColor' in pbr) {
+          pbr.albedoColor = Color3.FromHexString(color);
+          pbr.metallic = 0; pbr.roughness = 0.9;
+          pbr.backFaceCulling = false;
+          if (alpha < 1) { pbr.alpha = alpha; pbr.transparencyMode = Material.MATERIAL_ALPHABLEND; }
+        }
+      }
+      for (const leaf of shapeMeshes) leaf.dispose();
+      modelReady = true;
+    }).catch((error) => console.warn('Wing model failed to load', error));
     animate = (time, moving) => {
       const speed = moving ? 9 : 3.2, swing = Math.sin(time * speed) * (moving ? 0.42 : 0.14);
+      if (modelReady) { mount.rotation.y = Math.PI + swing * 0.9; return; }
       for (const item of pairs) item.side.rotation.y = item.sideDir * (0.35 + swing);
     };
   } else if (kind === 'boots') {
