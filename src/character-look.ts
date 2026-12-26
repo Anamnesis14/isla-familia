@@ -3,6 +3,11 @@ import {
   type AbstractMesh, type BaseTexture, type Mesh
 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
+import { MeshoptCompression } from '@babylonjs/core/Meshes/Compression/meshoptCompression';
+
+// Compressed GLB files (EXT_meshopt_compression) need the meshopt decoder.
+// Serve our own copy so the game never depends on an external CDN.
+MeshoptCompression.Configuration = { decoder: { url: '/vendor/meshopt_decoder.js' } };
 
 /** Stage 02 character look: archetype presets, color options, modular accessories.
  * Everything here is cosmetic. It grants no powers, weapons, pets or equipment. */
