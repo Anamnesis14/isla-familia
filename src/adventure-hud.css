@@ -147,7 +147,12 @@ html[data-joystick-side="left"] .isla-adventure-hud .isla-hud-interact[data-capt
 .mobile-ui .stick-base.running .stick-run-ring {box-shadow:0 0 10px #91ffe1,inset 0 0 8px #91ffe1;border:1px solid #a4ffea}
 /* Keep camera gestures clear and use the existing control handlers. */
 body:has(.isla-adventure-hud) .isla-controls-hint {
-  left:var(--edge)!important;bottom:calc(var(--base) + 2 * var(--cell) + 22px)!important;font:600 11px/1.3 system-ui
+  left:var(--edge)!important;
+  bottom:min(calc(var(--base) + 2 * var(--cell) + 16px),calc(100dvh - 257px))!important;
+  font:600 11px/1.3 system-ui
+}
+@media(max-height:349px) {
+  body:has(.isla-adventure-hud) .isla-controls-hint {display:none!important}
 }
 body:has(.isla-adventure-hud) :is(.guide-objective,.basilica-location,.isla-old-overlay,.isla-old-map-link),
 body:has(.residential-navigation:not([hidden])) .isla-location-ribbon {display:none}
