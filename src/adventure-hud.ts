@@ -4,7 +4,7 @@ import { GUIDE } from './bayanihan-guide-state';
 import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
 import { icon } from './hud-art';
-import { PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
+import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
 
@@ -191,7 +191,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
     services.reset();
     const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
-    select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Amikin · Choose one partner'):'Menu');
+    select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Zodiac Guardians · Choose a companion'):'Menu');
     content.replaceChildren();
     if(page==='menu'){
       for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
@@ -220,10 +220,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         text('Battle wins: '+petWins());
         text('Wild animals live at the Farm. Walk near one and tap Battle. Your Amikin fights the wild animals to protect the farm animals.');
         text('Other Amikin are locked because you already chose '+chosen.name+'.');
-        for(const pet of PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
+        for(const pet of ALL_PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
       }else{
-        text('Choose ONE Amikin partner. You can obtain only one. Each has its own ability, characteristic, strength and weakness. Walk to the Farm to battle wild animals.');
-        for(const pet of PETS) petCard(pet);
+        text('Choose any of the 12 Zodiac Guardians or a classic Amikin companion. Your selected pet follows you and can battle wild animals at the Farm.');
+        for(const pet of ALL_PETS) petCard(pet);
       }
     }else if(page==='profile'){
       row(name.textContent||'Explorer','Level '+discoveries().size);
