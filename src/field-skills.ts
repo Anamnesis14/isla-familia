@@ -266,6 +266,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       }
       model?.root.dispose();
       model = buildPetModel(scene, PET_BY_ID[id]);
+      model.root.position.copyFrom(player.position);
       model.root.setEnabled(land);
       return true;
     },
@@ -305,10 +306,16 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         fz = Math.cos(rot),
         rx = Math.cos(rot),
         rz = -Math.sin(rot);
+      const targetX = p.x - fx * 1.45 + rx * 1.05;
+      const targetY = p.y - 1.01 + model.hover + 0.09 * Math.sin(time * 3);
+      const targetZ = p.z - fz * 1.45 + rz * 1.05;
+      const gap = Math.hypot(targetX - model.root.position.x, targetZ - model.root.position.z);
+      // Smooth pursuit during walking/running; snap safely after fast travel or large teleports.
+      const blend = gap > 18 ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 5 ? 9 : 5));
       model.root.position.set(
-        p.x - fx * 0.95 + rx * 0.85,
-        p.y - 1.01 + model.hover + 0.09 * Math.sin(time * 3),
-        p.z - fz * 0.95 + rz * 0.85,
+        model.root.position.x + (targetX - model.root.position.x) * blend,
+        model.root.position.y + (targetY - model.root.position.y) * blend,
+        model.root.position.z + (targetZ - model.root.position.z) * blend,
       );
       model.root.rotation.y = rot;
       model.flap(time);
