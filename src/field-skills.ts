@@ -8,7 +8,7 @@ import { LEVEL_GAIN, PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-pr
 type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
 type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
 
-function buildPetModel(scene: Scene, pet: PetDef): PetModel {
+export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
   if (pet.id.startsWith('zodiac-')) return buildGuardian(scene, pet);
   const root = new TransformNode('Amikin ' + pet.name, scene);
   const { color, accent } = pet;

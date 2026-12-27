@@ -1,3 +1,4 @@
+import { portraits } from './pet-portraits';
 import { STOPS, VILLAGE_CENTERS, type StopId } from './travel-routes';
 import { docks, dojo, midway, targets, gateFrame, marketFront, onGateApproach, distance, type Point } from './expansion-layout';
 import { GUIDE } from './bayanihan-guide-state';
@@ -152,7 +153,59 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const {skills}=services;
   let confirmPet:string|null=null;
   const petWins=()=>{try{return Number(localStorage.getItem(PET_WINS_KEY))||0;}catch{return 0;}};
+  const studio=portraits();
+  let zodiac=true;
+  let preview:PetDef|null=null;
+  let shelfScroll=0;
+  dialog.addEventListener('close',()=>{
+    studio.dispose();preview=null;confirmPet=null;shelfScroll=0;
+  });
+  function portrait(pet:PetDef,large=false){
+    const art=document.createElement('div');
+    art.className='guardian-art';
+    art.style.setProperty('--coat',pet.color);
+    art.style.setProperty('--trim',pet.accent);
+    art.dataset.initial=pet.name[0];
+    const canvas=document.createElement('canvas');
+    canvas.width=canvas.height=large?256:144;
+    canvas.setAttribute('aria-hidden','true');
+    art.append(canvas);
+    return {art,canvas,pet};
+  }
+  function gallery(){
+    const tabs=document.createElement('div');tabs.className='guardian-tabs';
+    for(const group of [true,false]){
+      const tab=document.createElement('button');
+      tab.textContent=group?'Zodiac Guardians':'Classic Amikin';
+      tab.setAttribute('aria-pressed',String(zodiac===group));
+      tab.onclick=()=>{zodiac=group;shelfScroll=0;show('pet');};
+      tabs.append(tab);
+    }
+    const grid=document.createElement('div');grid.className='guardian-grid';
+    const pictures=[];
+    for(const pet of ALL_PETS){
+      if(pet.id.startsWith('zodiac-')!==zodiac)continue;
+      const button=document.createElement('button');
+      const picture=portrait(pet);pictures.push(picture);
+      const label=document.createElement('small');
+      label.textContent=zodiac?pet.trait.split(' ')[0]:pet.element;
+      const name=document.createElement('strong');name.textContent=pet.name;
+      button.append(picture.art,label,name);
+      button.onclick=()=>{shelfScroll=dialog.scrollTop;preview=pet;show('pet');};
+      grid.append(button);
+    }
+    content.append(tabs,grid);
+    studio.draw(pictures);
+  }
   function petCard(pet:PetDef){
+    const view=document.createElement('div');view.className='guardian-detail';
+    const stage=document.createElement('div');stage.className='guardian-stage';
+    const back=document.createElement('button');back.textContent='‹ All companions';
+    back.onclick=()=>{preview=null;confirmPet=null;show('pet');};
+    const picture=portrait(pet,true);
+    stage.append(back,picture.art);
+    view.append(stage);
+    studio.draw([picture],true);
     const card=document.createElement('div');card.className='isla-pet-card';
     const title=document.createElement('div');title.className='isla-pet-title';
     const strong=document.createElement('strong');strong.textContent=(pet.id.startsWith('zodiac-')?pet.trait.split(' ')[0]+' · ':'')+pet.name+' · '+pet.kind;
@@ -164,7 +217,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       const b=document.createElement('b');b.textContent=label+' ';
       line.append(b,document.createTextNode(value));card.append(line);
     };
-    add('Trait:',pet.trait);
+    if(!pet.id.startsWith('zodiac-'))add('Trait:',pet.trait);
     add('Ability:',pet.ability.name+' — '+pet.ability.detail);
     add('Strength:',pet.strength.text);
     add('Weakness:',pet.weakness.text);
@@ -172,19 +225,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     if(confirmPet===pet.id){
       const warn=document.createElement('p');warn.className='isla-pet-warn';
       warn.textContent='You can obtain only one Amikin. This choice is permanent.';
-      card.append(warn);
+      card.insertBefore(warn,title.nextSibling);
       const buttons=document.createElement('div');buttons.className='isla-pet-buttons';
       const yes=document.createElement('button');yes.type='button';yes.className='isla-entry';yes.textContent='Confirm '+pet.name;
       yes.onclick=()=>{if(skills.choose(pet.id)){confirmPet=null;lastUpdate=-Infinity;show('pet');}};
       const no=document.createElement('button');no.type='button';no.className='isla-entry';no.textContent='Cancel';
       no.onclick=()=>{confirmPet=null;show('pet');};
-      buttons.append(yes,no);card.append(buttons);
+      buttons.append(yes,no);warn.after(buttons);
     }else{
       const pick=document.createElement('button');pick.type='button';pick.className='isla-entry';pick.textContent='Choose '+pet.name;
       pick.onclick=()=>{confirmPet=pet.id;show('pet');};
-      card.append(pick);
+      stage.append(pick);
     }
-    content.append(card);
+    view.append(card);content.append(view);
   }
   function show(page:string) {
     const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',emote:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
@@ -192,6 +245,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     services.reset();
     const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Zodiac Guardians · Choose a companion'):'Menu');
+    studio.stop();
+    if(page!=='pet'){preview=null;confirmPet=null;studio.dispose();}
+    dialog.classList.toggle('guardian-picker',page==='pet'&&!skills.pet);
     content.replaceChildren();
     if(page==='menu'){
       for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
@@ -201,6 +257,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     }else if(page==='pet'){
       const chosen=skills.pet;
       if(chosen){
+        const buddy=portrait(chosen,true);
+        buddy.art.classList.add('guardian-buddy');
+        content.append(buddy.art);studio.draw([buddy],true);
         text('You can have only one Amikin partner. '+chosen.name+' stays with you for life.');
         row(chosen.name+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
           if(skills.following)skills.recall();else skills.summon();
@@ -222,8 +281,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         text('Other Amikin are locked because you already chose '+chosen.name+'.');
         for(const pet of ALL_PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
       }else{
-        text('Choose any of the 12 Zodiac Guardians or a classic Amikin companion. Your selected pet follows you and can battle wild animals at the Farm.');
-        for(const pet of ALL_PETS) if(!confirmPet || confirmPet===pet.id) petCard(pet);
+        if(preview)petCard(preview);
+        else {
+          text(zodiac?'Choose any of the 12 Zodiac Guardians. Tap a portrait to preview.':'Tap a classic companion to see its abilities.');
+          gallery();
+        }
       }
     }else if(page==='profile'){
       row(name.textContent||'Explorer','Level '+discoveries().size);
@@ -387,7 +449,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       text('Use Homes for plot directions. Tap your profile for level and training details.');
     }
     if(!dialog.open)dialog.showModal();
-    dialog.scrollTop=0;
+    dialog.scrollTop=page==='pet'&&!preview&&!skills.pet?shelfScroll:0;
     close.focus({preventScroll:true});
   }
   function shortcut(action:string){
