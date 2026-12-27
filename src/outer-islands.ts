@@ -1984,7 +1984,7 @@ export function buildOuterIslands(scene:Scene) {
       try {
         const result = await SceneLoader.ImportMeshAsync('', '/models/kaykit-city/', house.file, scene);
         const root = result.meshes[0];
-        if (!root || parent.isDisposed() || scene.isDisposed()) {
+        if (!root || parent.isDisposed() || scene.isDisposed) {
           root?.dispose();
           return;
         }
