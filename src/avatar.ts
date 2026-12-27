@@ -159,7 +159,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       const gear=heroGear(root,look,bounds.min.y,bounds.max.y);
       if(gear)attachments.push(gear);
     }catch(error){console.warn('Character accessory failed to build',error);}
-    void applyLookToModel(root,look,scene,undefined,()=>ticket===lookTicket&&model===owner).catch(error=>console.warn('Character colors failed to apply',error));
+    void applyLookToModel(root,look,scene).then(()=>{if(ticket!==lookTicket&&model!==owner)return;}).catch(error=>console.warn('Character colors failed to apply',error));
   }
   // Action playback: bundled clips when the rig has them, else a short pose.
   let actionGroup:AnimationGroup|null=null, actionRemaining=0;

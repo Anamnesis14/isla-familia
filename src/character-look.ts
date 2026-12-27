@@ -291,9 +291,12 @@ function hexRgb(hex: string): [number, number, number] {
 }
 
 /** Apply the saved look colors to the loaded model's texture, with a soft tint fallback. */
+const paintJobs=new WeakMap<AbstractMesh,symbol>();
 export async function applyLookToModel(
-  root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void, current:()=>boolean=()=>true
+  root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void
 ): Promise<void> {
+  const job=Symbol();
+  paintJobs.set(root,job);
   const materials = new Set<Material>();
   const meshes = [root, ...root.getChildMeshes()];
   for (const mesh of meshes) if (mesh.material) materials.add(mesh.material);
@@ -303,7 +306,7 @@ export async function applyLookToModel(
       const texture = getBaseTexture(material);
       if (!texture) continue;
       const base = await readPixels(texture);
-      if(root.isDisposed() || scene.isDisposed || !current())return;
+      if(root.isDisposed() || scene.isDisposed || paintJobs.get(root)!==job)return;
       if (!base) {
         // Fallback: a subtle whole-material tint in the chosen top color.
         const pbr = material as PBRMaterial;
