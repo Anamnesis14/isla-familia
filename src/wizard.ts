@@ -150,7 +150,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       head.sweep(hair,[[-.19,.214,-.31,.124],[-.42-shift,role==="wizard"?.13:.372,-.377,.155],[-.58-shift,.138,-.422,.177],[-.468-shift,-.164,-.463,.173],[-.548-shift,-.405,-.407,.146],[-.451-shift,-.64+shift,-.381,.104],[-.562-shift,-.776+shift,-.336,.056],[-.66-shift,-.702+shift,-.303,0]],1.27,12);
     }
     if(role!=="wizard")for(const side of [-1,1])head.oval(accent,-.395+side*.127,.443,-.084,.151,.092,.088,side*.49);
-    if(role!=="wizard")head.oval(dark,.441,-.007,.081,.078,.071);
+    if(role!=="wizard")head.oval(dark,-.395,.441,-.007,.081,.078,.071);
   }
   if(role==='wizard'){
   // Gold rolled edge, curved brim, ribbon and a soft folded tip.
