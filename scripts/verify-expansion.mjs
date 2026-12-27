@@ -407,12 +407,29 @@ try {
   await act('create-next');
   assert.equal(await cards.count(),7);
   assert.equal(await cards.getByText('Wizard').count(),1);
+  await studio.waitForTimeout(450);
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
+  for(const view of ['side','back']){
+    await studio.mouse.move(110,145);
+    await studio.mouse.down();
+    await studio.mouse.move(267,145,{steps:5});
+    await studio.mouse.up();
+    await studio.waitForTimeout(150);
+    await studio.screenshot({path:out+'/hero-'+view+'.jpg'});
+  }
+  for(let i=0;i<2;i++){
+    await studio.mouse.move(267,145);
+    await studio.mouse.down();
+    await studio.mouse.move(110,145,{steps:5});
+    await studio.mouse.up();
+  }
   await act('create-back');
   await studio.click('[data-gender="female"]');
   await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');
   await act('create-next');
   assert.equal(await cards.count(),7);
+  await studio.waitForTimeout(300);
+  await studio.screenshot({path:out+'/hero-female.jpg'});
   await studio.click('[value="hero-king-0"]');
   for(let i=0;i<4;i++){
     await act('create-next');

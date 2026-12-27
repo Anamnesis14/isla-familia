@@ -1,3 +1,4 @@
+import { wizard } from './wizard';
 import { heroGear } from './hero-gear';
 import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
@@ -115,6 +116,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     if(!model||!modelBounds)return;
     const ticket=++lookTicket, owner=model, root=owner.root, bounds=modelBounds;
     clearAttachments();
+    const baseMeshes=root.getChildMeshes();
+    for(const mesh of baseMeshes)mesh.isVisible=true;
+    if(look.archetype.startsWith("hero-wizard-")){
+      const character=wizard(pivot,root,look,baseMeshes.some(m=>/female/i.test(m.name)));
+      attachments.push(character);
+      for(const mesh of baseMeshes)mesh.isVisible=false;
+      return;
+    }
     try{
       const accessory=buildAccessory(look.accessory,look,scene,root,bounds);
       if(accessory)attachments.push(accessory);
