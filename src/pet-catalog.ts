@@ -1,4 +1,6 @@
-/** Ten Amikin pets. A player can obtain only one partner for life. */
+import { ZODIAC_PETS } from './zodiac-pets';
+
+/** Original Amikin companions plus twelve freely selectable Zodiac Guardians. */
 export type PetElement = 'Light' | 'Shadow' | 'Fire' | 'Water' | 'Earth' | 'Wind';
 export type PetShape = 'firefly' | 'bird' | 'rooster' | 'carabao' | 'cat' | 'crow' | 'dog' | 'ray' | 'butterfly' | 'frog';
 export type AbilityEffect = 'dazzle' | 'dive' | 'charge' | 'pounce' | 'flare' | 'storm' | 'guard' | 'thunder' | 'heal' | 'venom';
@@ -202,7 +204,8 @@ export const PETS: readonly PetDef[] = [
   },
 ];
 
-export const PET_BY_ID: Record<string, PetDef> = Object.fromEntries(PETS.map((pet) => [pet.id, pet]));
+export const ALL_PETS: readonly PetDef[] = [...PETS, ...ZODIAC_PETS];
+export const PET_BY_ID: Record<string, PetDef> = Object.fromEntries(ALL_PETS.map((pet) => [pet.id, pet]));
 
 /** Wild animals at the Farm. Your Amikin drives them away from the farm animals. */
 export const WILDS: readonly WildDef[] = [
