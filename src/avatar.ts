@@ -89,46 +89,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   status.className='avatar-load-status';
   status.setAttribute('aria-live','polite');
   status.textContent='Preparing character…';
-  // Compact visual character cards (replaces the old dropdown).
-  const cardGrid=document.createElement('div');
-  cardGrid.className='avatar-card-grid';
-  cardGrid.setAttribute('role','radiogroup');
-  cardGrid.setAttribute('aria-label','Character');
-  const cards=new Map<AvatarChoice,HTMLButtonElement>();
-  for(const key of Object.keys(CHARACTERS) as AvatarChoice[]){
-    const opt=CHARACTERS[key];
-    const female=/female|chibi/i.test(key);
-    const card=document.createElement('button');
-    card.type='button';
-    card.className='avatar-card';
-    card.dataset.key=key;
-    card.setAttribute('role','radio');
-    card.setAttribute('aria-checked',String(key===choice));
-    const artColor = female ? '#d97a9a' : '#5a8fd9';
-    card.innerHTML='<svg class="avatar-card-art" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="'+artColor+'"/><path d="M5 21c0-4 3.5-7 7-7s7 3 7 7" fill="'+artColor+'"/></svg><span class="avatar-card-glyph" aria-hidden="true">'+(female?'♀':'♂')+'</span><span class="avatar-card-name">'+opt.label+'</span>';
-    card.addEventListener('click',()=>{
-      if(selector.disabled)return;
-      if(selector.value!==key){selector.value=key;selector.dispatchEvent(new Event('change'));}
-      updateCardSelection(key);
-    });
-    cards.set(key,card);
-    cardGrid.appendChild(card);
-  }
-  function updateCardSelection(key:AvatarChoice){
-    for(const [k,c] of cards){
-      const on=k===key;
-      c.classList.toggle('is-selected',on);
-      c.setAttribute('aria-checked',String(on));
-    }
-  }
-  updateCardSelection(choice);
   if(panel){
-    const label=document.createElement('label');
-    label.htmlFor=selector.id;label.textContent='Character';
     const before=panel.querySelector('p');
-    panel.insertBefore(label,before);
-    panel.insertBefore(cardGrid,before);
-    panel.insertBefore(selector,before);
     panel.insertBefore(status,before);
   }
   // The canvas may already have been drawn while assets load. Cover it so
@@ -337,7 +299,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       changeMotion(requestedMotion);
       applyLook();
       choice=selected;selector.value=choice;
-      try{updateCardSelection(choice);}catch{/* Optional. */}
+
       try{localStorage.setItem(STORAGE,choice);}catch{/* Optional. */}
       status.textContent='Animated character ready';
       lastLoadFailure=false;

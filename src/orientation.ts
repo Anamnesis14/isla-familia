@@ -29,32 +29,23 @@ export async function tryLandscape(): Promise<'locked' | 'unsupported' | 'denied
   }
 }
 export function enableLandscapeOnStart(): void {
-  const button = document.querySelector<HTMLButtonElement>('#landscape-start');
-  const warning = document.querySelector<HTMLElement>('#rotate-warning');
-  const help = document.querySelector<HTMLElement>('#orientation-help');
-  if (!button || !warning || !help) return;
-  let pending = false;
-  const refresh = () => {
-    const landscape = window.matchMedia('(orientation: landscape)').matches;
-    warning.style.display = landscape ? 'none' : '';
-  };
-  const attempt = async () => {
-    if (pending) return;
-    pending = true;
-    button.disabled = true;
-    help.textContent = 'Opening landscape mode…';
-    const result = await tryLandscape();
-    refresh();
-    if (window.matchMedia('(orientation: portrait)').matches) {
-      help.textContent = result === 'unsupported'
-        ? 'Your browser does not support automatic rotation. Turn on Auto-rotate and turn your phone sideways.'
-        : 'Your browser blocked landscape lock. Enable Auto-rotate and turn your phone sideways.';
+  const notice=document.querySelector<HTMLElement>('#rotate-warning');
+  if(!notice)return;
+  const portrait=matchMedia('(orientation: portrait) and (pointer: coarse)');
+  let attempted=false;
+  const refresh=()=>{ notice.hidden=!attempted || !portrait.matches; };
+  const orientation=screen.orientation as LockableOrientation|undefined;
+  if(portrait.matches){
+    void (async()=>{
+      try { await orientation?.lock?.('landscape'); } catch { /* Start retries in fullscreen. */ }
+      attempted=true;refresh();
+    })();
+  }
+  window.addEventListener('resize',refresh);
+  document.addEventListener('click',event=>{
+    if((event.target as Element)?.closest?.('[data-act="start"],[data-act="continue"]')){
+      attempted=true;refresh();
     }
-    pending = false;
-    button.disabled = false;
-  };
-  button.addEventListener('click', () => { void attempt(); });
-  window.addEventListener('orientationchange', refresh);
-  window.addEventListener('resize', refresh);
+  });
   refresh();
 }

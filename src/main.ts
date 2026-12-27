@@ -499,6 +499,8 @@ if (currentProfile) animatedAvatar.setCharacter(currentProfile.character);
 const openingParam = new URLSearchParams(location.search);
 const skipOpening = openingParam.get('skipWelcome') === '1' ||
   ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !!openingParam.get('qaVillage'));
+let portraitRadius=4.25;
+let portraitPose:{alpha:number;beta:number;radius:number;yaw:number}|null=null;
 const opening = skipOpening ? null : createOpening({
   characters: CHARACTER_OPTIONS,
   currentCharacter: () => animatedAvatar.getCharacter(),
@@ -508,9 +510,7 @@ const opening = skipOpening ? null : createOpening({
   look: () => animatedAvatar.getLook(),
   chooseLook: look => animatedAvatar.setLook(look),
   zoomPreview: delta => {
-    // Zoom in means a smaller orbit radius. Allow a closer look only while the opening is open.
-    camera.lowerRadiusLimit = 4.5;
-    camera.radius = Math.max(4.5, Math.min(16, camera.radius - delta));
+    portraitRadius=Math.max(2.5,Math.min(5.5,portraitRadius-delta));
   },
   audio,
   onBegin: profile => {
@@ -685,7 +685,18 @@ engine.runRenderLoop(() => {
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
   // While the opening is visible the world is a living wallpaper: slow drift, no input.
-  if (opening?.isOpen()) { camera.alpha += dt * 0.06; controls.reset(); }
+  const creating=opening?.phase==='create';
+  if(creating && !portraitPose){
+    portraitPose={alpha:camera.alpha,beta:camera.beta,radius:camera.radius,yaw:player.rotation.y};
+    camera.lowerRadiusLimit=2.5;
+    player.rotation.y=0;
+  }else if(!creating && portraitPose){
+    camera.lowerRadiusLimit=7;
+    camera.alpha=portraitPose.alpha;camera.beta=portraitPose.beta;camera.radius=portraitPose.radius;
+    player.rotation.y=portraitPose.yaw;
+    portraitPose=null;cozyCamera.snap();
+  }
+  if (opening?.isOpen()) { if(!creating)camera.alpha += dt * 0.06; controls.reset(); }
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
@@ -717,8 +728,11 @@ engine.runRenderLoop(() => {
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
-  if (!housing?.isInterior()) cozyCamera.update(dt);
-  if(!openWorldCamera&&!expedition?.cameraLocked){
+  if(creating){
+    camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.22,player.position.z));
+    camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius;
+  }else if (!housing?.isInterior()) cozyCamera.update(dt);
+  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
     const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));

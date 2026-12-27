@@ -2,8 +2,8 @@ import { classes } from './hero-styles';
 import './opening.css';
 import { tryLandscape } from './orientation';
 import {
-  ACCESSORIES, ARCHETYPES, BOTTOM_COLORS, EXPRESSIONS, EYE_COLORS, HAIR_COLORS, SKIN_TONES, TOP_COLORS,
-  lookFromArchetype, lookSummary, normalizeLook, randomLook, type CharacterLook
+  EXPRESSIONS, EYE_COLORS, HAIR_COLORS, SKIN_TONES,
+  lookFromArchetype, normalizeLook, type CharacterLook
 } from './character-look';
 
 export type Profile = { name: string; character: string; look?: CharacterLook; x?: number; z?: number };
@@ -35,7 +35,7 @@ const INTRO_CARDS = [
   },
   {
     title: 'Your own explorer',
-    body: 'Choose how you look and what you will be called. You start with simple clothes and an open road. Coins, tools and a home come later, through play.'
+    body: 'Choose how you look and what you will be called. Your hero is ready to explore. Coins, tools and a home come later, through play.'
   }
 ];
 
@@ -114,48 +114,34 @@ export function createOpening(services: Services) {
       </div>
     </section>
     <section class="isla-opening-card isla-opening-create" data-panel="create" hidden>
-      <p class="isla-opening-kicker">CHARACTER CREATION</p>
-      <h2 class="isla-opening-heading">Create your explorer</h2>
+      <div class="hero-stage" aria-label="Drag the open area of the scene to turn your explorer">
+        <div class="hero-tools">
+          <button type="button" data-look-action="zoom-out" aria-label="Zoom out">−</button>
+          <button type="button" data-look-action="zoom-in" aria-label="Zoom in">+</button>
+        </div>
+        <div class="hero-caption"><strong></strong><span>↔ Drag to turn</span></div>
+      </div>
+      <div class="hero-sheet">
+        <div class="hero-progress"></div>
+        <h2 class="hero-title" aria-live="polite"></h2>
+        <div class="hero-scroll">
+          <div class="hero-tabs" hidden>
+            <button type="button" data-gender="female">Female</button>
+            <button type="button" data-gender="male">Male</button>
+          </div>
+          <div class="hero-options"></div>
+          <div class="hero-name" hidden>
       <label class="isla-opening-label" for="isla-create-name">Name</label>
       <input class="isla-opening-input" id="isla-create-name" name="explorer-name" type="text" maxlength="16"
         autocomplete="off" placeholder="Your name" aria-describedby="isla-create-error isla-create-hint" />
       <p class="isla-opening-hint" id="isla-create-hint">2–16 letters. Spaces, apostrophe and hyphen are fine.</p>
       <p class="isla-opening-error" id="isla-create-error" role="alert" hidden></p>
-      <p class="isla-opening-label">Look</p>
-      <div class="isla-opening-gender" role="group" aria-label="Choose a look style">
-        <button type="button" class="isla-opening-chip" data-gender="female" aria-pressed="false">Female</button>
-        <button type="button" class="isla-opening-chip" data-gender="male" aria-pressed="false">Male</button>
-      </div>
-      <p class="isla-opening-label">Body</p>
-      <div class="isla-opening-models" role="group" aria-label="Choose an explorer model"></div>
-      <p class="isla-opening-label">Archetype</p>
-      <p class="isla-opening-hint isla-opening-archetype-note"></p>
-      <div class="hero-picker" role="group" aria-label="Hero styles">
-        <select aria-label="Hero class"></select><select aria-label="Hero outfit"></select>
-      </div>
-      <div class="isla-opening-archetypes" role="group" aria-label="Choose an archetype"></div>
-      <p class="isla-opening-label">Colors</p>
-      <div class="isla-opening-swatches" role="group" aria-label="Character colors">
-        <div class="isla-opening-swatch-row" data-look-group="skin"><span>Skin</span><div></div></div>
-        <div class="isla-opening-swatch-row" data-look-group="hair"><span>Hair</span><div></div></div>
-        <div class="isla-opening-swatch-row" data-look-group="eyes"><span>Eyes</span><div></div></div>
-        <div class="isla-opening-swatch-row" data-look-group="top"><span>Top</span><div></div></div>
-        <div class="isla-opening-swatch-row" data-look-group="bottom"><span>Bottom</span><div></div></div>
-      </div>
-      <p class="isla-opening-label">Expression</p>
-      <div class="isla-opening-expressions" role="group" aria-label="Choose an expression"></div>
-      <p class="isla-opening-label">Accessory</p>
-      <div class="isla-opening-accessories" role="group" aria-label="Choose a cosmetic accessory"></div>
-      <div class="isla-opening-tools">
-        <button type="button" class="isla-opening-mini" data-look-action="random">Randomize</button>
-        <button type="button" class="isla-opening-mini" data-look-action="reset">Reset look</button>
-        <button type="button" class="isla-opening-mini" data-look-action="zoom-out" aria-label="Zoom out preview">−</button>
-        <button type="button" class="isla-opening-mini" data-look-action="zoom-in" aria-label="Zoom in preview">+</button>
-      </div>
-      <p class="isla-opening-hint">Drag the open area of the scene to turn your explorer. Looks are cosmetic only.</p>
+          </div>
+        </div>
       <div class="isla-opening-actions">
         <button type="button" class="isla-opening-btn quiet" data-act="create-back">Back</button>
         <button type="button" class="isla-opening-btn primary" data-act="create-next">Next</button>
+      </div>
       </div>
     </section>
     <section class="isla-opening-card isla-opening-confirm" data-panel="confirm" hidden>
@@ -165,7 +151,7 @@ export function createOpening(services: Services) {
         <dt>Name</dt><dd class="isla-opening-summary-name"></dd>
         <dt>Explorer</dt><dd class="isla-opening-summary-look"></dd>
       </dl>
-      <p class="isla-opening-hint">You begin with basic clothes and an open road.</p>
+      <p class="isla-opening-hint">You can go back to make changes before starting.</p>
       <div class="isla-opening-actions">
         <button type="button" class="isla-opening-btn quiet" data-act="confirm-back">Back</button>
         <button type="button" class="isla-opening-btn primary" data-act="confirm-begin">Begin adventure</button>
@@ -196,69 +182,88 @@ export function createOpening(services: Services) {
   let busy = false;
   let look: CharacterLook = normalizeLook(saved?.look ?? services.look());
 
-  const swatchSets = [
-    { key: 'skin', label: 'Skin tone', options: SKIN_TONES },
-    { key: 'hair', label: 'Hair color', options: HAIR_COLORS },
-    { key: 'eyes', label: 'Eye color', options: EYE_COLORS },
-    { key: 'top', label: 'Top color', options: TOP_COLORS },
-    { key: 'bottom', label: 'Bottom color', options: BOTTOM_COLORS }
-  ] as const;
 
-  const renderLookControls = () => {
-    $('.isla-opening-archetypes').innerHTML = ARCHETYPES.filter(item=>!item.key.startsWith('hero-')).map(item =>
-      `<button type="button" class="isla-opening-archetype" data-archetype="${item.key}" title="${item.tagline}">${item.label}</button>`).join('');
-    for (const set of swatchSets) {
-      const holder = root.querySelector<HTMLElement>(`.isla-opening-swatch-row[data-look-group="${set.key}"] > div`);
-      if (!holder) continue;
-      holder.innerHTML = set.options.map(option =>
-        `<button type="button" class="isla-opening-swatch" data-look-group="${set.key}" data-look-value="${option.key}"
-          style="--swatch:${option.color}" aria-label="${set.label}: ${option.label}" title="${option.label}"></button>`).join('');
-    }
-    $('.isla-opening-expressions').innerHTML = EXPRESSIONS.map(option =>
-      `<button type="button" class="isla-opening-chip" data-look-group="expression" data-look-value="${option.key}">${option.label}</button>`).join('');
-    $('.isla-opening-accessories').innerHTML = ACCESSORIES.map(option =>
-      `<button type="button" class="isla-opening-accessory" data-look-group="accessory" data-look-value="${option.key}">${option.label}</button>`).join('');
+  const steps=['Choose your character','Skin tone','Expression','Hair color','Eye color','Your name'];
+  const badges=[
+    'M12 2 5 17h14L12 2ZM2 19q10 5 20 0M12 9v5m-2-2h4',
+    'M4 3Q26 2 21 21L4 3Zm0 17L20 4m-6 0h6v6',
+    'M4 20 9 15m-4-4 8 8M8 14 17 3l4-1-1 5-10 9',
+    'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM11 12h2',
+    'M2 7l5 4 5-7 5 7 5-4-3 11H5ZM6 21h12',
+    'M2 6l6 6 4-9 4 9 6-6-3 12H5ZM6 21h12m-6-8v2',
+    'M5 15V7q0-3 3-2V4q2-3 4 0 3-2 4 1 4-1 4 3v6l-4 5H8L3 12q-1-3 3-2l4 4M8 19v3h8v-3'
+  ];
+  let step=0;
+  const list=$('.hero-options'), tabs=$('.hero-tabs'), scroll=$('.hero-scroll');
+  const input=$<HTMLInputElement>('#isla-create-name');
+  const titleFor=(key:string)=>{
+    const [,id,i]=key.split('-');
+    const group=classes.find(c=>c[0]===id);
+    return group ? group[gender==='female'?2:1]+' · '+group[4+Number(i)] : 'Explorer';
   };
-
-  const [role,outfit]=Array.from(root.querySelectorAll<HTMLSelectElement>('.hero-picker select'));
-  const syncHero=()=>{
-    const [,id,index]=look.archetype.split('-');
-    const current=classes.find(c=>look.archetype.startsWith('hero-')&&c[0]===id);
-    role.replaceChildren(new Option('Choose class',''),...classes.map(c=>new Option(c[gender==='female'?2:1],c[0])));
-    role.value=current?.[0]??'';
-    outfit.disabled=!current;
-    outfit.replaceChildren(...(current?current.slice(4).map((label,i)=>new Option(label,String(i))):[new Option('Outfit','')]));
-    if(current)outfit.value=index;
-  };
-  role.onchange=()=>applyLook(lookFromArchetype(role.value?'hero-'+role.value+'-0':'adventurer'));
-  outfit.onchange=()=>applyLook(lookFromArchetype('hero-'+role.value+'-'+outfit.value));
-  const syncLook = () => {
-    syncHero();
-    root.querySelectorAll<HTMLElement>('[data-archetype]').forEach(node => {
-      node.setAttribute('aria-pressed', String(node.dataset.archetype === look.archetype));
+  const paint=()=>{
+    $('.hero-caption strong').textContent=titleFor(look.archetype);
+    list.querySelectorAll('button').forEach(b=>{
+      const field=b.dataset.field as keyof CharacterLook;
+      b.setAttribute('aria-pressed',String(look[field]===b.value));
     });
-    root.querySelectorAll<HTMLElement>('[data-look-group]').forEach(node => {
-      const group = node.dataset.lookGroup as keyof CharacterLook | undefined;
-      const value = node.dataset.lookValue;
-      if (!group || !value) return;
-      const active = group === 'expression' || group === 'accessory'
-        ? look[group] === value
-        : (swatchSets.find(set => set.key === group)?.options.find(option => option.key === value)?.color === look[group]);
-      node.setAttribute('aria-pressed', String(active));
-    });
-    const archetype = ARCHETYPES.find(item => item.key === look.archetype);
-    $('.isla-opening-archetype-note').textContent = archetype ? archetype.tagline + '.' : '';
+    tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gender===gender)));
   };
-
-  const applyLook = (next: CharacterLook) => {
-    look = normalizeLook(next);
+  const applyLook=(next:CharacterLook)=>{
+    look=normalizeLook(next);
     services.chooseLook(look);
-    syncLook();
+    paint();
   };
-
+  const renderStep=()=>{
+    $('.hero-title').textContent=steps[step];
+    $('.hero-progress').innerHTML=steps.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('');
+    tabs.hidden=step!==0;
+    $('.hero-name').hidden=step!==5;
+    list.replaceChildren();
+    list.dataset.step=String(step);
+    button('create-next').textContent=step===5?'Review':'Next →';
+    scroll.scrollTop=0;
+    function card(field:keyof CharacterLook,value:string,label:string,art:string){
+      const b=document.createElement('button');
+      b.type='button';b.dataset.field=field;b.value=value;
+      b.innerHTML=art+'<span>'+label+'</span>';
+      b.onclick=()=>{
+        services.audio.click();
+        applyLook(field==='archetype'?lookFromArchetype(value):{...look,[field]:value});
+      };
+      list.append(b);
+    }
+    if(step===0){
+      classes.forEach(([id,male,female,,...variants],n)=>{
+        variants.forEach((variant,i)=>{
+          const key='hero-'+id+'-'+i;
+          const preset=lookFromArchetype(key);
+          card('archetype',key,(gender==='female'?female:male)+'<small>'+variant+'</small>',
+            '<svg viewBox="0 0 24 24" aria-hidden="true" style="background:'+preset.top+'"><path d="'+badges[n]+'"/></svg>');
+        });
+      });
+    }else if(step===2){
+      EXPRESSIONS.forEach((e,i)=>card('expression',e.key,e.label,'<b aria-hidden="true">'+['◕‿◕','✧ᴗ✧','˘ᴗ˘','•̀ᴗ•́','ᵔ﹏ᵔ'][i]+'</b>'));
+    }else if(step!==5){
+      const field=step===1?'skin':step===3?'hair':'eyes';
+      const palette=step===1?SKIN_TONES:step===3?HAIR_COLORS:EYE_COLORS;
+      for(const swatch of palette)card(field,swatch.color!,swatch.label,'<i style="background:'+swatch.color+'"></i>');
+    }
+    paint();
+  };
+  const chooseRig=()=>{
+    selected=gender==='female'?'skater-female':'skater';
+    services.chooseCharacter(selected);
+  };
+  tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{
+    gender=b.dataset.gender==='female'?'female':'male';
+    chooseRig();renderStep();
+  });
+  $('.hero-tools').querySelectorAll('button').forEach(b=>b.onclick=()=>services.zoomPreview(b.dataset.lookAction==='zoom-in'?.55:-.55));
   const setPhase = (next: OpeningPhase) => {
     phase = next;
     panel(next);
+    document.documentElement.classList.toggle('hero-preview',next==='create');
   };
 
   const renderIntro = () => {
@@ -272,41 +277,19 @@ export function createOpening(services: Services) {
     button('intro-next').textContent = introStep === INTRO_CARDS.length - 1 ? 'Create my explorer' : 'Next';
   };
 
-  const renderModels = () => {
-    syncHero();
-    const list = $('.isla-opening-models');
-    list.replaceChildren(...services.characters
-      .filter(option => option.gender === gender)
-      .map(option => {
-        const item = document.createElement('button');
-        item.type = 'button';
-        item.className = 'isla-opening-model';
-        item.textContent = option.label;
-        item.dataset.character = option.key;
-        item.setAttribute('aria-pressed', String(option.key === selected));
-        item.addEventListener('click', () => {
-          selected = option.key;
-          services.audio.click();
-          services.chooseCharacter(option.key);
-          renderModels();
-        });
-        return item;
-      }));
-  };
-
   const enterCreate = () => {
     const option = services.characters.find(item => item.key === services.currentCharacter());
     if (option) { gender = option.gender; selected = option.key; }
     const input = $<HTMLInputElement>('#isla-create-name');
     if (saved && !input.value) input.value = saved.name;
     $('.isla-opening-error').hidden = true;
-    if (!root.querySelector('.isla-opening-archetype')) renderLookControls();
-    renderModels();
-    syncLook();
+    step=0;
+    chooseRig();
+    if(!look.archetype.startsWith('hero-'))look=lookFromArchetype('hero-wizard-0');
+    applyLook(look);
     setPhase('create');
-    if (!input.value) input.focus({ preventScroll: true });
+    renderStep();
   };
-
   const enterConfirm = () => {
     const input = $<HTMLInputElement>('#isla-create-name');
     const error = validateExplorerName(input.value);
@@ -319,11 +302,7 @@ export function createOpening(services: Services) {
     }
     errorEl.hidden = true;
     $('.isla-opening-summary-name').textContent = input.value.trim();
-    const option = services.characters.find(item => item.key === selected);
-    const accessory = look.accessory !== 'none' ? ' · ' + (ACCESSORIES.find(item => item.key === look.accessory)?.label ?? '') : '';
-    const model = option && option.label !== lookSummary(look) ? ' · ' + option.label : '';
-    const label=role.value ? role.selectedOptions[0].text+' · '+outfit.selectedOptions[0].text : lookSummary(look);
-    $('.isla-opening-summary-look').textContent = label + accessory + model;
+    $('.isla-opening-summary-look').textContent=titleFor(look.archetype);
     setPhase('confirm');
   };
 
@@ -391,12 +370,13 @@ export function createOpening(services: Services) {
   });
   button('create-back').addEventListener('click', () => {
     services.audio.click();
+    if(step>0){step--;renderStep();return;}
     introStep = INTRO_CARDS.length - 1;
     renderIntro();
     setPhase('intro');
   });
-  root.querySelector<HTMLFormElement>('.isla-opening-create')?.addEventListener('keydown', event => {
-    if (event.key === 'Enter') { event.preventDefault(); enterConfirm(); }
+  input.addEventListener('keydown',event=>{
+    if(event.key==='Enter'&&!event.isComposing){ event.preventDefault();enterConfirm(); }
   });
   $<HTMLInputElement>('#isla-create-name').addEventListener('input', () => {
     if (!$('.isla-opening-error').hidden) {
@@ -404,11 +384,14 @@ export function createOpening(services: Services) {
       if (!message) $('.isla-opening-error').hidden = true;
     }
   });
-  button('create-next').addEventListener('click', () => { services.audio.click(); enterConfirm(); });
+  button('create-next').onclick=()=>{
+    services.audio.click();
+    if(step<5){step++;renderStep();}else enterConfirm();
+  };
   button('confirm-back').addEventListener('click', () => {
     services.audio.click();
     setPhase('create');
-    renderModels();
+    renderStep();
   });
   button('confirm-begin').addEventListener('click', async () => {
     if (busy) return;
@@ -425,59 +408,20 @@ export function createOpening(services: Services) {
     begin.disabled = false;
     begin.textContent = 'Begin adventure';
     busy = false;
+    if(services.currentCharacter()!==selected){
+      setPhase('create');step=0;renderStep();
+      $('.hero-title').textContent='Character unavailable. Try again.';
+      return;
+    }
     finish({ name: $<HTMLInputElement>('#isla-create-name').value.trim(), character: selected, look }, 'begin');
-  });
-  $('.isla-opening-create').addEventListener('click', event => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>('[data-archetype],[data-look-group],[data-look-action]');
-    if (!target) return;
-    if (target.dataset.archetype) {
-      services.audio.click();
-      applyLook(lookFromArchetype(target.dataset.archetype));
-      return;
-    }
-    if (target.dataset.lookAction) {
-      services.audio.click();
-      const action = target.dataset.lookAction;
-      if (action === 'random') applyLook(randomLook());
-      else if (action === 'reset') applyLook(lookFromArchetype(look.archetype));
-      else if (action === 'zoom-in') services.zoomPreview(1.6);
-      else if (action === 'zoom-out') services.zoomPreview(-1.6);
-      return;
-    }
-    const group = target.dataset.lookGroup;
-    const value = target.dataset.lookValue;
-    if (!group || !value) return;
-    services.audio.click();
-    if (group === 'expression' || group === 'accessory') {
-      applyLook({ ...look, [group]: value });
-    } else {
-      const set = swatchSets.find(item => item.key === group);
-      const option = set?.options.find(item => item.key === value);
-      if (option?.color) applyLook({ ...look, [group]: option.color });
-    }
-  });
-  root.querySelectorAll<HTMLButtonElement>('.isla-opening-chip').forEach(chip => {
-    chip.addEventListener('click', () => {
-      const next = chip.dataset.gender === 'female' ? 'female' : 'male';
-      if (next === gender) return;
-      services.audio.click();
-      gender = next;
-      root.querySelectorAll<HTMLButtonElement>('.isla-opening-chip').forEach(other => {
-        other.setAttribute('aria-pressed', String(other.dataset.gender === gender));
-      });
-      const options = services.characters.filter(item => item.gender === gender);
-      if (options.length && !options.some(item => item.key === selected)) {
-        selected = options[0].key;
-        services.chooseCharacter(selected);
-      }
-      renderModels();
-    });
   });
   // Drag on the open scene area to turn the live 3D character preview.
   let dragX: number | null = null;
   root.addEventListener('pointerdown', event => {
     if (phase !== 'create') return;
-    if ((event.target as HTMLElement).closest('.isla-opening-card')) return;
+    const target=event.target as HTMLElement;
+    if(!target.closest('.hero-stage')||target.closest('button'))return;
+    root.setPointerCapture(event.pointerId);
     dragX = event.clientX;
   });
   root.addEventListener('pointermove', event => {
@@ -491,20 +435,10 @@ export function createOpening(services: Services) {
 
   document.body.appendChild(root);
   document.documentElement.classList.add('isla-opening-active');
-  const syncGender = () => {
-    const option = services.characters.find(item => item.key === selected);
-    if (option) gender = option.gender;
-    root.querySelectorAll<HTMLButtonElement>('.isla-opening-chip').forEach(chip => {
-      chip.setAttribute('aria-pressed', String(chip.dataset.gender === gender));
-    });
-  };
-  const option = services.characters.find(item => item.key === selected);
-  if (option) gender = option.gender;
-  renderModels();
-  syncGender();
   setPhase('welcome');
 
   function close() {
+    document.documentElement.classList.remove('hero-preview');
     phase = 'closed';
     root.hidden = true;
     root.dataset.phase = 'closed';
@@ -519,3 +453,4 @@ export function createOpening(services: Services) {
   };
 }
 export type Opening = ReturnType<typeof createOpening>;
+

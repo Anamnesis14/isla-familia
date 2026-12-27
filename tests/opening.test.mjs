@@ -86,15 +86,13 @@ test('ten original archetypes are offered without powers or equipment', () => {
     assert.ok(look.includes("label: '" + name + "'"), name);
   assert.equal((look.match(/\{ key: '[a-z-]+', label: '/g) || []).length >= 10, true);
   assert.match(look, /grants no powers, weapons, pets or equipment/i);
-  assert.match(opening, /data-look-group="skin"/);
-  assert.match(opening, /data-look-group="hair"/);
-  assert.match(opening, /data-look-group="eyes"/);
-  assert.match(opening, /data-look-group="top"/);
-  assert.match(opening, /data-look-group="bottom"/);
+  assert.doesNotMatch(opening, /Hero outfit|Choose an archetype|>Body<|<select/);
+  assert.match(opening, /Choose your character/);
+  assert.match(opening, /SKIN_TONES/);
+  assert.match(opening, /HAIR_COLORS/);
+  assert.match(opening, /EYE_COLORS/);
   assert.match(opening, /Expression/);
-  assert.match(opening, /data-look-action="random"/);
-  assert.match(opening, /data-look-action="reset"/);
-  assert.match(opening, /data-look-action="zoom-in"/);
+  assert.match(opening, /step>0/);
   assert.match(opening, /zoomPreview/);
 });
 
