@@ -27,7 +27,7 @@ const LOOK_STORAGE='isla-familia:look-v1';
 type AvatarChoice =
   'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' |
   'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
-type Model = { root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup>; clips: Map<string, AnimationGroup> };
+type Model = { skeletons: import('@babylonjs/core').Skeleton[]; root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup>; clips: Map<string, AnimationGroup> };
 // In production, the old 'isla-chibi' choice actually loaded the skater GLB.
 // Isolate new choices so that persisted v4 data cannot silently switch players to chubby.
 const STORAGE = 'isla-familia:character-v5';
@@ -159,7 +159,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       const gear=heroGear(root,look,bounds.min.y,bounds.max.y);
       if(gear)attachments.push(gear);
     }catch(error){console.warn('Character accessory failed to build',error);}
-    void applyLookToModel(root,look,scene).then(()=>{if(ticket!==lookTicket&&model!==owner)return;}).catch(error=>console.warn('Character colors failed to apply',error));
+    void applyLookToModel(root,look,scene,undefined,()=>ticket===lookTicket&&model===owner).catch(error=>console.warn('Character colors failed to apply',error));
   }
   // Action playback: bundled clips when the rig has them, else a short pose.
   let actionGroup:AnimationGroup|null=null, actionRemaining=0;
@@ -233,6 +233,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     if(!value)return;
     for(const group of value.groups){group.stop();group.dispose();}
     value.root.dispose(false,true);
+    value.skeletons.forEach(s=>s.dispose());
   }
   function changeMotion(next:Motion){
     if(!model || (next===currentMotion && active))return;
@@ -297,10 +298,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       if(!root||!idle||!walk||!run){
         groups.forEach(g=>g.dispose());
         root?.dispose(false,true);
+        result.skeletons.forEach(s=>s.dispose());
         throw Error('The character model lacks idle, walk or run animation');
       }
       if(ticket!==loadId){
         groups.forEach(g=>g.dispose());root.dispose(false,true);
+        result.skeletons.forEach(s=>s.dispose());
         return;
       }
       groups.forEach(g=>g.stop());
@@ -327,7 +330,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       });
       clearAttachments();
       dispose(model);
-      model={root,groups,actions:{idle,walk,run},clips:new Map(groups.map(g=>[g.name.toLowerCase(),g]))};
+      model={root,groups,skeletons:result.skeletons,actions:{idle,walk,run},clips:new Map(groups.map(g=>[g.name.toLowerCase(),g]))};
       modelBounds=capturedBounds;
       active=null;fadingFrom=null;fadeProgress=1;currentMotion='idle';
       actionGroup=null;procAction=null;actionRemaining=0;

@@ -292,7 +292,7 @@ function hexRgb(hex: string): [number, number, number] {
 
 /** Apply the saved look colors to the loaded model's texture, with a soft tint fallback. */
 export async function applyLookToModel(
-  root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void
+  root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void, current:()=>boolean=()=>true
 ): Promise<void> {
   const materials = new Set<Material>();
   const meshes = [root, ...root.getChildMeshes()];
@@ -303,6 +303,7 @@ export async function applyLookToModel(
       const texture = getBaseTexture(material);
       if (!texture) continue;
       const base = await readPixels(texture);
+      if(root.isDisposed() || scene.isDisposed || !current())return;
       if (!base) {
         // Fallback: a subtle whole-material tint in the chosen top color.
         const pbr = material as PBRMaterial;
@@ -311,6 +312,7 @@ export async function applyLookToModel(
       }
       entry = { base, invertY: base.invertY, current: null, material };
       materialBases.set(material, entry);
+      root.onDisposeObservable.addOnce(()=>texture.dispose());
     }
     const url = paintLook(entry.base, look);
     if (!url) continue;
@@ -318,6 +320,8 @@ export async function applyLookToModel(
     const pbr = material as PBRMaterial & { diffuseTexture?: BaseTexture | null };
     if (pbr.albedoTexture) pbr.albedoTexture = next;
     else if (pbr.diffuseTexture) pbr.diffuseTexture = next;
+    // The original imported texture is no longer referenced by the material.
+    // Keep it until the owning model is removed in case other meshes share it.
     const previous = entry.current;
     entry.current = next;
     if (previous && previous !== next) previous.dispose();
