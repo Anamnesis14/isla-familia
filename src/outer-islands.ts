@@ -1,10 +1,10 @@
-import {lake,project,routes,distance as gap} from './expansion-layout';
+import {marketHouses,lake,project,routes,distance as gap} from './expansion-layout';
 import {rigRide,animatedParts} from './fiesta-rides';
 import { insideBasilicaHeadland } from './basilica-headland';
 import { cutaways, keepPlayerVisible } from './clear-view';
 import { fishingMat } from './fishing-racks';
 import { batchBridgeTrim, compatibleBatches } from './static-batches';
-import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, Vector4, VertexBuffer, VertexData } from '@babylonjs/core';
+import { SceneLoader, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, TransformNode, Vector3, Vector4, VertexBuffer, VertexData } from '@babylonjs/core';
 import { dressVillageGardens } from './island-gardens';
 import { dressVisit, mapBoardwalk, narraDeck } from './island-surfaces';
 import { buildOrganicIsland, organicIslandRadius, festivalCoastRadius } from './organic-islands';
@@ -1978,6 +1978,36 @@ export function buildOuterIslands(scene:Scene) {
     }
     batchBridgeTrim(scene.meshes.slice(trimStart),'Farm Fishing');
   }
+  async function installMarketHouses(parent: TransformNode) {
+    for (const house of marketHouses) {
+      if (scene.isDisposed || parent.isDisposed()) return;
+      try {
+        const result = await SceneLoader.ImportMeshAsync('', '/models/kaykit-city/', house.file, scene);
+        const root = result.meshes[0];
+        if (!root || parent.isDisposed() || scene.isDisposed()) {
+          root?.dispose();
+          return;
+        }
+        root.parent = parent;
+        root.rotationQuaternion = null;
+        root.rotation.set(0, house.angle + Math.PI, 0);
+        root.position.set(house.x,.12,house.z);
+        root.scaling.set(3,3,-3);
+        for (const mesh of result.meshes) mesh.isPickable = false;
+        // Only solid after a successful load. Keep the roof overhang walkable.
+        const shell = MeshBuilder.CreateBox('Market townhouse '+house.file,
+          {width:5.6,height:4.5,depth:5.6},scene);
+        shell.parent=parent;
+        shell.position.set(house.x,2.25,house.z);
+        shell.rotation.y=house.angle;
+        shell.isVisible=false;
+        shell.isPickable=false;
+        shell.checkCollisions=true;
+      } catch(error) {
+        console.warn('Optional Market house unavailable',house.file,error);
+      }
+    }
+  }
   let warmTarget:string|null=null;
   return {
     // Called when boarding a discovered station: stage the destination while
@@ -2016,6 +2046,7 @@ export function buildOuterIslands(scene:Scene) {
         if(group.node.isEnabled()!==visible)group.node.setEnabled(visible);
         if(group.built&&(d<132||warming)&&!natureRequested.has(group.id)){
           natureRequested.add(group.id);
+          if(group.id==='market') void installMarketHouses(group.node);
           void installIslandNature(scene,groups,group.id)
             .catch(e=>console.warn('Island optional nature failed',group.id,e));
         }

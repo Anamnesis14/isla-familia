@@ -28,3 +28,6 @@ All contain their own skeletal idle, walk and run animations.
 - `Bull.glb`, `Deer.glb` and `Horse_White.glb` come from [Quaternius, Ultimate Animated Animal Pack](https://quaternius.com/packs/ultimateanimatedanimals.html), released under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The [GLB mirror](https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/animals_pack) also publishes [license information](https://github.com/trebeljahr/quaternius-showcase/blob/main/LICENSES.md).
 - These three files retain the Idle, Eating and Walk clips. The common armature root was corrected, animation keys resampled and unused data removed. The game adds the coat treatments and unicorn horn. The carabao uses a stylized bull rig.
 - New paths, district scenery, ride components, small animals and guide models use original generated geometry. The visual reference supplied for the project is not bundled.
+
+## Market Village townhouses
+[KayKit City Builder Bits 1.0](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) by Kay Lousberg, CC0. Bundled building_A through building_H, glTF and binary buffers, with shared citybits_texture.png in public/models/kaykit-city.
