@@ -23,7 +23,15 @@ export function buildGuardian(scene: Scene, pet: PetDef) {
     oval(coat,0,y,.13,.74,.62,.62);
     oval(milk,0,y-.09,.365,.48,.29,.17);
     oval(ink,0,y-.07,.453,.078,.052,.04);
-    oval(gold,0,y+.18,.38,.08,.13,.055);
+    // Gilded brow crest and a constellation collar, visible from either side.
+    oval(gold,0,y+.176,.382,.135,.158,.048);
+    oval(trim,0,y+.176,.405,.078,.11,.032);
+    if(!shell){
+      oval(gold,0,y-.235,.035,.61,.094,.485);
+      oval(trim,0,y-.23,.036,.625,.047,.49);
+      oval(gold,0,y-.28,.287,.142,.156,.065);
+      oval(coat,0,y-.28,.319,.086,.099,.032);
+    }
     if (!shell) oval(coat,0,.42,-.13,.55,.56,fish || horse ? .94 : .62);
     if (sign === 'leo') {
       for (let i=0;i<12;i++) {
@@ -42,8 +50,11 @@ export function buildGuardian(scene: Scene, pet: PetDef) {
     for (const s of [-1,1]) {
       if (owl) oval(milk,s*.16,y,.354,.33,.35,.13);
       const z=owl ? .427 : .396;
-      oval(ink,s*.158,y,z,.104,.145,.064);
-      oval('#ffffff',s*.158-.016,y+.033,z+.03,.036);
+      oval(ink,s*.158,y,z,.129,.166,.074);
+      oval(trim,s*.158,y-.029,z+.026,.092,.082,.027);
+      oval(ink,s*.158,y+.006,z+.031,.084,.112,.025);
+      oval(milk,s*.171,y-.037,z+.042,.019);
+      oval('#ffffff',s*.158-.016,y+.033,z+.046,.042);
       oval('#ffaba0',s*.235,y-.076,.347,.094,.044,.042);
       if (shell) {
         for (let i=0;i<3;i++)
@@ -71,6 +82,14 @@ export function buildGuardian(scene: Scene, pet: PetDef) {
           oval(gold,s*.34,.735,.01,.32,.17,.18);
           spike(s*.46,.91,.01,.192,.44);
           break;
+        case 'pisces':
+          for(let i=0;i<3;i++)
+            oval(i===1?gold:trim,s*(.22-i*.032),.5,-.18-i*.105,.11,.145,.156);
+          break;
+        case 'sagittarius':
+          for(let i=0;i<4;i++) oval(i%2?gold:trim,s*.066,.54+i*.06,-.48-i*.065,.14,.27,.22);
+          oval(gold,s*.265,.61,.17,.135,.35,.15);
+          break;
         case 'gemini':
           oval(trim,s*.19,.59,-.39,.22,.32,.46,-s*.56);
           break;
@@ -86,19 +105,21 @@ export function buildGuardian(scene: Scene, pet: PetDef) {
           oval(gold,s*.46,.22,0,.32,.076,.32);
           oval(trim,s*.46,.32,0,.125);
           break;
-        case 'sagittarius':
-          oval(gold,s*.265,.61,.17,.135,.35,.15);
-          break;
+
       }
       if (owl || horse || sign==='virgo')
         for(let i=0;i<3;i++)
           oval(i===1 ? milk : trim,s*(.36+i*.086),.55+i*.085,-.21,.19,.12,.56,-s*.86);
     }
+    // A small spray of luminous markings along the back faces the follow camera.
+    for(let i=-1;i<=1;i++)
+      oval(i===0?gold:trim,i*.108,y+.06,-.161+Math.abs(i)*.016,.064,i===0?.145:.088,.052);
     const body=c.finish(root,pet.name+' spirit');
     body.scaling.setAll(twin ? .65 : 1);
     body.position.x=side*.355;
     return body;
   });
+  const fishLike=sign==='pisces'||sign==='aquarius'||sign==='capricorn';
   const dust=new Craft();
   for(let i=0;i<5;i++) {
     const a=i*Math.PI*.4, x=.65*Math.cos(a), z=.65*Math.sin(a);
@@ -110,10 +131,13 @@ export function buildGuardian(scene: Scene, pet: PetDef) {
     root, hover: .28,
     flap(t:number) {
       stars.rotation.y=t*1.3;
+      stars.scaling.setAll(.94+.1*Math.sin(t*2.4));
       stars.position.y=.085*Math.sin(t*2);
       bodies.forEach((body,i)=>{
         const wave=Math.sin(t*3.6+i*Math.PI);
-        body.rotation.z=wave*.075;
+        body.rotation.z=wave*(fishLike ? .14 : .065);
+        body.rotation.y=Math.sin(t*2+i)*.12;
+        body.scaling.y=(twin ? .65:1)*(1+.026*Math.sin(t*3+i));
         body.rotation.x=.05*Math.cos(t*3);
         if(twin) {
           body.position.y=.17+wave*.125;

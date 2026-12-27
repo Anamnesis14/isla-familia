@@ -218,3 +218,7 @@ html.isla-opening-active .game-settings .settings-panel { max-height: calc(100dv
 }
 html.isla-reduced-effects .isla-opening-sparks { display: none; }
 html.isla-reduced-effects .isla-opening, html.isla-reduced-effects .isla-opening-card { animation: none; }
+
+.hero-picker{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:6px 0}
+.hero-picker select{min-width:0;width:100%;min-height:40px;border:1px solid #efce86;border-radius:12px;color:#ffedc8;background:#192f49;padding:4px 7px;font:600 13px system-ui}
+.hero-picker select:disabled{opacity:.6}

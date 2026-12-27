@@ -300,3 +300,33 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
   .isla-links button {height:24px}
   :root {--cell:31px}
 }
+
+.isla-adventure-hud .isla-journal.guardian-picker {
+  width:min(850px,94vw);max-height:93dvh;background:linear-gradient(135deg,#19223e,#12283d 58%,#12393f);
+  color:#fff7ea;border:1px solid #ead19780;border-radius:22px
+}
+.guardian-picker header {position:sticky;top:0;background:#19263c;z-index:4}
+.guardian-picker section {padding:8px 14px 14px;gap:6px}
+.guardian-picker section>p {font-size:12px;margin:0}
+.guardian-tabs {display:flex;gap:6px}
+.guardian-tabs button,.guardian-stage button {min-height:38px;flex:1;border-radius:14px;background:#ffffff10;font:650 13px system-ui}
+.guardian-tabs button[aria-pressed=true],.guardian-stage button.isla-entry,.guardian-detail .isla-pet-buttons button:first-child {
+  background:linear-gradient(120deg,#ffe9aa,#ffbd72);color:#372441;text-shadow:none;justify-content:center
+}
+.guardian-grid {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:7px}
+.guardian-grid button {display:grid;gap:0;padding:0 0 7px;background:#ffffff0c;border:1px solid #ffffff27;border-radius:15px;overflow:hidden;justify-items:center;grid-template-columns:1fr}
+.guardian-grid button:is(:focus-visible,:active){outline:2px solid #ffdb91;background:#ffffff24}
+.guardian-grid small {font:700 10px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#ffdc98}
+.guardian-grid strong {font:650 12px system-ui}
+.guardian-art {position:relative;isolation:isolate;width:100%;height:clamp(70px,21dvh,108px);display:grid;place-items:center;overflow:hidden;
+  background:radial-gradient(ellipse at 50% 55%,color-mix(in srgb,var(--coat) 52%,transparent),transparent 70%)}
+.guardian-art:before {content:'';position:absolute;height:74%;aspect-ratio:1;border-radius:50%;border:1px solid var(--trim);opacity:.42;box-shadow:0 0 12px var(--coat),inset 0 0 12px var(--coat)}
+.guardian-art canvas {position:absolute;height:100%;width:auto;z-index:1}
+.guardian-art:not(:has(.painted)):after {content:attr(data-initial);font:italic 28px Georgia;color:var(--trim)}
+.guardian-detail {display:grid;grid-template-columns:36% 1fr;align-items:start;gap:12px}
+.guardian-stage {display:grid;gap:4px;position:sticky;top:58px}
+.guardian-stage .guardian-art,.guardian-buddy {height:clamp(110px,36dvh,230px)}
+.guardian-detail .isla-pet-card {margin:0}
+.guardian-detail .isla-pet-warn {color:#ffdb8e;font-weight:700}
+@media(max-width:660px){.guardian-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.guardian-detail{grid-template-columns:33% 1fr}}
+@media(max-width:450px){.guardian-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.guardian-detail{grid-template-columns:1fr}.guardian-stage{position:static}}
