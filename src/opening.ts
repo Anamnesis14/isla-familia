@@ -322,7 +322,8 @@ export function createOpening(services: Services) {
     const option = services.characters.find(item => item.key === selected);
     const accessory = look.accessory !== 'none' ? ' · ' + (ACCESSORIES.find(item => item.key === look.accessory)?.label ?? '') : '';
     const model = option && option.label !== lookSummary(look) ? ' · ' + option.label : '';
-    $('.isla-opening-summary-look').textContent = lookSummary(look) + accessory + model;
+    const label=role.value ? role.selectedOptions[0].text+' · '+outfit.selectedOptions[0].text : lookSummary(look);
+    $('.isla-opening-summary-look').textContent = label + accessory + model;
     setPhase('confirm');
   };
 
