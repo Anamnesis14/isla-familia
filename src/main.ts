@@ -730,7 +730,7 @@ engine.runRenderLoop(() => {
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
-    camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.32;
+    camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
   }else if (!housing?.isInterior()) cozyCamera.update(dt);
   if(!creating&&!openWorldCamera&&!expedition?.cameraLocked){
     // Follow: keep the view behind the character's current facing direction.

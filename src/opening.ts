@@ -2,7 +2,7 @@ import { classes } from './hero-styles';
 import './opening.css';
 import { tryLandscape } from './orientation';
 import {
-  EXPRESSIONS, EYE_COLORS, HAIR_COLORS, SKIN_TONES,
+  EXPRESSIONS, EYE_COLORS, HAIR_COLORS, SKIN_TONES, TOP_COLORS,
   lookFromArchetype, normalizeLook, type CharacterLook
 } from './character-look';
 
@@ -183,7 +183,7 @@ export function createOpening(services: Services) {
   let look: CharacterLook = normalizeLook(saved?.look ?? services.look());
 
 
-  const steps=['Choose your character','Skin tone','Expression','Hair color','Eye color','Your name'];
+  const steps=['Choose your gender','Choose your character','Skin tone','Expression','Hair color','Eye color','Dress color','Your name'];
   const badges=[
     'M12 2 5 17h14L12 2ZM2 19q10 5 20 0M12 9v5m-2-2h4',
     'M4 3Q26 2 21 21L4 3Zm0 17L20 4m-6 0h6v6',
@@ -199,13 +199,13 @@ export function createOpening(services: Services) {
   const titleFor=(key:string)=>{
     const [,id,i]=key.split('-');
     const group=classes.find(c=>c[0]===id);
-    return group ? group[gender==='female'?2:1]+' · '+group[4+Number(i)] : 'Explorer';
+    return group ? group[gender==='female'?2:1]+' · '+(TOP_COLORS.find(c=>c.color===look.top)?.label ?? group[4+Number(i)]) : 'Explorer';
   };
   const paint=()=>{
     $('.hero-caption strong').textContent=titleFor(look.archetype);
     list.querySelectorAll('button').forEach(b=>{
       const field=b.dataset.field as keyof CharacterLook;
-      b.setAttribute('aria-pressed',String(look[field]===b.value));
+      b.setAttribute('aria-pressed',String(field==='archetype'?look.archetype.split('-')[1]===b.value.split('-')[1]:look[field]===b.value));
     });
     tabs.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.gender===gender)));
   };
@@ -218,10 +218,10 @@ export function createOpening(services: Services) {
     $('.hero-title').textContent=steps[step];
     $('.hero-progress').innerHTML=steps.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('');
     tabs.hidden=step!==0;
-    $('.hero-name').hidden=step!==5;
+    $('.hero-name').hidden=step!==7;
     list.replaceChildren();
     list.dataset.step=String(step);
-    button('create-next').textContent=step===5?'Review':'Next →';
+    button('create-next').textContent=step===7?'Review':'Next →';
     scroll.scrollTop=0;
     scroll.scrollLeft=0;
     function card(field:keyof CharacterLook,value:string,label:string,art:string){
@@ -230,24 +230,39 @@ export function createOpening(services: Services) {
       b.innerHTML=art+'<span>'+label+'</span>';
       b.onclick=()=>{
         services.audio.click();
-        applyLook(field==='archetype'?lookFromArchetype(value):{...look,[field]:value});
+        if(field==='archetype'){
+          const preset=lookFromArchetype(value);
+          if(look.archetype.split('-')[1]!==value.split('-')[1])
+            applyLook({...look,archetype:value,accessory:preset.accessory,top:preset.top,bottom:preset.bottom});
+        }else if(field==='top'){
+          const id=look.archetype.split('-')[1];
+          const group=classes.find(c=>c[0]===id)!;
+          const index=group.slice(4).findIndex((_,i)=>lookFromArchetype('hero-'+id+'-'+i).top===value);
+          const preset=lookFromArchetype('hero-'+id+'-'+Math.max(0,index));
+          applyLook({...look,top:value,archetype:preset.archetype,bottom:preset.bottom});
+        }else applyLook({...look,[field]:value});
       };
       list.append(b);
     }
-    if(step===0){
-      classes.forEach(([id,male,female,,...variants],n)=>{
-        variants.forEach((variant,i)=>{
-          const key='hero-'+id+'-'+i;
-          const preset=lookFromArchetype(key);
-          card('archetype',key,(gender==='female'?female:male)+'<small>'+variant+'</small>',
-            '<svg viewBox="0 0 24 24" aria-hidden="true" style="background:'+preset.top+'"><path d="'+badges[n]+'"/></svg>');
-        });
+    if(step===1){
+      classes.forEach(([id,male,female],n)=>{
+        const key='hero-'+id+'-0';
+        const preset=lookFromArchetype(key);
+        card('archetype',key,gender==='female'?female:male,
+          '<svg viewBox="0 0 24 24" aria-hidden="true" style="background:'+preset.top+'"><path d="'+badges[n]+'"/></svg>');
       });
-    }else if(step===2){
+    }else if(step===6){
+      const id=look.archetype.split('-')[1];
+      const group=classes.find(c=>c[0]===id)!;
+      const colors=new Map<string,string>();
+      group.slice(4).forEach((label,i)=>colors.set(lookFromArchetype('hero-'+id+'-'+i).top,label));
+      for(const c of TOP_COLORS)if(!colors.has(c.color!))colors.set(c.color!,c.label);
+      for(const [value,label] of colors)card('top',value,label,'<i style="background:'+value+'"></i>');
+    }else if(step===3){
       EXPRESSIONS.forEach((e,i)=>card('expression',e.key,e.label,'<b aria-hidden="true">'+['◕‿◕','✧ᴗ✧','˘ᴗ˘','•̀ᴗ•́','ᵔ﹏ᵔ'][i]+'</b>'));
-    }else if(step!==5){
-      const field=step===1?'skin':step===3?'hair':'eyes';
-      const palette=step===1?SKIN_TONES:step===3?HAIR_COLORS:EYE_COLORS;
+    }else if(step>0&&step!==7){
+      const field=step===2?'skin':step===4?'hair':'eyes';
+      const palette=step===2?SKIN_TONES:step===4?HAIR_COLORS:EYE_COLORS;
       for(const swatch of palette)card(field,swatch.color!,swatch.label,'<i style="background:'+swatch.color+'"></i>');
     }
     paint();
@@ -388,7 +403,7 @@ export function createOpening(services: Services) {
   });
   button('create-next').onclick=()=>{
     services.audio.click();
-    if(step<5){step++;renderStep();}else enterConfirm();
+    if(step<7){step++;renderStep();}else enterConfirm();
   };
   button('confirm-back').addEventListener('click', () => {
     services.audio.click();

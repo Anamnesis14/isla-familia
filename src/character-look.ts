@@ -132,7 +132,7 @@ export const DEFAULT_LOOK: CharacterLook = {
 const HEX = /^#[0-9a-f]{6}$/i;
 const has = (list: LookOption[], value: unknown) => typeof value === 'string' && list.some(item => item.key === value);
 const pickColor = (list: LookOption[], value: unknown, fallback: string) =>
-  has(list, value) ? list.find(item => item.key === value)!.color! : fallback;
+  list.find(item => item.key === value || item.color === value)?.color ?? fallback;
 
 export function normalizeLook(value: unknown): CharacterLook {
   const raw = (value && typeof value === 'object' ? value : {}) as Partial<CharacterLook>;
@@ -227,6 +227,10 @@ function paintLook(base: Pixels, look: CharacterLook): string | null {
   const { width, height, data } = base;
   const source = data;
   const out = new Uint8ClampedArray(source);
+  // Bundled skater atlases share a torso region. The female rig uses dark
+  // bodice panels and red sleeves, the male rig uses coral with white trim.
+  const bundled=look.archetype.startsWith('hero-') && width===1024 && height===1024;
+  const darkBodice=bundled && source[(700*width+320)*4]<80;
   const swatches = [
     hexRgb(look.skin), hexRgb(look.hair), hexRgb(look.eyes), hexRgb(look.top), hexRgb(look.bottom)
   ];
@@ -243,7 +247,11 @@ function paintLook(base: Pixels, look: CharacterLook): string | null {
       const max = Math.max(r, g, b), min = Math.min(r, g, b);
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       let cat = -1;
-      if (fx > 0.24 && fx < 0.40 && fy > 0.18 && fy < 0.30 && max < 105 && max - min < 55) {
+      if (bundled && fy>=0.478 && fx<0.625) {
+        const redFabric=r>140 && g<145 && b<145 && r-g>55;
+        const bodice=darkBodice && max<100 && max-min<20 && fx>0.12 && fx<0.51;
+        if(redFabric || bodice)cat=3;
+      } else if (fx > 0.24 && fx < 0.40 && fy > 0.18 && fy < 0.30 && max < 105 && max - min < 55) {
         cat = 2; // eye and brow pixels in the face area
       } else if (fy < 0.33 && fx < 0.64 && r >= 24 && r <= 130 && g < 74 && b < 64 && r > g + 10) {
         cat = 1; // hair
@@ -271,7 +279,9 @@ function paintLook(base: Pixels, look: CharacterLook): string | null {
       const r = source[i], g = source[i + 1], b = source[i + 2];
       const lum = 0.299 * r + 0.587 * g + 0.114 * b;
       const mean = counts[cat] ? sums[cat] / counts[cat] : 120;
-      const scale = Math.max(0.5, Math.min(1.45, lum / Math.max(28, mean)));
+      const scale = cat===3 && darkBodice
+        ? Math.min(1.18,0.72+lum/240)
+        : Math.max(0.5, Math.min(1.45, lum / Math.max(28, mean)));
       const target = swatches[cat];
       out[i] = clampByte(target[0] * scale);
       out[i + 1] = clampByte(target[1] * scale);

@@ -399,23 +399,35 @@ try {
   await act('start');
   await act('intro-skip');
   const cards=studio.locator('.hero-options button');
-  assert.equal(await cards.count(),20);
+  assert.equal(await cards.count(),0);
   assert.equal(await studio.locator('.isla-opening-create select').count(),0);
   assert.equal(await studio.locator('.isla-adventure-hud').isVisible(),false);
   await studio.locator('.isla-opening-create').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   assert.equal(await studio.locator('.jeepney-mini').first().isVisible(),false);
+  await act('create-next');
+  assert.equal(await cards.count(),7);
+  assert.equal(await cards.getByText('Wizard').count(),1);
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
+  await act('create-back');
   await studio.click('[data-gender="female"]');
-  assert.equal(await cards.count(),20);
-  await studio.click('[value="hero-king-2"]');
   await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');
+  await act('create-next');
+  assert.equal(await cards.count(),7);
+  await studio.click('[value="hero-king-0"]');
+  for(let i=0;i<4;i++){
+    await act('create-next');
+    await cards.last().click();
+  }
+  await act('create-next');
+  await studio.click('[value="#d8618f"]');
+  assert.equal(await studio.locator('[value="#d8618f"]').getAttribute('aria-pressed'),'true');
+  await studio.click('[value="#7ce0c4"]');
+  await studio.waitForFunction(()=>JSON.parse(localStorage.getItem('isla-familia:look-v1'))?.top==='#7ce0c4');
   await studio.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))));
   await studio.screenshot({path:out+'/hero-creation.jpg'});
-  for(let i=0;i<5;i++){
-    await act('create-next');
-    if(i<4)await cards.last().click();
-  }
+  await act('create-next');
   await act('create-back');
+  assert.equal(await studio.locator('[value="#7ce0c4"]').getAttribute('aria-pressed'),'true');
   await act('create-next');
   await studio.fill('#isla-create-name','Maya');
   await act('create-next');
@@ -424,8 +436,10 @@ try {
   await studio.waitForSelector('.isla-opening',{state:'hidden'});
   const profile=await studio.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia:profile-v1')));
   assert.equal(profile.look.archetype,'hero-king-2');
+  assert.equal(profile.look.top,'#7ce0c4');
+  assert.equal(profile.look.skin,'#5f3d2a');
   assert.equal(profile.character,'skater-female');
-  console.log('Guided creator passed: 40 choices, Back, review and saved hero');
+  console.log('Guided creator passed: gender, seven classes, dress color, Back, review and saved hero');
 } finally {
   await studio.close();
   await browser.close();
