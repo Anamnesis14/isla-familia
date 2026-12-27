@@ -1,3 +1,4 @@
+import { classes } from './hero-styles';
 import './opening.css';
 import { tryLandscape } from './orientation';
 import {
@@ -129,6 +130,9 @@ export function createOpening(services: Services) {
       <div class="isla-opening-models" role="group" aria-label="Choose an explorer model"></div>
       <p class="isla-opening-label">Archetype</p>
       <p class="isla-opening-hint isla-opening-archetype-note"></p>
+      <div class="hero-picker" role="group" aria-label="Hero styles">
+        <select aria-label="Hero class"></select><select aria-label="Hero outfit"></select>
+      </div>
       <div class="isla-opening-archetypes" role="group" aria-label="Choose an archetype"></div>
       <p class="isla-opening-label">Colors</p>
       <div class="isla-opening-swatches" role="group" aria-label="Character colors">
@@ -201,7 +205,7 @@ export function createOpening(services: Services) {
   ] as const;
 
   const renderLookControls = () => {
-    $('.isla-opening-archetypes').innerHTML = ARCHETYPES.map(item =>
+    $('.isla-opening-archetypes').innerHTML = ARCHETYPES.filter(item=>!item.key.startsWith('hero-')).map(item =>
       `<button type="button" class="isla-opening-archetype" data-archetype="${item.key}" title="${item.tagline}">${item.label}</button>`).join('');
     for (const set of swatchSets) {
       const holder = root.querySelector<HTMLElement>(`.isla-opening-swatch-row[data-look-group="${set.key}"] > div`);
@@ -216,7 +220,20 @@ export function createOpening(services: Services) {
       `<button type="button" class="isla-opening-accessory" data-look-group="accessory" data-look-value="${option.key}">${option.label}</button>`).join('');
   };
 
+  const [role,outfit]=Array.from(root.querySelectorAll<HTMLSelectElement>('.hero-picker select'));
+  const syncHero=()=>{
+    const [,id,index]=look.archetype.split('-');
+    const current=classes.find(c=>look.archetype.startsWith('hero-')&&c[0]===id);
+    role.replaceChildren(new Option('Choose class',''),...classes.map(c=>new Option(c[gender==='female'?2:1],c[0])));
+    role.value=current?.[0]??'';
+    outfit.disabled=!current;
+    outfit.replaceChildren(...(current?current.slice(4).map((label,i)=>new Option(label,String(i))):[new Option('Outfit','')]));
+    if(current)outfit.value=index;
+  };
+  role.onchange=()=>applyLook(lookFromArchetype(role.value?'hero-'+role.value+'-0':'adventurer'));
+  outfit.onchange=()=>applyLook(lookFromArchetype('hero-'+role.value+'-'+outfit.value));
   const syncLook = () => {
+    syncHero();
     root.querySelectorAll<HTMLElement>('[data-archetype]').forEach(node => {
       node.setAttribute('aria-pressed', String(node.dataset.archetype === look.archetype));
     });
@@ -256,6 +273,7 @@ export function createOpening(services: Services) {
   };
 
   const renderModels = () => {
+    syncHero();
     const list = $('.isla-opening-models');
     list.replaceChildren(...services.characters
       .filter(option => option.gender === gender)
@@ -304,7 +322,8 @@ export function createOpening(services: Services) {
     const option = services.characters.find(item => item.key === selected);
     const accessory = look.accessory !== 'none' ? ' · ' + (ACCESSORIES.find(item => item.key === look.accessory)?.label ?? '') : '';
     const model = option && option.label !== lookSummary(look) ? ' · ' + option.label : '';
-    $('.isla-opening-summary-look').textContent = lookSummary(look) + accessory + model;
+    const label=role.value ? role.selectedOptions[0].text+' · '+outfit.selectedOptions[0].text : lookSummary(look);
+    $('.isla-opening-summary-look').textContent = label + accessory + model;
     setPhase('confirm');
   };
 

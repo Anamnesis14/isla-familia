@@ -223,3 +223,8 @@ export function coastHome(x: number, z: number) {
     sculpted: -0.05 - 2.1 * t * t + 4.1 * Math.sin(t * Math.PI) * (0.5 + 0.5 * Math.sin(a * 4 + 1)) ** 2,
   };
 }
+
+// Behind the far eight market stalls, outside the arrival lane and vendor paths.
+export const marketHouses = Array.from('ABCDEFGH', (letter,i) => ({
+  ...marketFront(i+6,43.5), file: 'building_'+letter+'.gltf'
+}));
