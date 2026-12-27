@@ -392,7 +392,7 @@ for (const village of (
 }
 // Exercise the actual opening on a clean landscape phone profile.
 const studio = await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
-studio.on('pageerror',e=>console.error('Studio error',e.message));
+studio.on('pageerror',e=>{errors++;console.error('Studio error',e.message);});
 try {
   await studio.goto(url+'/?safe=1',{waitUntil:'domcontentloaded'});
   const act = id=>studio.locator('[data-act="'+id+'"]').click();
@@ -495,6 +495,23 @@ try {
   assert.equal(profile.look.eyeShape,'keen');
   await studio.waitForTimeout(1100);
   await studio.screenshot({path:out+'/hero-world.jpg'});
+  // Verify reload and motion with a hand-held staff on a separate local profile.
+  await studio.evaluate(()=>{
+    const key='isla-familia:profile-v1';
+    const sample=JSON.parse(localStorage.getItem(key));
+    sample.look.archetype='hero-wizard-0';
+    sample.look.top='#5b53b8';
+    sample.look.accessory='wizard-hat';
+    localStorage.setItem(key,JSON.stringify(sample));
+  });
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await act('continue');
+  await studio.waitForSelector('.isla-opening',{state:'hidden'});
+  await studio.waitForTimeout(800);
+  await studio.keyboard.down('KeyW');
+  await studio.waitForTimeout(750);
+  await studio.screenshot({path:out+'/hero-walk.jpg'});
+  await studio.keyboard.up('KeyW');
   console.log('Guided creator passed: gender, seven classes, dress color, Back, review and saved hero');
 } finally {
   await studio.close();

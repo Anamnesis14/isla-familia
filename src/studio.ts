@@ -69,7 +69,7 @@ export function createStudio(engine:Engine){
     if(!review)portrait();
     const step=document.querySelector<HTMLElement>('.hero-options')?.dataset.step;
     const face=!review&&Number(step)>=2&&Number(step)<=8;
-    camera.setTarget(new Vector3(0,face?.656:.22,0));
+    camera.setTarget(new Vector3(0,face?.656:.107,0));
     camera.beta=face?1.52:1.415;camera.radius=radius*(face?.533:1.015);
     mount.rotation.y=yaw+(review?.42*Math.sin(time*.7):0);
     stars.position.y=Math.sin(time*.55)*.118;
