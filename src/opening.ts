@@ -14,6 +14,7 @@ type Services = {
   currentCharacter: () => string;
   chooseCharacter: (key: string) => void;
   characterReady: () => Promise<void>;
+  resetPreview: () => void;
   rotatePreview: (deltaX: number) => void;
   look: () => CharacterLook;
   chooseLook: (look: CharacterLook) => void;
@@ -206,6 +207,7 @@ export function createOpening(services: Services) {
     paint();
   };
   const renderStep=()=>{
+    services.resetPreview();
     document.documentElement.dataset.heroGender=gender;
     $('.hero-title').textContent=steps[step];
     $('.hero-progress').innerHTML=steps.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('');
@@ -223,6 +225,7 @@ export function createOpening(services: Services) {
       b.onclick=()=>{
         services.audio.click();
         if(field==='archetype'){
+          services.resetPreview();
           const preset=lookFromArchetype(value);
           if(look.archetype.split('-')[1]!==value.split('-')[1])
             applyLook({...look,archetype:value,accessory:preset.accessory,top:preset.top,bottom:preset.bottom});
@@ -255,7 +258,7 @@ export function createOpening(services: Services) {
       for(const value of values)card(field,value,value[0].toUpperCase()+value.slice(1),
         '<img alt="" data-portrait="'+gender+':'+look.archetype.split('-')[1]+':'+field+':'+value+'">');
     }else if(step===8){
-      EXPRESSIONS.forEach((e,i)=>card('expression',e.key,e.label,'<b aria-hidden="true">'+['◕‿◕','✧ᴗ✧','˘ᴗ˘','•̀ᴗ•́','ᵔ﹏ᵔ'][i]+'</b>'));
+      EXPRESSIONS.forEach(e=>card('expression',e.key,e.label,'<img alt="" data-portrait="'+gender+':'+look.archetype.split('-')[1]+':expression:'+e.key+'">'));
     }else if(step>0&&step!==10){
       const field=step===2?'skin':step===5?'hair':'eyes';
       const palette=step===2?SKIN_TONES:step===5?HAIR_COLORS:EYE_COLORS;
@@ -299,6 +302,7 @@ export function createOpening(services: Services) {
     step=0;
     chooseRig();
     if(!look.archetype.startsWith('hero-'))look=lookFromArchetype('hero-wizard-0');
+    if(!saved && look.hair==='#2c2430')look={...look,hair:'#354267'};
     applyLook(look);
     setPhase('create');
     renderStep();

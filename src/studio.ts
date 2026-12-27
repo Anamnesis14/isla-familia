@@ -43,7 +43,7 @@ export function createStudio(engine:Engine){
       const id=image.dataset.portrait!;
       if(cache.has(id)){image.src=cache.get(id)!;return;}
       const [gender,role,field,value]=id.split(':');
-      const item=buildHero(portraitMount,null,{...lookFromArchetype('hero-'+role+'-0'),...(field?{[field]:value}:{})},gender==='female');
+      const item=buildHero(portraitMount,null,{...lookFromArchetype('hero-'+role+'-0'),hair:'#354267',...(field?{[field]:value}:{})},gender==='female');
       item.root.rotation.y=gender==='female'?-.24:.24;
       pending={image,id,item};
     }

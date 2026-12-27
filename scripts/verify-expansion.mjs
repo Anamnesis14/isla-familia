@@ -416,6 +416,11 @@ try {
     }
   };
   await gallery('male');
+  await studio.click('[value="hero-archer-0"]');
+  await studio.waitForTimeout(260);
+  await studio.screenshot({path:out+'/hero-reference.jpg'});
+  await studio.click('[value="hero-wizard-0"]');
+  await studio.waitForTimeout(260);
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
   const turn=async (from,to)=>{
     await studio.mouse.move(from,185);
@@ -476,6 +481,7 @@ try {
   await studio.fill('#isla-create-name','Maya');
   await act('create-next');
   assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
+  await studio.screenshot({path:out+'/hero-review.jpg'});
   await act('confirm-begin');
   await studio.waitForSelector('.isla-opening',{state:'hidden'});
   const profile=await studio.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia:profile-v1')));
@@ -483,6 +489,11 @@ try {
   assert.equal(profile.look.top,'#7ce0c4');
   assert.equal(profile.look.skin,'#5f3d2a');
   assert.equal(profile.character,'skater-female');
+  assert.equal(profile.look.cut,'waves');
+  assert.equal(profile.look.face,'oval');
+  assert.equal(profile.look.eyeShape,'keen');
+  await studio.waitForTimeout(1100);
+  await studio.screenshot({path:out+'/hero-world.jpg'});
   console.log('Guided creator passed: gender, seven classes, dress color, Back, review and saved hero');
 } finally {
   await studio.close();

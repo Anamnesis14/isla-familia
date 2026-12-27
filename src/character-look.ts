@@ -47,6 +47,7 @@ export const SKIN_TONES: LookOption[] = [
   { key: 'espresso', label: 'Espresso', color: '#5f3d2a' }
 ];
 export const HAIR_COLORS: LookOption[] = [
+  { key: 'midnight', label: 'Midnight', color: '#354267' },
   { key: 'raven', label: 'Raven', color: '#2c2430' },
   { key: 'chestnut', label: 'Chestnut', color: '#5a3624' },
   { key: 'auburn', label: 'Auburn', color: '#8a4424' },

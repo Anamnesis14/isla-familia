@@ -508,6 +508,7 @@ const opening = skipOpening ? null : createOpening({
   currentCharacter: () => animatedAvatar.getCharacter(),
   chooseCharacter: key => animatedAvatar.setCharacter(key),
   characterReady: () => animatedAvatar.ready(),
+  resetPreview: () => { player.rotation.y=0; portraitRadius=4.25; },
   rotatePreview: dx => { player.rotation.y += dx * 0.01; },
   look: () => animatedAvatar.getLook(),
   chooseLook: look => animatedAvatar.setLook(look),

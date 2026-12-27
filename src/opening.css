@@ -297,3 +297,13 @@ html.hero-preview body{background:#181a37}
 .hero-name .isla-opening-error{color:#ffb8ab}
 .hero-options[data-step="9"] button{font-size:10px}
 .hero-scroll{scrollbar-width:thin;scrollbar-color:#ac9fce transparent}
+
+.hero-options[data-step="1"] span{white-space:nowrap;letter-spacing:-.22px;font-size:clamp(8px,1.12vw,15px)}
+.hero-options[data-step="1"] button{min-width:0}
+.hero-options[data-step="1"] img{width:100%;min-width:0}
+.hero-tabs button[data-gender]{min-width:0}
+@media(max-width:740px){
+  .hero-options[data-step="1"]{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+  .hero-options[data-step="1"] img{height:12dvh}
+  .hero-options[data-step="1"] span{font-size:clamp(8px,1.4vw,11px)}
+}
