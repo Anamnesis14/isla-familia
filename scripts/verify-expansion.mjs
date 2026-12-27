@@ -411,7 +411,7 @@ try {
     await studio.waitForFunction(()=>document.querySelectorAll('.hero-options img[src]').length===7);
     for(const id of ['archer','sword','ninja','prince','king','brawler','wizard']){
       await studio.click('[value="hero-'+id+'-0"]');
-      await studio.waitForTimeout(160);
+      await studio.waitForTimeout(320);
       await studio.screenshot({path:out+'/hero-'+gender+'-'+id+'.jpg'});
     }
   };
@@ -481,6 +481,7 @@ try {
   await studio.fill('#isla-create-name','Maya');
   await act('create-next');
   assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
+  await studio.waitForTimeout(500);
   await studio.screenshot({path:out+'/hero-review.jpg'});
   await act('confirm-begin');
   await studio.waitForSelector('.isla-opening',{state:'hidden'});
