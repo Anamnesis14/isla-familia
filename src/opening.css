@@ -262,3 +262,5 @@ html.isla-opening-active body .isla-adventure-hud {display:none!important}
 .hero-name .isla-opening-label{display:none}
 .hero-name .isla-opening-input::placeholder{color:#526a70}
 .hero-name:has([role=alert]:not([hidden])) .isla-opening-hint{display:none}
+
+html.hero-preview body :is(.jeepney-ui,.jeepney-mini,.mobile-ui,.joystick,.jeepney-board-nearby){display:none!important}

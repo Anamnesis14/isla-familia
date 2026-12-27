@@ -402,6 +402,8 @@ try {
   assert.equal(await cards.count(),20);
   assert.equal(await studio.locator('.isla-opening-create select').count(),0);
   assert.equal(await studio.locator('.isla-adventure-hud').isVisible(),false);
+  await studio.locator('.isla-opening-create').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  assert.equal(await studio.locator('.jeepney-mini').first().isVisible(),false);
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
   await studio.click('[data-gender="female"]');
   assert.equal(await cards.count(),20);

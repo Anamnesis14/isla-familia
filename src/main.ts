@@ -729,7 +729,7 @@ engine.runRenderLoop(() => {
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
   if(creating){
-    camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.22,player.position.z));
+    camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.32;
   }else if (!housing?.isInterior()) cozyCamera.update(dt);
   if(!creating&&!openWorldCamera&&!expedition?.cameraLocked){
