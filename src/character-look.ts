@@ -130,7 +130,7 @@ export const DEFAULT_LOOK: CharacterLook = {
 };
 
 const HEX = /^#[0-9a-f]{6}$/i;
-const has = (list: LookOption[], value: unknown) => typeof value === 'string' && list.some(item => item.key === value);
+
 const pickColor = (list: LookOption[], value: unknown, fallback: string) =>
   list.find(item => item.key === value || item.color === value)?.color ?? fallback;
 
@@ -305,6 +305,8 @@ function hexRgb(hex: string): [number, number, number] {
 
 /** Apply the saved look colors to the loaded model's texture, with a soft tint fallback. */
 const paintJobs=new WeakMap<AbstractMesh,symbol>();
+// Babylon caches data textures by name, even when their pixels change.
+let paintRevision=0;
 export async function applyLookToModel(
   root: AbstractMesh, look: CharacterLook, scene: Scene, onLoad?: () => void
 ): Promise<void> {
@@ -332,7 +334,7 @@ export async function applyLookToModel(
     }
     const url = paintLook(entry.base, look);
     if (!url) continue;
-    const next = Texture.LoadFromDataString('explorer look texture', url, scene, true, undefined, entry.invertY);
+    const next = Texture.LoadFromDataString('explorer-look-'+(++paintRevision), url, scene, true, undefined, entry.invertY);
     const pbr = material as PBRMaterial & { diffuseTexture?: BaseTexture | null };
     if (pbr.albedoTexture) pbr.albedoTexture = next;
     else if (pbr.diffuseTexture) pbr.diffuseTexture = next;

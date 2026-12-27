@@ -424,7 +424,27 @@ try {
   await studio.click('[value="#7ce0c4"]');
   await studio.waitForFunction(()=>JSON.parse(localStorage.getItem('isla-familia:look-v1'))?.top==='#7ce0c4');
   await studio.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))));
+  // Inspect the live torso, excluding the heart emblem and color picker.
+  let mintPixels=0;
+  for(let attempt=0;attempt<6 && mintPixels<120;attempt++){
+    const png=await studio.screenshot({clip:{x:185,y:154,width:49,height:57}});
+    mintPixels=await studio.evaluate(async data=>{
+      const img=new Image();
+      img.src='data:image/png;base64,'+data;
+      await img.decode();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pixels=ctx.getImageData(0,0,49,57).data;
+      let count=0;
+      for(let i=0;i<pixels.length;i+=4){
+        const [r,g,b]=pixels.subarray(i,i+3);
+        if(g>r+28 && b>r+15 && g>95)count++;
+      }
+      return count;
+    },png.toString('base64'));
+  }
   await studio.screenshot({path:out+'/hero-creation.jpg'});
+  assert.ok(mintPixels>=120,'Mint shirt visible on model, pixels='+mintPixels);
   await act('create-next');
   await act('create-back');
   assert.equal(await studio.locator('[value="#7ce0c4"]').getAttribute('aria-pressed'),'true');
