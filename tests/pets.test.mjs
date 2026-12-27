@@ -29,8 +29,12 @@ test('a player can obtain only one Amikin and battle wild animals with it', () =
   assert.match(field, /if \(chosenId \|\| !PET_BY_ID\[id\]\) return false;/);
   assert.match(field, /localStorage\.setItem\(PET_STORAGE_KEY, id\)/);
   assert.match(field, /get pet\(\)/);
-  assert.match(hud, /Choose ONE Amikin partner\. You can obtain only one\./);
-  assert.match(hud, /Choose ONE Amikin partner\. You can obtain only one\. Each has its own ability, characteristic, strength and weakness\./);
+  assert.match(hud, /Choose any of the 12 Zodiac Guardians/);
+  assert.match(hud, /This choice is permanent/);
+  const zodiac = read('../src/zodiac-pets.ts');
+  const signs = [...zodiac.matchAll(/id: 'zodiac-([a-z]+)'/g)].map(m => m[1]);
+  assert.deepEqual(signs.sort(), 'aquarius aries cancer capricorn gemini leo libra pisces sagittarius scorpio taurus virgo'.split(' '));
+  assert.match(hud, /for\(const pet of ALL_PETS\)/);
   assert.match(hud, /skills\.choose\(pet\.id\)/);
   assert.match(battle, /startDuel\(pet, def/);
   assert.match(battle, /offer\('Battle'/);

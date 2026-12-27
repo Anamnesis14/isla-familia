@@ -1,3 +1,4 @@
+import { buildGuardian } from './guardian';
 import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
@@ -8,6 +9,7 @@ type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number
 type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
 
 function buildPetModel(scene: Scene, pet: PetDef): PetModel {
+  if (pet.id.startsWith('zodiac-')) return buildGuardian(scene, pet);
   const root = new TransformNode('Amikin ' + pet.name, scene);
   const { color, accent } = pet;
   const ink = '#241f2b';
@@ -159,6 +161,7 @@ function buildPetModel(scene: Scene, pet: PetDef): PetModel {
 export function fieldSkills(scene: Scene, player: Mesh) {
   let chosenId: string | null = null;
   let xp = 0;
+  let snap = true;
   let following = false;
   let guard = 0,
     dash = 0,
@@ -294,9 +297,11 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       guard = Math.max(0, guard - dt);
       recharge = Math.max(0, recharge - dt);
       if (!model) return;
-      const visible = land && !!chosenId && following;
+      const guardian = chosenId?.startsWith('zodiac-');
+      const visible = (land || !!guardian) && !!chosenId && following;
       if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
       if (!visible) {
+        snap = true;
         if (burstRoot.isEnabled()) burstRoot.setEnabled(false);
         return;
       }
@@ -307,16 +312,17 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         rx = Math.cos(rot),
         rz = -Math.sin(rot);
       const targetX = p.x - fx * 1.45 + rx * 1.05;
-      const targetY = p.y - 1.01 + model.hover + 0.09 * Math.sin(time * 3);
+      const targetY = p.y - (land ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3);
       const targetZ = p.z - fz * 1.45 + rz * 1.05;
       const gap = Math.hypot(targetX - model.root.position.x, targetZ - model.root.position.z);
       // Smooth pursuit during walking/running; snap safely after fast travel or large teleports.
-      const blend = gap > 18 ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 5 ? 9 : 5));
+      const blend = snap || gap > 18 ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 5 ? 9 : 5));
       model.root.position.set(
         model.root.position.x + (targetX - model.root.position.x) * blend,
         model.root.position.y + (targetY - model.root.position.y) * blend,
         model.root.position.z + (targetZ - model.root.position.z) * blend,
       );
+      snap = false;
       model.root.rotation.y = rot;
       model.flap(time);
       if (pendingLevel) {

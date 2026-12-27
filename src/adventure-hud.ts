@@ -155,7 +155,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   function petCard(pet:PetDef){
     const card=document.createElement('div');card.className='isla-pet-card';
     const title=document.createElement('div');title.className='isla-pet-title';
-    const strong=document.createElement('strong');strong.textContent=pet.name+' · '+pet.kind;
+    const strong=document.createElement('strong');strong.textContent=(pet.id.startsWith('zodiac-')?pet.trait.split(' ')[0]+' · ':'')+pet.name+' · '+pet.kind;
     const element=document.createElement('span');element.textContent=pet.element;
     title.append(strong,element);
     card.append(title);
@@ -223,7 +223,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         for(const pet of ALL_PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
       }else{
         text('Choose any of the 12 Zodiac Guardians or a classic Amikin companion. Your selected pet follows you and can battle wild animals at the Farm.');
-        for(const pet of ALL_PETS) petCard(pet);
+        for(const pet of ALL_PETS) if(!confirmPet || confirmPet===pet.id) petCard(pet);
       }
     }else if(page==='profile'){
       row(name.textContent||'Explorer','Level '+discoveries().size);
