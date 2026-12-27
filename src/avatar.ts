@@ -1,3 +1,4 @@
+import { heroGear } from './hero-gear';
 import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
@@ -155,6 +156,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     try{
       const accessory=buildAccessory(look.accessory,look,scene,root,bounds);
       if(accessory)attachments.push(accessory);
+      const gear=heroGear(root,look,bounds.min.y,bounds.max.y);
+      if(gear)attachments.push(gear);
     }catch(error){console.warn('Character accessory failed to build',error);}
     void applyLookToModel(root,look,scene).then(()=>{if(ticket!==lookTicket&&model!==owner)return;}).catch(error=>console.warn('Character colors failed to apply',error));
   }

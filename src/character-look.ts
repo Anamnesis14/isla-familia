@@ -1,3 +1,4 @@
+import { heroStyles } from './hero-styles';
 import {
   Color3, Material, MeshBuilder, PBRMaterial, Scene, SceneLoader, StandardMaterial, Texture, TransformNode, Vector3,
   type AbstractMesh, type BaseTexture, type Mesh
@@ -119,7 +120,8 @@ export const ARCHETYPES: ArchetypeOption[] = [
   { key: 'fairy', label: 'Fairy', tagline: 'A whisper of island magic', defaults: { skin: '#f7dcc8', hair: '#c25c7a', eyes: '#7a4fa3', expression: 'bright', top: '#7ce0c4', bottom: '#9a7ad1', accessory: 'wings-fairy' } },
   { key: 'wizard', label: 'Wizard', tagline: 'Curious mind, kind spells', defaults: { skin: '#d99a6c', hair: '#cfd6dc', eyes: '#3f6fb5', expression: 'calm', top: '#4b3f9a', bottom: '#333a63', accessory: 'wizard-hat' } },
   { key: 'knight', label: 'Knight', tagline: 'Courage with honor', defaults: { skin, hair: '#5a3624', eyes: '#3f8f5a', expression: 'brave', top: '#7e8894', bottom: '#3a3f47', accessory: 'helmet' } },
-  { key: 'guardian', label: 'Guardian', tagline: 'A shield for family and friends', defaults: { skin: '#8b5a3c', hair: '#2c2430', eyes: '#6b3f1f', expression: 'brave', top: '#2f8f8a', bottom: '#6b4a33', accessory: 'cape-royal' } }
+  { key: 'guardian', label: 'Guardian', tagline: 'A shield for family and friends', defaults: { skin: '#8b5a3c', hair: '#2c2430', eyes: '#6b3f1f', expression: 'brave', top: '#2f8f8a', bottom: '#6b4a33', accessory: 'cape-royal' } },
+  ...heroStyles,
 ];
 
 export const DEFAULT_LOOK: CharacterLook = {
@@ -153,9 +155,10 @@ export function lookFromArchetype(key: string): CharacterLook {
 }
 
 export function randomLook(random: () => number = Math.random): CharacterLook {
+  const classic=ARCHETYPES.filter(a=>!a.key.startsWith("hero-"));
   const idx = (list: LookOption[]) => Math.floor(random() * list.length) % list.length;
   return {
-    archetype: ARCHETYPES[Math.floor(random() * ARCHETYPES.length) % ARCHETYPES.length].key,
+    archetype: classic[Math.floor(random() * classic.length) % classic.length].key,
     skin: SKIN_TONES[idx(SKIN_TONES)].color!,
     hair: HAIR_COLORS[idx(HAIR_COLORS)].color!,
     eyes: EYE_COLORS[idx(EYE_COLORS)].color!,
