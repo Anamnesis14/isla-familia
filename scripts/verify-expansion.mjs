@@ -401,9 +401,13 @@ try {
   const cards=studio.locator('.hero-options button');
   assert.equal(await cards.count(),20);
   assert.equal(await studio.locator('.isla-opening-create select').count(),0);
+  assert.equal(await studio.locator('.isla-adventure-hud').isVisible(),false);
+  await studio.screenshot({path:out+'/hero-wizard.jpg'});
   await studio.click('[data-gender="female"]');
   assert.equal(await cards.count(),20);
   await studio.click('[value="hero-king-2"]');
+  await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');
+  await studio.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))));
   await studio.screenshot({path:out+'/hero-creation.jpg'});
   for(let i=0;i<5;i++){
     await act('create-next');

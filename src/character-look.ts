@@ -206,11 +206,14 @@ function readPixels(texture: BaseTexture): Promise<Pixels | null> {
         : new Uint8Array(raw.buffer, raw.byteOffset, raw.byteLength);
       if (bytes.length < width * height * 4) return null;
       const data = new Uint8ClampedArray(width * height * 4);
-      // WebGL pixels arrive bottom-up; store them top-down for simple 2D drawing.
-      for (let y = 0; y < height; y++) {
-        data.set(bytes.subarray((height - 1 - y) * width * 4, (height - y) * width * 4), y * width * 4);
+      // GLB textures normally upload without a Y flip. Undo only the flip
+      // actually applied at import so the painted atlas retains the mesh UVs.
+      const invertY=(texture as Texture).invertY ?? false;
+      for(let y=0;y<height;y++){
+        const row=invertY?height-1-y:y;
+        data.set(bytes.subarray(row*width*4,(row+1)*width*4),y*width*4);
       }
-      return { data, width, height, invertY: (texture as Texture).invertY ?? false };
+      return { data, width, height, invertY };
     } catch { return null; }
   })();
   textureReads.set(texture, job);
