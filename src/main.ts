@@ -1,3 +1,4 @@
+import {createStudio} from './studio';
 import { fieldSkills } from './field-skills';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
@@ -499,6 +500,7 @@ if (currentProfile) animatedAvatar.setCharacter(currentProfile.character);
 const openingParam = new URLSearchParams(location.search);
 const skipOpening = openingParam.get('skipWelcome') === '1' ||
   ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !!openingParam.get('qaVillage'));
+let studio:ReturnType<typeof createStudio>|undefined;
 let portraitRadius=4.25;
 let portraitPose:{alpha:number;beta:number;radius:number;yaw:number}|null=null;
 const opening = skipOpening ? null : createOpening({
@@ -685,7 +687,7 @@ engine.runRenderLoop(() => {
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
   // While the opening is visible the world is a living wallpaper: slow drift, no input.
-  const creating=opening?.phase==='create';
+  const creating=opening?.phase==='create'||opening?.phase==='confirm';
   if(creating && !portraitPose){
     portraitPose={alpha:camera.alpha,beta:camera.beta,radius:camera.radius,yaw:player.rotation.y};
     camera.lowerRadiusLimit=2.5;
@@ -769,7 +771,13 @@ engine.runRenderLoop(() => {
     void coinRewards.earn('delivery-complete', { label: 'Delivery to Lolo Ambo' });
   }
   church.update(dt);
-  scene.render();
+  if(creating){
+    studio??=createStudio(engine);
+    studio.render(animatedAvatar.getLook(),document.documentElement.dataset.heroGender==='female',player.rotation.y,portraitRadius,dt,opening?.phase==='confirm');
+  }else{
+    if(studio){studio.dispose();studio=undefined;portraitRadius=4.25;}
+    scene.render();
+  }
   if(perfMeter){
     perfFrames++;
     const now=performance.now();

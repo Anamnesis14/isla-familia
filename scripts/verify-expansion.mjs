@@ -407,7 +407,15 @@ try {
   await act('create-next');
   assert.equal(await cards.count(),7);
   assert.equal(await cards.getByText('Wizard').count(),1);
-  await studio.waitForTimeout(450);
+  const gallery=async gender=>{
+    await studio.waitForFunction(()=>document.querySelectorAll('.hero-options img[src]').length===7);
+    for(const id of ['archer','sword','ninja','prince','king','brawler','wizard']){
+      await studio.click('[value="hero-'+id+'-0"]');
+      await studio.waitForTimeout(160);
+      await studio.screenshot({path:out+'/hero-'+gender+'-'+id+'.jpg'});
+    }
+  };
+  await gallery('male');
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
   const turn=async (from,to)=>{
     await studio.mouse.move(from,185);
@@ -427,9 +435,10 @@ try {
   await act('create-next');
   assert.equal(await cards.count(),7);
   await studio.waitForTimeout(300);
+  await gallery('female');
   await studio.screenshot({path:out+'/hero-female.jpg'});
   await studio.click('[value="hero-king-0"]');
-  for(let i=0;i<4;i++){
+  for(let i=0;i<7;i++){
     await act('create-next');
     await cards.last().click();
   }
@@ -442,7 +451,7 @@ try {
   // Inspect the live torso, excluding the heart emblem and color picker.
   let mintPixels=0;
   for(let attempt=0;attempt<6 && mintPixels<120;attempt++){
-    const png=await studio.screenshot({clip:{x:185,y:154,width:49,height:57}});
+    const png=await studio.screenshot({clip:{x:220,y:195,width:49,height:57}});
     mintPixels=await studio.evaluate(async data=>{
       const img=new Image();
       img.src='data:image/png;base64,'+data;

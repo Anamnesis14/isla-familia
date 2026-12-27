@@ -19,6 +19,9 @@ export type Accessory =
   'cape-royal' | 'cape-superhero' | 'wings-fairy' | 'wings-angel' | 'wings-butterfly' | 'boots';
 
 export type CharacterLook = {
+  face?:string;
+  cut?:string;
+  eyeShape?:string;
   archetype: string;
   skin: string;
   hair: string;
@@ -139,6 +142,9 @@ export function normalizeLook(value: unknown): CharacterLook {
   const archetype = ARCHETYPES.find(item => item.key === raw.archetype) ?? ARCHETYPES[0];
   return {
     archetype: archetype.key,
+    face:['oval','soft','round'].includes(raw.face??'')?raw.face:'round',
+    cut:['spikes','tail','swept','waves'].includes(raw.cut??'')?raw.cut:undefined,
+    eyeShape:['keen','wide','classic'].includes(raw.eyeShape??'')?raw.eyeShape:'classic',
     skin: pickColor(SKIN_TONES, raw.skin, archetype.defaults.skin),
     hair: pickColor(HAIR_COLORS, raw.hair, archetype.defaults.hair),
     eyes: pickColor(EYE_COLORS, raw.eyes, archetype.defaults.eyes),

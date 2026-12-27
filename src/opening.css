@@ -220,10 +220,10 @@ html.isla-reduced-effects .isla-opening-sparks { display: none; }
 html.isla-reduced-effects .isla-opening, html.isla-reduced-effects .isla-opening-card { animation: none; }
 
 
-html.hero-preview #game{transform:translateX(-25vw)}
+html.hero-preview #game{transform:translateX(-21.15vw)}
 .isla-opening[data-phase="create"]{justify-items:center;background:linear-gradient(90deg,#08283ba8,transparent 40% 60%,#08283b85);padding:2dvh 3vw}
 .isla-opening-create:not([hidden]){
-  position:relative;width:94vw;height:96dvh;display:grid;grid-template-columns:50% 50%;grid-template-rows:100%;overflow:hidden;padding:0;
+  position:relative;width:94vw;height:96dvh;display:grid;grid-template-columns:55% 45%;grid-template-rows:100%;overflow:hidden;padding:0;
   border:1px solid #fff4d99c;border-radius:24px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none
 }
 .hero-stage{position:relative;touch-action:none;background:linear-gradient(0deg,#092744bb,transparent 30%)}
@@ -247,9 +247,9 @@ html.hero-preview #game{transform:translateX(-25vw)}
 .hero-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1.6dvh}
 .hero-options[data-step="1"]{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hero-options[data-step="1"] button{display:flex;align-items:center;justify-content:start;padding-left:6%;gap:6%}
-.hero-options[data-step="6"]{grid-template-columns:repeat(4,minmax(0,1fr))}
-.hero-options[data-step="6"] button{font-size:11px}
-.hero-options[data-step="6"] i{width:28px;height:28px}
+.hero-options[data-step="9"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+.hero-options[data-step="9"] button{font-size:11px}
+.hero-options[data-step="9"] i{width:28px;height:28px}
 .hero-options button{padding:8px 1px;display:grid;justify-items:center;align-content:center;gap:4px;overflow-wrap:anywhere}
 .hero-options svg,.hero-options i{width:34px;height:34px;border-radius:50%;padding:6px;fill:none;stroke:white;stroke-width:1.7;stroke-linejoin:round;box-shadow:inset 0 0 0 1px #0002}
 .hero-options small{display:block;font-size:10px;color:#527277}
@@ -271,3 +271,29 @@ html.isla-opening-active body .isla-adventure-hud {display:none!important}
 .hero-name:has([role=alert]:not([hidden])) .isla-opening-hint{display:none}
 
 html.hero-preview body :is(.jeepney-ui,.jeepney-mini,.mobile-ui,.joystick,.jeepney-board-nearby){display:none!important}
+
+html.hero-preview body{background:#181a37}
+.isla-opening:is([data-phase=create],[data-phase=confirm]){background:linear-gradient(100deg,#19143722,transparent 47%,#17172f 75%);padding:2dvh 3vw}
+.isla-opening-create:not([hidden]){border:none;box-shadow:none;animation:none}
+.hero-stage{background:linear-gradient(0deg,#171631bb,transparent 21%)}
+.hero-sheet,.isla-opening-confirm:not([hidden]){background:linear-gradient(145deg,#34345af5,#1c1c39f5);border:1px solid #edd19d77;border-radius:23px;color:#fff1d1;box-shadow:inset 0 0 26px #9586fb15,0 8px 30px #100e2766}
+.isla-opening[data-phase=confirm]{justify-items:end}
+.isla-opening-confirm:not([hidden]){width:42vw}
+.hero-progress i{background:#545578}
+.hero-progress i.lit{background:#ffce84}
+.hero-title{font:700 clamp(18px,5.7dvh,34px)/1.12 Georgia,serif;color:#ffe7ba}
+.hero-tabs button:before{display:none}
+.hero-tabs button,.hero-options button{background:#46466588;color:#fff4da;border:1px solid #aea0e747;transition:background .18s,box-shadow .18s}
+.hero-sheet button[aria-pressed=true]{color:#ffeab7;background:#89584599;border-color:#ffce84;box-shadow:0 0 0 1px #ffd894,inset 0 0 14px #f3ae5233}
+.hero-sheet .quiet{background:#4e4d70;color:#fff3d8}
+.hero-sheet .primary{background:linear-gradient(#ffe6a9,#ecb36c);color:#392842}
+.hero-sheet img{display:block;width:100%;height:14dvh;object-fit:contain;border-radius:10px;mix-blend-mode:screen}
+.hero-tabs img{height:28dvh;margin-bottom:7px}
+.hero-options[data-step="1"] button{padding:2px;display:grid;justify-content:stretch;gap:3px}
+.hero-options[data-step="1"]{grid-template-columns:repeat(4,minmax(0,1fr));gap:2dvh 5px}
+.hero-options[data-step="1"] img{height:18dvh}
+.hero-options[data-step="1"] span{font-size:clamp(9px,1.3vw,16px)}
+.hero-name :is(label,p){color:#fff4dc}
+.hero-name .isla-opening-error{color:#ffb8ab}
+.hero-options[data-step="9"] button{font-size:10px}
+.hero-scroll{scrollbar-width:thin;scrollbar-color:#ac9fce transparent}

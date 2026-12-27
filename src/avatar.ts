@@ -1,4 +1,4 @@
-import { wizard } from './wizard';
+import { buildHero } from './wizard';
 import { heroGear } from './hero-gear';
 import { AbstractMesh, AnimationGroup, Scene, SceneLoader, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
@@ -118,8 +118,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     clearAttachments();
     const baseMeshes=root.getChildMeshes();
     for(const mesh of baseMeshes)mesh.isVisible=true;
-    if(look.archetype.startsWith("hero-wizard-")){
-      const character=wizard(pivot,root,look,baseMeshes.some(m=>/female/i.test(m.name)));
+    if(look.archetype.startsWith("hero-")){
+      const character=buildHero(pivot,root,look,baseMeshes.some(m=>/female/i.test(m.name)));
       attachments.push(character);
       for(const mesh of baseMeshes)mesh.isVisible=false;
       return;

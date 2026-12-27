@@ -126,8 +126,8 @@ export function createOpening(services: Services) {
         <h2 class="hero-title" aria-live="polite"></h2>
         <div class="hero-scroll">
           <div class="hero-tabs" hidden>
-            <button type="button" data-gender="female">Female</button>
-            <button type="button" data-gender="male">Male</button>
+            <button type="button" data-gender="female"><img alt="" data-portrait="female:archer">Female</button>
+            <button type="button" data-gender="male"><img alt="" data-portrait="male:sword">Male</button>
           </div>
           <div class="hero-options"></div>
           <div class="hero-name" hidden>
@@ -183,16 +183,7 @@ export function createOpening(services: Services) {
   let look: CharacterLook = normalizeLook(saved?.look ?? services.look());
 
 
-  const steps=['Choose your gender','Choose your character','Skin tone','Expression','Hair color','Eye color','Dress color','Your name'];
-  const badges=[
-    'M12 2 5 17h14L12 2ZM2 19q10 5 20 0M12 9v5m-2-2h4',
-    'M4 3Q26 2 21 21L4 3Zm0 17L20 4m-6 0h6v6',
-    'M4 20 9 15m-4-4 8 8M8 14 17 3l4-1-1 5-10 9',
-    'M12 2l3 7 7 3-7 3-3 7-3-7-7-3 7-3ZM11 12h2',
-    'M2 7l5 4 5-7 5 7 5-4-3 11H5ZM6 21h12',
-    'M2 6l6 6 4-9 4 9 6-6-3 12H5ZM6 21h12m-6-8v2',
-    'M5 15V7q0-3 3-2V4q2-3 4 0 3-2 4 1 4-1 4 3v6l-4 5H8L3 12q-1-3 3-2l4 4M8 19v3h8v-3'
-  ];
+  const steps=['Choose your gender','Choose your character','Skin tone','Face shape','Hairstyle','Hair color','Eye shape','Eye color','Expression','Dress color','Your name'];
   let step=0;
   const list=$('.hero-options'), tabs=$('.hero-tabs'), scroll=$('.hero-scroll');
   const input=$<HTMLInputElement>('#isla-create-name');
@@ -215,13 +206,14 @@ export function createOpening(services: Services) {
     paint();
   };
   const renderStep=()=>{
+    document.documentElement.dataset.heroGender=gender;
     $('.hero-title').textContent=steps[step];
     $('.hero-progress').innerHTML=steps.map((_,i)=>'<i class="'+(i<=step?'lit':'')+'"></i>').join('');
     tabs.hidden=step!==0;
-    $('.hero-name').hidden=step!==7;
+    $('.hero-name').hidden=step!==10;
     list.replaceChildren();
     list.dataset.step=String(step);
-    button('create-next').textContent=step===7?'Review':'Next →';
+    button('create-next').textContent=step===10?'Review':'Next →';
     scroll.scrollTop=0;
     scroll.scrollLeft=0;
     function card(field:keyof CharacterLook,value:string,label:string,art:string){
@@ -245,24 +237,28 @@ export function createOpening(services: Services) {
       list.append(b);
     }
     if(step===1){
-      classes.forEach(([id,male,female],n)=>{
+      classes.forEach(([id,male,female])=>{
         const key='hero-'+id+'-0';
-        const preset=lookFromArchetype(key);
         card('archetype',key,gender==='female'?female:male,
-          '<svg viewBox="0 0 24 24" aria-hidden="true" style="background:'+preset.top+'"><path d="'+badges[n]+'"/></svg>');
+          '<img alt="" data-portrait="'+gender+':'+id+'">');
       });
-    }else if(step===6){
+    }else if(step===9){
       const id=look.archetype.split('-')[1];
       const group=classes.find(c=>c[0]===id)!;
       const colors=new Map<string,string>();
       group.slice(4).forEach((label,i)=>colors.set(lookFromArchetype('hero-'+id+'-'+i).top,label));
       for(const c of TOP_COLORS)if(!colors.has(c.color!))colors.set(c.color!,c.label);
       for(const [value,label] of colors)card('top',value,label,'<i style="background:'+value+'"></i>');
-    }else if(step===3){
+    }else if(step===3 || step===4 || step===6){
+      const field=step===3?'face':step===4?'cut':'eyeShape';
+      const values=step===3?['round','soft','oval']:step===4?['swept','spikes','tail','waves']:['classic','wide','keen'];
+      for(const value of values)card(field,value,value[0].toUpperCase()+value.slice(1),
+        '<img alt="" data-portrait="'+gender+':'+look.archetype.split('-')[1]+':'+field+':'+value+'">');
+    }else if(step===8){
       EXPRESSIONS.forEach((e,i)=>card('expression',e.key,e.label,'<b aria-hidden="true">'+['◕‿◕','✧ᴗ✧','˘ᴗ˘','•̀ᴗ•́','ᵔ﹏ᵔ'][i]+'</b>'));
-    }else if(step>0&&step!==7){
-      const field=step===2?'skin':step===4?'hair':'eyes';
-      const palette=step===2?SKIN_TONES:step===4?HAIR_COLORS:EYE_COLORS;
+    }else if(step>0&&step!==10){
+      const field=step===2?'skin':step===5?'hair':'eyes';
+      const palette=step===2?SKIN_TONES:step===5?HAIR_COLORS:EYE_COLORS;
       for(const swatch of palette)card(field,swatch.color!,swatch.label,'<i style="background:'+swatch.color+'"></i>');
     }
     paint();
@@ -280,7 +276,7 @@ export function createOpening(services: Services) {
   const setPhase = (next: OpeningPhase) => {
     phase = next;
     panel(next);
-    document.documentElement.classList.toggle('hero-preview',next==='create');
+    document.documentElement.classList.toggle('hero-preview',next==='create'||next==='confirm');
   };
 
   const renderIntro = () => {
@@ -403,7 +399,7 @@ export function createOpening(services: Services) {
   });
   button('create-next').onclick=()=>{
     services.audio.click();
-    if(step<7){step++;renderStep();}else enterConfirm();
+    if(step<10){step++;renderStep();}else enterConfirm();
   };
   button('confirm-back').addEventListener('click', () => {
     services.audio.click();
@@ -426,27 +422,34 @@ export function createOpening(services: Services) {
     begin.textContent = 'Begin adventure';
     busy = false;
     if(services.currentCharacter()!==selected){
-      setPhase('create');step=0;renderStep();
+      setPhase('create');step=10;renderStep();
       $('.hero-title').textContent='Character unavailable. Try again.';
       return;
     }
     finish({ name: $<HTMLInputElement>('#isla-create-name').value.trim(), character: selected, look }, 'begin');
   });
   // Drag on the open scene area to turn the live 3D character preview.
+  const points=new Map<number,{x:number;y:number}>();
+  const pinch=()=>{const [a,b]=Array.from(points.values());return Math.hypot(a.x-b.x,a.y-b.y);};
   let dragX: number | null = null;
   root.addEventListener('pointerdown', event => {
     if (phase !== 'create') return;
     const target=event.target as HTMLElement;
     if(!target.closest('.hero-stage')||target.closest('button'))return;
+    points.set(event.pointerId,{x:event.clientX,y:event.clientY});
     root.setPointerCapture(event.pointerId);
     dragX = event.clientX;
   });
   root.addEventListener('pointermove', event => {
     if (phase !== 'create' || dragX === null) return;
-    services.rotatePreview(event.clientX - dragX);
+    if(!points.has(event.pointerId))return;
+    const before=points.size===2?pinch():0;
+    points.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(before)services.zoomPreview((pinch()-before)*.012);
+    else if(points.size===1)services.rotatePreview(event.clientX - dragX);
     dragX = event.clientX;
   });
-  const stopDrag = () => { dragX = null; };
+  const stopDrag = (event:PointerEvent) => { points.delete(event.pointerId);dragX=Array.from(points.values())[0]?.x??null; };
   root.addEventListener('pointerup', stopDrag);
   root.addEventListener('pointercancel', stopDrag);
 
