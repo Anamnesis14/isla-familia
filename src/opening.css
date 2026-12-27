@@ -220,41 +220,45 @@ html.isla-reduced-effects .isla-opening-sparks { display: none; }
 html.isla-reduced-effects .isla-opening, html.isla-reduced-effects .isla-opening-card { animation: none; }
 
 
-html.hero-preview #game{transform:translateX(-25vw)}
-.isla-opening[data-phase="create"]{justify-items:center;background:linear-gradient(90deg,#081a270e 40%,#08283b 74%);padding:3dvh 3vw}
+html.hero-preview #game{transform:translateY(-14dvh)}
+.isla-opening[data-phase="create"]{justify-items:center;background:linear-gradient(90deg,#08283ba8,transparent 40% 60%,#08283b85);padding:2dvh 3vw}
 .isla-opening-create:not([hidden]){
-  width:94vw;height:94dvh;display:grid;grid-template-columns:47% 53%;overflow:hidden;padding:0;
+  position:relative;width:94vw;height:96dvh;display:grid;grid-template-rows:67% 33%;overflow:hidden;padding:0;
   border:1px solid #fff4d99c;border-radius:24px;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none
 }
-.hero-stage{position:relative;touch-action:none;background:linear-gradient(0deg,#08223dbb,transparent 22%)}
-.hero-caption{position:absolute;bottom:3%;width:100%;text-align:center;text-shadow:0 2px 6px #16324f}
-.hero-caption strong{display:block;font-size:clamp(15px,4dvh,24px);color:#fff2bb}
+.hero-stage{position:relative;touch-action:none}
+.hero-caption{position:absolute;bottom:6%;left:3%;text-align:left;text-shadow:0 2px 6px #16324f}
+.hero-caption strong{display:block;font-size:clamp(14px,4dvh,24px);color:#fff2bb}
 .hero-caption span{font-size:11px}
-.hero-tools{position:absolute;left:10px;top:10px;display:flex;gap:5px}
-.hero-tools button{width:40px;height:40px;border-radius:50%;background:#0a3448cf;color:white;border:1px solid #fff7;font-size:22px}
-.hero-sheet{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;min-height:0;padding:clamp(10px,3dvh,24px);gap:7px;background:linear-gradient(135deg,#fffae9,#eff8ed);color:#18404a;text-align:left}
-.hero-progress,.hero-tabs:not([hidden]){display:flex;gap:5px}
-.hero-progress i{height:4px;flex:1;background:#dbe6df;border-radius:8px}
-.hero-progress .lit{background:#1c998b}
-.hero-title{margin:0;font:800 clamp(17px,5dvh,28px)/1.15 system-ui;text-shadow:none}
-.hero-scroll{overflow:auto;overscroll-behavior:contain;touch-action:pan-y;padding:2px}
-.hero-tabs{margin-bottom:8px}
+.hero-tools{position:absolute;right:3%;bottom:6%;display:flex;gap:5px}
+.hero-tools button{width:42px;height:42px;border-radius:50%;background:#0a3448cf;color:white;border:1px solid #fff7;font-size:22px}
+.hero-sheet{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:1.5dvh 1vw;gap:1vw;background:linear-gradient(135deg,#fffae9,#eff8ed);color:#18404a;text-align:left}
+.hero-progress,.hero-tabs:not([hidden]){display:flex;gap:5px;position:absolute;top:6%;width:30%}
+.hero-progress{left:3%}
+.hero-progress i{height:5px;flex:1;background:#fff9;border-radius:8px}
+.hero-progress .lit{background:#6effd2}
+.hero-title{position:absolute;left:3%;top:10%;width:32%;color:white;margin:0;font:800 clamp(17px,5dvh,28px)/1.15 system-ui;text-shadow:0 2px 6px #16324f}
+.hero-scroll{grid-column:2;grid-row:1;overflow:auto;overscroll-behavior:contain;max-height:29dvh;padding:3px;scroll-snap-type:x proximity}
+.hero-tabs{right:3%}
 .hero-tabs button,.hero-options button{flex:1;border:1px solid #c6ded5;background:#fffef8;color:#254452;border-radius:14px;font:700 12px system-ui;min-height:38px}
 .hero-sheet button[aria-pressed=true]{background:#d0f4e6;border-color:#14877c;box-shadow:0 0 0 1px #14877c;color:#095d59}
-.hero-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.hero-options{display:flex;gap:7px}
 .hero-options button{padding:8px 1px;display:grid;justify-items:center;align-content:center;gap:4px;overflow-wrap:anywhere}
 .hero-options svg,.hero-options i{width:34px;height:34px;border-radius:50%;padding:6px;fill:none;stroke:white;stroke-width:1.7;stroke-linejoin:round;box-shadow:inset 0 0 0 1px #0002}
 .hero-options small{display:block;font-size:10px;color:#527277}
 .hero-options b{font-size:20px}
-.hero-sheet .isla-opening-actions{margin:0;flex-wrap:nowrap}
-.hero-sheet .isla-opening-btn{min-width:0;flex:1;height:41px;padding:5px;border-radius:14px}
+.hero-sheet .isla-opening-actions{display:contents}
+.hero-sheet .isla-opening-btn{min-width:10vw;height:44px;padding:5px;border-radius:14px}
 .hero-sheet .quiet{background:#e1ebe5;color:#254452}
 .hero-sheet .primary{background:#126e69;color:white}
 .hero-name :is(label,p){color:#23444c}
 .hero-name .isla-opening-error{color:#972f25}
 .hero-name .isla-opening-input{background:white;color:#183b44;border:1px solid #86bdb6;font-size:16px}
-@media(max-width:740px){.hero-options{grid-template-columns:repeat(2,minmax(0,1fr))}}
-
 html.isla-opening-active body .isla-adventure-hud {display:none!important}
-.hero-tabs:not([hidden]){position:sticky;top:0;background:#f4f8ec;padding:2px;z-index:2}
-.hero-options button{scroll-margin-top:48px}
+.hero-options:empty{display:none}
+.hero-options button{flex:1 0 clamp(88px,11vw,128px);scroll-snap-align:center;min-height:23dvh;padding:3px}
+.hero-sheet .quiet{grid-column:1;grid-row:1}
+.hero-sheet .primary{grid-column:3;grid-row:1}
+.hero-name .isla-opening-label{display:none}
+.hero-name .isla-opening-input::placeholder{color:#526a70}
+.hero-name:has([role=alert]:not([hidden])) .isla-opening-hint{display:none}

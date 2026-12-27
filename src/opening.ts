@@ -223,6 +223,7 @@ export function createOpening(services: Services) {
     list.dataset.step=String(step);
     button('create-next').textContent=step===5?'Review':'Next →';
     scroll.scrollTop=0;
+    scroll.scrollLeft=0;
     function card(field:keyof CharacterLook,value:string,label:string,art:string){
       const b=document.createElement('button');
       b.type='button';b.dataset.field=field;b.value=value;
@@ -250,6 +251,7 @@ export function createOpening(services: Services) {
       for(const swatch of palette)card(field,swatch.color!,swatch.label,'<i style="background:'+swatch.color+'"></i>');
     }
     paint();
+    list.querySelector<HTMLElement>('[aria-pressed=true]')?.scrollIntoView({block:'nearest',inline:'center'});
   };
   const chooseRig=()=>{
     selected=gender==='female'?'skater-female':'skater';
