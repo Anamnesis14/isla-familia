@@ -409,20 +409,18 @@ try {
   assert.equal(await cards.getByText('Wizard').count(),1);
   await studio.waitForTimeout(450);
   await studio.screenshot({path:out+'/hero-wizard.jpg'});
-  for(const view of ['side','back']){
-    await studio.mouse.move(110,145);
+  const turn=async (from,to)=>{
+    await studio.mouse.move(from,185);
     await studio.mouse.down();
-    await studio.mouse.move(267,145,{steps:5});
+    await studio.mouse.move(to,185,{steps:4});
     await studio.mouse.up();
-    await studio.waitForTimeout(150);
-    await studio.screenshot({path:out+'/hero-'+view+'.jpg'});
-  }
-  for(let i=0;i<2;i++){
-    await studio.mouse.move(267,145);
-    await studio.mouse.down();
-    await studio.mouse.move(110,145,{steps:5});
-    await studio.mouse.up();
-  }
+    await studio.waitForTimeout(250);
+  };
+  await turn(52,209);
+  await studio.screenshot({path:out+'/hero-side.jpg'});
+  await turn(209,366);
+  await studio.screenshot({path:out+'/hero-back.jpg'});
+  await turn(366,52);
   await act('create-back');
   await studio.click('[data-gender="female"]');
   await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');

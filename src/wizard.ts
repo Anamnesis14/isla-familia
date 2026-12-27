@@ -8,7 +8,7 @@ type Ring=[number,number,number,number?,number?];
 class Part {
   p:number[]=[]; c:number[]=[]; indices:number[]=[];
   shape(hex:string,rings:Ring[],n=20,angle=0,x=0,y=0,z=0,wave=0){
-    const tint=Color3.FromHexString(hex).toLinearSpace();
+    const tint=Color3.FromHexString(hex);
     const cos=Math.cos(angle),sin=Math.sin(angle);
     for(let i=0;i<rings.length;i++){
       const [h,a,b,u=0,v=0]=rings[i];
@@ -42,7 +42,7 @@ export function wizard(pivot:TransformNode,rig:AbstractMesh,look:CharacterLook,f
   root.parent=pivot;root.position.y=-1.01;
   const mat=new StandardMaterial('Embroidered silk',scene);
   mat.specularColor=new Color3(.08,.07,.06);mat.backFaceCulling=false;
-  mat.emissiveColor=new Color3(.045,.038,.045);
+  mat.emissiveColor=new Color3(.018,.015,.02);
   const silk=look.top,ink='#302046',gold='#ffcb60',cream='#fff2cd',leather='#743d37',gem='#57f7ee';
   const dark=Color3.FromHexString(silk).scale(.66).toHexString();
   const head=new Part(),body=new Part(),eyes=new Part();
@@ -132,7 +132,7 @@ export function wizard(pivot:TransformNode,rig:AbstractMesh,look:CharacterLook,f
         part.shape(gold,[[-.324,.15,.159],[-.289,.149,.155]]);
       }
       const mesh=part.finish(side+(arm?' sleeve':' boot'),root,mat);
-      mesh.position.set(s*(arm?.34:.172),arm?1.092:.56,0);
+      mesh.position.set(s*(arm?.37:.172),arm?1.092:.56,0);
       const start=nodes.get(side+(arm?'Arm':'UpLeg')),end=nodes.get(side+(arm?'Hand':'Foot'));
       if(start&&end)joints.push({mesh,start,end});
     }
@@ -144,6 +144,11 @@ export function wizard(pivot:TransformNode,rig:AbstractMesh,look:CharacterLook,f
     for(const {mesh,start,end} of joints){
       start.computeWorldMatrix(true);end.computeWorldMatrix(true);
       const dir=Vector3.TransformNormal(end.getAbsolutePosition().subtract(start.getAbsolutePosition()),inverse).normalize();
+      if(mesh.name.endsWith("sleeve")){
+        const side=Math.sign(mesh.position.x);
+        dir.x=side*Math.max(.21,Math.abs(dir.x));
+        dir.normalize();
+      }
       mesh.rotationQuaternion=Quaternion.FromUnitVectorsToRef(down,dir,mesh.rotationQuaternion??Quaternion.Identity());
     }
   });
