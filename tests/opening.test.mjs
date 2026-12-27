@@ -149,7 +149,7 @@ test('main integrates the opening, blocks input until Start, and keeps the playe
   assert.match(main, /import \{ createIslandAudio \} from '\.\/audio'/);
   assert.match(main, /const opening = skipOpening \? null : createOpening\(/);
   assert.match(main, /!opening\?\.isBlocking\(\)/);
-  assert.match(main, /if \(opening\?\.isOpen\(\)\) \{ camera\.alpha \+= dt \* 0\.06; controls\.reset\(\); \}/);
+  assert.match(main, /if \(opening\?\.isOpen\(\)\) \{ if\(!creating\)camera\.alpha \+= dt \* 0\.06; controls\.reset\(\); \}/);
   assert.match(main, /playerName:\(\)=>currentProfile\?\.name \?\? ''/);
   assert.match(hud, /services\.playerName\?\.\(\)\|\|avatar\?\.selectedOptions/);
   assert.match(main, /saveProfile\(\{ \.\.\.currentProfile, x: player\.position\.x, z: player\.position\.z \}\)/);

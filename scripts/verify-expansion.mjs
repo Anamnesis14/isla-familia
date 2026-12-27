@@ -390,5 +390,38 @@ for (const village of (
     await page.close();
   }
 }
-await browser.close();
+// Exercise the actual opening on a clean landscape phone profile.
+const studio = await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
+studio.on('pageerror',e=>console.error('Studio error',e.message));
+try {
+  await studio.goto(url+'/?safe=1',{waitUntil:'domcontentloaded'});
+  const act = id=>studio.locator('[data-act="'+id+'"]').click();
+  await act('start');
+  await act('intro-skip');
+  const cards=studio.locator('.hero-options button');
+  assert.equal(await cards.count(),20);
+  assert.equal(await studio.locator('.isla-opening-create select').count(),0);
+  await studio.click('[data-gender="female"]');
+  assert.equal(await cards.count(),20);
+  await studio.click('[value="hero-king-2"]');
+  await studio.screenshot({path:out+'/hero-creation.jpg'});
+  for(let i=0;i<5;i++){
+    await act('create-next');
+    if(i<4)await cards.last().click();
+  }
+  await act('create-back');
+  await act('create-next');
+  await studio.fill('#isla-create-name','Maya');
+  await act('create-next');
+  assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
+  await act('confirm-begin');
+  await studio.waitForSelector('.isla-opening',{state:'hidden'});
+  const profile=await studio.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia:profile-v1')));
+  assert.equal(profile.look.archetype,'hero-king-2');
+  assert.equal(profile.character,'skater-female');
+  console.log('Guided creator passed: 40 choices, Back, review and saved hero');
+} finally {
+  await studio.close();
+  await browser.close();
+}
 if (errors) process.exitCode = 1;
