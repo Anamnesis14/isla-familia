@@ -33,17 +33,19 @@ export async function installTexturedNature(scene: Scene, trees: NatureFallback[
   }));
   let shrubs=0;
   try {
-    const container=await SceneLoader.LoadAssetContainerAsync('/models/','nature-bush.glb',scene);
+    const container=await SceneLoader.LoadAssetContainerAsync('/models/','gumamela.glb',scene);
     for(const [i,bed] of GARDEN_PLAN.entries()){
       // Small decorative shrubs remain inside existing garden beds.
-      const entries=container.instantiateModelsToScene(n=>'garden shrub '+i+' '+n,false,{doNotInstantiate:false});
+      const entries=container.instantiateModelsToScene(n=>'gumamela '+i+' '+n,false,{doNotInstantiate:false});
       const holder=new TransformNode('garden textured shrub '+i,scene);
-      holder.position.set(bed.x,.23+ .2347*.55,bed.z);holder.scaling.setAll(.55);holder.rotation.y=i*2.399;
+      holder.position.set(bed.x, .22, bed.z);
+      holder.scaling.setAll(Math.min(1.2, bed.r * .54) * (1 - .055 * (i % 3)));
+      holder.rotation.y = i * 2.399;
       for(const node of entries.rootNodes)if(node instanceof TransformNode)node.parent=holder;
       for(const m of holder.getChildMeshes()){m.isPickable=false;m.checkCollisions=false;}
       shrubs++;
     }
   }catch(e){console.warn('Optional textured shrubs unavailable',e);}
   const loaded=results.reduce((n,r)=>n+(r.status==='fulfilled'?r.value:0),0);
-  scene.metadata={...scene.metadata,quaterniusTrees:loaded,quaterniusShrubs:shrubs};
+  scene.metadata={...scene.metadata,quaterniusTrees:loaded,gumamelaShrubs:shrubs};
 }
