@@ -1,6 +1,6 @@
 import { buildHero } from './wizard';
 import { heroGear } from './hero-gear';
-import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3, type Mesh } from '@babylonjs/core';
+import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
 import { applyLookToModel, buildAccessory, heroVisual, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
@@ -127,6 +127,37 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     groundShadow=disc;
   }
   let pose:TravelPose='land',time=0,strike=0;
+  // Ground speed in metres per second, eased so the walk and run clips keep
+  // pace with the real displacement instead of sliding on the ground.
+  let paceNow=0,stridePhase=0,stepCount=0;
+  type Dust={mesh:Mesh;mat:StandardMaterial;life:number;max:number;size:number;rise:number};
+  const dust:Dust[]=[];
+  function buildDust(){
+    const tex=new DynamicTexture('Footstep dust tex',64,scene,false);
+    const ctx=tex.getContext() as unknown as CanvasRenderingContext2D;
+    const grad=ctx.createRadialGradient(32,32,2,32,32,31);
+    grad.addColorStop(0,'rgba(255,246,224,0.95)');
+    grad.addColorStop(0.5,'rgba(243,226,196,0.45)');
+    grad.addColorStop(1,'rgba(243,226,196,0)');
+    ctx.clearRect(0,0,64,64);ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
+    tex.hasAlpha=true;tex.update();
+    for(let i=0;i<8;i++){
+      const mat=new StandardMaterial('Footstep dust mat '+i,scene);
+      mat.disableLighting=true;mat.emissiveTexture=tex;mat.opacityTexture=tex;
+      mat.diffuseColor=Color3.Black();mat.specularColor=Color3.Black();mat.alpha=0;mat.backFaceCulling=false;
+      const mesh=MeshBuilder.CreatePlane('Footstep dust '+i,{size:1},scene);
+      mesh.material=mat;mesh.isPickable=false;mesh.receiveShadows=false;
+      mesh.billboardMode=Mesh.BILLBOARDMODE_ALL;mesh.setEnabled(false);
+      dust.push({mesh,mat,life:0,max:1,size:.2,rise:0});
+    }
+  }
+  function puffDust(x:number,y:number,z:number,size:number,rise:number){
+    if(!dust.length)buildDust();
+    const free=dust.find(d=>d.life<=0)??dust[(stepCount+dust.length)%dust.length];
+    free.life=free.max=.38;free.size=size;free.rise=rise;
+    free.mesh.position.set(x,y,z);free.mesh.scaling.setAll(size);free.mesh.setEnabled(true);
+    free.mat.alpha=.46;
+  }
   let limbs:{node:TransformNode,side:number,leg:boolean}[]=[];
   let toes:{node:TransformNode,side:number,foot:boolean}[]=[];
   // Winged characters float a little and stand on tip-toe while hovering.
@@ -392,8 +423,11 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
       // Ease the drive inputs: cloth and banking react a little after the input.
-      speedNow+=(Math.max(0,Math.min(1,speed))-speedNow)*(1-Math.exp(-10*dt));
+      speedNow+=(Math.max(0,Math.min(1,speed/9.5))-speedNow)*(1-Math.exp(-10*dt));
+      paceNow+=(Math.max(0,speed)-paceNow)*(1-Math.exp(-12*dt));
       turnNow+=(Math.max(-6,Math.min(6,turn))-turnNow)*(1-Math.exp(-8*dt));
+      const strideRatio=motion==='run'?Math.max(.6,Math.min(1.5,paceNow/9.5*1.1)):Math.max(.55,Math.min(1.35,paceNow/5.2));
+      if(active&&!actionGroup&&!procAction&&pose==='land'&&motion!=='idle')active.speedRatio=strideRatio;
       const activeMove=pose==='land'&&motion!=='idle';
       if(activeMove!==wasMoving){dipVel+=activeMove?0.42:-0.85;wasMoving=activeMove;}
       dipVel+=(-dip*130-dipVel*15)*dt;
@@ -423,8 +457,25 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       // movement reads clearly even when a clip is subtle on a small screen.
       const free=pose==='land'&&!actionGroup&&!procAction;
       const stride=free?(motion==='run'?.11:motion==='walk'?.05:0):0;
-      const sway=free?(motion==='run'?Math.sin(time*9)*.035:motion==='walk'?Math.sin(time*6)*.02:0):0;
-      const bounce=free&&motion!=='idle'?Math.abs(Math.sin(time*(motion==='run'?9:6)))*.045:0;
+      // Step cadence follows the real ground speed, so the same phase drives
+      // the body bounce and the footstep dust puffs.
+      const refPace=motion==='run'?9.5:5.2;
+      const cadence=(motion==='run'?9:6)*Math.max(.5,Math.min(1.4,paceNow/refPace));
+      if(free&&motion!=='idle')stridePhase+=dt*cadence;
+      const sway=free?(motion==='run'?Math.sin(stridePhase)*.035:motion==='walk'?Math.sin(stridePhase)*.02:0):0;
+      const bounce=free&&motion!=='idle'?Math.abs(Math.sin(stridePhase))*.045:0;
+      if(free&&motion!=='idle'&&!flying){
+        const steps=Math.floor(stridePhase/Math.PI);
+        if(steps!==stepCount){
+          if(steps>stepCount&&groundShadow){
+            const at=pivot.getAbsolutePosition();
+            const side=steps%2?1:-1;
+            const size=(motion==='run'?.24:.16)+Math.min(.08,paceNow*.008);
+            puffDust(at.x+side*.1,at.y-.97,at.z+side*.04,size,motion==='run'?.42:.28);
+          }
+          stepCount=steps;
+        }
+      }
       // Bank into turns and settle with a small dip when a step stops.
       const bank=free?Math.max(-.2,Math.min(.2,-turnNow*(motion==='run'?.03:motion==='walk'?.045:0))):0;
       const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride;
@@ -450,6 +501,16 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
       for(const item of attachments)item.animate(time,motion!=='idle');
+      for(const puff of dust){
+        if(puff.life<=0)continue;
+        puff.life-=dt;
+        const k=Math.max(0,Math.min(1,puff.life/puff.max));
+        if(puff.life<=0){puff.mesh.setEnabled(false);puff.mat.alpha=0;continue;}
+        const grow=1+(1-k)*1.5;
+        puff.mesh.scaling.setAll(puff.size*grow);
+        puff.mesh.position.y+=puff.rise*dt;
+        puff.mat.alpha=.46*k;
+      }
       if(lastLoadFailure && model)lastLoadFailure=false;
       if(fadingFrom&&active&&fadeProgress<1){
         fadeProgress=Math.min(1,fadeProgress+dt/.16);

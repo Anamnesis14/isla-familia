@@ -685,6 +685,9 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let avatarYaw = player.rotation.y, avatarTurn = 0;
+// Eased ground speed (m/s) and the heading kept during deceleration.
+let moveSpeedNow = 0;
+const moveDir = new Vector3(0, 0, 1);
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
@@ -722,24 +725,34 @@ engine.runRenderLoop(() => {
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  if (moving) {
-    const speed = skills.dashing ? 15 : (running ? 9.5 : 5.2);
-    direction.normalize();
+  // Ease into and out of a speed instead of jumping to it: this gives the
+  // body weight, a short glide when the stick is released, and lets the walk
+  // and run clips match the real ground speed.
+  const cruise = skills.dashing ? 15 : (running ? 9.5 : 5.2);
+  const targetSpeed = moving && !expedition?.carried ? (expedition?.speed || cruise) : 0;
+  if (moving) { direction.normalize(); moveDir.copyFrom(direction); }
+  const accel = targetSpeed > moveSpeedNow ? 26 : 30;
+  moveSpeedNow += Math.max(-accel * dt, Math.min(accel * dt, targetSpeed - moveSpeedNow));
+  if (targetSpeed === 0 && moveSpeedNow < 0.04) moveSpeedNow = 0;
+  if (moveSpeedNow > 0.02 && !expedition?.carried) {
     const oldX = player.position.x, oldZ = player.position.z;
-    const deltaMove=direction.scale((expedition?.speed||speed)*dt);
+    const deltaMove = moveDir.scale(moveSpeedNow * dt);
     if(expedition?.pose==='dive'||expedition?.pose==='swim')player.position.addInPlace(deltaMove);
     else player.moveWithCollisions(deltaMove);
     if (!housing?.isInterior()) { player.position.x = clamp(player.position.x); player.position.z = clamp(player.position.z); }
     if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z) && !expedition?.walkable(oldX,oldZ)) {
       player.position.x = oldX; player.position.z = oldZ;
+      moveSpeedNow = Math.min(moveSpeedNow, 2);
     } else if (safeMode) {
       player.position.x = Math.max(-85,Math.min(85,player.position.x));
       player.position.z = Math.max(-85,Math.min(85,player.position.z));
     }
     expedition?.walk(oldX,oldZ);
-    const targetAngle = Math.atan2(direction.x, direction.z);
-    const delta = targetAngle - player.rotation.y;
-    player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
+    if (moving) {
+      const targetAngle = Math.atan2(moveDir.x, moveDir.z);
+      const delta = targetAngle - player.rotation.y;
+      player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
+    }
   }
   // Turn rate feeds character lean and cloth swing.
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
@@ -749,8 +762,7 @@ engine.runRenderLoop(() => {
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
-  animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt,
-    moving ? (running || skills.dashing ? 1 : 0.55) : 0, avatarTurn);
+  animatedAvatar.update(moveSpeedNow > 7.4 ? 'run' : moveSpeedNow > 0.35 ? 'walk' : 'idle', dt, moveSpeedNow, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
