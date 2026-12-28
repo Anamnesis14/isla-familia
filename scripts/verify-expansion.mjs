@@ -328,6 +328,23 @@ for (const village of (
       await capture('obstacles');
     }
     if (village === 'bayanihan') {
+      await page.waitForFunction(() => worldFixture.scene.metadata?.gumamelaShrubs > 0);
+      const garden = await page.evaluate(() => {
+        const { scene } = worldFixture;
+        const flowers = scene.meshes.filter(m => m.name.startsWith('gumamela ') && m.getTotalVertices());
+        return {
+          expected: scene.metadata.gumamelaShrubs,
+          loaded: flowers.length,
+          shared: new Set(flowers.map(m => m.sourceMesh || m)).size,
+          decorative: flowers.every(m => !m.checkCollisions && !m.isPickable),
+        };
+      });
+      console.log('Bayanihan gardens', garden);
+      assert.equal(garden.loaded, garden.expected);
+      assert.equal(garden.shared, 1);
+      assert.ok(garden.decorative);
+      await goto(8, 6.9, Math.PI / 2, 1.19, 5);
+      await capture('gumamela');
       await goto(0, -54);
       await capture('church');
       await goto(0, -76.8, Math.PI / 2, 1.39, 7.55);
