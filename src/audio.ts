@@ -1,7 +1,7 @@
 /** Original, lightweight island ambience built with WebAudio.
  * No audio downloads: soft pad chords, gentle bells and surf noise. */
 import type { FootSurface } from './footsteps';
-type Volumes = { music: number; effects: number };
+type Volumes = { music: number; effects: number; volume?: number; muted?: boolean };
 type AudioGraph = {
   ctx: AudioContext;
   music: GainNode;
@@ -29,8 +29,9 @@ export function createIslandAudio(readVolumes: () => Volumes) {
 
   const applyVolumes = () => {
     if (!graph) return;
-    const { music, effects } = readVolumes();
+    const { music, effects, volume, muted } = readVolumes();
     const now = graph.ctx.currentTime;
+    graph.master.gain.setTargetAtTime(muted ? 0 : target(volume ?? 100, 100) * 0.9, now, 0.05);
     graph.music.gain.setTargetAtTime(target(music, 60) * 0.22, now, 0.08);
     graph.effects.gain.setTargetAtTime(target(effects, 70) * 0.3, now, 0.05);
   };

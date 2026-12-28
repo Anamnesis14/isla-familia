@@ -504,7 +504,9 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
 // reach gameplay directly; normal players always see the welcome screen.
 const audio = createIslandAudio(() => ({
   music: gameSettings.getOptions().musicVolume,
-  effects: gameSettings.getOptions().effectsVolume
+  effects: gameSettings.getOptions().effectsVolume,
+  volume: gameSettings.getOptions().audioVolume,
+  muted: gameSettings.getOptions().muted
 }));
 gameSettings.onChange(() => audio.applyVolumes());
 // Surface-aware footsteps and footstep dust share the same probe.

@@ -6,14 +6,14 @@ export type Options = {
   quality: Quality;
   invertX: boolean; invertY: boolean; invertMoveX: boolean; invertMoveY: boolean;
   joystickSide: 'right' | 'left';
-  musicVolume: number; effectsVolume: number; sensitivity: number;
+  musicVolume: number; effectsVolume: number; audioVolume: number; muted: boolean; sensitivity: number;
   cameraMode: CameraMode; reducedEffects: boolean;
 };
 const STORAGE_KEY = 'isla-familia:graphics-v2';
 const LEGACY_STORAGE_KEY = 'isla-familia:graphics-v1';
 const defaults: Options = {
   quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false,
-  musicVolume: 60, effectsVolume: 70, sensitivity: 1,
+  musicVolume: 60, effectsVolume: 70, audioVolume: 100, muted: false, sensitivity: 1,
   cameraMode: 'world', reducedEffects: false,
   joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
@@ -39,6 +39,8 @@ function readOptions(): Options {
       joystickSide: stored.joystickSide === 'left' || stored.joystickSide === 'right' ? stored.joystickSide : defaults.joystickSide,
       musicVolume: clampPercent(stored.musicVolume, defaults.musicVolume),
       effectsVolume: clampPercent(stored.effectsVolume, defaults.effectsVolume),
+      audioVolume: clampPercent(stored.audioVolume, defaults.audioVolume),
+      muted: stored.muted === true,
       sensitivity: clampSensitivity(stored.sensitivity),
       cameraMode: stored.cameraMode === 'follow' ? 'follow' : 'world',
       reducedEffects: stored.reducedEffects === true
@@ -131,6 +133,9 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
       <label class="settings-check"><input type="checkbox" id="show-performance"> Show FPS</label>
       <label class="settings-check"><input type="checkbox" id="reduced-effects"> Reduced effects</label>
       <div class="settings-heading">Sound</div>
+      <label class="settings-check"><input type="checkbox" id="mute-audio"> Mute audio</label>
+      <label for="audio-volume">Audio volume</label>
+      <input type="range" id="audio-volume" min="0" max="100" step="5" />
       <label for="music-volume">Music volume</label>
       <input type="range" id="music-volume" min="0" max="100" step="5" />
       <label for="effects-volume">Effects volume</label>
@@ -156,6 +161,8 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   const panel = root.querySelector<HTMLDivElement>('.settings-panel');
   const quality = root.querySelector<HTMLSelectElement>('#graphics-quality');
   const reduced = root.querySelector<HTMLInputElement>('#reduced-effects');
+  const mute = root.querySelector<HTMLInputElement>('#mute-audio');
+  const audioVolume = root.querySelector<HTMLInputElement>('#audio-volume');
   const music = root.querySelector<HTMLInputElement>('#music-volume');
   const effects = root.querySelector<HTMLInputElement>('#effects-volume');
   const cameraMode = root.querySelector<HTMLSelectElement>('#camera-mode');
@@ -166,10 +173,12 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   const my = root.querySelector<HTMLInputElement>('#invert-move-vertical');
   const side = root.querySelector<HTMLSelectElement>('#joystick-side');
   const close = root.querySelector<HTMLButtonElement>('.settings-close');
-  if (!toggle || !panel || !quality || !reduced || !music || !effects || !cameraMode || !sensitivity ||
+  if (!toggle || !panel || !quality || !reduced || !mute || !audioVolume || !music || !effects || !cameraMode || !sensitivity ||
       !x || !y || !mx || !my || !side || !close) throw new Error('Settings UI missing');
   quality.value = options.quality;
   reduced.checked = options.reducedEffects;
+  mute.checked = options.muted;
+  audioVolume.value = String(options.audioVolume);
   music.value = String(options.musicVolume);
   effects.value = String(options.effectsVolume);
   cameraMode.value = options.cameraMode;
@@ -185,6 +194,8 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
     apply();
   });
   reduced.addEventListener('change', () => { options.reducedEffects = reduced.checked; apply(); });
+  mute.addEventListener('change', () => { options.muted = mute.checked; apply(); });
+  audioVolume.addEventListener('input', () => { options.audioVolume = clampPercent(Number(audioVolume.value), defaults.audioVolume); apply(); });
   music.addEventListener('input', () => { options.musicVolume = clampPercent(Number(music.value), defaults.musicVolume); apply(); });
   effects.addEventListener('input', () => { options.effectsVolume = clampPercent(Number(effects.value), defaults.effectsVolume); apply(); });
   cameraMode.addEventListener('change', () => { options.cameraMode = cameraMode.value === 'follow' ? 'follow' : 'world'; apply(); });
