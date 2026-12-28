@@ -119,7 +119,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     const baseMeshes=root.getChildMeshes();
     for(const mesh of baseMeshes)mesh.isVisible=true;
     if(look.archetype.startsWith("hero-")){
-      const character=buildHero(pivot,root,look,baseMeshes.some(m=>/female/i.test(m.name)));
+      const character=buildHero(pivot,root,look,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female');
       attachments.push(character);
       for(const mesh of baseMeshes)mesh.isVisible=false;
       return;
@@ -306,8 +306,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       active=null;fadingFrom=null;fadeProgress=1;currentMotion='idle';
       actionGroup=null;procAction=null;actionRemaining=0;
       changeMotion(requestedMotion);
-      applyLook();
       choice=selected;selector.value=choice;
+      applyLook();
 
       try{localStorage.setItem(STORAGE,choice);}catch{/* Optional. */}
       status.textContent='Animated character ready';
