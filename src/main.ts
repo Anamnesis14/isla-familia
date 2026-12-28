@@ -1,3 +1,4 @@
+import {createStudio} from './studio';
 import { fieldSkills } from './field-skills';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
@@ -76,17 +77,27 @@ const gameSettings = createGameSettings(engine, camera);
 
  // Opt-in on-device performance readout (?perf=1), no external analytics.
  // This shows the phone's actual FPS and active mesh count, not CI estimates.
- const showPerf = new URLSearchParams(location.search).get('perf') === '1';
- const perfMeter = showPerf ? document.createElement('output') : null;
- let perfLast = performance.now(), perfFrames = 0, perfPeakCpuFrame = 0;
- if(perfMeter){
-   perfMeter.setAttribute('aria-label','3D rendering performance');
-   perfMeter.style.cssText='position:fixed;left:12px;top:65px;z-index:110;pointer-events:none;'+
-     'padding:5px 8px;border-radius:7px;background:#14252bc9;color:#f5f6eb;'+
-     'font:600 12px/1.5 system-ui;white-space:pre;letter-spacing:.01em';
-   perfMeter.textContent='Measuring…';
-   document.body.appendChild(perfMeter);
- }
+ const perfToggle = document.querySelector<HTMLInputElement>('#show-performance')!;
+ let perfMeter: HTMLOutputElement | null = null;
+ const meterOutput = document.createElement('output');
+ meterOutput.setAttribute('aria-label','3D rendering performance');
+ meterOutput.setAttribute('aria-live','off');
+ meterOutput.style.cssText='position:fixed;right:calc(12px + env(safe-area-inset-right));top:31%;z-index:110;pointer-events:none;'+
+   'padding:4px 7px;border-radius:7px;background:#14252bda;color:#f5f6eb;'+
+   'font:600 11px/1.4 system-ui;white-space:pre;text-align:right';
+ let perfLast = 0, perfFrames = 0, perfPeakCpuFrame = 0;
+ const resetMeter = () => {
+   perfLast = performance.now();
+   perfFrames = perfPeakCpuFrame = 0;
+   meterOutput.hidden = !perfToggle.checked;
+   perfMeter = perfToggle.checked && !document.hidden ? meterOutput : null;
+   meterOutput.textContent = 'Measuring…';
+ };
+ perfToggle.checked = new URLSearchParams(location.search).get('perf') === '1';
+ perfToggle.addEventListener('change',resetMeter);
+ document.addEventListener('visibilitychange',resetMeter);
+ resetMeter();
+ document.body.appendChild(meterOutput);
 
 camera.lowerRadiusLimit = 7;
 camera.upperRadiusLimit = 32;
@@ -499,18 +510,20 @@ if (currentProfile) animatedAvatar.setCharacter(currentProfile.character);
 const openingParam = new URLSearchParams(location.search);
 const skipOpening = openingParam.get('skipWelcome') === '1' ||
   ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !!openingParam.get('qaVillage'));
+let studio:ReturnType<typeof createStudio>|undefined;
+let portraitRadius=4.25;
+let portraitPose:{alpha:number;beta:number;radius:number;yaw:number}|null=null;
 const opening = skipOpening ? null : createOpening({
   characters: CHARACTER_OPTIONS,
   currentCharacter: () => animatedAvatar.getCharacter(),
   chooseCharacter: key => animatedAvatar.setCharacter(key),
   characterReady: () => animatedAvatar.ready(),
+  resetPreview: () => { player.rotation.y=0; portraitRadius=4.25; },
   rotatePreview: dx => { player.rotation.y += dx * 0.01; },
   look: () => animatedAvatar.getLook(),
   chooseLook: look => animatedAvatar.setLook(look),
   zoomPreview: delta => {
-    // Zoom in means a smaller orbit radius. Allow a closer look only while the opening is open.
-    camera.lowerRadiusLimit = 4.5;
-    camera.radius = Math.max(4.5, Math.min(16, camera.radius - delta));
+    portraitRadius=Math.max(2.5,Math.min(5.5,portraitRadius-delta));
   },
   audio,
   onBegin: profile => {
@@ -674,7 +687,8 @@ engine.runRenderLoop(() => {
   const perfCpuStart=perfMeter?performance.now():0;
   try {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  gameSettings.adaptiveResolution();
+  if (opening?.isOpen()) gameSettings.resetSampling();
+  else gameSettings.adaptiveResolution();
   const joystick = gameSettings.mapMovement(controls.getMovement());
   const horizontal = Math.max(-1, Math.min(1, joystick.x + Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'))));
   const vertical = Math.max(-1, Math.min(1, joystick.y + Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'))));
@@ -685,7 +699,18 @@ engine.runRenderLoop(() => {
   const right = Vector3.Cross(forward, Vector3.Up()).normalize();
   const direction = right.scale(horizontal).add(forward.scale(-vertical));
   // While the opening is visible the world is a living wallpaper: slow drift, no input.
-  if (opening?.isOpen()) { camera.alpha += dt * 0.06; controls.reset(); }
+  const creating=opening?.phase==='create'||opening?.phase==='confirm';
+  if(creating && !portraitPose){
+    portraitPose={alpha:camera.alpha,beta:camera.beta,radius:camera.radius,yaw:player.rotation.y};
+    camera.lowerRadiusLimit=2.5;
+    player.rotation.y=0;
+  }else if(!creating && portraitPose){
+    camera.lowerRadiusLimit=7;
+    camera.alpha=portraitPose.alpha;camera.beta=portraitPose.beta;camera.radius=portraitPose.radius;
+    player.rotation.y=portraitPose.yaw;
+    portraitPose=null;cozyCamera.snap();
+  }
+  if (opening?.isOpen()) { if(!creating)camera.alpha += dt * 0.06; controls.reset(); }
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
@@ -717,8 +742,11 @@ engine.runRenderLoop(() => {
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
-  if (!housing?.isInterior()) cozyCamera.update(dt);
-  if(!openWorldCamera&&!expedition?.cameraLocked){
+  if(creating){
+    camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
+    camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
+  }else if (!housing?.isInterior()) cozyCamera.update(dt);
+  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
     const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));
@@ -755,16 +783,22 @@ engine.runRenderLoop(() => {
     void coinRewards.earn('delivery-complete', { label: 'Delivery to Lolo Ambo' });
   }
   church.update(dt);
-  scene.render();
+  if(creating){
+    studio??=createStudio(engine);
+    studio.render(animatedAvatar.getLook(),document.documentElement.dataset.heroGender==='female',player.rotation.y,portraitRadius,dt,opening?.phase==='confirm');
+  }else{
+    if(studio){studio.dispose();studio=undefined;portraitRadius=4.25;}
+    scene.render();
+  }
   if(perfMeter){
     perfFrames++;
     const now=performance.now();
     perfPeakCpuFrame=Math.max(perfPeakCpuFrame,now-perfCpuStart);
     if(now-perfLast>1200){
       const fps=Math.round(perfFrames*1000/(now-perfLast));
-      perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
-        ' visible meshes | peak '+Math.round(perfPeakCpuFrame)+'ms CPU | '+
-        gameSettings.getQuality()+' | '+(sceneryLod?.stats().hidden??0)+' details hidden';
+      perfMeter.textContent=fps+' FPS · '+gameSettings.getQuality()+'\n'+
+        engine.getRenderWidth()+' × '+engine.getRenderHeight()+'\n'+
+        (creating?'Studio':scene.getActiveMeshes().length+' visible meshes\n'+(sceneryLod?.stats().hidden??0)+' details hidden')+'\npeak '+Math.round(perfPeakCpuFrame)+'ms CPU';
       perfLast=now;perfFrames=0;perfPeakCpuFrame=0;
     }
   }

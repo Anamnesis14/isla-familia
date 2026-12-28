@@ -31,3 +31,6 @@ All contain their own skeletal idle, walk and run animations.
 
 ## Market Village townhouses
 [KayKit City Builder Bits 1.0](https://github.com/KayKit-Game-Assets/KayKit-City-Builder-Bits-1.0) by Kay Lousberg, CC0. Bundled building_A through building_H, glTF and binary buffers, with shared citybits_texture.png in public/models/kaykit-city.
+
+## Bayanihan gardens
+Original Isla Familia gumamela shrub, generated with Blender 4.3.2 using scripts/gumamela.py. No third-party textures or meshes. One shared vertex-colored mesh, 810 triangles per plant.

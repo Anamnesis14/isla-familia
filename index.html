@@ -14,15 +14,8 @@
   .stick-knob { width: 52px; height: 52px; border-radius: 50%; background: linear-gradient(#f2fbff,#9fcde4); border: 2px solid #fff; box-shadow: 0 3px 8px #1236; pointer-events: none; }
   .run-button { position: absolute; right: max(30px, env(safe-area-inset-right)); bottom: max(37px, env(safe-area-inset-bottom)); width: 86px; height: 86px; color: white; background: #087b9dcf; border: 3px solid #d5f7ff; border-radius: 50%; font: 800 17px system-ui; letter-spacing: .08em; pointer-events: auto; touch-action: none; box-shadow: 0 4px 12px #071b2850; }
   .run-button.pressed { background: #e4a74b; transform: scale(.94); }
-  #rotate-warning { display: none; position: fixed; inset: 0; z-index: 50; align-items: center; justify-content: center; padding: 30px; background: #102d45; color: white; text-align: center; font: 700 22px/1.4 system-ui; }
-  /* A browser may refuse orientation lock; offer one-tap fullscreen retry rather than blocking the game. */
-  @media (orientation: portrait) and (pointer: coarse) { #rotate-warning { display: flex; } }
-  #rotate-warning { flex-direction: column; gap: 13px; }
-  #rotate-warning strong { font-size: 20px; }
-  #rotate-warning p { max-width: 330px; font: 500 13px/1.4 system-ui; margin: 0; color: #cce5ec; }
-  #rotate-warning button { padding: 13px 22px; background: #eecf81; color: #174251; border: 2px solid white; border-radius: 14px; font: 800 16px system-ui; touch-action: manipulation; }
-  #rotate-warning .orientation-help { font-size: 11px; color: #e1eff0; }
-  @media (orientation: landscape) { #rotate-warning { display: none!important; } }
+  #rotate-warning {position:fixed;z-index:150;top:max(6px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:max-content;max-width:92vw;border-radius:18px;padding:8px 14px;background:#122f43ed;color:white;font:600 12px system-ui;pointer-events:none}
+  @media (orientation:landscape){#rotate-warning{display:none}}
   @media (pointer: fine) { .mobile-ui { display: none; } }
   @media (max-height: 380px) { .stick-base { width: 94px; height: 94px; } .run-button { width: 72px; height: 72px; font-size: 14px; } }
 
@@ -224,12 +217,7 @@
 </head>
 <body>
 <canvas id="game" aria-label="Isla Familia 3D game world"></canvas>
-<div id="rotate-warning" role="dialog" aria-label="Start landscape game">
-  <strong>ISLA FAMILIA · LANDSCAPE MODE</strong>
-  <p>Tap Play to try automatic landscape and fullscreen.</p>
-  <button id="landscape-start" type="button">▶ Play in Landscape</button>
-  <p id="orientation-help" class="orientation-help" aria-live="polite">Some mobile browsers require device rotation.</p>
-</div>
+<div id="rotate-warning" role="status" hidden>Turn your phone sideways · Enable Auto-rotate if needed</div>
 <script type="module" src="/src/entry.ts"></script>
 </body>
 </html>

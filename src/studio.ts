@@ -1,0 +1,79 @@
+import {ArcRotateCamera,Color3,Color4,DirectionalLight,Engine,HemisphericLight,MeshBuilder,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
+import {buildHero} from './wizard';
+import {lookFromArchetype,type Attachment,type CharacterLook} from './character-look';
+
+// One engine, one active scene. Portraits are drawn once per card, one per frame.
+export function createStudio(engine:Engine){
+  const scene=new Scene(engine);
+  scene.clearColor=new Color4(.095,.103,.215,1);
+  const camera=new ArcRotateCamera('Portrait',Math.PI/2,1.46,4,Vector3.Zero(),scene);
+  camera.minZ=.05;
+  const ambient=new HemisphericLight('Skylight',new Vector3(-.3,.85,.55),scene);
+  ambient.groundColor=new Color3(.76,.68,.84);ambient.intensity=.99;
+  const rim=new DirectionalLight('Moon',new Vector3(.4,-.4,.85),scene);
+  rim.intensity=.6;
+  const stage=new TransformNode('Observatory',scene);
+  function disc(radius:number,y:number,hex:string){
+    const mesh=MeshBuilder.CreateCylinder('Moon dial',{diameter:radius*2,height:.037,tessellation:80},scene);
+    mesh.position.y=y;mesh.parent=stage;
+    const mat=new StandardMaterial('Starlight',scene);
+    mat.disableLighting=true;mat.emissiveColor=Color3.FromHexString(hex);mesh.material=mat;
+    return mesh;
+  }
+  disc(1.38,-1.127,'#373557');disc(1.36,-1.103,'#ebbd7f');
+  disc(1.34,-1.084,'#484673');disc(1.19,-1.075,'#9f8bb6');
+  disc(1.17,-1.069,'#514e7d');disc(.68,-1.05,'#36365b').scaling.z=.57;
+  const stars=new TransformNode('Stars',scene);
+  const light=new StandardMaterial('Fireflies',scene);light.disableLighting=true;light.emissiveColor=Color3.FromHexString('#ffdd9d');
+  const point=MeshBuilder.CreateSphere('Firefly',{diameter:.024,segments:3},scene);point.material=light;
+  for(let i=0;i<65;i++){
+    const m=i?point.createInstance('spark'):point;m.parent=stars;
+    m.position.set(3.9*Math.sin(97*i),.32+2.63*Math.sin(i*13.4),-1.4);
+    m.scaling.setAll(.25+(i%6)*.17);
+  }
+  const mount=new TransformNode('Hero',scene);
+  let hero:Attachment|undefined,last='',time=.4;
+  const cache=new Map<string,string>();
+  let pending:{image:HTMLImageElement;id:string;item:Attachment}|undefined;
+  const portraitMount=new TransformNode('Card',scene);
+  function portrait(){
+    if(!pending){
+      const image=document.querySelector<HTMLImageElement>('.hero-scroll img[data-portrait]:not([src])');
+      if(!image)return;
+      const id=image.dataset.portrait!;
+      if(cache.has(id)){image.src=cache.get(id)!;return;}
+      const [gender,role,field,value]=id.split(':');
+      const item=buildHero(portraitMount,null,{...lookFromArchetype('hero-'+role+'-0'),hair:'#354267',...(field?{[field]:value}:{})},gender==='female');
+      item.root.rotation.y=gender==='female'?-.24:.24;
+      pending={image,id,item};
+    }
+    const {image,id,item}=pending;
+    portraitMount.setEnabled(true);mount.setEnabled(false);stage.setEnabled(false);stars.setEnabled(false);
+    camera.setTarget(new Vector3(0,.761,0));camera.radius=2.23;camera.beta=1.5;
+    scene.render();
+    if(item.root.getChildMeshes().every(m=>m.isReady(true))){
+      const source=engine.getRenderingCanvas()!,tile=document.createElement('canvas');
+      tile.width=tile.height=136;
+      tile.getContext('2d')!.drawImage(source,(source.width-source.height)/2,0,source.height,source.height,0,0,136,136);
+      image.src=tile.toDataURL('image/webp',.88);cache.set(id,image.src);
+      item.root.dispose(false,true);pending=undefined;
+    }
+    portraitMount.setEnabled(false);mount.setEnabled(true);stage.setEnabled(true);stars.setEnabled(true);
+  }
+  return {dispose:()=>scene.dispose(),render(look:CharacterLook,female:boolean,yaw:number,radius:number,dt:number,review:boolean){
+    time+=dt;
+    const key=JSON.stringify(look)+female;
+    if(key!==last){
+      hero?.root.dispose(false,true);hero=buildHero(mount,null,look,female);last=key;
+    }
+    if(!review)portrait();
+    const step=document.querySelector<HTMLElement>('.hero-options')?.dataset.step;
+    const face=!review&&Number(step)>=2&&Number(step)<=8;
+    camera.setTarget(new Vector3(0,face?.656:.107,0));
+    camera.beta=face?1.52:1.415;camera.radius=radius*(face?.533:1.015);
+    mount.rotation.y=yaw+(review?.42*Math.sin(time*.7):0);
+    stars.position.y=Math.sin(time*.55)*.118;
+    hero!.animate(time,false);
+    scene.render();
+  }};
+}

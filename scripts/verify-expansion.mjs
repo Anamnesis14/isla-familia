@@ -58,6 +58,13 @@ for (const village of (
       capture: true,
     });
   });
+  if (village === 'bayanihan') {
+    await page.addInitScript(() => {
+      localStorage.setItem('isla-familia:look-v1', JSON.stringify({
+        archetype: 'hero-wizard-0', accessory: 'wizard-hat', top: '#5b53b8',
+      }));
+    });
+  }
   const position = () => page.evaluate(() => window.worldFixture.player.position.asArray());
   const frames = (n) =>
     page.evaluate(
@@ -328,6 +335,46 @@ for (const village of (
       await capture('obstacles');
     }
     if (village === 'bayanihan') {
+      await page.waitForFunction(() => worldFixture.scene.metadata?.gumamelaShrubs > 0);
+      const garden = await page.evaluate(() => {
+        const { scene } = worldFixture;
+        const flowers = scene.meshes.filter(m => m.name.startsWith('gumamela ') && m.getTotalVertices());
+        return {
+          expected: scene.metadata.gumamelaShrubs,
+          loaded: flowers.length,
+          shared: new Set(flowers.map(m => m.sourceMesh || m)).size,
+          decorative: flowers.every(m => !m.checkCollisions && !m.isPickable),
+        };
+      });
+      console.log('Bayanihan gardens', garden);
+      assert.equal(garden.loaded, garden.expected);
+      assert.equal(garden.shared, 1);
+      assert.ok(garden.decorative);
+      await goto(8, 6.9, Math.PI / 2, 1.19, 5);
+      await capture('gumamela');
+      await page.waitForFunction(() => {
+        const scene = worldFixture.scene;
+        const hero = scene.getTransformNodeByName('Starweaver');
+        if (!hero?.isEnabled()) return false;
+        const parts = hero.getChildMeshes().filter(m => m.isEnabled() && m.isVisible);
+        return ['Wizard • fitted hat and head', 'Wizard • robe and harness', 'Hand equipment']
+          .every(name => parts.some(m => m.name === name && m.getTotalVertices() > 0));
+      });
+      await goto(8, 6.9, -Math.PI / 2, 1.34, 4);
+      await capture('wizard-garden');
+      const meter = page.locator('output[aria-label="3D rendering performance"]');
+      assert.equal(await meter.isVisible(), false);
+      await page.evaluate(() => document.querySelector('.settings-toggle').click());
+      await page.locator('#show-performance').check();
+      await page.locator('.settings-close').click();
+      await meter.filter({hasText: /FPS.*visible meshes/s}).waitFor({ timeout: 15000 });
+      await capture('phone-performance', true);
+      const preferred = await page.evaluate(() => JSON.parse(localStorage.getItem('isla-familia:graphics-v2')).quality);
+      assert.equal(preferred, await page.locator('#graphics-quality').inputValue());
+      await page.evaluate(() => document.querySelector('.settings-toggle').click());
+      await page.locator('#show-performance').uncheck();
+      await page.locator('.settings-close').click();
+      assert.equal(await meter.isVisible(), false);
       await goto(0, -54);
       await capture('church');
       await goto(0, -76.8, Math.PI / 2, 1.39, 7.55);
@@ -390,5 +437,131 @@ for (const village of (
     await page.close();
   }
 }
-await browser.close();
+// Exercise the actual opening on a clean landscape phone profile.
+const studio = await browser.newPage({viewport:{width:844,height:390},hasTouch:true});
+studio.on('pageerror',e=>{errors++;console.error('Studio error',e.message);});
+try {
+  await studio.goto(url+'/?safe=1',{waitUntil:'domcontentloaded'});
+  const act = id=>studio.locator('[data-act="'+id+'"]').click();
+  await act('start');
+  await act('intro-skip');
+  const cards=studio.locator('.hero-options button');
+  assert.equal(await cards.count(),0);
+  assert.equal(await studio.locator('.isla-opening-create select').count(),0);
+  assert.equal(await studio.locator('.isla-adventure-hud').isVisible(),false);
+  await studio.locator('.isla-opening-create').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
+  assert.equal(await studio.locator('.jeepney-mini').first().isVisible(),false);
+  await act('create-next');
+  assert.equal(await cards.count(),7);
+  assert.equal(await cards.getByText('Wizard').count(),1);
+  const gallery=async gender=>{
+    await studio.waitForFunction(()=>document.querySelectorAll('.hero-options img[src]').length===7);
+    for(const id of ['archer','sword','ninja','prince','king','brawler','wizard']){
+      await studio.click('[value="hero-'+id+'-0"]');
+      await studio.waitForTimeout(320);
+      await studio.screenshot({path:out+'/hero-'+gender+'-'+id+'.jpg'});
+    }
+  };
+  await gallery('male');
+  await studio.click('[value="hero-archer-0"]');
+  await studio.waitForTimeout(260);
+  await studio.screenshot({path:out+'/hero-reference.jpg'});
+  await studio.click('[value="hero-wizard-0"]');
+  await studio.waitForTimeout(260);
+  await studio.screenshot({path:out+'/hero-wizard.jpg'});
+  const turn=async (from,to)=>{
+    await studio.mouse.move(from,185);
+    await studio.mouse.down();
+    await studio.mouse.move(to,185,{steps:4});
+    await studio.mouse.up();
+    await studio.waitForTimeout(250);
+  };
+  await turn(52,209);
+  await studio.screenshot({path:out+'/hero-side.jpg'});
+  await turn(209,366);
+  await studio.screenshot({path:out+'/hero-back.jpg'});
+  await turn(366,52);
+  await act('create-back');
+  await studio.click('[data-gender="female"]');
+  await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');
+  await act('create-next');
+  assert.equal(await cards.count(),7);
+  await studio.waitForTimeout(300);
+  await gallery('female');
+  await studio.screenshot({path:out+'/hero-female.jpg'});
+  await studio.click('[value="hero-king-0"]');
+  for(let i=0;i<7;i++){
+    await act('create-next');
+    await cards.last().click();
+  }
+  await act('create-next');
+  await studio.click('[value="#d8618f"]');
+  assert.equal(await studio.locator('[value="#d8618f"]').getAttribute('aria-pressed'),'true');
+  await studio.click('[value="#7ce0c4"]');
+  await studio.waitForFunction(()=>JSON.parse(localStorage.getItem('isla-familia:look-v1'))?.top==='#7ce0c4');
+  await studio.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve(true))))));
+  // Inspect the live torso, excluding the heart emblem and color picker.
+  let mintPixels=0;
+  for(let attempt=0;attempt<6 && mintPixels<120;attempt++){
+    const png=await studio.screenshot({clip:{x:220,y:195,width:49,height:57}});
+    mintPixels=await studio.evaluate(async data=>{
+      const img=new Image();
+      img.src='data:image/png;base64,'+data;
+      await img.decode();
+      const ctx=document.createElement('canvas').getContext('2d');
+      ctx.drawImage(img,0,0);
+      const pixels=ctx.getImageData(0,0,49,57).data;
+      let count=0;
+      for(let i=0;i<pixels.length;i+=4){
+        const [r,g,b]=pixels.subarray(i,i+3);
+        if(g>r+28 && b>r+15 && g>95)count++;
+      }
+      return count;
+    },png.toString('base64'));
+  }
+  await studio.screenshot({path:out+'/hero-creation.jpg'});
+  assert.ok(mintPixels>=120,'Mint shirt visible on model, pixels='+mintPixels);
+  await act('create-next');
+  await act('create-back');
+  assert.equal(await studio.locator('[value="#7ce0c4"]').getAttribute('aria-pressed'),'true');
+  await act('create-next');
+  await studio.fill('#isla-create-name','Maya');
+  await act('create-next');
+  assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
+  await studio.waitForTimeout(500);
+  await studio.screenshot({path:out+'/hero-review.jpg'});
+  await act('confirm-begin');
+  await studio.waitForSelector('.isla-opening',{state:'hidden'});
+  const profile=await studio.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia:profile-v1')));
+  assert.equal(profile.look.archetype,'hero-king-2');
+  assert.equal(profile.look.top,'#7ce0c4');
+  assert.equal(profile.look.skin,'#5f3d2a');
+  assert.equal(profile.character,'skater-female');
+  assert.equal(profile.look.cut,'waves');
+  assert.equal(profile.look.face,'oval');
+  assert.equal(profile.look.eyeShape,'keen');
+  await studio.waitForTimeout(1100);
+  await studio.screenshot({path:out+'/hero-world.jpg'});
+  // Verify reload and motion with a hand-held staff on a separate local profile.
+  await studio.evaluate(()=>{
+    const key='isla-familia:profile-v1';
+    const sample=JSON.parse(localStorage.getItem(key));
+    sample.look.archetype='hero-wizard-0';
+    sample.look.top='#5b53b8';
+    sample.look.accessory='wizard-hat';
+    localStorage.setItem(key,JSON.stringify(sample));
+  });
+  await studio.reload({waitUntil:'domcontentloaded'});
+  await act('continue');
+  await studio.waitForSelector('.isla-opening',{state:'hidden'});
+  await studio.waitForTimeout(800);
+  await studio.keyboard.down('KeyW');
+  await studio.waitForTimeout(750);
+  await studio.screenshot({path:out+'/hero-walk.jpg'});
+  await studio.keyboard.up('KeyW');
+  console.log('Guided creator passed: gender, seven classes, dress color, Back, review and saved hero');
+} finally {
+  await studio.close();
+  await browser.close();
+}
 if (errors) process.exitCode = 1;

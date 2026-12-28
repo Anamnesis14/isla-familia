@@ -86,15 +86,13 @@ test('ten original archetypes are offered without powers or equipment', () => {
     assert.ok(look.includes("label: '" + name + "'"), name);
   assert.equal((look.match(/\{ key: '[a-z-]+', label: '/g) || []).length >= 10, true);
   assert.match(look, /grants no powers, weapons, pets or equipment/i);
-  assert.match(opening, /data-look-group="skin"/);
-  assert.match(opening, /data-look-group="hair"/);
-  assert.match(opening, /data-look-group="eyes"/);
-  assert.match(opening, /data-look-group="top"/);
-  assert.match(opening, /data-look-group="bottom"/);
+  assert.doesNotMatch(opening, /Hero outfit|Choose an archetype|>Body<|<select/);
+  assert.match(opening, /Choose your character/);
+  assert.match(opening, /SKIN_TONES/);
+  assert.match(opening, /HAIR_COLORS/);
+  assert.match(opening, /EYE_COLORS/);
   assert.match(opening, /Expression/);
-  assert.match(opening, /data-look-action="random"/);
-  assert.match(opening, /data-look-action="reset"/);
-  assert.match(opening, /data-look-action="zoom-in"/);
+  assert.match(opening, /step>0/);
   assert.match(opening, /zoomPreview/);
 });
 
@@ -151,7 +149,7 @@ test('main integrates the opening, blocks input until Start, and keeps the playe
   assert.match(main, /import \{ createIslandAudio \} from '\.\/audio'/);
   assert.match(main, /const opening = skipOpening \? null : createOpening\(/);
   assert.match(main, /!opening\?\.isBlocking\(\)/);
-  assert.match(main, /if \(opening\?\.isOpen\(\)\) \{ camera\.alpha \+= dt \* 0\.06; controls\.reset\(\); \}/);
+  assert.match(main, /if \(opening\?\.isOpen\(\)\) \{ if\(!creating\)camera\.alpha \+= dt \* 0\.06; controls\.reset\(\); \}/);
   assert.match(main, /playerName:\(\)=>currentProfile\?\.name \?\? ''/);
   assert.match(hud, /services\.playerName\?\.\(\)\|\|avatar\?\.selectedOptions/);
   assert.match(main, /saveProfile\(\{ \.\.\.currentProfile, x: player\.position\.x, z: player\.position\.z \}\)/);
