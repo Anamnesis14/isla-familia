@@ -1,3 +1,4 @@
+import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
 import { fieldSkills } from './field-skills';
@@ -629,6 +630,8 @@ const health=practiceHealth(savedHP,hp=>{
   try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
 });
 const skills=fieldSkills(scene,player);
+const trail=safeMode?null:createParolTrail(scene,player.position,
+  message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
@@ -646,6 +649,7 @@ const adventureHud = createAdventureHud(() => {
   return openWorldCamera;
 },()=>expedition?.activity??null,{
   skills, train:(wide)=>expedition?.train(wide), health,   market:marketVendors, economy, multiplayer,
+  parols:trail?.destinations,
   guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
   reset:()=>{controls.reset();keys.clear()},
@@ -672,7 +676,7 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
-  offer => petBattle?.offers(offer),leap);
+  offer => {petBattle?.offers(offer);trail?.offers(offer);},leap);
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -769,6 +773,7 @@ engine.runRenderLoop(() => {
     player.position.y += leap.height;
   }
   skills.follow(dt,expedition?.pose??'land',speed,leap.height);
+  trail?.update(dt);
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);

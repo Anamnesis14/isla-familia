@@ -23,6 +23,7 @@ type Services = {
   look?:()=>unknown;
   position?:()=>{x:number;z:number};
   action?:(name:string)=>void;
+  parols?:Destination[];
   economy?:any;
   multiplayer?:any;
 };
@@ -367,7 +368,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         ()=>track({...point,name:label,done:()=>distance(player,point)<=radius}));
       if(pinned)row('Clear destination','Auto',()=>track());
     }else if(page==='routes'){
-      text('Tap a quest to follow its compass. Finish the welcome talk or reach a new jeepney stop to complete it.');
+      const lights=services.parols;
+      if(lights){
+        const unlit=lights.filter(d=>!d.done()).sort((a,b)=>distance(player,a)-distance(player,b));
+        const next=unlit[0];
+        row('Parol Trail',String(lights.length-unlit.length)+' / '+lights.length+' lit');
+        if(next){
+          text('Light a star in each village to decorate the Bayanihan arch.');
+          row(next.name,Math.round(distance(player,next))+' m  ›',()=>track(next));
+        }else text('Your seven stars are shining above the Bayanihan arch.');
+      }
+      text('Tap a destination to follow the compass.');
       objectives.forEach(o=>row(o.name,o.done()?'✓ Done':Math.round(distance(player,o))+' m  ›',o.done()?undefined:()=>track(o)));
       if(pinned)row('Clear current destination','Auto',()=>track());
     }else if(page==='market'){
@@ -613,7 +624,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     const location=basilica?'Bayanihan Basilica':best<90?STOPS.find(s=>s.id===nearest.id)!.name:'Island Crossing';
     put(title,compact.matches?location.replace(' Village','').replace('Bayanihan Basilica','Basilica'):location);
     if(pinned?.done())pinned=undefined;
-    const goal=pinned??objectives.find(o=>!o.done());
+    const goal=pinned??objectives.find(o=>!o.done())??services.parols?.find(o=>!o.done());
     const range=goal?Math.round(distance(player,goal))+' m':'✓';
     put(destination,goal?.name??'All quests complete');
     put(metres,range);

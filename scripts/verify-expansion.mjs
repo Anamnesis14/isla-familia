@@ -453,6 +453,23 @@ for (const village of (
       assert.ok(motion.contacts>5 && motion.error<.003,'Planted soles must match the walking surface');
       assert.ok(motion.pawLift>.02 && motion.travel>2,'Explorer and pet must move together');
       assert.ok(motion.peak>.75 && motion.landed,'Character must launch and land');
+      // Reach each light from land, using the actual touch action and save path.
+      const stops = await page.evaluate(() => worldFixture.scene.transformNodes
+        .filter(node=>node.name.startsWith('Parol at '))
+        .map(node=>[node.position.x+1.03,node.position.z+1.92]));
+      assert.equal(stops.length,7);
+      for (const [i,[x,z]] of stops.entries()){
+        await goto(x,z,Math.PI/2,1.32,7);
+        await tap('Light');
+        const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('isla-familia:parol-trail-v1')));
+        assert.equal(new Set(ids).size,i+1);
+        if(!i) await capture('parol-bayanihan');
+      }
+      await goto(0,55,Math.PI/2,1.28,16);
+      assert.equal(await page.evaluate(()=>worldFixture.scene.meshes
+        .filter(m=>m.name.startsWith('Gateway light ')&&m.isEnabled()).length),7);
+      await capture('parol-gate');
+      console.log('PASS Seven parols lit with touch and restored at Bayanihan arch');
       const meter = page.locator('output[aria-label="3D rendering performance"]');
       assert.equal(await meter.isVisible(), false);
       await page.evaluate(() => document.querySelector('.settings-toggle').click());
