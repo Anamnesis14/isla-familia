@@ -24,6 +24,8 @@ jobs:
           cache: npm
       - name: Install locked dependencies
         run: npm ci
+      - name: Audit bundled GLB and glTF assets
+        run: node scripts/audit-model-assets.mjs
       - name: Run asset tests, gameplay tests, TypeScript checks and Vite build
         run: npm run build
       - name: Verify production output
