@@ -681,6 +681,7 @@ window.addEventListener('keydown', event => {
 window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
+let avatarYaw = player.rotation.y, avatarTurn = 0;
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
@@ -737,11 +738,16 @@ engine.runRenderLoop(() => {
     const delta = targetAngle - player.rotation.y;
     player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
   }
+  // Turn rate feeds character lean and cloth swing.
+  const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
+  avatarYaw = player.rotation.y;
+  avatarTurn += (Math.max(-6, Math.min(6, yawStep / Math.max(dt, 0.001))) - avatarTurn) * (1 - Math.exp(-9 * dt));
   expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
-  animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt);
+  animatedAvatar.update(moving ? (running ? 'run' : 'walk') : 'idle', dt,
+    moving ? (running || skills.dashing ? 1 : 0.55) : 0, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;

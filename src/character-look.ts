@@ -361,6 +361,8 @@ export type Attachment = {
   root: TransformNode;
   animate: (time: number, moving: boolean) => void;
 };
+/** Movement state that drives cloth and wing motion. 0..1 speed, signed turn rate. */
+export const motionDrive = { speed: 0, turn: 0 };
 type Bounds = { min: Vector3; max: Vector3 };
 
 function solid(scene: Scene, name: string, hex: string, emissive = 0.08, alpha = 1): StandardMaterial {
@@ -451,19 +453,57 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
   } else if (kind === 'cape-royal' || kind === 'cape-superhero') {
     const hero = kind === 'cape-superhero';
     const capeH = h * (hero ? 0.46 : 0.56), capeW = h * (hero ? 0.44 : 0.34);
-    const pivot = new TransformNode('look cape pivot', scene);
-    pivot.parent = root;
-    pivot.position.set(cx, top - headR * 1.35, backZ);
-    const plane = MeshBuilder.CreatePlane('look cape cloth', { width: capeW, height: capeH }, scene);
-    plane.parent = pivot;
-    plane.position.y = -capeH / 2 - headR * 0.1;
-    plane.material = solid(scene, 'look cape color', hero ? look.top : '#8f2f3a', 0.05, 0.96);
-    plane.rotation.x = 0.14;
+    const capeRoot = new TransformNode('look cape pivot', scene);
+    capeRoot.parent = root;
+    capeRoot.position.set(cx, top - headR * 1.35, backZ);
+    // Cloth is a short chain of panels. Each panel lags behind the one above
+    // it, so the hem trails, lifts with speed and swings on turns.
+    const clothMat = solid(scene, 'look cape color', hero ? look.top : '#8f2f3a', 0.05, 0.96);
+    clothMat.backFaceCulling = false;
+    const trimMat = solid(scene, 'look cape trim', '#f2c85a', 0.3, 0.96);
+    trimMat.backFaceCulling = false;
+    const rows = 3, segH = capeH / rows;
+    const cloth: { node: TransformNode; angle: number; vel: number; side: number; sideVel: number }[] = [];
+    let attachTo: TransformNode = capeRoot;
+    for (let row = 0; row < rows; row++) {
+      const seg = new TransformNode('look cape segment ' + row, scene);
+      seg.parent = attachTo;
+      seg.position.y = row === 0 ? -headR * 0.1 : -segH;
+      const w = capeW * (1 - row * 0.07);
+      const panel = MeshBuilder.CreatePlane('look cape cloth ' + row, { width: w, height: segH * 1.05 }, scene);
+      panel.parent = seg; panel.position.y = -segH / 2; panel.material = clothMat;
+      if (row === rows - 1) {
+        const hem = MeshBuilder.CreatePlane('look cape hem ' + row, { width: w, height: segH * 0.2 }, scene);
+        hem.parent = seg; hem.position.set(0, -segH * 0.9, -0.006); hem.material = trimMat;
+      }
+      cloth.push({ node: seg, angle: row === 0 ? 0.08 : 0.05, vel: 0, side: 0, sideVel: 0 });
+      attachTo = seg;
+    }
     const collar = MeshBuilder.CreateTorus('look cape collar', { diameter: headR * 1.95, thickness: headR * 0.16, tessellation: 16 }, scene);
-    collar.material = solid(scene, 'look cape trim', '#f2c85a', 0.3);
-    collar.parent = pivot; collar.position.y = capeH * 0.02;
+    collar.material = trimMat;
+    collar.parent = capeRoot; collar.position.y = capeH * 0.02;
+    let lastCape = 0;
     animate = (time, moving) => {
-      pivot.rotation.x = Math.sin(time * (moving ? 6 : 2.2)) * (moving ? 0.12 : 0.04) - 0.06;
+      const dt = Math.min(0.05, Math.max(0.008, time - lastCape)); lastCape = time;
+      const speed = motionDrive.speed, turn = motionDrive.turn;
+      for (let i = 0; i < cloth.length; i++) {
+        const c = cloth[i];
+        const wave = Math.sin(time * (1.7 + speed * 6.5) - i * 0.8);
+        // Higher rows are stiffer; the hem trails and flaps the most.
+        const target = 0.07 + speed * (0.17 + i * 0.07) +
+          wave * (0.015 + i * 0.012 + speed * (0.015 + i * 0.02));
+        c.vel += (target - c.angle) * (60 - i * 14) * dt;
+        c.vel *= Math.exp(-(8.5 - i * 0.8) * dt);
+        c.angle += c.vel * dt;
+        c.node.rotation.x = c.angle;
+        // Swing sideways when the body turns, and ripple a little in idle wind.
+        const swayTarget = Math.max(-0.35, Math.min(0.35,
+          -turn * (0.025 + i * 0.02) + Math.sin(time * 1.1 - i * 0.9) * 0.018 * (1 - speed * 0.5)));
+        c.sideVel += (swayTarget - c.side) * 34 * dt;
+        c.sideVel *= Math.exp(-5.5 * dt);
+        c.side += c.sideVel * dt;
+        c.node.rotation.z = c.side;
+      }
     };
   } else if (kind === 'wings-fairy' || kind === 'wings-angel' || kind === 'wings-butterfly') {
     const color = kind === 'wings-angel' ? '#fff8ea' : kind === 'wings-fairy' ? '#9fe8ff' : '#f39ac1';
@@ -533,13 +573,25 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
       for (const leaf of shapeMeshes) leaf.dispose();
       modelReady = true;
     }).catch((error) => console.warn('Wing model failed to load', error));
+    let wingSwing = 0, wingSwingVel = 0, wingTilt = 0.12, wingTiltVel = 0, wingLast = 0;
     animate = (time, moving) => {
-      const speed = moving ? 9 : 3.2, swing = Math.sin(time * speed) * (moving ? 0.42 : 0.14);
+      const dt = Math.min(0.05, Math.max(0.008, time - wingLast)); wingLast = time;
+      const drive = motionDrive.speed, turn = motionDrive.turn;
       if (modelReady) {
-        mount.rotation.y = swing * 0.9;
-        tilt.rotation.x = 0.12 + Math.sin(time * speed + 0.6) * 0.06;
+        // Springy wing beat: light in idle, louder at speed, and lagging on turns.
+        const targetSwing = Math.sin(time * (moving ? 8.5 : 2.6)) * (0.12 + drive * 0.24) - turn * 0.06;
+        wingSwingVel += (targetSwing - wingSwing) * 70 * dt;
+        wingSwingVel *= Math.exp(-7 * dt);
+        wingSwing += wingSwingVel * dt;
+        mount.rotation.y = wingSwing;
+        const targetTilt = 0.12 + drive * 0.12 + Math.sin(time * 2.2 + 0.6) * 0.03;
+        wingTiltVel += (targetTilt - wingTilt) * 55 * dt;
+        wingTiltVel *= Math.exp(-6 * dt);
+        wingTilt += wingTiltVel * dt;
+        tilt.rotation.x = wingTilt;
         return;
       }
+      const swing = Math.sin(time * (moving ? 9 : 3.2)) * (0.14 + drive * 0.32) - turn * 0.16;
       for (const item of pairs) item.side.rotation.y = item.sideDir * (0.35 + swing);
     };
   } else if (kind === 'boots') {
