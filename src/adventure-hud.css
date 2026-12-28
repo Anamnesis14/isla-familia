@@ -352,6 +352,13 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 .guardian-stage {display:grid;gap:4px;position:sticky;top:58px}
 .guardian-stage .guardian-art,.guardian-buddy {height:clamp(110px,36dvh,230px)}
 .guardian-detail .isla-pet-card {margin:0}
+.guardian-detail .isla-pet-card p{font-size:12px;margin:1px 0;line-height:1.4}
+.guardian-detail progress{width:100%;height:6px;accent-color:#72f0cd}
+.guardian-detail summary{color:#ffe2a0;cursor:pointer;padding:7px 0}
+.guardian-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:4px 0}
+.guardian-stats div{text-align:center;background:#11163266;border-radius:9px;padding:4px;color:#acdbdb;font-size:11px}
+.guardian-stats strong{display:block;color:#fff4d9;font-size:15px}
+.guardian-stage .guardian-art:has(canvas.painted):after{content:'Drag to turn';position:absolute;bottom:0;right:0;font:600 10px system-ui;opacity:.9}
 .guardian-detail .isla-pet-warn {color:#ffdb8e;font-weight:700}
 @media(max-width:660px){.guardian-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.guardian-detail{grid-template-columns:33% 1fr}}
 @media(max-width:450px){.guardian-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.guardian-detail{grid-template-columns:1fr}.guardian-stage{position:static}}

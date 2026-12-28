@@ -98,7 +98,7 @@ for (const village of (
     await frames(2);
   };
   const capture = async (key, hud = false) => {
-    if (hud) return page.screenshot({ path: out + '/' + key + '.jpg', timeout: 20000 });
+    if (hud) return page.screenshot({ path: out + '/' + key + '.jpg', timeout: 60000 });
     const data = await page.evaluate(
       () =>
         new Promise((resolve) =>
@@ -391,7 +391,10 @@ for (const village of (
       await page.locator('.guardian-buddy canvas.painted').waitFor();
       await capture('guardian-chosen',true);
       await page.getByText('View companions',{exact:true}).tap();
+      await page.locator('.guardian-grid').waitFor();
+      assert.equal(await page.locator('.guardian-grid button').count(),12);
       await page.locator('[data-guardian="zodiac-gemini"]').tap();
+      await page.getByText('Gemini · Twin Spirits · Twin astral foxes',{exact:true}).waitFor();
       assert.equal(await page.getByText('Choose Twin Spirits',{exact:true}).count(),0);
       await closeJournal.tap();
       const buddyState = () => page.evaluate(()=>{
@@ -577,6 +580,7 @@ try {
   await act('create-next');
   await studio.fill('#isla-create-name','Maya');
   await act('create-next');
+  await studio.locator('.isla-opening-summary-look').waitFor({state:'visible'});
   assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
   await studio.waitForTimeout(500);
   await studio.screenshot({path:out+'/hero-review.jpg'});

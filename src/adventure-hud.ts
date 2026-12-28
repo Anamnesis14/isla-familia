@@ -249,7 +249,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       card.insertBefore(warn,title.nextSibling);
       const buttons=document.createElement('div');buttons.className='isla-pet-buttons';
       const yes=document.createElement('button');yes.type='button';yes.className='isla-entry';yes.textContent='Confirm '+pet.name;
-      yes.onclick=()=>{if(skills.choose(pet.id)){confirmPet=null;lastUpdate=-Infinity;show('pet');}};
+      yes.onclick=()=>{
+        if(!skills.choose(pet.id))return;
+        preview=null;confirmPet=null;shelfScroll=0;
+        lastUpdate=-Infinity;show('pet');
+      };
       const no=document.createElement('button');no.type='button';no.className='isla-entry';no.textContent='Cancel';
       no.onclick=()=>{confirmPet=null;show('pet');};
       buttons.append(yes,no);warn.after(buttons);
@@ -284,29 +288,43 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         own.className='guardian-detail';
         const stage=document.createElement('div');stage.className='guardian-stage';
         const more=document.createElement('button');more.textContent='View companions';
-        more.onclick=()=>{browsing=true;shelfScroll=0;show('pet');};
+        more.onclick=()=>{browsing=true;preview=null;shelfScroll=0;show('pet');};
         stage.append(buddy.art,more);
         const info=document.createElement('div');info.className='isla-pet-card';
         studio.draw([buddy],true);
-        text(chosen.kind+' · '+chosen.element);
-        row(chosen.name+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
+        row(chosen.kind+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
           if(skills.following)skills.recall();else skills.summon();
           dialog.close();
         });
         const growth=skills.growth;
         if(growth){
-          text('Level '+growth.level+(growth.level>=MAX_PET_LEVEL?' · Max level':' · XP '+growth.xpIntoLevel+' / '+growth.xpForNext));
-          text('HP '+growth.stats.hp+' · Attack '+growth.stats.attack+' · Defense '+growth.stats.defense+' · Speed '+growth.stats.speed);
-          text('Battle wins give XP. Each level adds +'+LEVEL_GAIN.hp+' HP, +'+LEVEL_GAIN.attack+' Attack, +'+LEVEL_GAIN.defense+' Defense and +'+LEVEL_GAIN.speed+' Speed. The ability grows stronger at level 4, 7 and 10, and its cooldown drops at level 7.');
+          const maxed=growth.level>=MAX_PET_LEVEL;
+          text('Level '+growth.level+(maxed?' · Max level':' · XP '+growth.xpIntoLevel+' / '+growth.xpForNext)+' · '+petWins()+' battle wins');
+          const bar=document.createElement('progress');
+          bar.max=maxed?1:growth.xpForNext;
+          bar.value=maxed?1:growth.xpIntoLevel;
+          bar.setAttribute('aria-label','Companion level progress');
+          content.append(bar);
+          const stats=document.createElement('div');stats.className='guardian-stats';
+          for(const [label,value] of Object.entries({HP:growth.stats.hp,Attack:growth.stats.attack,Defense:growth.stats.defense,Speed:growth.stats.speed})){
+            const stat=document.createElement('div'),number=document.createElement('strong');
+            number.textContent=String(value);stat.append(label,number);stats.append(stat);
+          }
+          content.append(stats);
         }
-        text('Characteristic: '+chosen.trait);
-        text('Ability — '+chosen.ability.name+': '+chosen.ability.detail);
-        text('Strength: '+chosen.strength.text);
-        text('Weakness: '+chosen.weakness.text);
-        text('Base stats: HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed);
-        text('Battle wins: '+petWins());
-        text('Wild animals live at the Farm. Walk near one and tap Battle. Your Amikin fights the wild animals to protect the farm animals.');
-        info.append(...Array.from(content.children));
+        text(chosen.ability.name+' — '+chosen.ability.detail);
+        const guide=document.createElement('details'),summary=document.createElement('summary');
+        summary.textContent='Traits, battles and leveling';
+        guide.append(summary);
+        for(const copy of [
+          chosen.trait,chosen.strength.text,chosen.weakness.text,
+          'Base stats · HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed,
+          'Approach a wild animal at the Farm and tap Battle. Each win earns XP.',
+          'Each level adds +'+LEVEL_GAIN.hp+' HP, +'+LEVEL_GAIN.attack+' Attack, +'+LEVEL_GAIN.defense+' Defense and +'+LEVEL_GAIN.speed+' Speed. Abilities improve at levels 4, 7 and 10. Cooldowns shorten at level 7.'
+        ]){
+          const line=document.createElement('p');line.textContent=copy;guide.append(line);
+        }
+        info.append(...Array.from(content.children),guide);
         own.append(stage,info);content.append(own);
       }else{
         if(preview)petCard(preview);

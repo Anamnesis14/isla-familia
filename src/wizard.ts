@@ -99,6 +99,16 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
     head.sweep(hair,[[0,.46,0,.053],[-.131,.654,.08,.044],[-.061,.737,.074,.036],[.045,.761,.058,.026],[.16,.704,.046,0]]);
   }
+  // Sweep layered locks around the nape so the follow camera sees the
+  // same broken silhouette as the fringe in the portrait.
+  for(let i=-4;i<=4;i++){
+    const a=i*.317,s=Math.sin(a),c=Math.cos(a);
+    const strand=(r:number,y:number,drift:number,width:number)=>[r*s+drift*c,y,-.082-r*c+drift*s,width];
+    const end=-.322+.059*Math.sin(i*3.73)+.064*s*s;
+    head.sweep(hair,[strand(.276,.359,-.128,.071),strand(.434,.157,-.089,.121),
+      strand(.49,.002,.011,.099),strand(.431,-.15,.079,.084),
+      strand(.34,end+.035,.102,.046),strand(.322,end,.042,0)],1.02,8);
+  }
   // Keep the hair inside the fitted hatband, including at the temples.
   if(role==='wizard'||royal){
     const edge=royal?.303:.228;
@@ -186,6 +196,11 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   skull.position.y=1.66;
   const gaze=eyes.finish('Wizard • eyes',skull,mat);
   body.oval(look.skin,0,1.342,0,.11,.155,.112);
+  if(royal||role==='wizard'||boxing){
+    const collar=role==='wizard'?silk:royal?cream:dark;
+    body.shape(collar,[[1.271,.205,.161],[1.32,.14,.126],[1.362,.13,.126]],20);
+    body.shape(gold,[[1.346,.138,.132],[1.362,.134,.13]],20);
+  }
   function sun(p:Part,x:number,y:number,z:number,r:number){
     for(let k=0;k<8;k++){
       const a=k*Math.PI/4;
@@ -193,11 +208,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
     p.oval('#f7ac36',x,y,z+.01,r*.51,r*.51,r*.26);
   }
-  // The clasp, quiver and sash are separate volumes above the woven cloth.
-  if(role==='wizard'){
-    body.oval(gem,.193,.761,.171,.024,.061,.021);
-    body.oval(gold,.193,.819,.17,.031,.02,.027);
-  }
+  // The quiver and sash are separate volumes above the woven cloth.
   if(archer||ninja||heavy){
     const scarf=heavy?silk:accent;
     body.oval(scarf,0,1.301,-.027,.221,.08,.18);
@@ -207,12 +218,17 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       body.sweep(gold,[[s*.361,1.014,-.36,.007],[s*.526,.947,-.467,.008],[s*.672,1.056,-.54,.007],[s*.814,1.057,-.604,.002]]);
       const blade=(color:string,y:number,w:number,h:number)=>body.oval(color,s*.667*y,1+.745*y,-.256-s*.049,w,h,.056,-s*.73,10);
       blade(ink,-.114,.068,.706);blade(gold,.49,.128,.027);
+      blade(gold,-.762,.032,.046);
+      blade(accent,-.652,.048,.019);
       blade(leather,.647,.044,.17);blade(gold,.795,.051,.029);
       for(let i=0;i<4;i++)blade(accent,.542+.062*i,.047,.022);
     }
     if(archer){
       const side=female?1:-1;
       body.shape(leather,[[-.388,.092,.088],[.356,.124,.115]],16,-side*.56,side*.152,1.09,-.347);
+      body.shape(gold,[[-.4,0,0],[-.391,.096,.092],[-.354,.097,.093]],16,-side*.56,side*.152,1.09,-.347);
+      for(const band of [-.298,.249])
+        body.shape('#c4874f',[[band,.117,.118],[band+.019,.119,.119]],16,-side*.56,side*.152,1.09,-.347);
       body.shape(gold,[[.321,.126,.12],[.356,.129,.123]],16,-side*.56,side*.152,1.09,-.347);
       for(let i=-1;i<=1;i++){
         body.oval('#9d5a24',side*(.371+i*.073),1.458,-.337,.013,.199,.015,-side*.49);
@@ -221,6 +237,20 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
   }
   if(ninja||boxing){
+    const waist=female?.174:.205;
+    // Wrap the belt around to the rear without covering the painted buckle.
+    for(let row=-1;row<=1;row++){
+      const sash=Array.from({length:17},(_,i)=>{
+        const a=(i-8)*.201;
+        return [(waist+.021)*Math.sin(a),.927+row*.031-.016*Math.cos(a),-.157*Math.cos(a),.025];
+      });
+      body.sweep(accent,sash,1,6);
+    }
+    if(boxing){
+      sun(body,0,1.124,-.196,.101);
+      body.oval(female?silk:accent,0,1.124,-.219,.036,.036,.015);
+      body.shape(gold,[[.591,female?.363:.313,.259],[.608,female?.359:.309,.257]],24);
+    }
     for(const s of [-1,1]){
       body.oval(accent,-.164+s*.042,.927,.112,.056,.063,.051,-s*.66);
       body.sweep(accent,[[-.164,.931,.112,.039],[-.249,.827,.129,.063],[-.299,.756,.174,.067],[-.381,.603+s*.064,.16,.051],[-.462,.48+s*.071,.112,.004]],.28);
@@ -230,10 +260,10 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     // Braided border follows the scalloped edge of the cloak.
     const radius=royal?.705:.482;
     const y=royal?.105:role==='wizard'?.319:.273;
-    for(const lift of [.019]){
+    for(const lift of [.017,.066]){
       const chain=Array.from({length:43},(_,i)=>{
         const a=(i/42-.5)*3.46,k=1+.048*Math.cos(14*a);
-        return [Math.sin(a)*(radius-lift*.25)*k,y+lift+.016*Math.cos(14*a),-.086-Math.cos(a)*(.448-lift*.29)*k,.008];
+        return [Math.sin(a)*(radius+.008-lift*(royal?.34:.22))*k,y+lift+.016*Math.cos(14*a),-.086-Math.cos(a)*(.449-lift*(royal?.261:.295))*k,lift<.03?.009:.005];
       });
       body.sweep(gold,chain,.95,5);
     }
@@ -243,8 +273,26 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       body.oval(gold,x,y+.102,z,.012,.029,.013,a,6);
     }
     if(!royal){
-      sun(body,0,.848,-.374,.105);
-      body.oval(gem,0,.848,-.39,.039,.041,.019);
+      // A raised crest and constellations on the back of the mantle.
+      if(archer){
+        for(const s of [-1,1])for(let i=0;i<5;i++)
+          body.oval(gold,s*(.088+i*.023),.723-i*.038,-.414+i*.001,.014,.046,.011,-s*.8,8);
+      }else{
+        sun(body,0,.848,-.374,.128);
+        body.oval(gem,0,.848,-.401,.042,.043,.019);
+      }
+      if(role==='wizard'){
+        for(const s of [-1,1]){
+          const trail=[[.045,.71,-.419],[.152,.641,-.419],[.201,.555,-.435],[.273,.628,-.377],[.315,.554,-.374]];
+          for(let i=0;i<trail.length;i++){
+            const [x,y,z]=trail[i];
+            body.oval(gold,s*x,y,z,.013,.02,.014,.48,6);
+            if(i===0)continue;
+            const [px,py,pz]=trail[i-1];
+            body.sweep(gold,[[s*px,py,pz,.004],[s*x,y,z,.004]],1,5);
+          }
+        }
+      }
     }
   }
   const torso=body.finish('Wizard • robe and harness',root,mat);

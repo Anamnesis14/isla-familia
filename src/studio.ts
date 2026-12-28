@@ -22,7 +22,9 @@ export function createStudio(engine:Engine){
   const camera=new ArcRotateCamera('Portrait',Math.PI/2,1.46,4,Vector3.Zero(),scene);
   camera.minZ=.05;
   const ambient=new HemisphericLight('Skylight',new Vector3(-.3,.85,.55),scene);
-  ambient.groundColor=new Color3(.76,.68,.84);ambient.intensity=.88;
+  ambient.groundColor=new Color3(.72,.63,.83);ambient.intensity=.78;
+  const keyLight=new DirectionalLight('Portrait key',new Vector3(.54,-.65,-.75),scene);
+  keyLight.diffuse=new Color3(1,.94,.83);keyLight.intensity=.34;
   const rim=new DirectionalLight('Moon',new Vector3(.4,-.4,.85),scene);
   rim.intensity=.51;
   const stage=new TransformNode('Observatory',scene);
