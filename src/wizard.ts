@@ -1,3 +1,5 @@
+import type { GroundMotion } from './locomotion';
+import { heroSkeleton, bindLimb } from './hero-rig';
 import { boxingGlove, breechesAndBoots, collarAndBelt, hands, linenSleeve, hipHeight, fittedHeight } from './hero-tailoring';
 import {Part} from './sculpt';
 import { dressHero, heroPigments } from './hero-weave';
@@ -7,7 +9,7 @@ import { Color3, Matrix, Quaternion, Mesh, TransformNode, Vector3 } from '@babyl
 import type { AbstractMesh } from '@babylonjs/core';
 import type { Attachment, CharacterLook } from './character-look';
 
-export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:CharacterLook,female:boolean):Attachment{
+export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:CharacterLook,female:boolean,gait?:GroundMotion):Attachment{
   const [,role,variant]=look.archetype.split('-');
   const royal=role==='king'||role==='prince',heavy=role==='sword',plain=role==='explorer';
   const trim=variant==='2'?'#d8fcff':variant==='1'?'#ffb875':'#ffd47e';
@@ -189,11 +191,12 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   for(let i=1;i<body.p.length;i+=3)body.p[i]=fittedHeight(body.p[i],royal||role==='wizard');
   const torso=body.finish('Explorer • robe and harness',root,mat);
   torso.scaling.set(.834,1,.86);
-  dressHero(torso,look,female);
+  const weave=dressHero(torso,look,female);
   const nodes=new Map((rig?.getChildTransformNodes()??[]).map(n=>[n.name,n]));
   const arms:Mesh[]=[];
   let grip:Mesh|undefined,weapon:Mesh|undefined;
-  const joints:{mesh:Mesh;start:TransformNode;end:TransformNode}[]=[];
+  const skeleton=rig?heroSkeleton(root):null;
+  const joints:{mesh:Mesh;limb:ReturnType<typeof bindLimb>;start:TransformNode;end:TransformNode}[]=[];
   for(const s of [-1,1]){
     const side=s<0?'Right':'Left';
     for(const arm of [true,false]){
@@ -241,7 +244,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         }
         if(boxing){
           part.shape(look.skin,[[-.251,.096,.094],[-.157,.103,.102]]);
-          boxingGlove(part,look.skin,s,s===(female?1:-1));
+          boxingGlove(part,look.skin,s,s===(female?1:-1),!!skeleton);
         }
         if(!short)part.shape(gold,[[-.419,.126,.132],[-.397,.126,.132]]);
         if(royal&&female)for(let i=0;i<5;i++){
@@ -261,7 +264,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         if(boxing){mesh.rotation.x=-.441;mesh.rotation.z=s*.36;}
       }
       const start=nodes.get(side+(arm?'Arm':'UpLeg')),end=nodes.get(side+(arm?'Hand':'Foot'));
-      if(start&&end)joints.push({mesh,start,end});
+      if(start&&end&&skeleton)joints.push({mesh,start,end,limb:bindLimb(mesh,arm,skeleton)});
     }
   }
   if(grip){
@@ -308,23 +311,40 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     weapon.scaling.setAll(heavy||archer?1.07:1.14);
   }
   // Retarget the animated limb directions, keeping short chibi proportions.
-  const down=new Vector3(0,-1,0),inverse=Matrix.Identity();
+  const inverse=Matrix.Identity(),inverseRotation=Quaternion.Identity();
   const dir=new Vector3(),handOffset=new Vector3(0,-.492,.041),handPosition=new Vector3();
   let walking=false;
   const follow=scene.onBeforeRenderObservable.add(()=>{
-    if(joints.length)pivot.computeWorldMatrix(true).invertToRef(inverse);
-    for(const {mesh,start,end} of joints){
+    if(joints.length){
+      root.computeWorldMatrix(true).invertToRef(inverse);
+      root.absoluteRotationQuaternion.conjugateToRef(inverseRotation);
+    }
+    for(const {mesh,start,end,limb} of joints){
+      const side=limb.side;
+      if (!limb.arm && gait?.enabled) {
+        limb.plant(gait.feet[side>0?1:0],inverse,inverseRotation);
+        continue;
+      }
       start.computeWorldMatrix(true);end.computeWorldMatrix(true);
       end.getAbsolutePosition().subtractToRef(start.getAbsolutePosition(),dir);
       Vector3.TransformNormalToRef(dir,inverse,dir).normalize();
-      if(mesh.name.endsWith("sleeve")){
-        const side=Math.sign(mesh.position.x);
-        dir.x=side*Math.max(mesh===grip?1.27:.396,Math.abs(dir.x));
-        if(mesh===grip)dir.z*=.48;
+      let bend=0;
+      if(limb.arm){
+        const held=mesh===grip;
+        const pace=gait?.enabled?gait.pace:0;
+        const air=gait?.air??0;
+        const swing=-side*Math.cos((gait?.phase??0)*Math.PI*2-.85);
+        dir.x=side*Math.max(held?1.27:.396,Math.abs(dir.x));
+        if(held)dir.z*=.48;
         if(boxing&&!walking&&dir.y<-.55)dir.set(.36*side,-.86,.41);
+        const drive=Math.min(1,pace*3.5+air*2);
+        dir.x+=(side*(held?1.35:.4+air*.65)-dir.x)*drive;
+        dir.y+=(-.87+air*.37-dir.y)*drive;
+        dir.z+=((held?.17:boxing?.46:.05)+swing*(held?.24:1.01)*pace+air*.24-dir.z)*drive;
+        bend=boxing?(side===(female?1:-1)?1.85:1.29):held?.53:.18+pace*.76+air*.31;
         dir.normalize();
       }
-      mesh.rotationQuaternion=Quaternion.FromUnitVectorsToRef(down,dir,mesh.rotationQuaternion??Quaternion.Identity());
+      limb.aim(dir,bend,mesh===grip?handOffset:undefined);
     }
     if(weapon&&grip){
       const matrix=grip.computeWorldMatrix(true);
@@ -344,15 +364,16 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       else if(arm!==grip)arm.rotation.z=Math.sign(arm.position.x)*(.414+.023*Math.sin(2.9*t));
     }
     skull.rotation.z=Math.sin(t*1.68)*.026;
-    skull.rotation.y=Math.sin(t*1.15)*.053;
+    skull.rotation.y=Math.sin(t*1.15)*.053+(gait?.turn??0)*.024;
     skull.position.y=headHeight+Math.sin(t*2.9)*.009;
-    blink(t);
+    blink(t,gait?.turn??0);
+    weave?.(t,gait?.pace??0,gait?.turn??0,gait?.air??0,gait?.phase??0);
     if(tail) {
-      const pace=moving?8.5:2.25;
-      tail.rotation.x=(moving?.19:.025)+Math.sin(t*pace)*(moving?.111:.038);
-      tail.rotation.z=Math.sin(t*pace*.5)*(moving?.116:.047);
+      const phase=moving&&gait ? gait.phase*Math.PI*2 : t*2.25;
+      tail.rotation.x=(moving?.19:.025)+Math.sin(phase*2-.6)*(moving?.111:.038)+(gait?.air??0)*.19;
+      tail.rotation.z=Math.sin(phase)*(moving?.116:.047)-(gait?.turn??0)*.029;
     }
-    torso.rotation.y=moving?.055*Math.sin(t*6):.029*Math.sin(t*(role==='brawler'?4:royal?1:2));
+    torso.rotation.y=moving?.055*Math.sin(gait?gait.phase*Math.PI*2:t*6):.029*Math.sin(t*(role==='brawler'?4:royal?1:2));
     if(!moving){
       if(role==='archer')skull.rotation.y+=.16*Math.sin(t*1.2);
       if(role==='ninja')skull.rotation.x=.089+.041*Math.sin(t*2);

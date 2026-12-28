@@ -1,3 +1,4 @@
+import { Leap } from './locomotion';
 import { ArcRotateCamera, DirectionalLight, HemisphericLight, Mesh, Scene, Vector3 } from '@babylonjs/core';
 import { createDistricts } from './village-scenes';
 import { festivalRides, type Ride } from './fiesta-rides';
@@ -53,6 +54,7 @@ export function createExpedition(
   practice: () => boolean,
   onEarn?: (source: 'arnis-practice' | 'fishing-catch') => void,
   extraOffer?: (offer: Offer) => void,
+  jump = new Leap(),
 ) {
   const p = player.position,
     districts = createDistricts(scene),
@@ -101,7 +103,6 @@ export function createExpedition(
     level = 0.11,
     raised = false,
     lastPing = 0,
-    jump = 0,
     hit = 0,
     fishingWait = 0;
   let saved: {
@@ -154,7 +155,7 @@ export function createExpedition(
     restore();
     reset();
     snap();
-    jump = 0;
+    jump.reset();
     level = 0.11;
     raised = false;
     fishingWait = 0;
@@ -262,7 +263,8 @@ export function createExpedition(
     best = null;
     const { day } = lighting(mode === 'dive');
     districts(p);
-    const canAct = !blocked && !speech.open;
+    if (mode !== 'land') jump.reset();
+    const canAct = !blocked && !speech.open && !jump.active;
     life.update(p, dt, mode === 'land' && canAct && level < 1 ? offer : () => {}, day);
     rescue.hidden = true;
     if (boat && Date.now() - lastPing > 25000) {
@@ -279,9 +281,9 @@ export function createExpedition(
         .catch(() => notify('Checking harbor connection…'));
     }
     if (mode === 'land') {
-      if (jump > 0) {
-        jump = Math.max(0, jump - dt);
-        p.y = level + 1.01 + 1.74 * Math.sin((Math.PI * jump) / 0.81);
+      if (jump.active) {
+        jump.step(dt);
+        p.y = level + 1.01 + jump.height;
       }
       if (level < 1 && canAct) {
         festivalRides(scene).forEach((item) => {
@@ -335,8 +337,8 @@ export function createExpedition(
           );
         }
         if (distance(p, midway) < 4.2) offer('Play', 'Perya • Can toss', () => startToss(), 5);
-        if (distance(p, point(-149, 134)) < 17 && !jump)
-          offer('Jump', 'Bamboo trail', () => (jump = 0.81), 1);
+        if (distance(p, point(-149, 134)) < 17 && !jump.active)
+          offer('Jump', 'Bamboo trail', () => jump.start(true), 1);
         if (Math.abs(p.x) < 36 && p.z >= 165 && p.z < 216) {
           const plot = plots.find((f) => distance(p, f) < 2.39);
           if (plot)

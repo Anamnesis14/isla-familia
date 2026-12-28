@@ -92,9 +92,8 @@ export function hands(part:Part,shade:string,side:number,closed:boolean){
     [-x*.065,-.536,.074,.018],[-x*.052,-.55,.079,0]],1,8);
 }
 
-// Bake a bent elbow into the same mesh as the sleeve so the glove and
-// wraps stay together throughout the shoulder's walk and run cycles.
-export function boxingGlove(part:Part,skin:string,side:number,high:boolean){
+// Still portraits have no pose skeleton. Bend only their display gloves here.
+export function boxingGlove(part:Part,skin:string,side:number,high:boolean,rigged:boolean){
   const elbow=-.244;
   part.oval(skin,0,elbow,0,.096,.098,.095);
   const first=part.p.length;
@@ -110,6 +109,7 @@ export function boxingGlove(part:Part,skin:string,side:number,high:boolean){
     part.oval('#f9cc66',.033*Math.sin(a),-.38+.033*Math.cos(a),-.135,.006,.019,.004,-a,6);
   }
   part.oval('#ffcf5c',0,-.38,-.142,.021,.021,.008);
+  if(rigged)return;
   const angle=high?2.18:1.56;
   const sin=Math.sin(angle),cos=Math.cos(angle);
   for(let i=first;i<part.p.length;i+=3){

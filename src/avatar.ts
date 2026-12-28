@@ -1,5 +1,6 @@
+import { contactShadow } from './contact-shadow';
 import { buildHero } from './wizard';
-import { heroGear } from './hero-gear';
+import { GroundMotion, Leap } from './locomotion';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
@@ -18,7 +19,7 @@ export const CHARACTER_ACTIONS:{key:CharacterAction;label:string}[]=[
   {key:'interact',label:'Interact'},{key:'feedPet',label:'Feed pet'},{key:'turn',label:'Turn'}
 ];
 const ACTION_CLIPS:Record<CharacterAction,string[]> = {
-  jump:['jump'], sit:['sit','crouch'], wave:['emote-yes','wave'], dance:['dance'],
+  jump:[], sit:['sit','crouch'], wave:['emote-yes','wave'], dance:['dance'],
   celebrate:['emote-yes','jump'], attack:['attack','attack-melee-right','punch','kick'],
   defend:['crouch','holding-both','guard'], cast:['shoot','holding-both-shoot'],
   fish:['holding-right','shoot'], ride:['drive','sit','crouch'],
@@ -62,7 +63,8 @@ export const CHARACTER_OPTIONS: CharacterOption[] = [
  * KayKit Adventurers model is CC0 and trimmed to the three used clips.
  * Do not reveal the world until the selected model has finished loading.
  */
-export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
+export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):{
+  gait: GroundMotion;
   update:(motion:Motion,dt:number,speed?:number,turn?:number)=>void; setPose:(next:TravelPose,strike:number)=>void;
   setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
   setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean;
@@ -107,32 +109,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   document.body.appendChild(curtain);
   const pivot=new TransformNode('Explorer posture',scene);
   pivot.parent=player;
-  // Soft contact shadow. Mobile runs without dynamic shadow maps, so this
-  // keeps the character grounded and shrinks while winged characters hover.
-  let groundShadow:Mesh|null=null;
-  function buildGroundShadow(sw:number,sd:number){
-    groundShadow?.dispose(false,true);
-    const tex=new DynamicTexture('look contact shadow tex',96,scene,false);
-    const ctx=tex.getContext() as unknown as CanvasRenderingContext2D;
-    const grad=ctx.createRadialGradient(48,48,4,48,48,46);
-    grad.addColorStop(0,'rgba(12,26,28,0.7)');
-    grad.addColorStop(0.55,'rgba(12,26,28,0.36)');
-    grad.addColorStop(1,'rgba(12,26,28,0)');
-    ctx.clearRect(0,0,96,96);ctx.fillStyle=grad;ctx.fillRect(0,0,96,96);
-    tex.hasAlpha=true;tex.update();
-    const mat=new StandardMaterial('look contact shadow mat',scene);
-    mat.disableLighting=true;mat.emissiveTexture=tex;mat.opacityTexture=tex;
-    mat.diffuseColor=Color3.Black();mat.specularColor=Color3.Black();
-    mat.alpha=0.55;mat.backFaceCulling=false;
-    const disc=MeshBuilder.CreateGround('look contact shadow',{width:sw,height:sd},scene);
-    disc.parent=player;disc.position.set(0,-1.0,0);
-    disc.material=mat;disc.isPickable=false;disc.receiveShadows=false;
-    groundShadow=disc;
-  }
+  const groundShadow=contactShadow(scene,'look contact shadow',1.44,.95);
+  groundShadow.parent=player;
+  groundShadow.position.y=-1;
   let pose:TravelPose='land',time=0,strike=0;
   // Ground speed in metres per second, eased so the walk and run clips keep
   // pace with the real displacement instead of sliding on the ground.
-  let paceNow=0,stridePhase=0,stepCount=0;
+  const gait = new GroundMotion();
+  let paceNow=0,stepCount=0;
   // Main connects these to the surface probe and the audio layer.
   let stepHandler:((surface:FootSurface,running:boolean)=>void)|null=null;
   let surfaceProbe:((x:number,y:number,z:number)=>FootSurface)|null=null;
@@ -189,7 +173,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     for(const mesh of baseMeshes)mesh.isVisible=true;
     const visual=heroVisual(look);
     if(visual){
-      const character=buildHero(pivot,root,visual,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female');
+      const character=buildHero(pivot,root,visual,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female',gait);
       attachments.push(character);
       for(const mesh of baseMeshes)mesh.isVisible=false;
       return;
@@ -197,8 +181,6 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     try{
       const accessory=buildAccessory(look.accessory,look,scene,root,bounds);
       if(accessory)attachments.push(accessory);
-      const gear=heroGear(root,look,bounds.min.y,bounds.max.y);
-      if(gear)attachments.push(gear);
     }catch(error){console.warn('Character accessory failed to build',error);}
     void applyLookToModel(root,look,scene).then(()=>{if(ticket!==lookTicket&&model!==owner)return;}).catch(error=>console.warn('Character colors failed to apply',error));
   }
@@ -238,12 +220,6 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
           bend=leg?.1:(side===1?-2.2:-.7);roll=leg?0:side*(side===1?.2:-.35);
         }else if(emote.kind==='interact'||emote.kind==='feedPet'){
           bend=leg?.55:side===-1?-1.35+Math.sin(t*6)*.35:-.5;roll=0;
-        }else if(emote.kind==='jump'){
-          // Crouch, spring and land: a short read rather than a frozen pose.
-          const phase=Math.min(1,emote.t/.8);
-          const hop=Math.sin(phase*Math.PI);
-          bend=leg?-.72*hop:side*(.32*hop);
-          roll=leg?0:side*(.95*hop);
         }else if(emote.kind==='celebrate'){
           // Both arms raised and a lively little bounce.
           const pulse=.5+.5*Math.sin(t*8);
@@ -301,6 +277,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   }
   function playAction(name:CharacterAction):boolean{
     if(!model||!Object.prototype.hasOwnProperty.call(ACTION_CLIPS,name))return false;
+    if (name==='jump') {
+      if (pose!=='land' || !leap.start()) return false;
+      cancelAction();
+      return true;
+    }
+    if (leap.active) return false;
     const clip=(ACTION_CLIPS[name]||[]).map(key=>model!.clips.get(key)).find(Boolean) as AnimationGroup|undefined;
     stopAction();
     if(!clip){
@@ -357,11 +339,6 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       // The walking surface sits about 0.11 m above the terrain origin.
       root.position.y=-1.01-bounds.min.y*factor;
       root.parent=pivot;
-      // Contact shadow sized from the scaled body footprint.
-      buildGroundShadow(
-        Math.max(.55,(bounds.max.x-bounds.min.x)*factor*1.15),
-        Math.max(.55,(bounds.max.z-bounds.min.z)*factor*1.5)
-      );
       limbs=result.transformNodes.filter(n=>/^(upper(arm|leg)\.[lr]|(Left|Right)(Arm|UpLeg))$/i.test(n.name))
         .map(node=>({node,side:/left|\.l$/i.test(node.name)?-1:1,leg:/leg/i.test(node.name)}));
       toes=result.transformNodes.filter(n=>/^(Left|Right)(Foot|Toes|Leg)$|^(foot|toes|lowerleg)\.(l|r)$/i.test(n.name))
@@ -429,6 +406,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       if(changed||!attachments.length)applyLook();
     },
     getLook:()=>look,
+    gait,
     playAction,
     getCharacter:()=>choice,
     ready:()=>latestLoad,
@@ -454,9 +432,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
         else if(actionRemaining<=0)cancelAction();
       }
       const swimming=pose==='swim'||pose==='dive';
-      const idle=pose==='land'&&motion==='idle'&&!actionGroup&&!procAction;
+      const idle=!leap.active&&pose==='land'&&motion==='idle'&&!actionGroup&&!procAction;
       const winged=look.accessory==='wings-fairy'||look.accessory==='wings-angel'||look.accessory==='wings-butterfly';
-      flying=winged&&pose==='land';
+      flying=winged&&pose==='land'&&!leap.active;
       hovering=flying&&idle;
       let moodX=0,moodY=0,moodZ=0;
       if(idle){
@@ -471,27 +449,20 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       // Lean into a walk/run and add a gentle body sway + footfall bounce so
       // movement reads clearly even when a clip is subtle on a small screen.
       const free=pose==='land'&&!actionGroup&&!procAction;
-      const stride=free?(motion==='run'?.11:motion==='walk'?.05:0):0;
-      // Step cadence follows the real ground speed, so the same phase drives
-      // the body bounce and the footstep dust puffs.
-      const refPace=motion==='run'?9.5:5.2;
-      const cadence=(motion==='run'?9:6)*Math.max(.5,Math.min(1.4,paceNow/refPace));
-      if(free&&motion!=='idle')stridePhase+=dt*cadence;
-      const sway=free?(motion==='run'?Math.sin(stridePhase)*.035:motion==='walk'?Math.sin(stridePhase)*.02:0):0;
-      const bounce=free&&motion!=='idle'?Math.abs(Math.sin(stridePhase))*.045:0;
-      if(free&&motion!=='idle'&&!flying){
-        const steps=Math.floor(stridePhase/Math.PI);
-        if(steps!==stepCount){
-          if(steps>stepCount&&groundShadow){
-            const at=pivot.getAbsolutePosition();
-            const side=steps%2?1:-1;
-            const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
-            stepHandler?.(surface,motion==='run');
-            const size=(motion==='run'?.34:.22)+Math.min(.1,paceNow*.01);
-            puffDust(at.x+side*.1,at.y-.96,at.z+side*.04,size,motion==='run'?.52:.34,surface);
-          }
-          stepCount=steps;
-        }
+      const at = player.position;
+      const floor = pose==='land' ? gait.sample(at.x,at.z,at.y-1.01-leap.height) : at.y-1.01;
+      const foot = gait.advance(dt,at.x,floor,at.z,player.rotation.y,
+        free && !flying,leap.height,turnNow);
+      const stride = free ? .12*gait.pace : 0;
+      const cycle = gait.phase*2*Math.PI;
+      const sway = free ? Math.sin(cycle)*.036*gait.pace : 0;
+      const bounce = free ? (-.038-.04*Math.cos(2*cycle))*gait.pace : 0;
+      if (foot && groundShadow) {
+        stepCount++;
+        const surface = surfaceProbe?.(foot.x,foot.y,foot.z) ?? 'grass';
+        stepHandler?.(surface,motion==='run');
+        const size = (motion==='run'?.34:.22)+Math.min(.1,paceNow*.01);
+        puffDust(foot.x,foot.y+.05,foot.z,size,motion==='run'?.52:.34,surface);
       }
       // Bank into turns and settle with a small dip when a step stops.
       const bank=free?Math.max(-.2,Math.min(.2,-turnNow*(motion==='run'?.03:motion==='walk'?.045:0))):0;
@@ -500,12 +471,13 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       pivot.rotation.z+=(moodZ+sway+bank-pivot.rotation.z)*(1-Math.exp(-7*dt));
       // Wings lift the feet off the ground, with a slow bob while hovering.
       const lift=flying?(hovering?.17+.03*Math.sin(time*2.1):.05):0;
-      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce+Math.max(-.085,Math.min(.06,dip));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce-leap.compression+Math.max(-.085,Math.min(.06,dip));
       if(groundShadow){
         const grounded=pose==='land'||pose==='ride';
         groundShadow.setEnabled(grounded);
         if(grounded){
-          const air=Math.max(0,Math.min(.35,lift));
+          groundShadow.position.y=floor+.014-at.y;
+          const air=Math.max(0,Math.min(.35,lift+leap.height*.32));
           const k=Math.max(.55,1-air*2.1);
           groundShadow.scaling.x=k;groundShadow.scaling.z=k;
           const gm=groundShadow.material as StandardMaterial|null;

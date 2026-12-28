@@ -142,7 +142,7 @@ precision highp float;
 varying vec3 point,axis;
 uniform sampler2D portrait;
 uniform vec3 skin;
-uniform float closure;
+uniform float closure,gaze;
 void main() {
   vec2 uv=vec2(.5,300./1024.)-point.xy*(1000./1024.);
   // Compress only the eyelids toward the lash line. Brow, smile and
@@ -154,7 +154,9 @@ void main() {
   float t=zone*closure;
   float cy=dy-.035;
   float fy=cy*(1.+1.15*t*(1.-smoothstep(.045,.132,abs(cy))));
-  vec3 open=texture2D(portrait,vec2(uv.x,uv.y+fy-cy)).rgb;
+  // Shift the pupils inside the eyelids, keeping lashes and brows anchored.
+  float iris=(1.-smoothstep(.04,.12,abs(x-.177)))*(1.-smoothstep(.022,.089,abs(dy)));
+  vec3 open=texture2D(portrait,vec2(uv.x+iris*gaze,uv.y+fy-cy)).rgb;
   vec3 shut=texture2D(portrait,uv+vec2(0.,520./1024.)).rgb;
   vec3 face=mix(open,shut,smoothstep(.21,.83,t));
   vec3 color=mix(skin,face,smoothstep(.10,.25,point.z));
@@ -169,7 +171,7 @@ void main() {
 export function createFace(parent: TransformNode, look: CharacterLook, female:boolean) {
   const scene=parent.getScene();
   const material=new ShaderMaterial('Island portrait',scene,{vertexSource,fragmentSource},{
-    attributes:['position','normal'],uniforms:['worldViewProjection','worldView','skin','closure'],samplers:['portrait']
+    attributes:['position','normal'],uniforms:['worldViewProjection','worldView','skin','closure','gaze'],samplers:['portrait']
   });
   material.setColor3('skin',Color3.FromHexString(look.skin)).setFloat('closure',0);
   const sheet=paintFace(parent,look,female);
@@ -199,7 +201,8 @@ export function createFace(parent: TransformNode, look: CharacterLook, female:bo
   data.positions=p;data.indices=idx;data.normals=normals;data.applyToMesh(mesh);
   mesh.isPickable=false;mesh.parent=parent;mesh.material=material;
   mesh.onDisposeObservable.addOnce(()=>sheet.dispose());
-  return (time:number)=>{
+  return (time:number,turn=0)=>{
+    material.setFloat('gaze',turn*.0022+.0026*Math.sin(1.15*time));
     const t=(time+.85)%4.2;
     material.setFloat('closure',Math.max(0,Math.min(1,1.35-Math.abs(t-.10)*13.5)));
   };

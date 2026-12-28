@@ -357,7 +357,8 @@ for (const village of (
         const hero = scene.getTransformNodeByName('Starweaver');
         if (!hero?.isEnabled()) return false;
         const parts = hero.getChildMeshes().filter(m => m.isEnabled() && m.isVisible);
-        return ['Wizard • fitted hat and head', 'Wizard • robe and harness', 'Hand equipment']
+        return worldFixture.animatedAvatar.getLook().archetype==='hero-wizard-0' &&
+          ['Explorer • hair and headdress', 'Explorer • robe and harness', 'Hand equipment', 'Woven wizard panels']
           .every(name => parts.some(m => m.name === name && m.getTotalVertices() > 0));
       });
       await goto(8, 6.9, -Math.PI / 2, 1.34, 4);
@@ -413,6 +414,45 @@ for (const village of (
       await capture('guardian-follow');
       console.log('PASS 12 distinct guardian portraits, confirmation, cancellation, permanent choice, recall and summon');
 
+      // Test the final skinned geometry, not the undeformed mesh bounds.
+      await goto(0,6.9,0,1.34,6);
+      const motion = await page.evaluate(async()=>{
+        const {player,scene,leap,animatedAvatar}=worldFixture;
+        const boots=['Right boot','Left boot'].map(name=>scene.getMeshByName(name));
+        const paw=scene.getMeshByName('Guardian paws 0');
+        const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code}));
+        let peak=0,pawLift=0,error=0,contacts=0,travel=0,elapsed=0,launched=false;
+        player.rotation.y=-Math.PI/2;
+        key('KeyW',true);
+        for(let i=0;i<150;i++){
+          await new Promise(r=>scene.onAfterRenderObservable.addOnce(r));
+          elapsed+=Math.min(.05,scene.getEngine().getDeltaTime()/1000);
+          travel=Math.hypot(player.position.x,player.position.z-6.9);
+          pawLift=Math.max(pawLift,paw.position.y);
+          peak=Math.max(peak,leap.height);
+          for(const [side,mesh] of boots.entries()){
+            const target=animatedAvatar.gait.feet[side];
+            if(!target.planted)continue;
+            const v=mesh.getPositionData(true,true),m=mesh.getWorldMatrix().m;
+            let low=Infinity;
+            for(let j=0;j<v.length;j+=3)
+              low=Math.min(low,v[j]*m[1]+v[j+1]*m[5]+v[j+2]*m[9]+m[13]);
+            error=Math.max(error,Math.abs(low-target.y));
+            contacts++;
+          }
+          if(elapsed>.35)key('ShiftLeft',true);
+          if(elapsed>.68){key('KeyW',false);key('ShiftLeft',false);}
+          if(!launched&&elapsed>1.02){key('Space',true);key('Space',false);launched=true;}
+          if(launched && !leap.active)break;
+        }
+        key('KeyW',false);key('ShiftLeft',false);
+        return {bones:boots[0].skeleton.bones.length,contacts,error,pawLift,travel,peak,landed:leap.height===0};
+      });
+      console.log('Boot placement and companion locomotion',motion);
+      assert.equal(motion.bones,10);
+      assert.ok(motion.contacts>5 && motion.error<.003,'Planted soles must match the walking surface');
+      assert.ok(motion.pawLift>.02 && motion.travel>2,'Explorer and pet must move together');
+      assert.ok(motion.peak>.75 && motion.landed,'Character must launch and land');
       const meter = page.locator('output[aria-label="3D rendering performance"]');
       assert.equal(await meter.isVisible(), false);
       await page.evaluate(() => document.querySelector('.settings-toggle').click());
@@ -505,11 +545,11 @@ try {
   await studio.locator('.isla-opening-create').evaluate(el=>Promise.all(el.getAnimations().map(a=>a.finished)));
   assert.equal(await studio.locator('.jeepney-mini').first().isVisible(),false);
   await act('create-next');
-  assert.equal(await cards.count(),7);
+  assert.equal(await cards.count(),8);
   assert.equal(await cards.getByText('Wizard').count(),1);
   const gallery=async gender=>{
-    await studio.waitForFunction(()=>document.querySelectorAll('.hero-options img[src]').length===7);
-    for(const id of ['archer','sword','ninja','prince','king','brawler','wizard']){
+    await studio.waitForFunction(()=>document.querySelectorAll('.hero-options img[src]').length===8);
+    for(const id of ['explorer','archer','sword','ninja','prince','king','brawler','wizard']){
       await studio.click('[value="hero-'+id+'-0"]');
       await studio.waitForTimeout(320);
       await studio.screenshot({path:out+'/hero-'+gender+'-'+id+'.jpg'});
@@ -538,7 +578,7 @@ try {
   await studio.click('[data-gender="female"]');
   await studio.waitForFunction(()=>localStorage.getItem('isla-familia:character-v5')==='skater-female');
   await act('create-next');
-  assert.equal(await cards.count(),7);
+  assert.equal(await cards.count(),8);
   await studio.waitForTimeout(300);
   await gallery('female');
   await studio.screenshot({path:out+'/hero-female.jpg'});
@@ -613,7 +653,7 @@ try {
   await studio.waitForTimeout(750);
   await studio.screenshot({path:out+'/hero-walk.jpg'});
   await studio.keyboard.up('KeyW');
-  console.log('Guided creator passed: gender, seven classes, dress color, Back, review and saved hero');
+  console.log('Guided creator passed: gender, Explorer and seven classes, dress color, Back, review and saved hero');
 } finally {
   await studio.close();
   await browser.close();

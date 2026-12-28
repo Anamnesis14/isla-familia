@@ -1,5 +1,7 @@
+import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration';
+import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex';
 import { fittedHeight } from './hero-tailoring';
-import { Color3, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
+import { Color3, Vector4, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
 import { heroStyles } from './hero-styles';
 import type { CharacterLook } from './character-look';
 
@@ -11,10 +13,23 @@ attribute vec3 position;
 attribute vec2 uv;
 attribute vec4 color;
 uniform mat4 worldViewProjection;
+uniform vec4 motion;
+uniform float stride;
 varying vec2 clothUV;
 varying vec4 shade;
 void main(){
-  gl_Position = worldViewProjection * vec4(position,1.);
+  // Bind the collar and waist. Bias the loose fabric outwards as knees lift.
+  vec3 p = position;
+  float loose = 1.-smoothstep(.1,.95,p.y);
+  float wave = sin(motion.x*3.1+5.*p.y+4.*p.x);
+  float trailing = smoothstep(.03,.35,-p.z);
+  float flare = loose*(.16*motion.y+.12*motion.w);
+  p.x += loose*(.012*wave-.018*motion.z);
+  p.z += flare*(smoothstep(-.16,.16,p.z)*2.-1.);
+  p.z -= trailing*loose*(.12*motion.y+.025*wave);
+  p.y += loose*(.026*(1.+wave)*trailing + .075*motion.w +
+    .055*motion.y*(1.+sin(stride+5.*p.x)));
+  gl_Position = worldViewProjection * vec4(p,1.);
   clothUV = uv;
   shade = color;
 }`;
@@ -101,7 +116,7 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   const change=base!==look.top;
   const night=Color3.FromHexString("#242346");
   const material=new ShaderMaterial('Island embroidery',scene,{vertexSource,fragmentSource},{
-    attributes:['position','uv','color'],uniforms:['worldViewProjection','dye','recolor'],samplers:['cloth']
+    attributes:['position','uv','color'],uniforms:['worldViewProjection','dye','recolor','motion','stride'],samplers:['cloth']
   });
   material.backFaceCulling=false;
   const fabric=plain
@@ -162,7 +177,12 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   data.applyToMesh(cloth);cloth.parent=torso;cloth.material=material;
   cloth.isPickable=false;cloth.hasVertexAlpha=false;
   cloth.onDisposeObservable.addOnce(()=>fabric.dispose());
-  return cloth;
+  const motion = new Vector4();
+  material.setVector4('motion',motion).setFloat('stride',0);
+  return (time:number,pace:number,turn:number,air:number,phase:number)=>{
+    motion.set(time,pace,turn,air);
+    material.setFloat('stride',phase*Math.PI*2);
+  };
 }
 
 // The tunic and complexion already have baked lighting. Give the rest of
@@ -175,9 +195,12 @@ export function heroPigments(scene:import('@babylonjs/core').Scene){
     attribute vec4 color;
     uniform mat4 worldViewProjection,worldView;
     varying vec3 tint,axis;
+    #include<bonesDeclaration>
     void main(){
-      gl_Position=worldViewProjection*vec4(position,1.);
-      axis=mat3(worldView)*normal;
+      mat4 finalWorld=mat4(1.);
+      #include<bonesVertex>
+      gl_Position=worldViewProjection*finalWorld*vec4(position,1.);
+      axis=mat3(worldView*finalWorld)*normal;
       tint=color.rgb;
     }`;
   const fragmentSource=`

@@ -84,7 +84,7 @@ test('default character uses a rigged textured GLB instead of temporary primitiv
  assert.match(avatar,/changeMotion\(requestedMotion\)/);
  assert.doesNotMatch(main,/characterPart\(/);
  assert.doesNotMatch(main,/chibi big round face/);
- assert.match(main,/const animatedAvatar = createAnimatedAvatar\(scene, player\)/);
+ assert.match(main,/const animatedAvatar = createAnimatedAvatar\(scene, player, leap\)/);
 });
 test('landscape action cluster is functional, and reverse joystick layout stays usable',()=>{
  const hud=readFileSync(new URL('../src/adventure-hud.ts',import.meta.url),'utf8');
