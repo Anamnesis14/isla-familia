@@ -1,12 +1,15 @@
+import { contactShadow } from './contact-shadow';
 import { buildGuardian } from './guardian';
-import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
+import { CompanionPath } from './companion-path';
+import { walkingSurface } from './footsteps';
+import { Ray, Vector3, TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
 import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef, type WildDef } from './pet-catalog';
 import { LEVEL_GAIN, PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
 
 type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
-type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
+type PetModel = { root: TransformNode; hover: number; groundPet?: boolean; flap: (t: number,travel?:number,speed?:number,onLand?:boolean) => void };
 
 export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
   if (pet.id.startsWith('zodiac-')) return buildGuardian(scene, pet);
@@ -162,7 +165,18 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   let chosenId: string | null = null;
   let xp = 0;
   let snap = true;
-  let stillTime = 0;
+  let stillTime = 0, petSpeed = 0;
+  const shadow=contactShadow(scene,'Guardian contact shadow',1.04,.83);
+  shadow.setEnabled(false);
+  const path = new CompanionPath();
+  const corridor = new Ray(new Vector3(),new Vector3(),2);
+  function clear(x:number,z:number,tx:number,tz:number) {
+    corridor.origin.set(x,player.position.y-.46,z);
+    corridor.direction.set(tx-x,0,tz-z);
+    corridor.length=corridor.direction.length()+.25;
+    corridor.direction.normalize();
+    return !scene.pickWithRay(corridor,mesh=>mesh!==player&&mesh.checkCollisions&&mesh.isEnabled(),true)?.hit;
+  }
   let following = false;
   let guard = 0,
     dash = 0,
@@ -292,16 +306,19 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       following = true;
       return true;
     },
-    update(dt: number, allowed: boolean, pose: 'land'|'swim'|'dive'|'ride'='land') {
+    update(dt: number, allowed: boolean) {
       time += dt;
       land = allowed;
       dash = land ? Math.max(0, dash - dt) : 0;
       guard = Math.max(0, guard - dt);
       recharge = Math.max(0, recharge - dt);
+    },
+    follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number){
       if (!model) return;
       const guardian = chosenId?.startsWith('zodiac-');
       const visible = (land || !!guardian) && !!chosenId && following;
       if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
+      shadow.setEnabled(visible && pose==='land');
       if (!visible) {
         snap = true;
         if (burstRoot.isEnabled()) burstRoot.setEnabled(false);
@@ -309,34 +326,32 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       }
       const p = player.position,
         rot = player.rotation.y;
-      const fx = Math.sin(rot),
-        fz = Math.cos(rot),
-        rx = Math.cos(rot),
-        rz = -Math.sin(rot);
-      // Travel pose sets the altitude. An open menu pauses actions only.
-      const behind = guardian ? .86 : 1.45;
-      const beside = guardian ? 1.19 : 1.05;
-      const targetX = p.x - fx * behind + rx * beside;
-      const targetY = p.y - (pose === 'land' ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3);
-      const targetZ = p.z - fz * behind + rz * beside;
-      const gap = Math.hypot(targetX - model.root.position.x, targetZ - model.root.position.z);
-      // Smooth pursuit during walking/running; snap safely after fast travel or large teleports.
-      const jump = snap || gap > 12 || Math.abs(targetY - model.root.position.y) > 4;
-      const blend = jump ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 2 ? 10 : 6));
-      model.root.position.set(
-        model.root.position.x + (targetX - model.root.position.x) * blend,
-        model.root.position.y + (targetY - model.root.position.y) * blend,
-        model.root.position.z + (targetZ - model.root.position.z) * blend,
-      );
-      snap = false;
-      // Catch up along the shortest arc, turning back to greet the explorer at rest.
-      stillTime = jump || gap > .19 ? 0 : stillTime + dt;
-      const idleTurn = guardian ? Math.min(1, Math.max(0, (stillTime-.55)/.7)) : 0;
-      const yaw = rot - idleTurn*2.37;
-      const delta = yaw - model.root.rotation.y;
-      model.root.rotation.y += Math.atan2(Math.sin(delta),Math.cos(delta)) *
-        (jump ? 1 : 1-Math.exp(-9*dt));
-      model.flap(time);
+      const pos=model.root.position;
+      const ground=pose==='land';
+      const warp=snap || Math.hypot(p.x-pos.x,p.z-pos.z)>12 || Math.abs(p.y-pos.y)>5;
+      const pace=Math.min(1,speed/9.5);
+      path.update(dt,p.x,p.z,rot,pace,warp,clear);
+      const dx=path.x-pos.x, dz=path.z-pos.z;
+      const gap=Math.hypot(dx,dz);
+      const blend=warp ? 1 : 1-Math.exp(-dt*(7+4*pace+Math.min(6,2*gap)));
+      const travel=warp?0:gap*blend;
+      pos.x+=dx*blend;pos.z+=dz*blend;
+      petSpeed=warp?0:petSpeed+(travel/Math.max(.001,dt)-petSpeed)*(1-Math.exp(-12*dt));
+      const floor=p.y-1.01-jumpHeight;
+      const groundY=ground?walkingSurface(pos.x,pos.z,floor):p.y;
+      shadow.position.set(pos.x,groundY+.012,pos.z);
+      const walking=ground&&model.groundPet;
+      const targetY=groundY+(walking?-.052:model.hover+.064*Math.sin(time*3));
+      pos.y+=(targetY-pos.y)*(warp||walking?1:blend);
+      snap=false;
+      stillTime=warp||gap>.16?0:stillTime+dt;
+      const idleTurn=guardian?Math.min(1,Math.max(0,(stillTime-.55)/.7)):0;
+      const heading=gap>.16 && !warp ? Math.atan2(dx,dz) : rot;
+      const faceOwner=Math.atan2(p.x-pos.x,p.z-pos.z)-heading;
+      const yaw=heading+idleTurn*Math.atan2(Math.sin(faceOwner),Math.cos(faceOwner));
+      const delta=yaw-model.root.rotation.y;
+      model.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(warp?1:1-Math.exp(-10*dt));
+      model.flap(time,travel,petSpeed,ground);
       if (pendingLevel) {
         const level = pendingLevel;
         pendingLevel = 0;

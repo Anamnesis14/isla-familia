@@ -1,6 +1,8 @@
+import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
 import { fieldSkills } from './field-skills';
+import { Drive, Leap, arc } from './locomotion';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
@@ -11,7 +13,7 @@ import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar, CHARACTER_OPTIONS } from './avatar';
 import { createOpening, readProfile, saveProfile, type Profile } from './opening';
 import { createIslandAudio } from './audio';
-import { createFootstepSurface } from './footsteps';
+import { createFootstepSurface, walkingSurface } from './footsteps';
 import { practiceHealth } from './explorer-state';
 import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
@@ -443,20 +445,13 @@ const roamingVillagers = safeMode ? null : createRoamingVillagers(scene,player);
 player.position.set(openingView.x, 1.12, openingView.z);
 // Face the town square and fountain on first entry, not the empty outer road.
 player.rotation.y = Math.PI;
- // Isolated Cloudflare branch-preview camera fixture for automated visual QA.
- // This never activates on the production workers.dev hostname.
- if (window.location.hostname.startsWith('batch-') &&
-     new URLSearchParams(window.location.search).get('qa') === 'home') {
-   player.position.set(38, 1.12, 8);
-   camera.alpha = Math.PI / 2;
-   camera.radius = 10;
- }
 player.isVisible = false;
 player.checkCollisions = true;
 player.ellipsoid = new Vector3(0.46, 1.05, 0.46);
-// The player collider is invisible. The visible model is the locally bundled
-// rigged chibi GLB loaded by createAnimatedAvatar, never primitive spheres.
-const animatedAvatar = createAnimatedAvatar(scene, player);
+// The kinetic capsule drives a single visible costume and its underlying animation rig.
+const leap = new Leap();
+const animatedAvatar = createAnimatedAvatar(scene, player, leap);
+animatedAvatar.gait.sample = walkingSurface;
 const cozyCamera = createCozyCamera(camera, player);
 // Align the follow target immediately to prevent camera drift during first seconds.
 cozyCamera.snap();
@@ -495,7 +490,7 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
     if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
     canvas.dispatchEvent(new CustomEvent('isla-qa-frame',{
-      detail:{player,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
+      detail:{player,animatedAvatar,leap,skills,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
     }));
     scene.onAfterRenderObservable.remove(capture);
   });
@@ -635,6 +630,8 @@ const health=practiceHealth(savedHP,hp=>{
   try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
 });
 const skills=fieldSkills(scene,player);
+const trail=safeMode?null:createParolTrail(scene,player.position,
+  message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
@@ -652,6 +649,7 @@ const adventureHud = createAdventureHud(() => {
   return openWorldCamera;
 },()=>expedition?.activity??null,{
   skills, train:(wide)=>expedition?.train(wide), health,   market:marketVendors, economy, multiplayer,
+  parols:trail?.destinations,
   guideDone:guide.completed,
   discoveries:jeepneyMap.discoveries, alpha:()=>camera.alpha,
   reset:()=>{controls.reset();keys.clear()},
@@ -678,13 +676,17 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
-  offer => petBattle?.offers(offer));
+  offer => {petBattle?.offers(offer);trail?.offers(offer);},leap);
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
 const sceneryLod=safeMode?null:createBayanihanDetailLod(scene);
 sceneryLod?.update(player.position.x,player.position.z);
 window.addEventListener('keydown', event => {
+  if (event.target instanceof HTMLElement && event.target.matches('input, textarea, [contenteditable]')) return;
+  if (event.code==='Space' && !event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
+    if (animatedAvatar.playAction('jump')) audio.action('jump');
+  }
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
 });
@@ -692,11 +694,10 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', () => keys.clear());
 const isDown = (code: string) => keys.has(code);
 let avatarYaw = player.rotation.y, avatarTurn = 0;
-// Eased ground speed (m/s) and the heading kept during deceleration.
-let moveSpeedNow = 0;
+const drive = new Drive();
+const deltaMove = Vector3.Zero();
 let lastStrike = 0;
-const moveDir = new Vector3(0, 0, 1);
-if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
+if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Space: jump • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
   const perfCpuStart=perfMeter?performance.now():0;
@@ -729,51 +730,57 @@ engine.runRenderLoop(() => {
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
-  skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried,expedition?.pose??'land');
+  skills.update(dt,!blocked && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  // Ease into and out of a speed instead of jumping to it: this gives the
-  // body weight, a short glide when the stick is released, and lets the walk
-  // and run clips match the real ground speed.
   const cruise = skills.dashing ? 15 : (running ? 9.5 : 5.2);
-  const targetSpeed = moving && !expedition?.carried ? (expedition?.speed || cruise) : 0;
-  if (moving) { direction.normalize(); moveDir.copyFrom(direction); }
-  const accel = targetSpeed > moveSpeedNow ? 26 : 30;
-  moveSpeedNow += Math.max(-accel * dt, Math.min(accel * dt, targetSpeed - moveSpeedNow));
-  if (targetSpeed === 0 && moveSpeedNow < 0.04) moveSpeedNow = 0;
-  if (moveSpeedNow > 0.02 && !expedition?.carried) {
-    const oldX = player.position.x, oldZ = player.position.z;
-    const deltaMove = moveDir.scale(moveSpeedNow * dt);
+  const strength = skills.dashing ? 1 : Math.min(1, direction.length());
+  const targetSpeed = moving ? (expedition?.speed || cruise)*strength : 0;
+  if (moving) direction.normalize();
+  if (blocked || expedition?.carried) drive.reset();
+  else drive.advance(dt,direction.x*targetSpeed,direction.z*targetSpeed,leap.height>0);
+  const oldX = player.position.x, oldZ = player.position.z;
+  if (drive.dx || drive.dz) {
+    deltaMove.set(drive.dx,0,drive.dz);
     if(expedition?.pose==='dive'||expedition?.pose==='swim')player.position.addInPlace(deltaMove);
     else player.moveWithCollisions(deltaMove);
     if (!housing?.isInterior()) { player.position.x = clamp(player.position.x); player.position.z = clamp(player.position.z); }
     if (!safeMode && !canExploreArchipelago(player.position.x, player.position.z) && !expedition?.walkable(oldX,oldZ)) {
       player.position.x = oldX; player.position.z = oldZ;
-      moveSpeedNow = Math.min(moveSpeedNow, 2);
     } else if (safeMode) {
       player.position.x = Math.max(-85,Math.min(85,player.position.x));
       player.position.z = Math.max(-85,Math.min(85,player.position.z));
     }
     expedition?.walk(oldX,oldZ);
-    if (moving) {
-      const targetAngle = Math.atan2(moveDir.x, moveDir.z);
-      const delta = targetAngle - player.rotation.y;
-      player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
-    }
+  }
+  const actualX = player.position.x-oldX, actualZ = player.position.z-oldZ;
+  drive.resolve(actualX,actualZ);
+  const speed = Math.hypot(actualX,actualZ)/Math.max(.001,dt);
+  if (moving) {
+    const heading = Math.atan2(direction.x,direction.z);
+    const rate = leap.height ? 7 : 15;
+    player.rotation.y += arc(heading-player.rotation.y)*(1-Math.exp(-rate*dt));
   }
   // Turn rate feeds character lean and cloth swing.
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
   avatarYaw = player.rotation.y;
   avatarTurn += (Math.max(-6, Math.min(6, yawStep / Math.max(dt, 0.001))) - avatarTurn) * (1 - Math.exp(-9 * dt));
   expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
+  if (!expedition && leap.active) {
+    player.position.y -= leap.height;
+    leap.step(dt);
+    player.position.y += leap.height;
+  }
+  skills.follow(dt,expedition?.pose??'land',speed,leap.height);
+  trail?.update(dt);
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;
-  animatedAvatar.update(moveSpeedNow > 7.4 ? 'run' : moveSpeedNow > 0.35 ? 'walk' : 'idle', dt, moveSpeedNow, avatarTurn);
+  animatedAvatar.update(speed > 7.4 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, speed, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
@@ -852,4 +859,3 @@ engine.runRenderLoop(() => {
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
-

@@ -1,4 +1,15 @@
+import { elevation } from './expansion-layout';
+import { shoreline } from './sea-travel';
 import { AbstractMesh, Ray, Scene, Vector3 } from '@babylonjs/core';
+
+/** Keep both feet and the companion on the same walkable layer, including
+ * the 28 m raised fountain plaza and both turns of the lighthouse stairs. */
+export function walkingSurface(x:number,z:number,base:number) {
+  if (x*x+z*z<196 && Math.abs(base-.11)<.12) return .15;
+  const p={x,z};
+  const y=elevation(p,base) ?? shoreline(p);
+  return y!==null && Math.abs(y-base)<.6 ? y : base;
+}
 
 /** Ground surface used to pick footstep sounds and dust colors. */
 export type FootSurface = 'grass' | 'stone' | 'wood' | 'sand' | 'water';

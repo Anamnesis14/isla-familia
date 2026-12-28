@@ -44,9 +44,11 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     lion=sign==='leo',deer=sign==='virgo',owl=sign==='libra',scorpion=sign==='scorpio',
     horse=sign==='sagittarius',goat=sign==='capricorn',dragon=sign==='aquarius',koi=sign==='pisces';
   const twin=fox||koi,water=goat||dragon||koi,shell=crab||scorpion;
+  const groundPet=!twin&&!water&&!shell&&!owl;
+  let pace=0, cycle=0, grounded=false;
   const pigment=new StandardMaterial('Enamel · '+pet.name,scene);
   pigment.specularColor=new Color3(.085,.068,.101);
-  pigment.emissiveColor=new Color3(.035,.024,.045);
+  pigment.emissiveColor=new Color3(.067,.048,.076);
   pigment.backFaceCulling=false;
   root.onDisposeObservable.addOnce(()=>pigment.dispose());
   const motions:((t:number)=>void)[]=[];
@@ -59,7 +61,8 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     const oval=paint.oval.bind(paint);
     const y=shell?.47:owl?.68:horse?.86:water?.64:.72;
     const z=horse?.22:.155;
-    const parts:{mesh:Mesh;side:number;kind:'fin'|'wing'|'claw'|'tail'}[]=[];
+    const paws=[new Spirit(),new Spirit()];
+    const parts:{mesh:Mesh;side:number;kind:'fin'|'wing'|'claw'|'tail'|'ear'}[]=[];
     // The body tapers into the chin. Eyes, ears and snouts are modelled
     // separately, so the profile reads correctly in a rotating preview.
     if(!shell){
@@ -130,22 +133,31 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       eyes.oval(trim,x+.022,-.037,ez+.051,.011,.012,.008);
       oval('#ff999f',s*(horse?.192:.23),y-.081,z+.222,.045,.022,.017);
       if(!shell&&!koi){
-        if(lion){
-          oval(honey,s*.241,y+.219,z-.032,.108,.112,.07);
-          oval('#ba5135',s*.244,y+.231,z+.011,.071,.072,.029);
-        }else if(!ram){
-          const size=fox?.418:dragon?.308:owl?.259:.237;
-          const tilt=deer||goat||dragon?.98:.37;
-          paint.drop(coat,s*.26,y+.222,z-.024,.119,size,-s*tilt);
-          paint.drop(fox?deep:trim,s*.266,y+.232,z+.028,.068,size*.74,-s*tilt);
+        if (!ram) {
+          const ear=new Spirit();
+          if(lion){
+            ear.oval(honey,0,0,0,.108,.112,.07);
+            ear.oval('#ba5135',s*.003,.012,.043,.071,.072,.029);
+          }else{
+            const size=fox?.418:dragon?.308:owl?.259:.237;
+            const tilt=deer||goat||dragon?.98:.37;
+            ear.drop(coat,0,0,0,.119,size,-s*tilt);
+            ear.drop(fox?deep:trim,s*.006,.01,.052,.068,size*.74,-s*tilt);
+          }
+          const earMesh=ear.bake(root,'Guardian ear '+s,pigment);
+          earMesh.position.set(s*(lion?.241:.26),y+.222,z-.026);
+          parts.push({mesh:earMesh,side:s,kind:'ear'});
         }
       }
       if(owl||shell||water)continue;
       for(const foot of [.071,horse?-.427:-.294]){
         const x=s*(horse?.134:.148);
-        oval(coat,x,.222,foot,.086,.155,.098);
-        oval(fox||lion?light:deep,x,.124,foot+.033,.093,.072,.105);
-        oval(honey,x,.178,foot,.089,.016,.099);
+        const paw=groundPet ? paws[s*foot>0 ? 1 : 0] : paint;
+        paw.oval(coat,x,.222,foot,.086,.155,.098);
+        paw.oval(fox||lion?light:deep,x,.124,foot+.033,.093,.072,.105);
+        paw.oval(honey,x,.178,foot,.089,.016,.099);
+        if(lion||deer)for(const toe of [-1,0,1])
+          paw.oval('#ffdf98',x+toe*.042,.105,foot+.118,.022,.023,.022,0,6);
       }
     }
     paint.crystal(0,y+.149,z+.274,.086,honey);
@@ -264,6 +276,7 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       piece.position.set(s*(shell?.328:.18),shell?.275:horse?.661:.526,shell?.169:water?-.114:-.186);
       parts.push({mesh:piece,side:s,kind:shell?'claw':water?'fin':'wing'});
     }
+    const legs=groundPet?paws.map((p,i)=>p.bake(root,'Guardian paws '+i,pigment)):[];
     const body=paint.bake(root,pet.name+' spirit',pigment);
     const gaze=eyes.bake(body,'Guardian eyes',pigment);
     gaze.position.y=y;
@@ -272,18 +285,26 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     body.position.x=index*.397;
     motions.push((t:number)=>{
       const phase=t*3.1+index*Math.PI/2,beat=Math.sin(phase);
-      body.rotation.z=beat*(water?.12:.044);
+      for(let i=0;i<legs.length;i++){
+        const swing=cycle+Math.PI*i;
+        legs[i].position.z=.139*Math.sin(swing)*pace;
+        legs[i].position.y=.098*Math.max(0,Math.cos(swing))*pace;
+      }
+      body.rotation.z=beat*(water?.12:grounded?.021:.044);
       body.rotation.y=.094*Math.sin(t*1.75+index)-index*.21;
       body.rotation.x=.042*Math.cos(phase);
-      body.position.y=twin?.126+.103*beat:.023*beat;
+      body.position.y=twin?.126+.103*beat:grounded?.013*beat+.044*pace*Math.abs(Math.cos(cycle)):.023*beat;
       if(twin)body.position.z=.132*Math.cos(phase);
       gaze.scaling.y=1-.94*Math.max(0,1-Math.abs(((t+.5*index+4)%4)-2)*10);
       for(const {mesh,kind,side} of parts){
-        if(kind==='tail'){
-          mesh.rotation.y=.49*Math.sin(phase+.6);
+        if(kind==='ear'){
+          mesh.rotation.z=side*(.16*Math.pow(Math.max(0,Math.sin(t*3.1+side*.35)),12)+.077*pace*Math.cos(cycle));
+          mesh.rotation.x=-pace*.26;
+        }else if(kind==='tail'){
+          mesh.rotation.y=.49*Math.sin(phase+.6)+.17*pace*Math.cos(cycle-.48);
           mesh.rotation.z=.19*beat;
         }else if(kind==='claw')mesh.rotation.z=side*(.082+.151*Math.sin(phase+side));
-        else mesh.rotation.z=side*((kind==='fin'?-.36:.065)+.322*Math.sin(phase*1.5));
+        else mesh.rotation.z=side*((kind==='fin'?-.36:.065)+(.322+.13*pace)*Math.sin(phase*1.5));
       }
     });
   }
@@ -293,7 +314,10 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     sparks.sparkle(.692*Math.cos(a),.24+.153*i,.618*Math.sin(a),.038+.014*(i%2),i%2?pet.accent:honey);
   }
   const stars=sparks.bake(root,pet.name+' constellation',pigment);
-  return {root,hover:water||owl?.42:.232,flap(t:number){
+  return {root,groundPet,hover:water||owl?.42:.232,flap(t:number,travel=0,speed=0,onLand=false){
+    grounded=onLand&&groundPet;
+    pace=Math.min(1,speed/4);
+    cycle=(cycle+travel*2*Math.PI/(.78+.049*Math.min(10,speed)))%(Math.PI*2);
     for(const step of motions)step(t);
     stars.position.y=.084*Math.cos(t*2.6);
     stars.rotation.y=t*.86;

@@ -1,4 +1,4 @@
-import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexData } from '@babylonjs/core';
+import { AbstractMesh, Color3, Mesh, Scene, ShaderMaterial, Vector4, VertexData } from '@babylonjs/core';
 import { CHURCH } from './bayanihan-church-state';
 import { dressBayanihanGardens } from './island-gardens';
 import { dressHomeGround, lagoon } from './island-surfaces';
@@ -8,13 +8,6 @@ import { GARDEN_PLAN, TREE_PLAN, landscapeRand, overlapsHome } from './bayanihan
  * Textures and a few merged grass meshes replace flat surfaces/extra draw calls. */
 export function enhanceBayanihanOutdoors(scene:Scene,player:AbstractMesh) {
  const random=landscapeRand(270127);
- function paintTexture(name:string,size:number,paint:(ctx:CanvasRenderingContext2D)=>void) {
-  const t=new DynamicTexture(name,{width:size,height:size},scene,true);
-  const ctx=t.getContext() as CanvasRenderingContext2D;paint(ctx);t.update();t.anisotropicFilteringLevel=4;return t;
- }
- function material(name:string,tex:Texture) {
-  const m=new StandardMaterial(name,scene);m.diffuseTexture=tex;m.diffuseColor=Color3.White();m.specularColor=new Color3(.035,.045,.03);return m;
- }
  // Non-colliding curved grass blades in existing verges only, never on home plots or routes.
  const positions:number[]=[],indices:number[]=[],colors:number[]=[];
  const shades=['#548e56','#6da957','#98c86b','#bad687'].map(hex=>Color3.FromHexString(hex));
@@ -37,21 +30,47 @@ export function enhanceBayanihanOutdoors(scene:Scene,player:AbstractMesh) {
  const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
  const vertices=new VertexData();vertices.positions=positions;vertices.indices=indices;vertices.normals=normals;vertices.colors=colors;
  const bladeMesh=new Mesh('merged meadow verge blades',scene);vertices.applyToMesh(bladeMesh);
- const blades=new StandardMaterial('soft grass blade greens',scene);blades.diffuseColor=Color3.White();blades.specularColor=Color3.Black();blades.backFaceCulling=false;
+ // Anchor roots, bend tips in gusts and part the verge around a passing explorer.
+ const blades=new ShaderMaterial('soft grass blade greens',scene,{
+   vertexSource:`
+    precision highp float;
+    attribute vec3 position;
+    attribute vec4 color;
+    uniform mat4 worldViewProjection;
+    uniform vec4 breeze;
+    varying vec3 tint;
+    void main() {
+      vec3 p=position;
+      float height=smoothstep(.028,.4,p.y);
+      float wave=sin(p.z*1.7+breeze.x*2.7)+.47*sin(p.x*3.2+p.z+.83*breeze.x);
+      vec2 offset=p.xz-breeze.yz;
+      float nearFoot=1.-smoothstep(.04,1.12,dot(offset,offset));
+      p.xz+=height*(vec2(.08,.03)*wave+.5*offset*nearFoot);
+      p.y*=1.-.51*nearFoot;
+      tint=color.rgb*(.76+.24*height+.04*wave)*breeze.w;
+      gl_Position=worldViewProjection*vec4(p,1.);
+    }`,
+   fragmentSource:`
+    precision mediump float;
+    varying vec3 tint;
+    void main(){gl_FragColor=vec4(tint,1.);}`
+ },{attributes:['position','color'],uniforms:['worldViewProjection','breeze']});
+ blades.backFaceCulling=false;
+ const breeze=new Vector4(0,0,0,1);
+ blades.setVector4('breeze',breeze);
  bladeMesh.material=blades;bladeMesh.isPickable=false;bladeMesh.checkCollisions=false;bladeMesh.freezeWorldMatrix();
  dressHomeGround(scene);
  const gardens=dressBayanihanGardens(scene);
  const waterTex=lagoon(scene);
- // Player contact shadow moves with the collider and works even on battery quality.
- const shadowTex=paintTexture('player soft contact',64,ctx=>{const g=ctx.createRadialGradient(32,32,4,32,32,32);g.addColorStop(0,'rgba(33,58,34,.46)');g.addColorStop(.42,'rgba(33,58,34,.23)');g.addColorStop(1,'rgba(33,58,34,0)');ctx.fillStyle=g;ctx.fillRect(0,0,64,64);});
- shadowTex.hasAlpha=true;
- const shadowMat=material('player contact shadow',shadowTex);shadowMat.disableLighting=true;shadowMat.useAlphaFromDiffuseTexture=true;shadowMat.disableDepthWrite=true;
- const shadow=MeshBuilder.CreateGround('player moving soft shadow',{width:1.65,height:1.28},scene);shadow.material=shadowMat;shadow.isPickable=false;shadow.checkCollisions=false;
  scene.metadata={...scene.metadata,outdoorGraphics:'v2-textured-nature',grassBladeCount:indices.length/9};
  let time=0;
  let visible=true;
  return {update(dt:number){
    const nearby=Math.hypot(player.position.x,player.position.z)<(visible?165:148);
    if(visible!==nearby){visible=nearby;for(const garden of gardens)garden.setEnabled(nearby);}
-   time=(time+dt)%200;waterTex.uOffset=time*.004;waterTex.vOffset=time*.002;shadow.position.set(player.position.x,.215,player.position.z);}};
+   time+=dt;
+   waterTex.uOffset=time*.004;
+   waterTex.vOffset=time*.002;
+   breeze.set(time,player.position.x,player.position.z,Math.min(1,.41+.59*(scene.lights[0]?.intensity??1)));
+ }};
 }
