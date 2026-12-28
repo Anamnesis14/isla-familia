@@ -127,8 +127,8 @@ export function createOpening(services: Services) {
         <h2 class="hero-title" aria-live="polite"></h2>
         <div class="hero-scroll">
           <div class="hero-tabs" hidden>
-            <button type="button" data-gender="female"><img alt="" data-portrait="female:archer">Female</button>
-            <button type="button" data-gender="male"><img alt="" data-portrait="male:sword">Male</button>
+            <button type="button" data-gender="female"><img alt="" data-portrait="female:explorer">Female</button>
+            <button type="button" data-gender="male"><img alt="" data-portrait="male:explorer">Male</button>
           </div>
           <div class="hero-options"></div>
           <div class="hero-name" hidden>
