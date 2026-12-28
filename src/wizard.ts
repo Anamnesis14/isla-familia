@@ -6,14 +6,14 @@ import type { Attachment, CharacterLook } from './character-look';
 
 export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:CharacterLook,female:boolean):Attachment{
   const [,role,variant]=look.archetype.split('-');
-  const royal=role==='king'||role==='prince',heavy=role==='sword';
+  const royal=role==='king'||role==='prince',heavy=role==='sword',plain=role==='explorer';
   const trim=variant==='2'?'#d8fcff':variant==='1'?'#ffb875':'#ffd47e';
   const scene=pivot.getScene(),root=new TransformNode('Starweaver',scene);
   root.parent=pivot;root.position.y=-1.01;
   const mat=new StandardMaterial('Embroidered silk',scene);
   mat.specularColor=new Color3(.08,.07,.06);mat.backFaceCulling=false;
   mat.emissiveColor=new Color3(.018,.015,.02);
-  const silk=look.top,ink='#242446',gold=trim,cream='#fff2cd',leather='#743d37',gem=role==='king'||heavy?'#e7324b':variant==='1'?'#f5535c':variant==='2'?'#a7a0ff':'#57f7ee';
+  const silk=look.top,ink='#242446',gold=plain?'#2f8a8e':trim,cream='#fff2cd',leather='#743d37',gem=role==='king'||heavy?'#e7324b':variant==='1'?'#f5535c':variant==='2'?'#a7a0ff':'#57f7ee';
   const dark=Color3.FromHexString(silk).scale(.66).toHexString();
   const steel='#cdd5e0',ninja=role==='ninja',boxing=role==='brawler',archer=role==='archer';
   const accent=boxing?(female?'#f9ac37':'#8c2629'):silk;
@@ -66,6 +66,15 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     if(female)eyes.sweep('#241529',[[x+s*.088,.036,.452,.015],[x+s*.153,.056,.412,.004]]);
     head.sweep(hair,[[s*.081,.125,.46,.012],[s*.146,.161,.454,.023],[s*.219,.161,.425,.019],[s*.297,.128,.377,.006]]);
     if(look.expression==='shy')head.oval('#f88c80',s*.275,-.166,.389,.047,.014,.009);
+  }
+  // The base Explorer has freckles across both cheeks and the nose bridge.
+  if(plain){
+    for(const s of [-1,1])for(let k=0;k<3;k++){
+      const fx=.238+k*.032;
+      head.oval('#b96a4e',s*fx,-.118-(k%2)*.022,.058+.405*Math.sqrt(1-(fx/.47)**2),.0065,.0065,.005,0,6);
+    }
+    head.oval('#b96a4e',.019,-.137,.462,.007,.006,.006,0,6);
+    head.oval('#b96a4e',-.024,-.152,.462,.006,.006,.005,0,6);
   }
   // The long fringe sweeps away from the brow.
   head.sweep(hair,[[-.113,.341,.224,.09],[-.034,.338,.4,.115],[.062,.297,.454,.101],[.071,.165,.482,.073],[.045,.047,.507,.043],[-.028,.006,.503,0]],.63,12);
@@ -196,6 +205,9 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   skull.position.y=1.66;
   const gaze=eyes.finish('Wizard • eyes',skull,mat);
   body.oval(look.skin,0,1.342,0,.11,.155,.112);
+  if(plain){
+    body.shape(gold,[[1.292,.124,.116],[1.31,.134,.124],[1.332,.106,.101]],24);
+  }
   if(royal||role==='wizard'||boxing){
     const collar=role==='wizard'?silk:royal?cream:dark;
     body.shape(collar,[[1.271,.205,.161],[1.32,.14,.126],[1.362,.13,.126]],20);
@@ -256,7 +268,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       body.sweep(accent,[[-.164,.931,.112,.039],[-.249,.827,.129,.063],[-.299,.756,.174,.067],[-.381,.603+s*.064,.16,.051],[-.462,.48+s*.071,.112,.004]],.28);
     }
   }
-  if(!boxing&&!ninja){
+  if(!boxing&&!ninja&&!plain){
     // Braided border follows the scalloped edge of the cloak.
     const radius=royal?.705:.482;
     const y=royal?.105:role==='wizard'?.319:.273;
@@ -310,7 +322,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         const leatherGlove=heavy||ninja||archer;
         part.oval(leatherGlove?leather:look.skin,0,-.495,.021,.084,.099,.092);
         part.oval(leatherGlove?leather:look.skin,-s*.066,-.494,.086,.043,.059,.044,s*.3);
-        const short=archer||boxing||royal&&female;
+        const short=archer||boxing||royal&&female||plain;
         const sleeve=short?-.18:-.421;
         part.shape(cuff,[[sleeve,short?.148:.107,short?.148:.106],[-.105,.141,.138],[.012,.13,.131],[.087,0,0]]);
         part.shape(gold,[[sleeve,short?.149:.11,short?.15:.109],[sleeve+.016,short?.149:.111,short?.15:.111]]);
@@ -324,7 +336,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
           part.shape(gold,[[-.132,.167,.172],[-.116,.168,.173]]);
           sun(part,0,-.027,.17,.054);
         }
-        if(archer||boxing||royal&&female){
+        if(archer||boxing||royal&&female||plain){
           part.shape(look.skin,[[-.498,.078,.086],[-.304,.114,.119],[-.11,.13,.136]],18);
         }
         if(archer||ninja||heavy){
@@ -360,11 +372,11 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         part.shape(look.bottom,[[-.438,0,0],[-.419,.101,.118],[-.406,puff,.126],[-.371,puff*.95,.123],
           [-.327,puff*1.03,.138,.005,.019],[-.279,puff,.135,0,.023],[-.206,puff*.94,.127],
           [-.075,puff,.128],[.097,.121,.109],[.128,0,0]],18);
-        part.oval('#653c32',0,-.566,.052,.125,.106,.175);
-        part.oval('#522e2c',0,-.635,.044,.129,.044,.181);
-        part.oval('#d18a48',0,-.617,.058,.126,.016,.173);
+        part.oval(plain?'#8a5a3e':'#653c32',0,-.566,.052,.125,.106,.175);
+        part.oval(plain?'#583827':'#522e2c',0,-.635,.044,.129,.044,.181);
+        part.oval(plain?'#dba45c':'#d18a48',0,-.617,.058,.126,.016,.173);
         part.shape(leather,[[-.558,.11,.134],[-.509,.103,.123],[-.446,.105,.116],[-.405,.119,.131]]);
-        part.shape(ninja?ink:'#945433',[[-.455,.128,.138],[-.393,.137,.138],[-.382,.111,.121]]);
+        part.shape(ninja?ink:plain?'#a06a45':'#945433',[[-.455,.128,.138],[-.393,.137,.138],[-.382,.111,.121]]);
         if(boxing||ninja)for(let k=0;k<3;k++)for(const side of [-1,1]){
           part.oval(ninja?silk:gold,0,-.448-.046*k,.129,.071,.009,.012,side*.35,7);
         }

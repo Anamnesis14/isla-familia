@@ -1,4 +1,4 @@
-import { Color3, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
 import { classes, heroStyles } from './hero-styles';
 import type { CharacterLook } from './character-look';
 
@@ -35,11 +35,63 @@ void main(){
   gl_FragColor=vec4(mix(base,shade.rgb,shade.a),1.);
 }`;
 
+// Plain linen tunic for the base Explorer: cream cloth, teal geometric trim at
+// neck and hem, a brown leather belt with a brass buckle and wooden toggles.
+function linenTexture(scene:import('@babylonjs/core').Scene,hex:string){
+  // Same 4x4 sheet layout as isla-weave, so the tunic UVs map the top-left cell.
+  const texture=new DynamicTexture('Linen tunic',{width:1024,height:1024},scene,true,Texture.TRILINEAR_SAMPLINGMODE,undefined,false);
+  const c=texture.getContext() as unknown as CanvasRenderingContext2D;
+  const base=Color3.FromHexString(hex);
+  const fabric=base.toHexString(),dark=base.scale(.84).toHexString();
+  const teal='#2f8a8e',leather='#7a4a38',leatherDark='#573326',brass='#d6a548';
+  c.fillStyle=fabric;c.fillRect(0,0,1024,1024);
+  c.save();
+  c.translate(5,5);c.scale(246/256,246/512);
+  c.fillStyle=fabric;c.fillRect(0,0,256,512);
+  const side=c.createLinearGradient(0,0,256,0);
+  side.addColorStop(0,'rgba(70,46,24,.32)');side.addColorStop(.24,'rgba(70,46,24,0)');
+  side.addColorStop(.76,'rgba(70,46,24,0)');side.addColorStop(1,'rgba(70,46,24,.32)');
+  c.fillStyle=side;c.fillRect(0,0,256,512);
+  // Fine woven threads.
+  c.globalAlpha=.065;c.strokeStyle='#6b5636';c.lineWidth=1;
+  for(let x=0;x<256;x+=4){c.beginPath();c.moveTo(x+.5,0);c.lineTo(x+.5,512);c.stroke();}
+  for(let y=0;y<512;y+=4){c.beginPath();c.moveTo(0,y+.5);c.lineTo(256,y+.5);c.stroke();}
+  c.globalAlpha=1;
+  // Teal diamond band around the hem.
+  c.fillStyle=teal;c.fillRect(0,448,256,4);c.fillRect(0,488,256,4);
+  for(let x=0;x<256;x+=32){
+    c.beginPath();c.moveTo(x+16,454);c.lineTo(x+29,470);c.lineTo(x+16,486);c.lineTo(x+3,470);c.closePath();c.fill();
+    c.fillStyle=fabric;c.beginPath();c.moveTo(x+16,460);c.lineTo(x+22,470);c.lineTo(x+16,480);c.lineTo(x+10,470);c.closePath();c.fill();
+    c.fillStyle=teal;
+  }
+  // Teal neckline trim, centre opening and two wooden toggles.
+  c.fillStyle=teal;c.fillRect(0,0,256,12);
+  for(let x=8;x<256;x+=16){c.fillStyle=fabric;c.fillRect(x,3,8,6);c.fillStyle=teal;}
+  c.fillStyle=dark;c.fillRect(121,12,3,150);c.fillRect(132,12,3,150);
+  for(const y of [66,100]){
+    c.fillStyle=leatherDark;c.beginPath();c.ellipse(128,y,30,9,0,0,Math.PI*2);c.fill();
+    c.fillStyle=leather;c.beginPath();c.ellipse(128,y-1,28,6,0,0,Math.PI*2);c.fill();
+    c.fillStyle='#c08a58';c.fillRect(118,y-4,20,2);
+  }
+  // Brown belt with brass buckle.
+  c.fillStyle=leather;c.fillRect(0,204,256,36);
+  c.fillStyle=leatherDark;c.fillRect(0,204,256,4);c.fillRect(0,236,256,4);
+  c.fillStyle='#c98d55';for(let x=4;x<256;x+=14){c.fillRect(x,211,7,2);c.fillRect(x,230,7,2);}
+  c.fillStyle=brass;c.beginPath();c.ellipse(128,222,26,20,0,0,Math.PI*2);c.fill();
+  c.fillStyle=leatherDark;c.beginPath();c.ellipse(128,222,17,12,0,0,Math.PI*2);c.fill();
+  c.fillStyle=brass;c.fillRect(122,220,22,4);
+  c.restore();
+  // Keep the canvas top at v=0 so the tunic UVs sample the painted cell.
+  texture.update(false);
+  return texture;
+}
+
 // One draw for the tunic, pleats and mantle. The rest of the rig uses vertex pigments.
 export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean){
   const role=look.archetype.split('-')[1];
   const slot=classes.findIndex(c=>c[0]===role);
   if(slot<0)return;
+  const plain=role==='explorer';
   const royal=role==='king'||role==='prince',gown=royal&&female;
   const mage=role==='wizard',knight=role==='sword';
   const scene=torso.getScene();
@@ -52,8 +104,10 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
     attributes:['position','uv','color'],uniforms:['worldViewProjection','dye','recolor'],samplers:['cloth']
   });
   material.backFaceCulling=false;
-  const fabric=new Texture('/models/isla-weave.webp',scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);
-  material.setTexture('cloth',fabric).setColor3('dye',dye).setFloat('recolor',change?1:0);
+  const fabric=plain
+    ? linenTexture(scene,look.top)
+    : new Texture('/models/isla-weave.webp',scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);
+  material.setTexture('cloth',fabric).setColor3('dye',dye).setFloat('recolor',plain?0:change?1:0);
   const data=new VertexData(),pos:number[]=[],tri:number[]=[],uv:number[]=[],tone:number[]=[];
   // [vertical location, width radius, depth radius, fabric height]
   type Row=[number,number,number,number];
@@ -76,7 +130,7 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   ];
   function sew(rows:Row[],rear:boolean,train:boolean){
     const n=40;
-    const cell=train&&royal?(role==='king'?15:14):slot*2+Number(female);
+    const cell=plain?0:train&&royal?(role==='king'?15:14):slot*2+Number(female);
     for(let i=0;i<rows.length;i++){
       const [y,w,d,v]=rows[i];
       for(let j=0;j<=n;j++){
@@ -105,5 +159,6 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   data.positions=pos;data.indices=tri;data.uvs=uv;data.colors=tone;
   data.applyToMesh(cloth);cloth.parent=torso;cloth.material=material;
   cloth.isPickable=false;cloth.hasVertexAlpha=false;
+  if(plain)cloth.onDisposeObservable.addOnce(()=>fabric.dispose());
   return cloth;
 }

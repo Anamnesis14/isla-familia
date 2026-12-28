@@ -301,7 +301,7 @@ export function createOpening(services: Services) {
     $('.isla-opening-error').hidden = true;
     step=0;
     chooseRig();
-    if(!look.archetype.startsWith('hero-'))look=lookFromArchetype('hero-wizard-0');
+    if(!look.archetype.startsWith('hero-'))look=lookFromArchetype('hero-explorer-0');
     if(!saved && look.hair==='#2c2430')look={...look,hair:'#354267'};
     applyLook(look);
     setPhase('create');

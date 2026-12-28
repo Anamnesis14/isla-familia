@@ -67,6 +67,7 @@ export const EYE_COLORS: LookOption[] = [
   { key: 'violet', label: 'Violet', color: '#7a4fa3' }
 ];
 export const TOP_COLORS: LookOption[] = [
+  { key: 'linen', label: 'Linen', color: '#e6d5b0' },
   { key: 'coral', label: 'Coral', color: '#e2574c' },
   { key: 'sunset', label: 'Sunset', color: '#f08a3c' },
   { key: 'sunflower', label: 'Sunflower', color: '#f2c94c' },
