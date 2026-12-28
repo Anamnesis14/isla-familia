@@ -3,7 +3,7 @@ import { heroGear } from './hero-gear';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3, type Mesh } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
-import { applyLookToModel, buildAccessory, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
+import { applyLookToModel, buildAccessory, heroVisual, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
 
 export type TravelPose='land'|'swim'|'dive'|'ride';
 type Motion = 'idle' | 'walk' | 'run';
@@ -131,7 +131,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   let toes:{node:TransformNode,side:number,foot:boolean}[]=[];
   // Winged characters float a little and stand on tip-toe while hovering.
   let flying=false,hovering=false;
-  let look:CharacterLook=normalizeLook((()=>{try{return JSON.parse(localStorage.getItem(LOOK_STORAGE)||'null');}catch{return null;}})());
+  const storedLook=(()=>{try{return JSON.parse(localStorage.getItem(LOOK_STORAGE)||'null');}catch{return null;}})();
+  // The skater remains the animation source. On a first visit the visible
+  // mesh already matches the Explorer on the gender screen.
+  let look:CharacterLook=normalizeLook(storedLook??(choice.startsWith('skater')?{archetype:'hero-explorer-0'}:null));
   let lookTicket=0, attachments:Attachment[]=[], modelBounds:{min:Vector3,max:Vector3}|null=null;
   function clearAttachments(){for(const item of attachments){item.root.dispose(false,true);item.root.getChildMeshes().forEach(m=>m.material?.dispose());}attachments=[];}
   function applyLook(){
@@ -140,12 +143,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     clearAttachments();
     const baseMeshes=root.getChildMeshes();
     for(const mesh of baseMeshes)mesh.isVisible=true;
-    // Render older class saves with the same sculpt as the studio, without
-    // rewriting saved outfits or converting unrelated characters.
-    const legacy = new Map([['wizard','wizard'],['archer','archer'],['knight','sword'],
-      ['princess','prince'],['king','king']]).get(look.archetype);
-    if(look.archetype.startsWith("hero-")||legacy){
-      const visual=legacy?{...look,archetype:'hero-'+legacy+'-0'}:look;
+    const visual=heroVisual(look);
+    if(visual){
       const character=buildHero(pivot,root,visual,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female');
       attachments.push(character);
       for(const mesh of baseMeshes)mesh.isVisible=false;

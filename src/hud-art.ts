@@ -24,19 +24,7 @@ const art = {
   close: '<path d="m6 6 12 12M18 6 6 18"/>'
 };
 
-const portrait = `<svg viewBox="0 0 48 48" aria-hidden="true">
-  <defs><linearGradient id="isla-sky" x2=".8" y2="1"><stop stop-color="#c1ffea"/><stop offset="1" stop-color="#50b7ce"/></linearGradient></defs>
-  <circle cx="24" cy="24" r="24" fill="url(#isla-sky)"/>
-  <path fill="#ec6954" d="M5 49c2-15 34-15 38 0"/><path fill="#a83837" d="M16 39q8 9 16 0l-8-3Z"/>
-  <path fill="#e7a276" d="M19 31h10v7q-5 7-10 0Z"/>
-  <path fill="#ffca95" d="M10 23C2 20 5 32 12 30c2 11 22 12 25-1 8 1 8-10 1-7l-3-11H13Z"/>
-  <path fill="#432d32" d="M9 25Q2 15 10 10L8 7l6 1Q22 1 30 6q13 0 9 18l-3 2-2-10-6-2q-3 5-13 6l3-4-5 3-1 8Z"/>
-  <path fill="#71413b" d="M11 15Q14 3 30 9q-12 0-19 6"/>
-  <g fill="#3c2931"><ellipse cx="18" cy="25" rx="1.6" ry="2.5"/><ellipse cx="31" cy="25" rx="1.6" ry="2.5"/></g>
-  <path stroke="#a55247" fill="none" stroke-linecap="round" stroke-width="1.5" d="M22 31q2.5 2.5 5 0"/>
-  <path stroke="#f29b7d" stroke-width="2.4" stroke-linecap="round" d="M14 29h3m15 0h2"/>
-</svg>`;
 export function icon(name:keyof typeof art|'player') {
-  if(name==='player')return portrait;
+  if(name==='player')return icon('compass');
   return `<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${art[name]}</svg>`;
 }

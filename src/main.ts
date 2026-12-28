@@ -1,4 +1,5 @@
 import {createStudio} from './studio';
+import {heroVisual} from './character-look';
 import { fieldSkills } from './field-skills';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
@@ -511,6 +512,8 @@ const openingParam = new URLSearchParams(location.search);
 const skipOpening = openingParam.get('skipWelcome') === '1' ||
   ((location.hostname === '127.0.0.1' || location.hostname === 'localhost') && !!openingParam.get('qaVillage'));
 let studio:ReturnType<typeof createStudio>|undefined;
+let badgeLook:ReturnType<typeof animatedAvatar.getLook>|undefined;
+let badgeCharacter='',badgeAttempts=0;
 let portraitRadius=4.25;
 let portraitPose:{alpha:number;beta:number;radius:number;yaw:number}|null=null;
 const opening = skipOpening ? null : createOpening({
@@ -793,7 +796,22 @@ engine.runRenderLoop(() => {
     studio??=createStudio(engine);
     studio.render(animatedAvatar.getLook(),document.documentElement.dataset.heroGender==='female',player.rotation.y,portraitRadius,dt,opening?.phase==='confirm');
   }else{
-    if(studio){studio.dispose();studio=undefined;portraitRadius=4.25;}
+    const outfit=animatedAvatar.getLook(),character=animatedAvatar.getCharacter();
+    if(!opening?.isOpen()&&(badgeLook!==outfit||badgeCharacter!==character)){
+      const female=CHARACTER_OPTIONS.find(c=>c.key===character)?.gender==='female';
+      let image:string|null=null;
+      const visual=heroVisual(outfit);
+      if(visual){
+        studio??=createStudio(engine);
+        image=studio.badge(visual,female);
+      }
+      // A missing costume texture must never keep a second scene alive.
+      if(!visual||image||++badgeAttempts>=12){
+        adventureHud.setPortrait(image);
+        badgeLook=outfit;badgeCharacter=character;badgeAttempts=0;
+      }
+    }
+    if(studio&&!badgeAttempts){studio.dispose();studio=undefined;portraitRadius=4.25;}
     scene.render();
   }
   if(perfMeter){

@@ -129,6 +129,14 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const needle=select('.isla-ribbon-compass svg'),destination=select('.isla-location-distance');
   const metres=select('.isla-destination b');
   const levelLabel=select('.isla-portrait-face b');
+  const badge=select('.isla-portrait-face');
+  function setPortrait(src:string|null){
+    badge.querySelector('img')?.remove();
+    if(src){
+      const img=new Image();
+      img.alt='';img.src=src;badge.prepend(img);
+    }
+  }
   const compact=matchMedia('(max-width:760px)');
   const player={x:0,z:0};
   const objectives:Destination[]=[
@@ -267,6 +275,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   function show(page:string) {
     const glyphs:Record<string,Parameters<typeof icon>[0]>={activities:'use',emote:'use',routes:'routes',bag:'bag',eat:'eat',market:'market',profile:'player',help:'help'};
     select('.isla-journal-icon').innerHTML=icon(glyphs[page]??(page==='pet'?'pet':'settings'));
+    const portraitPhoto=badge.querySelector('img');
+    if(page==='profile'&&portraitPhoto)select('.isla-journal-icon').replaceChildren(portraitPhoto.cloneNode());
     services.reset();
     const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Zodiac Guardians · Choose a companion'):'Menu');
@@ -567,7 +577,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     else if(!action&&usable(target))target.click();
     lastUpdate=-Infinity;
   };
-  return {isOpen:()=>dialog.open,open(page:string){services.reset();show(page);},update(x:number,z:number){
+  return {setPortrait,isOpen:()=>dialog.open,open(page:string){services.reset();show(page);},update(x:number,z:number){
     const now=performance.now();
     if(now-lastUpdate<150)return;
     lastUpdate=now;

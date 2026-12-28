@@ -36,6 +36,8 @@ All contain their own skeletal idle, walk and run animations.
 Original Isla Familia gumamela shrub, generated with Blender 4.3.2 using scripts/gumamela.py. No third-party textures or meshes. One shared vertex-colored mesh, 810 triangles per plant.
 
 ## Isla Familia hero garments and guardians
+The male and female Explorers use the Kenney skater animation rigs listed above. Isla Familia builds the visible face, hair, limbs, footwear and clothing in Babylon.js. The face and Explorer tunic textures are drawn locally from the selected appearance. The two base illustrations supplied by the project owner served as design references.
+
 The 1024 × 1024 texture atlas `public/models/isla-weave.webp` uses costume panels sampled from the seven character pairs provided by the project owner. Its four-column rows contain male and female variants in Wizard, Archer, Sword, Ninja, Prince, King, Brawler order, followed by blue and crimson cloak panels. These illustrations are project assets and are excluded from the CC0 asset descriptions above.
 
 The game builds the meshes, trim and creatures locally using the existing [Babylon.js](https://github.com/BabylonJS/Babylon.js/tree/7.54.3) runtime ([Apache 2.0](https://github.com/BabylonJS/Babylon.js/blob/7.54.3/license.md)). No third-party pet packs or character likenesses are included in this update.

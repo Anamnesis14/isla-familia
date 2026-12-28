@@ -51,6 +51,12 @@ export function createStudio(engine:Engine){
   const cache=new Map<string,string>();
   let pending:{image:HTMLImageElement;id:string;item:Attachment}|undefined;
   const portraitMount=new TransformNode('Card',scene);
+  function tileImage(){
+    const source=engine.getRenderingCanvas()!,tile=document.createElement('canvas');
+    tile.width=tile.height=144;
+    tile.getContext('2d')!.drawImage(source,(source.width-source.height)/2,0,source.height,source.height,0,0,144,144);
+    return tile.toDataURL('image/webp',.9);
+  }
   function portrait(){
     if(!pending){
       const image=document.querySelector<HTMLImageElement>('.hero-scroll img[data-portrait]:not([src])');
@@ -58,37 +64,56 @@ export function createStudio(engine:Engine){
       const id=image.dataset.portrait!;
       if(cache.has(id)){image.src=cache.get(id)!;return;}
       const [gender,role,field,value]=id.split(':');
-      const item=buildHero(portraitMount,null,{...lookFromArchetype('hero-'+role+'-0'),hair:'#354267',...(field?{[field]:value}:{})},gender==='female');
+      const item=buildHero(portraitMount,null,{...lookFromArchetype('hero-'+role+'-0'),...(field?{[field]:value}:{})},gender==='female');
       item.root.rotation.y=gender==='female'?-.24:.24;
       pending={image,id,item};
     }
     const {image,id,item}=pending;
     portraitMount.setEnabled(true);mount.setEnabled(false);stage.setEnabled(false);stars.setEnabled(false);
-    camera.setTarget(new Vector3(0,.536,0));camera.radius=2.12;camera.beta=1.5;
+    const closeUp=id.includes(':explorer')||id.split(':').length>2;
+    camera.setTarget(new Vector3(0,closeUp?.637:.523,0));
+    camera.radius=closeUp?1.51:1.94;camera.beta=1.53;
     scene.render();
     if(item.root.getChildMeshes().every(m=>m.isReady(true))){
-      const source=engine.getRenderingCanvas()!,tile=document.createElement('canvas');
-      tile.width=tile.height=136;
-      tile.getContext('2d')!.drawImage(source,(source.width-source.height)/2,0,source.height,source.height,0,0,136,136);
-      image.src=tile.toDataURL('image/webp',.88);cache.set(id,image.src);
+      image.src=tileImage();cache.set(id,image.src);
       item.root.dispose(false,true);pending=undefined;
     }
     portraitMount.setEnabled(false);mount.setEnabled(true);stage.setEnabled(true);stars.setEnabled(true);
   }
-  return {dispose:()=>scene.dispose(),render(look:CharacterLook,female:boolean,yaw:number,radius:number,dt:number,review:boolean){
-    time+=dt;
+  function fit(look:CharacterLook,female:boolean){
     const key=JSON.stringify(look)+female;
-    if(key!==last){
+    if(!hero||key!==last){
       hero?.root.dispose(false,true);hero=buildHero(mount,null,look,female);last=key;
     }
+    return hero;
+  }
+
+  // A single headshot for the HUD, taken from the same fitted hero on
+  // arrival. Continue can also use this without visiting the creator.
+  function badge(look:CharacterLook,female:boolean){
+    const item=fit(look,female);
+    portraitMount.setEnabled(false);
+    mount.setEnabled(true);stage.setEnabled(false);stars.setEnabled(false);
+    camera.setTarget(new Vector3(0,.702,0));camera.radius=1.16;camera.beta=1.54;
+    mount.rotation.y=female?-.108:.108;
+    item.animate(.4,false);
+    scene.render();
+    return item.root.getChildMeshes().every(m=>m.isReady(true))?tileImage():null;
+  }
+
+  return {dispose:()=>scene.dispose(),badge,render(look:CharacterLook,female:boolean,yaw:number,radius:number,dt:number,review:boolean){
+    time+=dt;
+    const item=fit(look,female);
     if(!review)portrait();
     const step=document.querySelector<HTMLElement>('.hero-options')?.dataset.step;
     const face=!review&&Number(step)>=2&&Number(step)<=8;
-    camera.setTarget(new Vector3(0,face?.607:.077,0));
-    camera.beta=face?1.52:1.415;camera.radius=radius*(face?.443:.88);
+    const tall=look.archetype.startsWith('hero-wizard-');
+    camera.setTarget(new Vector3(0,face?(tall?.669:.604):tall?.126:.054,0));
+    camera.beta=face?1.536:1.49;
+    camera.radius=radius*(face?(tall?.451:.397):tall?.793:.742);
     mount.rotation.y=yaw+(review?.42*Math.sin(time*.7):0);
     stars.position.y=Math.sin(time*.55)*.118;
-    hero!.animate(time,false);
+    item.animate(time,false);
     scene.render();
   }};
 }

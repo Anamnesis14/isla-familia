@@ -20,7 +20,7 @@ export const heroStyles:ArchetypeOption[]=classes.flatMap(([id,label,,hat,...sty
   styles.map((style,j):ArchetypeOption=>({
     key:'hero-'+id+'-'+j,label:label+' · '+style,tagline:style+' collection',
     defaults:{
-      skin:['#f0b08a','#b97a4e','#f7dcc8'][j],
+      skin:['#ffb479','#b97a4e','#f7dcc8'][j],
       hair:['#354267','#8a4424','#cfd6dc'][j],
       eyes:['#3f6fb5','#6b3f1f','#3f8f5a'][j],
       expression:id==='explorer'?'smile':j===1?'brave':j===2?'calm':'bright',

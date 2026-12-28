@@ -1,4 +1,4 @@
-import { Color3, Mesh, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import { Color3, Mesh, type Material, TransformNode, Vector3, VertexData } from '@babylonjs/core';
 
 // A continuous stack of elliptical sections. Each animated part shares one
 // vertex-colour material, including its embroidery, straps and metalwork.
@@ -70,7 +70,7 @@ export class Part {
       }
     }
   }
-  finish(name:string,parent:TransformNode,mat:StandardMaterial){
+  finish(name:string,parent:TransformNode,mat:Material){
     const mesh=new Mesh(name,parent.getScene()),data=new VertexData(),normals:number[]=[];
     // The ring order is right-handed. Babylon computes left-handed normals.
     for(let i=0;i<this.indices.length;i+=3){

@@ -39,6 +39,7 @@ export type ArchetypeOption = {
 };
 
 export const SKIN_TONES: LookOption[] = [
+  { key: 'sunlit', label: 'Sunlit', color: '#ffb479' },
   { key: 'porcelain', label: 'Porcelain', color: '#f7dcc8' },
   { key: 'peach', label: 'Peach', color: '#f0b08a' },
   { key: 'honey', label: 'Honey', color: '#d99a6c' },
@@ -160,6 +161,18 @@ export function normalizeLook(value: unknown): CharacterLook {
 export function lookFromArchetype(key: string): CharacterLook {
   const archetype = ARCHETYPES.find(item => item.key === key) ?? ARCHETYPES[0];
   return normalizeLook({ ...archetype.defaults, archetype: archetype.key });
+}
+
+// The world and its portrait use the same class for older saves. The
+// profile itself keeps its original key, colours and accessories.
+const legacyRoles = new Map([
+  ['wizard','wizard'], ['archer','archer'], ['knight','sword'],
+  ['princess','prince'], ['king','king']
+]);
+export function heroVisual(look:CharacterLook): CharacterLook | null {
+  if (look.archetype.startsWith('hero-')) return look;
+  const role=legacyRoles.get(look.archetype);
+  return role ? { ...look, archetype: 'hero-'+role+'-0' } : null;
 }
 
 export function randomLook(random: () => number = Math.random): CharacterLook {
