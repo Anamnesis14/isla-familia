@@ -1,4 +1,4 @@
-import {ArcRotateCamera,Color3,Color4,DirectionalLight,Engine,HemisphericLight,MeshBuilder,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
+import {DynamicTexture,Layer,ArcRotateCamera,Color3,Color4,DirectionalLight,Engine,HemisphericLight,MeshBuilder,Scene,StandardMaterial,TransformNode,Vector3} from '@babylonjs/core';
 import {buildHero} from './wizard';
 import {lookFromArchetype,type Attachment,type CharacterLook} from './character-look';
 
@@ -6,12 +6,25 @@ import {lookFromArchetype,type Attachment,type CharacterLook} from './character-
 export function createStudio(engine:Engine){
   const scene=new Scene(engine);
   scene.clearColor=new Color4(.095,.103,.215,1);
+  // A single cached backdrop keeps dark hair legible at any orbit angle.
+  const backdrop=new DynamicTexture('Twilight',{width:512,height:256},scene,false);
+  const ctx=backdrop.getContext() as CanvasRenderingContext2D;
+  const sky=ctx.createRadialGradient(256,117,10,256,117,214);
+  sky.addColorStop(0,'#ecb984');
+  sky.addColorStop(.32,'#ad8090');
+  sky.addColorStop(.63,'#625989');
+  sky.addColorStop(1,'#191c40');
+  ctx.fillStyle=sky;
+  ctx.fillRect(0,0,512,256);
+  backdrop.update();
+  const background=new Layer('Dusk',null,scene,true);
+  background.texture=backdrop;
   const camera=new ArcRotateCamera('Portrait',Math.PI/2,1.46,4,Vector3.Zero(),scene);
   camera.minZ=.05;
   const ambient=new HemisphericLight('Skylight',new Vector3(-.3,.85,.55),scene);
-  ambient.groundColor=new Color3(.76,.68,.84);ambient.intensity=.99;
+  ambient.groundColor=new Color3(.76,.68,.84);ambient.intensity=.88;
   const rim=new DirectionalLight('Moon',new Vector3(.4,-.4,.85),scene);
-  rim.intensity=.6;
+  rim.intensity=.51;
   const stage=new TransformNode('Observatory',scene);
   function disc(radius:number,y:number,hex:string){
     const mesh=MeshBuilder.CreateCylinder('Moon dial',{diameter:radius*2,height:.037,tessellation:80},scene);
