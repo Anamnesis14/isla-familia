@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
-import { classes, heroStyles } from './hero-styles';
+import { heroStyles } from './hero-styles';
 import type { CharacterLook } from './character-look';
 
 // The front and back of each tailored piece have independent UVs. The fourth
@@ -89,9 +89,10 @@ function linenTexture(scene:import('@babylonjs/core').Scene,hex:string){
 // One draw for the tunic, pleats and mantle. The rest of the rig uses vertex pigments.
 export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean){
   const role=look.archetype.split('-')[1];
-  const slot=classes.findIndex(c=>c[0]===role);
-  if(slot<0)return;
   const plain=role==='explorer';
+  // The weave sheet keeps its original seven class columns; Explorer has its own painted tunic.
+  const slot=['wizard','archer','sword','ninja','prince','king','brawler'].indexOf(role);
+  if(slot<0&&!plain)return;
   const royal=role==='king'||role==='prince',gown=royal&&female;
   const mage=role==='wizard',knight=role==='sword';
   const scene=torso.getScene();
