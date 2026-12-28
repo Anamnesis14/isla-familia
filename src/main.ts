@@ -77,17 +77,25 @@ const gameSettings = createGameSettings(engine, camera);
 
  // Opt-in on-device performance readout (?perf=1), no external analytics.
  // This shows the phone's actual FPS and active mesh count, not CI estimates.
- const showPerf = new URLSearchParams(location.search).get('perf') === '1';
- const perfMeter = showPerf ? document.createElement('output') : null;
- let perfLast = performance.now(), perfFrames = 0, perfPeakCpuFrame = 0;
- if(perfMeter){
-   perfMeter.setAttribute('aria-label','3D rendering performance');
-   perfMeter.style.cssText='position:fixed;left:12px;top:65px;z-index:110;pointer-events:none;'+
-     'padding:5px 8px;border-radius:7px;background:#14252bc9;color:#f5f6eb;'+
-     'font:600 12px/1.5 system-ui;white-space:pre;letter-spacing:.01em';
-   perfMeter.textContent='Measuring…';
-   document.body.appendChild(perfMeter);
- }
+ const perfToggle = document.querySelector<HTMLInputElement>('#show-performance')!;
+ const perfMeter = document.createElement('output');
+ perfMeter.setAttribute('aria-label','3D rendering performance');
+ perfMeter.setAttribute('aria-live','off');
+ perfMeter.style.cssText='position:fixed;right:calc(12px + env(safe-area-inset-right));top:31%;z-index:110;pointer-events:none;'+
+   'padding:4px 7px;border-radius:7px;background:#14252bda;color:#f5f6eb;'+
+   'font:600 11px/1.4 system-ui;white-space:pre;text-align:right';
+ let perfLast = 0, perfFrames = 0, perfPeakCpuFrame = 0;
+ const resetMeter = () => {
+   perfLast = performance.now();
+   perfFrames = perfPeakCpuFrame = 0;
+   perfMeter.hidden = !perfToggle.checked;
+   perfMeter.textContent = 'Measuring…';
+ };
+ perfToggle.checked = new URLSearchParams(location.search).get('perf') === '1';
+ perfToggle.addEventListener('change',resetMeter);
+ document.addEventListener('visibilitychange',resetMeter);
+ resetMeter();
+ document.body.appendChild(perfMeter);
 
 camera.lowerRadiusLimit = 7;
 camera.upperRadiusLimit = 32;
@@ -674,10 +682,11 @@ const isDown = (code: string) => keys.has(code);
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
-  const perfCpuStart=perfMeter?performance.now():0;
+  const perfCpuStart=!perfMeter.hidden?performance.now():0;
   try {
   const dt = Math.min(engine.getDeltaTime() / 1000, 0.05);
-  gameSettings.adaptiveResolution();
+  if (opening?.isOpen()) gameSettings.resetSampling();
+  else gameSettings.adaptiveResolution();
   const joystick = gameSettings.mapMovement(controls.getMovement());
   const horizontal = Math.max(-1, Math.min(1, joystick.x + Number(isDown('KeyD') || isDown('ArrowRight')) - Number(isDown('KeyA') || isDown('ArrowLeft'))));
   const vertical = Math.max(-1, Math.min(1, joystick.y + Number(isDown('KeyS') || isDown('ArrowDown')) - Number(isDown('KeyW') || isDown('ArrowUp'))));
@@ -779,15 +788,15 @@ engine.runRenderLoop(() => {
     if(studio){studio.dispose();studio=undefined;portraitRadius=4.25;}
     scene.render();
   }
-  if(perfMeter){
+  if(!perfMeter.hidden && !document.hidden){
     perfFrames++;
     const now=performance.now();
     perfPeakCpuFrame=Math.max(perfPeakCpuFrame,now-perfCpuStart);
     if(now-perfLast>1200){
       const fps=Math.round(perfFrames*1000/(now-perfLast));
-      perfMeter.textContent=fps+' FPS | '+scene.getActiveMeshes().length+
-        ' visible meshes | peak '+Math.round(perfPeakCpuFrame)+'ms CPU | '+
-        gameSettings.getQuality()+' | '+(sceneryLod?.stats().hidden??0)+' details hidden';
+      perfMeter.textContent=fps+' FPS · '+gameSettings.getQuality()+'\n'+
+        engine.getRenderWidth()+' × '+engine.getRenderHeight()+'\n'+
+        (creating?'Studio':scene.getActiveMeshes().length+' visible meshes')+'\npeak '+Math.round(perfPeakCpuFrame)+'ms CPU';
       perfLast=now;perfFrames=0;perfPeakCpuFrame=0;
     }
   }

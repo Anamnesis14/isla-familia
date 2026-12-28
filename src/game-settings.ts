@@ -48,12 +48,13 @@ function readOptions(): Options {
 
 /** Phone-first graphics and touch-camera preferences, without third-party UI dependencies. */
 export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
-  updateResolution: () => void; adaptiveResolution: () => void; getQuality: () => Quality;
+  resetSampling: () => void; updateResolution: () => void; adaptiveResolution: () => void; getQuality: () => Quality;
   mapMovement: (axis: {x: number; y: number}) => {x: number; y: number};
   getOptions: () => Readonly<Options>; isReducedEffects: () => boolean;
   onChange: (listener: () => void) => void
 } {
   const options = readOptions();
+  let renderQuality = options.quality;
   const listeners: (() => void)[] = [];
   const pointers = camera.inputs.attached.pointers as ArcRotateCameraPointersInput | undefined;
   const baseX = Math.abs(pointers?.angularSensibilityX || 1000);
@@ -62,19 +63,26 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
     // Babylon's hardwareScalingLevel is inverse pixel density.
     // Previous value exceeded 1 on high-DPI phones, producing fuzzy output.
     const density = Math.max(1, window.devicePixelRatio || 1);
-    const desiredScale = Math.min(density, multipliers[options.quality]);
+    const desiredScale = Math.min(density, multipliers[renderQuality]);
     // Bound framebuffer pixels: very high-DPI phones can otherwise exhaust GPU memory.
     const width = Math.max(1, window.innerWidth);
     const height = Math.max(1, window.innerHeight);
-    const pixelCapScale = Math.sqrt(MAX_RENDER_PIXELS[options.quality] / (width * height));
+    const pixelCapScale = Math.sqrt(MAX_RENDER_PIXELS[renderQuality] / (width * height));
     const scale = Math.max(MIN_RENDER_SCALE, Math.min(desiredScale, pixelCapScale));
     engine.setHardwareScalingLevel(1 / scale);
     engine.resize();
   };
-  let lastFrameTime = performance.now();
+  let lastFrameTime = 0;
   let frames = 0;
   let slowIntervals = 0;
+  let fastIntervals = 0;
+  const resetSampling = () => {
+    frames = slowIntervals = fastIntervals = lastFrameTime = 0;
+  };
+  document.addEventListener('visibilitychange', resetSampling);
   const adaptiveResolution = () => {
+    if (document.hidden) return;
+    if (!lastFrameTime) { lastFrameTime = performance.now(); return; }
     // Adjust only after sustained low FPS, never oscillate quality every frame.
     frames++;
     const now = performance.now();
@@ -84,14 +92,16 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
     lastFrameTime = now;
     if (fps < 24) slowIntervals++;
     else slowIntervals = 0;
-    if (slowIntervals >= 2 && options.quality === 'sharp') {
-      options.quality = 'balanced';
-    } else if (slowIntervals >= 2 && options.quality === 'balanced') {
-      options.quality = 'battery';
+    fastIntervals = fps >= 45 ? fastIntervals + 1 : 0;
+    // Lower after 8 slow seconds. Restore one step after 20 seconds of headroom.
+    // Runtime adjustments never overwrite the player's chosen ceiling.
+    if (slowIntervals >= 2 && renderQuality !== 'battery') {
+      renderQuality = renderQuality === 'sharp' ? 'balanced' : 'battery';
+    } else if (fastIntervals >= 5 && renderQuality !== options.quality) {
+      renderQuality = renderQuality === 'battery' ? 'balanced' : 'sharp';
     } else return;
-    slowIntervals = 0;
-    if (quality) quality.value = options.quality;
-    apply();
+    resetSampling();
+    updateResolution();
   };
   const apply = () => {
     document.documentElement.dataset.joystickSide = options.joystickSide;
@@ -118,6 +128,7 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
         <option value="balanced">Balanced</option>
         <option value="sharp">Sharp</option>
       </select>
+      <label class="settings-check"><input type="checkbox" id="show-performance"> Show FPS</label>
       <label class="settings-check"><input type="checkbox" id="reduced-effects"> Reduced effects</label>
       <div class="settings-heading">Sound</div>
       <label for="music-volume">Music volume</label>
@@ -169,7 +180,8 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   my.checked = options.invertMoveY;
   side.value = options.joystickSide;
   quality.addEventListener('change', () => {
-    options.quality = quality.value as Quality;
+    renderQuality = options.quality = quality.value as Quality;
+    resetSampling();
     apply();
   });
   reduced.addEventListener('change', () => { options.reducedEffects = reduced.checked; apply(); });
@@ -193,7 +205,8 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   return {
     updateResolution,
     adaptiveResolution,
-    getQuality: () => options.quality,
+    getQuality: () => renderQuality,
+    resetSampling,
     getOptions: () => options,
     isReducedEffects: () => options.reducedEffects,
     onChange: listener => { listeners.push(listener); },
