@@ -11,6 +11,7 @@ import { createGameSettings } from './game-settings';
 import { createAnimatedAvatar, CHARACTER_OPTIONS } from './avatar';
 import { createOpening, readProfile, saveProfile, type Profile } from './opening';
 import { createIslandAudio } from './audio';
+import { createFootstepSurface } from './footsteps';
 import { practiceHealth } from './explorer-state';
 import { createAdventureHud } from './adventure-hud';
 import { createJeepneyMap } from './jeepney-map';
@@ -506,6 +507,10 @@ const audio = createIslandAudio(() => ({
   effects: gameSettings.getOptions().effectsVolume
 }));
 gameSettings.onChange(() => audio.applyVolumes());
+// Surface-aware footsteps and footstep dust share the same probe.
+const footstepSurface = createFootstepSurface(scene);
+animatedAvatar.setSurfaceProbe((x, y, z) => footstepSurface.at(x, y, z));
+animatedAvatar.setStepHandler((surface, running) => { audio.step(surface, running); });
 let currentProfile: Profile | null = readProfile();
 if (currentProfile) animatedAvatar.setCharacter(currentProfile.character);
 const openingParam = new URLSearchParams(location.search);
@@ -652,7 +657,7 @@ const adventureHud = createAdventureHud(() => {
   currentCharacter:()=>animatedAvatar.getCharacter(),
   look:()=>animatedAvatar.getLook(),
   position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
-  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);}
+  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);audio.action(name);}
 });
 openAccount = () => adventureHud.open('account');
 // A camera mode change in Settings updates the existing HUD toggle state.
@@ -687,6 +692,7 @@ const isDown = (code: string) => keys.has(code);
 let avatarYaw = player.rotation.y, avatarTurn = 0;
 // Eased ground speed (m/s) and the heading kept during deceleration.
 let moveSpeedNow = 0;
+let lastStrike = 0;
 const moveDir = new Vector3(0, 0, 1);
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
@@ -762,6 +768,9 @@ engine.runRenderLoop(() => {
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
+  const strikeNow = expedition?.striking ?? 0;
+  if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
+  lastStrike = strikeNow;
   animatedAvatar.update(moveSpeedNow > 7.4 ? 'run' : moveSpeedNow > 0.35 ? 'walk' : 'idle', dt, moveSpeedNow, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));

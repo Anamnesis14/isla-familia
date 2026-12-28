@@ -178,7 +178,7 @@ test('KayKit village props have embedded textures, verified source paths and no 
 });
 test('local shadows are quality-gated and preserve the original contact-shadow fallback',()=>{
  const art=read('src/bayanihan-scene-art.ts'),main=read('src/main.ts');
- assert.match(art,/new ShadowGenerator\(1024,sun\)/);assert.match(art,/quality\(\)!=='battery'/);assert.match(art,/shadowFrustumSize=56/);assert.match(art,/Math.hypot\(dx,dz\)>33/);
+ assert.match(art,/new ShadowGenerator\(1024,sun\)/);assert.match(art,/quality\(\)==='sharp'/);assert.match(art,/shadowFrustumSize=56/);assert.match(art,/Math.hypot\(dx,dz\)>33/);
  assert.match(main,/addLandmarkContactShadows\(scene\)/);assert.match(main,/shadows.update\(dt\)/);
 });
 

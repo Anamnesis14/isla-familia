@@ -4,6 +4,7 @@ import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
 import { applyLookToModel, buildAccessory, heroVisual, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
+import type { FootSurface } from './footsteps';
 
 export type TravelPose='land'|'swim'|'dive'|'ride';
 type Motion = 'idle' | 'walk' | 'run';
@@ -64,7 +65,9 @@ export const CHARACTER_OPTIONS: CharacterOption[] = [
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   update:(motion:Motion,dt:number,speed?:number,turn?:number)=>void; setPose:(next:TravelPose,strike:number)=>void;
   setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
-  setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean
+  setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean;
+  setStepHandler:(fn:(surface:FootSurface,running:boolean)=>void)=>void;
+  setSurfaceProbe:(fn:(x:number,y:number,z:number)=>FootSurface)=>void
 }{
   // Keep the official production character as the starting appearance.
   let choice:AvatarChoice='skater';
@@ -130,33 +133,43 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   // Ground speed in metres per second, eased so the walk and run clips keep
   // pace with the real displacement instead of sliding on the ground.
   let paceNow=0,stridePhase=0,stepCount=0;
+  // Main connects these to the surface probe and the audio layer.
+  let stepHandler:((surface:FootSurface,running:boolean)=>void)|null=null;
+  let surfaceProbe:((x:number,y:number,z:number)=>FootSurface)|null=null;
+  const DUST_TINT:Record<FootSurface,[number,number,number]> = {
+    grass:[.9,.94,.76], stone:[.96,.94,.9], wood:[.93,.84,.7], sand:[.99,.93,.78], water:[.86,.95,.98]
+  };
   type Dust={mesh:Mesh;mat:StandardMaterial;life:number;max:number;size:number;rise:number};
   const dust:Dust[]=[];
   function buildDust(){
     const tex=new DynamicTexture('Footstep dust tex',64,scene,false);
     const ctx=tex.getContext() as unknown as CanvasRenderingContext2D;
     const grad=ctx.createRadialGradient(32,32,2,32,32,31);
-    grad.addColorStop(0,'rgba(255,246,224,0.95)');
-    grad.addColorStop(0.5,'rgba(243,226,196,0.45)');
-    grad.addColorStop(1,'rgba(243,226,196,0)');
+    grad.addColorStop(0,'rgba(255,255,255,0.95)');
+    grad.addColorStop(0.5,'rgba(255,255,255,0.45)');
+    grad.addColorStop(1,'rgba(255,255,255,0)');
     ctx.clearRect(0,0,64,64);ctx.fillStyle=grad;ctx.fillRect(0,0,64,64);
     tex.hasAlpha=true;tex.update();
     for(let i=0;i<8;i++){
       const mat=new StandardMaterial('Footstep dust mat '+i,scene);
+      // Unlit puffs: emissive white times the surface tint stays bright in sun.
       mat.disableLighting=true;mat.emissiveTexture=tex;mat.opacityTexture=tex;
-      mat.diffuseColor=Color3.Black();mat.specularColor=Color3.Black();mat.alpha=0;mat.backFaceCulling=false;
+      mat.diffuseColor=Color3.White();mat.emissiveColor=Color3.White();
+      mat.specularColor=Color3.Black();mat.alpha=0;mat.backFaceCulling=false;
       const mesh=MeshBuilder.CreatePlane('Footstep dust '+i,{size:1},scene);
       mesh.material=mat;mesh.isPickable=false;mesh.receiveShadows=false;
       mesh.billboardMode=Mesh.BILLBOARDMODE_ALL;mesh.setEnabled(false);
       dust.push({mesh,mat,life:0,max:1,size:.2,rise:0});
     }
   }
-  function puffDust(x:number,y:number,z:number,size:number,rise:number){
+  function puffDust(x:number,y:number,z:number,size:number,rise:number,surface:FootSurface){
     if(!dust.length)buildDust();
     const free=dust.find(d=>d.life<=0)??dust[(stepCount+dust.length)%dust.length];
-    free.life=free.max=.38;free.size=size;free.rise=rise;
+    const tint=DUST_TINT[surface]??DUST_TINT.grass;
+    free.life=free.max=.5;free.size=size;free.rise=rise;
+    free.mat.emissiveColor.set(tint[0],tint[1],tint[2]);
     free.mesh.position.set(x,y,z);free.mesh.scaling.setAll(size);free.mesh.setEnabled(true);
-    free.mat.alpha=.46;
+    free.mat.alpha=.72;
   }
   let limbs:{node:TransformNode,side:number,leg:boolean}[]=[];
   let toes:{node:TransformNode,side:number,foot:boolean}[]=[];
@@ -420,6 +433,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     getCharacter:()=>choice,
     ready:()=>latestLoad,
     setPose(next,hit){pose=next;strike=hit},
+    setStepHandler(fn:(surface:FootSurface,running:boolean)=>void){stepHandler=fn;},
+    setSurfaceProbe(fn:(x:number,y:number,z:number)=>FootSurface){surfaceProbe=fn;},
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
       // Ease the drive inputs: cloth and banking react a little after the input.
@@ -470,8 +485,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
           if(steps>stepCount&&groundShadow){
             const at=pivot.getAbsolutePosition();
             const side=steps%2?1:-1;
-            const size=(motion==='run'?.24:.16)+Math.min(.08,paceNow*.008);
-            puffDust(at.x+side*.1,at.y-.97,at.z+side*.04,size,motion==='run'?.42:.28);
+            const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
+            stepHandler?.(surface,motion==='run');
+            const size=(motion==='run'?.34:.22)+Math.min(.1,paceNow*.01);
+            puffDust(at.x+side*.1,at.y-.96,at.z+side*.04,size,motion==='run'?.52:.34,surface);
           }
           stepCount=steps;
         }
@@ -506,10 +523,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
         puff.life-=dt;
         const k=Math.max(0,Math.min(1,puff.life/puff.max));
         if(puff.life<=0){puff.mesh.setEnabled(false);puff.mat.alpha=0;continue;}
-        const grow=1+(1-k)*1.5;
+        const grow=1+(1-k)*2.2;
         puff.mesh.scaling.setAll(puff.size*grow);
         puff.mesh.position.y+=puff.rise*dt;
-        puff.mat.alpha=.46*k;
+        puff.mat.alpha=.72*k;
       }
       if(lastLoadFailure && model)lastLoadFailure=false;
       if(fadingFrom&&active&&fadeProgress<1){

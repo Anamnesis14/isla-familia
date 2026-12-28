@@ -61,7 +61,8 @@ export function dressBayanihanScene(scene:Scene){
 }
 
 /** A bounded local shadow map follows the player instead of rendering the entire island.
- * Battery mode retains the existing baked/contact shadows and disables this pass. */
+ * Only the Sharp quality setting enables it; Battery and Balanced keep the
+ * existing baked/contact shadows. */
 export function createVillageShadows(scene:Scene,sun:DirectionalLight,player:AbstractMesh,quality:()=>string) {
  // On mobile, the moving 1024px shadow frustum snaps by 0.5m and its
  // half-second caster refresh makes building and foliage shadows jump as
@@ -76,31 +77,41 @@ export function createVillageShadows(scene:Scene,sun:DirectionalLight,player:Abs
  shadow.usePoissonSampling=true;shadow.bias=.0008;shadow.normalBias=.035;shadow.setDarkness(.22);
  sun.shadowFrustumSize=56;sun.shadowMinZ=1;sun.shadowMaxZ=105;
  const map=shadow.getShadowMap();
- if(map)map.refreshRate=2;
  let timer=1,enabled=true;
+ let cachedCasters:AbstractMesh[]=[];
  function update(dt:number){
-  const wants=quality()!=='battery';
+  const wants=quality()==='sharp';
   if(wants!==enabled){enabled=wants;scene.shadowsEnabled=wants;timer=1;}
   if(!wants||!map)return;
   // Follow the player along the same directional light ray; quantize to avoid shimmer.
   const x=Math.round(player.position.x*2)/2,z=Math.round(player.position.z*2)/2;
   sun.position.set(x+20,40,z-18);
   timer+=dt;
-  if(timer<.5)return;timer=0;
-  const casters:AbstractMesh[]=[];
-  for(const m of scene.meshes){
-   if(!m.isEnabled()||!m.isVisible||!m.material||m.getTotalVertices()===0||/shadow|shade|cloud|billboard|marker|ripple|water|sign|blade|ocean|sea|parol/i.test(m.name))continue;
-   m.computeWorldMatrix(true);
-   const b=m.getBoundingInfo().boundingBox;
-   // Ground and road receive, but never cast. Ignore thin decorative surfaces.
-   m.receiveShadows=true;
-   const h=b.maximumWorld.y-b.minimumWorld.y;
-   if(h<.4||b.maximumWorld.y<.5||/shoreline/i.test(m.name))continue;
-   const dx=Math.max(0,b.minimumWorld.x-x,x-b.maximumWorld.x),dz=Math.max(0,b.minimumWorld.z-z,z-b.maximumWorld.z);
-   if(Math.hypot(dx,dz)>33)continue;
-   casters.push(m);
+  if(timer>=.5){
+   timer=0;
+   const casters:AbstractMesh[]=[];
+   for(const m of scene.meshes){
+    if(!m.isEnabled()||!m.isVisible||!m.material||m.getTotalVertices()===0||/shadow|shade|cloud|billboard|marker|ripple|water|sign|blade|ocean|sea|parol/i.test(m.name))continue;
+    m.computeWorldMatrix(true);
+    const b=m.getBoundingInfo().boundingBox;
+    // Ground and road receive, but never cast. Ignore thin decorative surfaces.
+    m.receiveShadows=true;
+    const h=b.maximumWorld.y-b.minimumWorld.y;
+    if(h<.4||b.maximumWorld.y<.5||/shoreline/i.test(m.name))continue;
+    const dx=Math.max(0,b.minimumWorld.x-x,x-b.maximumWorld.x),dz=Math.max(0,b.minimumWorld.z-z,z-b.maximumWorld.z);
+    if(Math.hypot(dx,dz)>33)continue;
+    casters.push(m);
+   }
+   cachedCasters=casters;
   }
-  map.renderList=casters;
+  // The explorer's own meshes are cast every frame so the shadow stays under
+  // the moving character even when the surrounding caster list is cached.
+  const avatar:AbstractMesh[]=[];
+  for(const m of player.getChildMeshes(false)){
+   if(!m.isEnabled()||!m.isVisible||m.getTotalVertices()===0||/contact shadow|footstep dust/i.test(m.name))continue;
+   avatar.push(m);
+  }
+  map.renderList=cachedCasters.concat(avatar);
  }
  return {update};
 }
