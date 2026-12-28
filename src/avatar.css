@@ -45,4 +45,3 @@
 .avatar-card .avatar-card-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .avatar-card.is-selected{background:#367b69;color:#fff;border-color:#367b69}
 .avatar-card:disabled{opacity:.5}
-" 

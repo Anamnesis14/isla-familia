@@ -302,10 +302,35 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 }
 
 .isla-adventure-hud .isla-journal.guardian-picker {
-  width:min(850px,94vw);max-height:93dvh;background:linear-gradient(135deg,#19223e,#12283d 58%,#12393f);
+  width:min(930px,94vw);max-height:94dvh;background:linear-gradient(135deg,#19223e,#12283d 58%,#12393f);
   color:#fff7ea;border:1px solid #ead19780;border-radius:22px
 }
-.guardian-picker header {position:sticky;top:0;background:#19263c;z-index:4}
+.isla-journal.guardian-picker header {padding:3px 12px;top:0;background:#191937;z-index:4;font:700 17px Georgia,serif;color:#ffe5ad}
+.isla-journal.guardian-picker section {padding:6px 12px 10px;gap:5px}
+.guardian-picker .guardian-tabs button,.guardian-picker .guardian-stage button {min-height:34px}
+.guardian-picker .guardian-grid button {position:relative;isolation:isolate;min-width:0;gap:0;padding-bottom:5px;
+  background:radial-gradient(ellipse at 50% 31%,color-mix(in srgb,var(--coat) 38%,#28304f),#1f2346 79%);
+  border:1px solid color-mix(in srgb,var(--coat) 60%,transparent);border-radius:15px;
+  box-shadow:inset 0 -8px 12px #13113055}
+.guardian-picker .guardian-grid button>span {position:absolute;top:4px;left:6px;color:var(--trim);font:16px Georgia,serif}
+.guardian-picker .guardian-grid small{color:var(--trim);font-size:9px;letter-spacing:.13em}
+.guardian-picker .guardian-grid strong{font-size:clamp(10px,1.51vw,14px)}
+.guardian-picker .guardian-grid .guardian-art {height:clamp(62px,calc(46dvh - 95px),122px)}
+.guardian-picker .guardian-art:before {opacity:.23;border-style:dashed}
+.guardian-picker .guardian-art canvas{cursor:grab}
+.guardian-grid .guardian-art canvas{cursor:pointer}
+.guardian-picker .guardian-art canvas:active{cursor:grabbing}
+.guardian-picker .guardian-detail .guardian-stage{top:49px}
+.guardian-picker .guardian-detail .guardian-art{height:clamp(130px,calc(89dvh - 143px),310px)}
+.guardian-picker .guardian-detail .guardian-art:after{color:var(--trim)}
+.guardian-picker .guardian-detail .isla-pet-card .isla-pet-line{font-size:12px;line-height:1.34;margin:1px 0}
+.guardian-picker .guardian-detail .isla-pet-card .isla-pet-warn{font-size:12px;line-height:1.28}
+.guardian-picker .guardian-detail .isla-pet-buttons button:first-child,.guardian-picker .guardian-stage button.isla-entry{
+  color:#2c2340;background:linear-gradient(130deg,#ffedae,#ffbc6b);justify-content:center}
+@media (min-width:661px) and (max-height:390px) {
+  .guardian-picker section:has(.guardian-grid)>p{display:none}
+}
+
 .guardian-picker section {padding:8px 14px 14px;gap:6px}
 .guardian-picker section>p {font-size:12px;margin:0}
 .guardian-tabs {display:flex;gap:6px}
@@ -327,6 +352,13 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 .guardian-stage {display:grid;gap:4px;position:sticky;top:58px}
 .guardian-stage .guardian-art,.guardian-buddy {height:clamp(110px,36dvh,230px)}
 .guardian-detail .isla-pet-card {margin:0}
+.guardian-detail .isla-pet-card p{font-size:12px;margin:1px 0;line-height:1.4}
+.guardian-detail progress{width:100%;height:6px;accent-color:#72f0cd}
+.guardian-detail summary{color:#ffe2a0;cursor:pointer;padding:7px 0}
+.guardian-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin:4px 0}
+.guardian-stats div{text-align:center;background:#11163266;border-radius:9px;padding:4px;color:#acdbdb;font-size:11px}
+.guardian-stats strong{display:block;color:#fff4d9;font-size:15px}
+.guardian-stage .guardian-art:has(canvas.painted):after{content:'Drag to turn';position:absolute;bottom:0;right:0;font:600 10px system-ui;opacity:.9}
 .guardian-detail .isla-pet-warn {color:#ffdb8e;font-weight:700}
 @media(max-width:660px){.guardian-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.guardian-detail{grid-template-columns:33% 1fr}}
 @media(max-width:450px){.guardian-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.guardian-detail{grid-template-columns:1fr}.guardian-stage{position:static}}

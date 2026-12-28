@@ -65,7 +65,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     <div class="isla-hud-actions">
       <button data-shortcut="catch">${icon('catch')}Catch</button>
       <button data-shortcut="menu">${icon('settings')}Menu</button>
-      <button data-shortcut="recall">${icon('recall')}Recall</button>
+      <button data-shortcut="recall">${icon('recall')}<span>Recall</span></button>
       <button data-shortcut="emote">${icon('use')}Emote</button>
       <button data-shortcut="activities">${icon('use')}Actions</button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
@@ -155,10 +155,11 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const petWins=()=>{try{return Number(localStorage.getItem(PET_WINS_KEY))||0;}catch{return 0;}};
   const studio=portraits();
   let zodiac=true;
+  let browsing=false;
   let preview:PetDef|null=null;
   let shelfScroll=0;
   dialog.addEventListener('close',()=>{
-    studio.dispose();preview=null;confirmPet=null;shelfScroll=0;
+    studio.dispose();browsing=false;preview=null;confirmPet=null;shelfScroll=0;
   });
   function portrait(pet:PetDef,large=false){
     const art=document.createElement('div');
@@ -181,16 +182,32 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       tab.onclick=()=>{zodiac=group;shelfScroll=0;show('pet');};
       tabs.append(tab);
     }
+    if(skills.pet){
+      const back=document.createElement('button');
+      back.textContent='‹ '+skills.pet.name;
+      back.onclick=()=>{browsing=false;show('pet');};
+      tabs.prepend(back);
+    }
     const grid=document.createElement('div');grid.className='guardian-grid';
     const pictures=[];
     for(const pet of ALL_PETS){
       if(pet.id.startsWith('zodiac-')!==zodiac)continue;
       const button=document.createElement('button');
       const picture=portrait(pet);pictures.push(picture);
+      button.dataset.guardian=pet.id;
+      button.style.setProperty('--coat',pet.color);
+      button.style.setProperty('--trim',pet.accent);
+      button.setAttribute('aria-label',pet.name+' · '+pet.trait.split(' ')[0]+' · '+pet.kind);
       const label=document.createElement('small');
       label.textContent=zodiac?pet.trait.split(' ')[0]:pet.element;
       const name=document.createElement('strong');name.textContent=pet.name;
       button.append(picture.art,label,name);
+      if(zodiac){
+        const glyph=document.createElement('span');
+        glyph.setAttribute('aria-hidden','true');
+        glyph.textContent=String.fromCodePoint(0x2648+pictures.length-1)+'\uFE0E';
+        button.append(glyph);
+      }
       button.onclick=()=>{shelfScroll=dialog.scrollTop;preview=pet;show('pet');};
       grid.append(button);
     }
@@ -222,13 +239,21 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     add('Strength:',pet.strength.text);
     add('Weakness:',pet.weakness.text);
     add('Stats:','HP '+pet.stats.hp+' · Attack '+pet.stats.attack+' · Defense '+pet.stats.defense+' · Speed '+pet.stats.speed);
-    if(confirmPet===pet.id){
+    if(skills.pet){
+      const note=document.createElement('p');
+      note.textContent=skills.pet.id===pet.id?'Your companion':skills.pet.name+' is your permanent companion.';
+      note.className='isla-pet-warn';card.append(note);
+    }else if(confirmPet===pet.id){
       const warn=document.createElement('p');warn.className='isla-pet-warn';
       warn.textContent='You can obtain only one Amikin. This choice is permanent.';
       card.insertBefore(warn,title.nextSibling);
       const buttons=document.createElement('div');buttons.className='isla-pet-buttons';
       const yes=document.createElement('button');yes.type='button';yes.className='isla-entry';yes.textContent='Confirm '+pet.name;
-      yes.onclick=()=>{if(skills.choose(pet.id)){confirmPet=null;lastUpdate=-Infinity;show('pet');}};
+      yes.onclick=()=>{
+        if(!skills.choose(pet.id))return;
+        preview=null;confirmPet=null;shelfScroll=0;
+        lastUpdate=-Infinity;show('pet');
+      };
       const no=document.createElement('button');no.type='button';no.className='isla-entry';no.textContent='Cancel';
       no.onclick=()=>{confirmPet=null;show('pet');};
       buttons.append(yes,no);warn.after(buttons);
@@ -246,8 +271,8 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(skills.pet?'Amikin · '+skills.pet.name:'Zodiac Guardians · Choose a companion'):'Menu');
     studio.stop();
-    if(page!=='pet'){preview=null;confirmPet=null;studio.dispose();}
-    dialog.classList.toggle('guardian-picker',page==='pet'&&!skills.pet);
+    if(page!=='pet'){browsing=false;preview=null;confirmPet=null;studio.dispose();}
+    dialog.classList.toggle('guardian-picker',page==='pet');
     content.replaceChildren();
     if(page==='menu'){
       for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
@@ -256,34 +281,55 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       text('Amikin lets you choose one pet partner, then summon or recall it. Each Amikin has its own ability, strength and weakness. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
     }else if(page==='pet'){
       const chosen=skills.pet;
-      if(chosen){
+      if(chosen&&!browsing){
         const buddy=portrait(chosen,true);
         buddy.art.classList.add('guardian-buddy');
-        content.append(buddy.art);studio.draw([buddy],true);
-        text('You can have only one Amikin partner. '+chosen.name+' stays with you for life.');
-        row(chosen.name+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
+        const own=document.createElement('div');
+        own.className='guardian-detail';
+        const stage=document.createElement('div');stage.className='guardian-stage';
+        const more=document.createElement('button');more.textContent='View companions';
+        more.onclick=()=>{browsing=true;preview=null;shelfScroll=0;show('pet');};
+        stage.append(buddy.art,more);
+        const info=document.createElement('div');info.className='isla-pet-card';
+        studio.draw([buddy],true);
+        row(chosen.kind+' · '+chosen.element,skills.following?'Recall':'Summon',()=>{
           if(skills.following)skills.recall();else skills.summon();
           dialog.close();
         });
         const growth=skills.growth;
         if(growth){
-          text('Level '+growth.level+(growth.level>=MAX_PET_LEVEL?' · Max level':' · XP '+growth.xpIntoLevel+' / '+growth.xpForNext));
-          text('HP '+growth.stats.hp+' · Attack '+growth.stats.attack+' · Defense '+growth.stats.defense+' · Speed '+growth.stats.speed);
-          text('Battle wins give XP. Each level adds +'+LEVEL_GAIN.hp+' HP, +'+LEVEL_GAIN.attack+' Attack, +'+LEVEL_GAIN.defense+' Defense and +'+LEVEL_GAIN.speed+' Speed. The ability grows stronger at level 4, 7 and 10, and its cooldown drops at level 7.');
+          const maxed=growth.level>=MAX_PET_LEVEL;
+          text('Level '+growth.level+(maxed?' · Max level':' · XP '+growth.xpIntoLevel+' / '+growth.xpForNext)+' · '+petWins()+' battle wins');
+          const bar=document.createElement('progress');
+          bar.max=maxed?1:growth.xpForNext;
+          bar.value=maxed?1:growth.xpIntoLevel;
+          bar.setAttribute('aria-label','Companion level progress');
+          content.append(bar);
+          const stats=document.createElement('div');stats.className='guardian-stats';
+          for(const [label,value] of Object.entries({HP:growth.stats.hp,Attack:growth.stats.attack,Defense:growth.stats.defense,Speed:growth.stats.speed})){
+            const stat=document.createElement('div'),number=document.createElement('strong');
+            number.textContent=String(value);stat.append(label,number);stats.append(stat);
+          }
+          content.append(stats);
         }
-        text('Characteristic: '+chosen.trait);
-        text('Ability — '+chosen.ability.name+': '+chosen.ability.detail);
-        text('Strength: '+chosen.strength.text);
-        text('Weakness: '+chosen.weakness.text);
-        text('Base stats: HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed);
-        text('Battle wins: '+petWins());
-        text('Wild animals live at the Farm. Walk near one and tap Battle. Your Amikin fights the wild animals to protect the farm animals.');
-        text('Other Amikin are locked because you already chose '+chosen.name+'.');
-        for(const pet of ALL_PETS.filter(p=>p.id!==chosen.id)) row(pet.name+' · '+pet.element,pet.ability.name);
+        text(chosen.ability.name+' — '+chosen.ability.detail);
+        const guide=document.createElement('details'),summary=document.createElement('summary');
+        summary.textContent='Traits, battles and leveling';
+        guide.append(summary);
+        for(const copy of [
+          chosen.trait,chosen.strength.text,chosen.weakness.text,
+          'Base stats · HP '+chosen.stats.hp+' · Attack '+chosen.stats.attack+' · Defense '+chosen.stats.defense+' · Speed '+chosen.stats.speed,
+          'Approach a wild animal at the Farm and tap Battle. Each win earns XP.',
+          'Each level adds +'+LEVEL_GAIN.hp+' HP, +'+LEVEL_GAIN.attack+' Attack, +'+LEVEL_GAIN.defense+' Defense and +'+LEVEL_GAIN.speed+' Speed. Abilities improve at levels 4, 7 and 10. Cooldowns shorten at level 7.'
+        ]){
+          const line=document.createElement('p');line.textContent=copy;guide.append(line);
+        }
+        info.append(...Array.from(content.children),guide);
+        own.append(stage,info);content.append(own);
       }else{
         if(preview)petCard(preview);
         else {
-          text(zodiac?'Choose any of the 12 Zodiac Guardians. Tap a portrait to preview.':'Tap a classic companion to see its abilities.');
+          if(!skills.pet)text(zodiac?'Choose any of the 12 Zodiac Guardians. Tap a portrait to preview.':'Tap a classic companion to see its abilities.');
           gallery();
         }
       }
@@ -449,12 +495,12 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       text('Use Homes for plot directions. Tap your profile for level and training details.');
     }
     if(!dialog.open)dialog.showModal();
-    dialog.scrollTop=page==='pet'&&!preview&&!skills.pet?shelfScroll:0;
+    dialog.scrollTop=page==='pet'&&!preview&&(!skills.pet||browsing)?shelfScroll:0;
     close.focus({preventScroll:true});
   }
   function shortcut(action:string){
     if(action==='pet'||action==='catch'||action==='catcher'){show('pet');return;}
-    if(action==='recall'){if(skills.following)skills.recall();else show('pet');return;}
+    if(action==='recall'){if(skills.following)skills.recall();else if(!skills.summon())show('pet');lastUpdate=-Infinity;return;}
     if(action==='grinder'){
       track({...targets[0],name:'Arnis practice',done:()=>distance(player,targets[0])<3.5});
       return;
@@ -531,6 +577,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     }
     select<HTMLButtonElement>('[data-shortcut="dash"]').disabled=skills.cooldown>0||!skills.ready;
     select<HTMLButtonElement>('[data-shortcut="guard"]').disabled=!skills.ready;
+    put(select('[data-shortcut="recall"] span'),!skills.pet?'Pets':skills.following?'Recall':'Summon');
     const visited=discoveries();
     put(name,services.playerName?.()||avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');
     put(levelLabel,'Lv '+visited.size);

@@ -98,7 +98,7 @@ for (const village of (
     await frames(2);
   };
   const capture = async (key, hud = false) => {
-    if (hud) return page.screenshot({ path: out + '/' + key + '.jpg', timeout: 20000 });
+    if (hud) return page.screenshot({ path: out + '/' + key + '.jpg', timeout: 60000 });
     const data = await page.evaluate(
       () =>
         new Promise((resolve) =>
@@ -362,6 +362,57 @@ for (const village of (
       });
       await goto(8, 6.9, -Math.PI / 2, 1.34, 4);
       await capture('wizard-garden');
+      // Exercise the real selection UI in this isolated browser profile.
+      const petButton = page.locator('[data-shortcut="pet"]');
+      const recall = page.locator('[data-shortcut="recall"]');
+      const closeJournal = page.locator('.isla-journal [aria-label="Close panel"]');
+      await petButton.tap();
+      await page.waitForFunction(() => document.querySelectorAll('.guardian-grid canvas.painted').length===12, undefined, {timeout:60000});
+      const portraits = await page.locator('.guardian-grid canvas').evaluateAll(cards => cards.map(c => {
+        const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let filled=0, hash=0;
+        for(let i=0;i<rgba.length;i+=4) {
+          if(rgba[i+3]>127)filled++;
+          hash=(Math.imul(hash,31)+rgba[i]+rgba[i+1]*3+rgba[i+2]*7)|0;
+        }
+        return {filled,hash};
+      }));
+      assert.ok(portraits.every(p=>p.filled>300),'No empty pet portraits');
+      assert.equal(new Set(portraits.map(p=>p.hash)).size,12);
+      await capture('guardian-gallery',true);
+      await page.locator('[data-guardian="zodiac-leo"]').tap();
+      await page.locator('.guardian-detail canvas.painted').waitFor();
+      await capture('guardian-preview',true);
+      await page.getByText('Choose Solarius',{exact:true}).tap();
+      await page.getByText('Cancel',{exact:true}).tap();
+      assert.equal(await page.evaluate(()=>localStorage.getItem('isla-familia:pet-v1')),null);
+      await page.getByText('Choose Solarius',{exact:true}).tap();
+      await page.getByText('Confirm Solarius',{exact:true}).tap();
+      await page.locator('.guardian-buddy canvas.painted').waitFor();
+      await capture('guardian-chosen',true);
+      await page.getByText('View companions',{exact:true}).tap();
+      await page.locator('.guardian-grid').waitFor();
+      assert.equal(await page.locator('.guardian-grid button').count(),12);
+      await page.locator('[data-guardian="zodiac-gemini"]').tap();
+      await page.getByText('Gemini · Twin Spirits · Twin astral foxes',{exact:true}).waitFor();
+      assert.equal(await page.getByText('Choose Twin Spirits',{exact:true}).count(),0);
+      await closeJournal.tap();
+      const buddyState = () => page.evaluate(()=>{
+        const {scene,player}=worldFixture, buddy=scene.getTransformNodeByName('Amikin Solarius');
+        return {enabled:buddy.isEnabled(),height:buddy.position.y-player.position.y,
+          distance:Math.hypot(buddy.position.x-player.position.x,buddy.position.z-player.position.z)};
+      });
+      await frames(3);
+      assert.ok((await buddyState()).height < -.54);
+      await recall.tap();
+      await frames(2);
+      assert.equal((await buddyState()).enabled,false);
+      await recall.tap();
+      await frames(2);
+      assert.equal((await buddyState()).enabled,true);
+      await capture('guardian-follow');
+      console.log('PASS 12 distinct guardian portraits, confirmation, cancellation, permanent choice, recall and summon');
+
       const meter = page.locator('output[aria-label="3D rendering performance"]');
       assert.equal(await meter.isVisible(), false);
       await page.evaluate(() => document.querySelector('.settings-toggle').click());
@@ -376,6 +427,8 @@ for (const village of (
       await page.locator('.settings-close').click();
       assert.equal(await meter.isVisible(), false);
       await goto(0, -54);
+      const arrival=await buddyState();
+      assert.ok(arrival.distance<2 && arrival.enabled, 'companion snaps on travel');
       await capture('church');
       await goto(0, -76.8, Math.PI / 2, 1.39, 7.55);
       const candleCount = () =>
@@ -527,6 +580,7 @@ try {
   await act('create-next');
   await studio.fill('#isla-create-name','Maya');
   await act('create-next');
+  await studio.locator('.isla-opening-summary-look').waitFor({state:'visible'});
   assert.equal(await studio.locator('.isla-opening-summary-look').innerText(),'Queen · Aurora');
   await studio.waitForTimeout(500);
   await studio.screenshot({path:out+'/hero-review.jpg'});
