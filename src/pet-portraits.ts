@@ -9,6 +9,7 @@ export function portraits() {
   let engine:Engine|undefined;
   let scene:Scene|undefined;
   let failed=false;
+  const cache=new Map<string,HTMLCanvasElement>();
   let frame=0;
   function stop(){
     cancelAnimationFrame(frame);
@@ -19,6 +20,14 @@ export function portraits() {
     stop();
     let index=0;
     function next(){
+      while(!animated && index<items.length){
+        const {pet,canvas}=items[index];
+        const image=cache.get(pet.id);
+        if(!image)break;
+        canvas.getContext('2d')?.drawImage(image,0,0);
+        canvas.classList.add('painted');
+        index++;
+      }
       const item=items[index++];
       if(!item || failed || !item.canvas.isConnected)return;
       const {canvas,pet}=item;
@@ -29,38 +38,65 @@ export function portraits() {
         if(!world.activeCamera){
           world.clearColor=new Color4(0,0,0,0);
           const light=new HemisphericLight('studio',new Vector3(-.4,1,.75),world);
-          light.intensity=1.24;
+          light.groundColor.set(.64,.55,.69);light.intensity=1.08;
           const camera=new FreeCamera('portrait',new Vector3(0,.95,3),world);
           camera.minZ=.05;
           world.activeCamera=camera;
         }
         const model=buildPetModel(world,pet);
+        const parts=model.root.getChildMeshes();
         model.flap(0);
         const {min,max}=model.root.getHierarchyBoundingVectors(true);
         const center=min.add(max).scale(.5);
         const span=Math.max(max.x-min.x,max.y-min.y,max.z-min.z,.8);
         const camera=world.activeCamera as FreeCamera;
-        camera.position.set(0,center.y+span*.23,span*1.58);
+        camera.position.set(0,center.y+span*.23,span*1.41);
         camera.setTarget(center);
         const ctx=canvas.getContext('2d')!;
         let last=-100;
+        const started=performance.now();
+        const profile=pet.id==='zodiac-pisces'?.76:pet.id==='zodiac-sagittarius'?.69:
+          pet.id==='zodiac-gemini'?.04:pet.id==='zodiac-aquarius'||pet.id==='zodiac-capricorn'?.57:.24;
+        let pointer=-1,prevX=0,rotation=profile,manual=false;
         const motion=animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
         function paint(now:number){
           if(!canvas.isConnected)return;
           if(now-last>=50){
             last=now;
-            model.flap(now/1000);
-            model.root.rotation.y=.23+.43*Math.sin(now*.001);
+            const elapsed=motion?Math.max(0,now-started)*.001:0;
+            model.flap(elapsed);
+            model.root.rotation.y=manual?rotation:profile+.49*Math.sin(elapsed);
             world.render();
+            // Shader compilation can span frames on mobile. Do not cache an empty frame.
+            if(!parts.every(part=>part.isReady(true))){
+              if(now-started>8000){model.root.dispose();frame=requestAnimationFrame(next);return;}
+              last=-100;frame=requestAnimationFrame(paint);return;
+            }
             ctx.clearRect(0,0,canvas.width,canvas.height);
             ctx.drawImage(stage,0,0,canvas.width,canvas.height);
             canvas.classList.add('painted');
           }
           if(motion)frame=requestAnimationFrame(paint);
-          else {
+          else if(!animated){
+            cache.set(pet.id,canvas);
             model.root.dispose();
             if(index<items.length)frame=requestAnimationFrame(next);
           }
+        }
+        if(animated){
+          canvas.style.touchAction='none';
+          canvas.onpointerdown=e=>{
+            pointer=e.pointerId;
+            canvas.setPointerCapture(pointer);
+            prevX=e.clientX;
+            rotation=model.root.rotation.y;manual=true;
+          };
+          canvas.onpointermove=e=>{
+            if(e.pointerId!==pointer)return;
+            rotation+=(e.clientX-prevX)*.026;prevX=e.clientX;
+            if(!motion){cancelAnimationFrame(frame);last=-100;frame=requestAnimationFrame(paint);}
+          };
+          canvas.onlostpointercapture=()=>{pointer=-1;};
         }
         paint(0);
       }catch(error){
@@ -71,5 +107,5 @@ export function portraits() {
     }
     frame=requestAnimationFrame(next);
   }
-  return {draw,stop,dispose(){stop();engine?.dispose();engine=undefined;failed=false;}};
+  return {draw,stop,dispose(){stop();engine?.dispose();engine=undefined;cache.clear();failed=false;}};
 }

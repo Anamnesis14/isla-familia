@@ -714,7 +714,7 @@ engine.runRenderLoop(() => {
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
-  skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried);
+  skills.update(dt,!blocked && expedition?.state.mode==='land' && !expedition.carried,expedition?.pose??'land');
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');

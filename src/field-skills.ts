@@ -162,6 +162,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   let chosenId: string | null = null;
   let xp = 0;
   let snap = true;
+  let stillTime = 0;
   let following = false;
   let guard = 0,
     dash = 0,
@@ -270,7 +271,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       model?.root.dispose();
       model = buildPetModel(scene, PET_BY_ID[id]);
       model.root.position.copyFrom(player.position);
-      model.root.setEnabled(land);
+      snap = true;
+      model.root.setEnabled(land || id.startsWith('zodiac-'));
       return true;
     },
     guard() {
@@ -290,7 +292,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       following = true;
       return true;
     },
-    update(dt: number, allowed: boolean) {
+    update(dt: number, allowed: boolean, pose: 'land'|'swim'|'dive'|'ride'='land') {
       time += dt;
       land = allowed;
       dash = land ? Math.max(0, dash - dt) : 0;
@@ -311,19 +313,29 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         fz = Math.cos(rot),
         rx = Math.cos(rot),
         rz = -Math.sin(rot);
-      const targetX = p.x - fx * 1.45 + rx * 1.05;
-      const targetY = p.y - (land ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3);
-      const targetZ = p.z - fz * 1.45 + rz * 1.05;
+      // Travel pose sets the altitude. An open menu pauses actions only.
+      const behind = guardian ? .86 : 1.45;
+      const beside = guardian ? 1.19 : 1.05;
+      const targetX = p.x - fx * behind + rx * beside;
+      const targetY = p.y - (pose === 'land' ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3);
+      const targetZ = p.z - fz * behind + rz * beside;
       const gap = Math.hypot(targetX - model.root.position.x, targetZ - model.root.position.z);
       // Smooth pursuit during walking/running; snap safely after fast travel or large teleports.
-      const blend = snap || gap > 18 ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 5 ? 9 : 5));
+      const jump = snap || gap > 12 || Math.abs(targetY - model.root.position.y) > 4;
+      const blend = jump ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 2 ? 10 : 6));
       model.root.position.set(
         model.root.position.x + (targetX - model.root.position.x) * blend,
         model.root.position.y + (targetY - model.root.position.y) * blend,
         model.root.position.z + (targetZ - model.root.position.z) * blend,
       );
       snap = false;
-      model.root.rotation.y = rot;
+      // Catch up along the shortest arc, turning back to greet the explorer at rest.
+      stillTime = jump || gap > .19 ? 0 : stillTime + dt;
+      const idleTurn = guardian ? Math.min(1, Math.max(0, (stillTime-.55)/.7)) : 0;
+      const yaw = rot - idleTurn*2.37;
+      const delta = yaw - model.root.rotation.y;
+      model.root.rotation.y += Math.atan2(Math.sin(delta),Math.cos(delta)) *
+        (jump ? 1 : 1-Math.exp(-9*dt));
       model.flap(time);
       if (pendingLevel) {
         const level = pendingLevel;

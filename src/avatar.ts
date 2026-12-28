@@ -118,8 +118,13 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     clearAttachments();
     const baseMeshes=root.getChildMeshes();
     for(const mesh of baseMeshes)mesh.isVisible=true;
-    if(look.archetype.startsWith("hero-")){
-      const character=buildHero(pivot,root,look,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female');
+    // Render older class saves with the same sculpt as the studio, without
+    // rewriting saved outfits or converting unrelated characters.
+    const legacy = new Map([['wizard','wizard'],['archer','archer'],['knight','sword'],
+      ['princess','prince'],['king','king']]).get(look.archetype);
+    if(look.archetype.startsWith("hero-")||legacy){
+      const visual=legacy?{...look,archetype:'hero-'+legacy+'-0'}:look;
+      const character=buildHero(pivot,root,visual,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female');
       attachments.push(character);
       for(const mesh of baseMeshes)mesh.isVisible=false;
       return;

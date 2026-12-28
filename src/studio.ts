@@ -62,7 +62,7 @@ export function createStudio(engine:Engine){
     }
     const {image,id,item}=pending;
     portraitMount.setEnabled(true);mount.setEnabled(false);stage.setEnabled(false);stars.setEnabled(false);
-    camera.setTarget(new Vector3(0,.623,0));camera.radius=2.38;camera.beta=1.5;
+    camera.setTarget(new Vector3(0,.536,0));camera.radius=2.12;camera.beta=1.5;
     scene.render();
     if(item.root.getChildMeshes().every(m=>m.isReady(true))){
       const source=engine.getRenderingCanvas()!,tile=document.createElement('canvas');
@@ -82,8 +82,8 @@ export function createStudio(engine:Engine){
     if(!review)portrait();
     const step=document.querySelector<HTMLElement>('.hero-options')?.dataset.step;
     const face=!review&&Number(step)>=2&&Number(step)<=8;
-    camera.setTarget(new Vector3(0,face?.553:.053,0));
-    camera.beta=face?1.52:1.415;camera.radius=radius*(face?.533:1.015);
+    camera.setTarget(new Vector3(0,face?.607:.077,0));
+    camera.beta=face?1.52:1.415;camera.radius=radius*(face?.443:.88);
     mount.rotation.y=yaw+(review?.42*Math.sin(time*.7):0);
     stars.position.y=Math.sin(time*.55)*.118;
     hero!.animate(time,false);

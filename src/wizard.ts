@@ -1,84 +1,9 @@
-import { Curve3, Color3, Quaternion, Mesh, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
+import {Part} from './sculpt';
+import { dressHero } from './hero-weave';
+import { Curve3, Color3, Quaternion, Mesh, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import type { AbstractMesh } from '@babylonjs/core';
 import type { Attachment, CharacterLook } from './character-look';
 
-// A continuous stack of elliptical sections. Each animated part shares one
-// vertex-colour material, including its embroidery, straps and metalwork.
-type Ring=[number,number,number,number?,number?];
-class Part {
-  p:number[]=[]; c:number[]=[]; indices:number[]=[];
-  shape(hex:string,rings:Ring[],n=20,angle=0,x=0,y=0,z=0,wave=0){
-    const tint=Color3.FromHexString(hex);
-    const cos=Math.cos(angle),sin=Math.sin(angle);
-    for(let i=0;i<rings.length;i++){
-      const [h,a,b,u=0,v=0]=rings[i];
-      for(let j=0;j<n;j++){
-        const t=j*2*Math.PI/n,dx=u+a*Math.cos(t),dy=h+wave*Math.sin(2*t+.6);
-        const k=this.p.length/3;
-        this.p.push(x+dx*cos-dy*sin,y+dy*cos+dx*sin,z+v+b*Math.sin(t));
-        this.c.push(tint.r,tint.g,tint.b,1);
-        if(i){const q=j===n-1?k+1-n:k+1;this.indices.push(k-n,k,q,q,q-n,k-n);}
-      }
-    }
-  }
-  oval(color:string,x:number,y:number,z:number,a:number,b:number,d:number,angle=0,n=12){
-    const rings:Ring[]=[];
-    for(let i=0;i<=8;i++){
-      const t=Math.PI*i/8;
-      rings.push([-b*Math.cos(t),a*Math.sin(t),d*Math.sin(t)]);
-    }
-    this.shape(color,rings,n,angle,x,y,z);
-  }
-  // A tapered sweep for hair locks, piping and curved blades.
-  sweep(color:string,points:number[][],depth=.7,n=8){
-    const tint=Color3.FromHexString(color);
-    // Two corner-cutting passes keep the tapered silhouettes smooth in profile.
-    if(points.length>4){
-      for(let pass=0;pass<2;pass++){
-        const smooth=[points[0]];
-        for(let i=1;i<points.length;i++){
-          const a=points[i-1],b=points[i];
-          for(const t of [.25,.75])smooth.push(a.map((v,k)=>v+(b[k]-v)*t));
-        }
-        points=[...smooth,points[points.length-1]];
-      }
-    }
-    points.forEach(([x,y,z,r],i)=>{
-      const a=points[Math.max(0,i-1)],b=points[Math.min(i+1,points.length-1)];
-      const theta=Math.atan2(b[1]-a[1],b[0]-a[0]);
-      for(let j=0;j<n;j++){
-        const t=j*2*Math.PI/n,k=this.p.length/3,u=r*Math.cos(t);
-        this.p.push(x-u*Math.sin(theta),y+u*Math.cos(theta),z+r*depth*Math.sin(t));
-        const v=.74+.26*Math.sin(t)**2;
-        this.c.push(tint.r*v,tint.g*v,tint.b*v,1);
-        if(i){const q=j===n-1?k+1-n:k+1;this.indices.push(k-n,q,k,q,k-n,q-n);}
-      }
-    });
-  }
-  lock(color:string,path:Vector3[],width:number){
-    const tint=Color3.FromHexString(color);
-    for(let i=0;i<path.length;i++){
-      const t=i/(path.length-1),p=path[i];
-      const tangent=path[Math.min(path.length-1,i+1)].subtract(path[Math.max(0,i-1)]).normalize();
-      const axis=Vector3.Cross(tangent,new Vector3(0,0,1)).normalize();
-      const r=width*(1-t**3);
-      for(let j=0;j<10;j++){
-        const a=j*Math.PI/5,u=r*Math.cos(a),v=r*Math.sin(a),k=this.p.length/3;
-        this.p.push(p.x+axis.x*u,p.y+axis.y*u,p.z+v);
-        const light=.59+.47*Math.abs(Math.sin(a))+.15*Math.sin(11*t);
-        this.c.push(tint.r*light,tint.g*light,tint.b*light,1);
-        if(i){const q=j===9?k-9:k+1;this.indices.push(k-10,k,q,q,q-10,k-10);}
-      }
-    }
-  }
-  finish(name:string,parent:TransformNode,mat:StandardMaterial){
-    const mesh=new Mesh(name,parent.getScene()),data=new VertexData(),normals:number[]=[];
-    VertexData.ComputeNormals(this.p,this.indices,normals);
-    data.positions=this.p;data.indices=this.indices;data.colors=this.c;data.normals=normals;
-    data.applyToMesh(mesh);mesh.parent=parent;mesh.material=mat;mesh.isPickable=false;
-    return mesh;
-  }
-}
 export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:CharacterLook,female:boolean):Attachment{
   const [,role,variant]=look.archetype.split('-');
   const royal=role==='king'||role==='prince',heavy=role==='sword';
@@ -94,47 +19,68 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   const accent=boxing?(female?'#f9ac37':'#8c2629'):silk;
   const head=new Part(),body=new Part(),eyes=new Part();
   const hair=look.hair==='#354267'?'#292448':look.hair,shine=Color3.Lerp(Color3.FromHexString(hair),Color3.White(),.19).toHexString();
-  const cut=look.cut??({wizard:'swept',archer:'tail',sword:'spikes',ninja:'tail',prince:'swept',king:'waves',brawler:'spikes'}[role]||'swept');
+  const cut=look.cut??(female?'tail':'swept');
   const face=look.face??'round';
-  head.oval(look.skin,0,0,.035,.488,.443,.446,0,32);
+  // Rounded cheeks narrow toward the jaw. Bake a soft peach gradient
+  // into the skin around the temples and under the fringe.
+  head.shape(look.skin,[[-.411,0,0,0,.112],[-.389,.157,.173,0,.117],
+    [-.342,.277,.268,0,.098],[-.265,.386,.351,0,.07],
+    [-.165,.461,.401,0,.058],[-.035,.485,.432,0,.043],
+    [.132,.478,.419,0,.03],[.269,.432,.375,0,.019],[.371,.311,.276],[.423,0,0]],36);
+  for(let i=0;i<head.p.length/3;i++){
+    const [x,y,z]=head.p.slice(i*3,i*3+3);
+    const glow=Math.exp(-(((Math.abs(x)-.288)/.147)**2+((y+.158)/.081)**2));
+    const k=.84+.16*Math.max(0,z/.462);
+    head.c[4*i]*=k*(1+.09*glow);
+    head.c[4*i+1]*=k*(1-.18*glow);
+    head.c[4*i+2]*=k*(1-.13*glow);
+  }
   head.oval(hair,0,.09,-.087,.515,.458,.442,0,28);
-  head.oval(look.skin,0,-.112,.453,.035,.033,.034);
+  head.oval(look.skin,0,-.124,.458,.029,.026,.029);
   for(const s of [-1,1]){
     head.oval(look.skin,s*.466,-.055,.02,.085,.109,.085);
-    head.oval(gold,s*.498,-.145,.062,.036,.045,.036);
+    head.oval('#b76d50',s*.486,-.067,.092,.045,.057,.022);
+    if(female&&royal)head.oval(cream,s*.5,-.174,.108,.031,.04,.03);
     head.oval(hair,s*.421,.065,.19,.091,.215,.108,s*.18);
     if(female){
       head.shape(hair,[[-.345,0,0,s*.384,.134],[-.21,.075,.082,s*.449,.109],[.015,.113,.125,s*.455,.128],[.21,.085,.088,s*.426,.17]]);
-      head.oval(gold,s*.497,-.177,.182,.043,.043,.029);
+
     }
     if(cut==='waves'){
       head.oval(hair,s*.453,-.16,-.19,.145,.31,.148,-s*.24);
       head.oval(gold,s*.427,-.038,-.19,.152,.049,.155);
     }
-    const x=s*.173;
-    for(let k=0;k<4;k++)head.oval('#b96242',s*(.104+k*.041),-.116-.009*(k%2),.464-k*.016,.007,.007,.007,0,6);
-    eyes.oval('#fff7ea',x,-.03,.423,.119,.111,.048);
-    eyes.sweep('#291935',[[x-s*.111,-.004,.466,.003],[x-s*.081,.052,.465,.013],[x,.078,.457,.019],[x+s*.085,.06,.439,.02],[x+s*.13,.081,.402,.001]]);
-    eyes.oval('#291935',x,-.035,.442,.076,.102,.033);
-    eyes.oval(look.eyes,x,-.046,.461,.059,.082,.024);
-    eyes.oval('#251930',x,-.019,.481,.039,.056,.018);
-    eyes.oval('#ffffff',x-.019,.011,.5,.021,.024,.011);
-    eyes.oval(cream,x+.023,-.081,.482,.011,.011,.007);
-    head.oval(hair,x,.107,.432,.076,.018,.017,s*(look.expression==='brave'?.32:-.1));
-    head.oval('#e68b7e',s*.264,-.141,.382,.057,.023,.014);
-    head.oval('#713540',s*.027,-.174,.444,.034,.012,.011,s*(look.expression==='brave'?0:look.expression==='shy'?-.22:.31));
-    if(look.expression==='bright')head.oval('#b75053',0,-.19,.445,.041,.021,.009);
-    if(look.expression==='shy')head.oval('#ff787a',s*.28,-.137,.381,.073,.03,.024);
+    const x=s*.179;
+    for(let k=0;k<5;k++){
+      const fx=.106+k*.043;
+      head.oval('#bd684a',s*fx,-.151-.017*(k%2),.058+.409*Math.sqrt(1-(fx/.461)**2),.006,.006,.005,0,6);
+    }
+    // The lids, iris and reflected points shrink as one during a blink.
+    eyes.oval('#fff7ea',x,-.044,.423,.135,.105,.05);
+    eyes.oval('#201532',x,-.044,.451,.078,.099,.033);
+    eyes.oval(look.eyes,x,-.057,.47,.068,.085,.023);
+    eyes.oval('#21172f',x,-.027,.486,.05,.068,.015);
+    eyes.oval('#ffffff',x-.023,.012,.503,.019,.021,.008);
+    eyes.oval('#c5ebff',x+.026,-.089,.494,.009,.009,.005);
+    eyes.sweep('#241529',[[x-s*.128,-.03,.461,.004],[x-s*.085,.05,.47,.014],[x,.084,.459,.02],[x+s*.101,.046,.446,.024],[x+s*.138,-.021,.402,.01]]);
+    if(female)eyes.sweep('#241529',[[x+s*.088,.036,.452,.015],[x+s*.153,.056,.412,.004]]);
+    head.sweep(hair,[[s*.081,.125,.46,.012],[s*.146,.161,.454,.023],[s*.219,.161,.425,.019],[s*.297,.128,.377,.006]]);
+    if(look.expression==='shy')head.oval('#f88c80',s*.275,-.166,.389,.047,.014,.009);
   }
-  // Pointed, swept locks share curved roots under the crown and taper at the tips.
+  // The long fringe sweeps away from the brow.
+  head.sweep(hair,[[-.113,.341,.224,.09],[-.034,.338,.4,.115],[.062,.297,.454,.101],[.071,.165,.482,.073],[.045,.047,.507,.043],[-.028,.006,.503,0]],.63,12);
+  const smile=look.expression==='brave'?.008:look.expression==='shy'?.014:.028;
+  head.sweep('#783528',[[-.102,-.229+smile,.433,.007],[-.078,-.224,.437,.009],[0,-.232,.441,.01],[.078,-.224,.437,.009],[.102,-.229+smile,.433,.007]]);
+  if(look.expression==='bright')head.oval('#a63b45',0,-.236,.437,.061,.021,.012);
   const spikes=cut==='spikes',underHat=role==='wizard'||royal;
   // Curved bangs and temple locks frame the eyes without covering the brows.
   for(let i=-3;i<=3;i++){
     const x=i*.128,e=Math.abs(i)/3,z=.431-.194*e*e;
     const sign=i<=0?-1:1;
     const tip=(i===0?.002:.107+.06*Math.cos(i*2.31))-.145*e**5+(spikes?.035:0);
-    head.sweep(hair,[[x*.42-.103,.449,.075,.055],[x*.73-.052,.396,z-.122,.138],[x,.302,z-.018,.133],[x+sign*.035,.214-e*.069,z+.015,.091],[x+sign*.078,tip+.062,z+.043,.051],[x+sign*.051,tip,z+.038,0]],.72,12);
-    head.sweep(shine,[[x-.04,.359,z+.046,0],[x,.31,z+.083,.017],[x+.027,.268,z+.088,0]]);
+    head.sweep(hair,[[x*.42-.137,.449,.075,.055],[x*.73-.052,.396,z-.122,.138],[x,.302,z-.018,.133],[x+sign*.035,.214-e*.069,z+.015,.091],[x+sign*.105,tip+.062,z+.043,.051],[x+sign*.051,tip,z+.038,0]],.72,12);
+    const k=.032*sign;
+    head.sweep(shine,[[x-k,.36,z+.057,0],[x,.293,z+.084,.01],[x+k,.241,z+.087,0]]);
   }
   for(const side of [-1,1]){
     for(let i=0;i<4;i++){
@@ -143,6 +89,10 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
   }
   if(!underHat){
+    for(const s of [-1,1]){
+      head.sweep(hair,[[s*.067,.353,.126,.06],[s*.286,.478,.166,.139],[s*.49,.354,.113,.102],[s*.611,.355,.069,.043],[s*.695,.453,.035,0]],1.12,10);
+      head.sweep(hair,[[s*.272,.243,.262,.105],[s*.396,.19,.221,.116],[s*.526,.064,.189,.082],[s*.668,.084,.172,.044],[s*.715,.164,.139,0]],.96,9);
+    }
     for(let i=-2;i<=2;i++){
       const x=i*.123,h=(spikes?.704:.643)-Math.abs(i)*.041;
       head.sweep(hair,[[x,.282,-.1,.14],[x+.061,.441,.021,.145],[x+.011,h-.108,.092,.099],[x-.114,h-.067,.118,.048],[x-.153,h,.094,0]],1.33);
@@ -170,7 +120,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       const path=Curve3.CreateCatmullRomSpline([
         new Vector3(-.27,.29,-.29),new Vector3(-.54,.38-k*.064,-.35),
         new Vector3(-.71-k*.061,.045,-.49),new Vector3(-.58-k*.072,-.31,-.53),
-        new Vector3(-.76-k*.058,-.64,-.49),new Vector3(-.63-k*.052,-.93+k*.08,-.42),
+        new Vector3(-.84-k*.058,-.64,-.49),new Vector3(-.63-k*.052,-.93+k*.08,-.42),
         new Vector3(-.81-k*.054,-1.04+k*.09,-.37)
       ],4).getPoints();
       head.lock(k===1?shine:hair,path,.155-k*.015);
@@ -216,80 +166,26 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     for(let k=0;k<5;k++){const a=k*1.257;head.oval(cream,-.377+.056*Math.sin(a),.335+.056*Math.cos(a),.356,.034,.054,.026,-a);}
     head.oval(gold,-.377,.335,.392,.036,.034,.021);
   }
+  if(role==='wizard'){
+    sun(head,-.2,.573,.3,.091);
+    head.sweep(gold,[[.469,.842,0,.01],[.469,.741,0,.009]]);
+    sun(head,.469,.705,0,.058);
+    for(let i=0;i<8;i++){
+      const a=i*Math.PI/4;
+      head.oval(gold,.433*Math.cos(a),.408,.422*Math.sin(a),.022,.023,.021,0,6);
+    }
+    for(let i=-4;i<=4;i++){
+      const a=i*.293;
+      const z=.427*Math.cos(a);
+      head.oval(gold,.433*Math.sin(a),.402,z,.017,.025,.017,.56,6);
+    }
+  }
   const skull=head.finish('Wizard • fitted hat and head',root,mat);
   skull.scaling.set(face==='oval'?1:face==='soft'?1.16:1.095,face==='oval'?1.105:1.02,1.065);
-  skull.scaling.scaleInPlace(.755);
-  skull.position.y=1.563;
+  skull.scaling.scaleInPlace(.665);
+  skull.position.y=1.66;
   const gaze=eyes.finish('Wizard • eyes',skull,mat);
-  body.oval(look.skin,0,1.23,0,.165,.161,.155);
-  if(role==='wizard'){
-  // Layered bell-shaped travelling robe, waist sash and capelet.
-  body.shape(silk,[[.425,0,0],[.43,.406,.328],[.49,.409,.33],[.72,.33,.27],[.814,.283,.247],[1.04,.35,.287],[1.18,.308,.227],[1.275,.155,.14],[1.29,0,0]],28);
-  body.shape(gold,[[.455,.416,.338],[.484,.417,.34]],28);
-  body.shape(dark,[[.505,.41,.33],[.554,.396,.322]],28);
-  body.shape(leather,[[.746,.333,.284],[.858,.314,.272]],24);
-  jewel(body,0,.8,.291,.066);
-  body.shape(dark,[[1.011,.438,.327],[1.126,.397,.309],[1.265,.217,.214]],28);
-  body.shape(gold,[[1.01,.445,.337],[1.038,.438,.335]],28);
-  body.oval(cream,0,1.219,0,.335,.102,.277);
-  jewel(body,0,1.13,.313,.073);
-  for(const s of [-1,1])body.oval(gold,s*.158,.61,.282,.016,.096,.014,s*.32);
-  for(const side of [-1,1]){
-    body.oval(cream,side*.065,.96,.278,.075,.182,.024,.16*side);
-    body.oval(gold,side*.154,.985,.267,.016,.154,.036,-side*.3);
-  }
-  if(female){
-    body.shape(silk,[[.239,0,0],[.253,.461,.351],[.464,.38,.304]],32);
-    body.shape(gold,[[.265,.465,.354],[.288,.458,.349]],32);
-  }
-  }else{
-    const tunic=archer||role==='prince'||(female&&royal)?cream:heavy?steel:ninja?ink:boxing&&female&&silk==='#e49b21'?'#b24929':silk;
-    const length=royal?.406:.556;
-    body.shape(tunic,[[length,0,0],[length+.01,.386,.319],[.769,.298,.261],[1.039,.341,.292],[1.178,.314,.255],[1.264,.174,.151],[1.26,0,0]],28);
-    body.shape(royal?gold:dark,[[length+.021,.389,.322],[length+.064,.376,.32]],28);
-    body.shape(leather,[[.746,.321,.28],[.845,.319,.282]],24);
-    jewel(body,0,.796,.3,.061);
-    body.oval(royal?cream:accent,0,1.191,0,.368,.126,.317);
-    body.oval(royal?gold:accent,0,1.125,0,.357,.067,.314);
-    if(royal||heavy){
-      body.shape(heavy?accent:dark,[[.27,0,0],[.29,royal?.535:.47,.105],[.58,.404,.133],[1.099,.389,.15],[1.217,.221,.092]],24,0,0,0,-.253);
-      body.shape(gold,[[.29,royal?.54:.476,.111],[.322,royal?.535:.47,.115]],24,0,0,0,-.253);
-      for(const side of [-1,1]){
-        body.oval(gold,.135*side,.996,.265,.023,.159,.026,-side*.36);
-        body.oval(heavy?'#dce7f4':gold,side*.353,1.086,0,.16,.106,.211);
-        if(role==='king')for(let j=0;j<6;j++)body.oval(cream,side*(.04+j*.062),1.109+j*.014,.301-j*.026,.073,.076,.068);
-      }
-      jewel(body,0,1.117,.331,.079);
-    }
-    if(role==='archer'||role==='ninja'||role==='brawler'){
-      body.oval(role==='brawler'?cream:leather,0,.98,.291,.046,.313,.023,.756);
-      if(ninja)for(const s of [-1,1])body.sweep(accent,[[0,1.21,-.22,.112],[s*.394,1.088,-.284,.106],[s*.682,1.001,-.263,.109],[s*.866,1.043,-.19,.085],[s*1.074,.894,-.122,0]],.36);
-      if(role==='archer'){
-        body.shape(leather,[[-.456,.115,.115],[.476,.125,.128]],14,-.45,.045,.932,-.373);
-        for(let i=-1;i<=1;i++){
-          body.oval(gold,.373+i*.09,1.486,-.384,.018,.286,.019,-.45);
-          body.oval(silk,.462+i*.09,1.668,-.384,.054,.129,.035,-.45);
-        }
-      }
-    }
-    if(ninja){
-      for(const s of [-1,1]){
-        const a=-s*.73;
-        const blade=(color:string,y:number,w:number,h:number)=>body.oval(color,s*.667*y,.949+.745*y,-.446-s*.046,w,h,.058,a,10);
-        blade(ink,-.14,.08,.792);blade(gold,.497,.218,.038);
-        blade(leather,.69,.052,.21);blade(gold,.897,.067,.053);
-      }
-    }
-    if(role==='archer'){
-      body.oval(silk,0,1.169,.184,.374,.119,.194);
-      body.oval(dark,0,1.111,.224,.343,.069,.152);
-      body.oval(silk,-.365,.947,-.271,.095,.464,.055,-.564);
-    }
-    if(variant==='1')body.oval(cream,.011,.952,.309,.041,.252,.02,-.72);
-    if(variant==='2')for(const s of [-1,1])body.oval(gold,s*.196,.944,.246,.034,.181,.038,-s*.32);
-  }
-  if(variant==='1')body.oval(gold,.247,.775,.189,.102,.109,.071);
-  if(variant==='2')for(const s of [-1,1])body.oval(cream,s*.312,1.078,.164,.107,.078,.104);
+  body.oval(look.skin,0,1.342,0,.11,.155,.112);
   function sun(p:Part,x:number,y:number,z:number,r:number){
     for(let k=0;k<8;k++){
       const a=k*Math.PI/4;
@@ -297,100 +193,62 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
     p.oval('#f7ac36',x,y,z+.01,r*.51,r*.51,r*.26);
   }
-  if(heavy||royal) sun(body,0,.991,.304,.092);
-  if(ninja||boxing){
-    body.shape(accent,[[.73,.352,.311],[.789,.363,.311],[.866,.352,.31]],24);
-    body.oval(accent,.163,.791,.289,.083,.071,.069);
-    body.sweep(accent,[[.169,.786,.303,.067],[.301,.697,.233,.08],[.431,.52,.112,.067],[.593,.45,.049,.008]]);
-  }
-  if(archer||ninja||role==='wizard'){
-    body.oval(leather,.273,.711,.203,.117,.129,.089,.13);
-    body.oval('#ab6840',.273,.77,.263,.114,.053,.041);
-    body.oval(gold,.272,.75,.309,.023,.025,.01);
-  }
-  // Embroidered border with a raised gold hem, fluted over-skirt and petals.
-  if(female&&(royal||archer||heavy)){
-    const hem=royal?.183:.417,r=royal?.598:.428;
-    const cloth=silk;
-    body.shape(cloth,[[hem,0,0],[hem+.01,r,.41],[hem+.12,r*.945,.39],[.61,.388,.362],[.725,.336,.309],[.76,.314,.288]],48,0,0,0,0,.018);
-    body.shape(gold,[[hem+.018,r+.008,.42],[hem+.037,r+.004,.418]],48,0,0,0,0,.018);
-    for(let i=0;i<14;i++){
-      const a=2*Math.PI*i/14;
-      body.oval(cream,(r-.014)*Math.cos(a),hem+.084+.018*Math.sin(2*a+.6),.404*Math.sin(a),.023,.046,.017,.22,6);
-    }
-  }
-  if(royal&&role==='king'){
-    for(let i=-3;i<=3;i++)body.oval(gold,.076*i,1.032+.01*i*i,.316-.009*i*i,.043,.042,.018);
-  }
-  if(royal||role==='wizard'||heavy){
-    const base=royal&&female?.292:role==='wizard'?.547:.631;
-    for(let i=-3;i<=3;i++){
-      const t=i*.32,w=royal&&female?.568:.37,z=royal&&female?.402:role==='wizard'?.329:.316;
-      body.sweep(gold,[[w*Math.sin(t-.13),base+.028,z*Math.cos(t-.13),.009],[w*Math.sin(t),base-.012,z*Math.cos(t),.012],[w*Math.sin(t+.13),base+.028,z*Math.cos(t+.13),.009]],.9,5);
-    }
-  }
-  if(role==='prince'&&!female){
-    body.sweep(silk,[[.25,1.16,.24,.088],[.383,1.108,.19,.097],[.445,.899,-.132,.121],[.508,.506,-.264,.148],[.63,.287,-.265,.054]]);
-    sun(body,.256,1.14,.274,.069);
-  }
-  // Pleated back panels wrap around the hips. Vertex colors bake in the
-  // deep folds, fine gold piping and woven diamond border without textures.
-  function mantle(y0:number,y1:number,width:number,depth:number,base:string,span:number){
-    const dye=Color3.FromHexString(base),thread=Color3.FromHexString(gold);
-    const rows=[0,.028,.045,.1,.162,.18,.35,.62,.82,1],n=64;
-    for(let i=0;i<rows.length;i++){
-      const v=rows[i];
-      for(let j=0;j<=n;j++){
-        const u=2*j/n-1,angle=u*span,fold=Math.cos(8*Math.PI*u);
-        const radius=1+.065*fold*(1-v);
-        const x=Math.sin(angle)*(width*(1-v)+.301*v)*radius;
-        const z=-Math.cos(angle)*(depth*(1-v)+.245*v)*radius-.082;
-        const y=y0+(y1-y0)*v+(.014*fold+.077*u*u)*(1-v);
-        const k=body.p.length/3;
-        body.p.push(x,y,z);
-        const border=i===1||i===5||j===1||j===n-1;
-        const motif=i>=2&&i<=4 && (i===3?j%4===0:j%4===2);
-        const color=border||motif?thread:dye;
-        const light=.84+.15*fold+.075*v;
-        body.c.push(color.r*light,color.g*light,color.b*light,1);
-        if(i&&j)body.indices.push(k-n-2,k-1,k,k,k-n-1,k-n-2);
-      }
-    }
-  }
-  if(royal||heavy||archer||role==='wizard'){
-    mantle(royal?.091:heavy?.238:archer?.43:.28,1.205,royal?.69:archer?.48:.55,
-      royal?.47:.364,silk,royal?1.96:role==='wizard'?2.19:1.76);
-  }
-  if(ninja||boxing){
-    const sash=ninja?silk:accent;
-    body.shape(sash,[[.72,.349,.302],[.785,.334,.301],[.838,.33,.294]],32,0,0,0,0,.024);
-    for(const s of [-1,1]){
-      body.oval(sash,-.175+s*.052,.764,.27,.065,.081,.061,-s*.66);
-      body.sweep(sash,[[-.17,.764,.272,.055],[-.266,.649,.29,.063],[-.357,.534,.278,.068],[-.424,.394+s*.06,.236,.049],[-.47,.321+s*.07,.21,.002]],.24);
-    }
-  }
+  // The clasp, quiver and sash are separate volumes above the woven cloth.
   if(role==='wizard'){
-    sun(head,-.213,.578,.235,.077);
-    head.sweep(gold,[[.469,.842,0,.01],[.469,.741,0,.009]]);
-    sun(head,.469,.705,0,.058);
-    for(const s of [-1,1]){
-      for(let i=0;i<4;i++){
-        const x=s*(.158+i*.062),y=.967+.024*Math.sin(i*3);
-        body.oval(gold,x,y,.288-.41*x*x,.013,.017,.011,0,6);
+    body.oval(gem,.193,.761,.171,.024,.061,.021);
+    body.oval(gold,.193,.819,.17,.031,.02,.027);
+  }
+  if(archer||ninja||heavy){
+    const scarf=heavy?silk:accent;
+    body.oval(scarf,0,1.301,-.027,.221,.08,.18);
+    body.oval(dark,0,1.282,-.03,.229,.048,.182);
+    if(ninja)for(const s of [-1,1]){
+      body.sweep(silk,[[.015,1.295,-.136,.056],[s*.178,1.239,-.248,.069],[s*.386,1.078,-.345,.093],[s*.56,1.028,-.485,.078],[s*.717,1.135,-.576,.059],[s*.849,1.027,-.619,0]],.29);
+      body.sweep(gold,[[s*.361,1.014,-.36,.007],[s*.526,.947,-.467,.008],[s*.672,1.056,-.54,.007],[s*.814,1.057,-.604,.002]]);
+      const blade=(color:string,y:number,w:number,h:number)=>body.oval(color,s*.667*y,1+.745*y,-.256-s*.049,w,h,.056,-s*.73,10);
+      blade(ink,-.114,.068,.706);blade(gold,.49,.128,.027);
+      blade(leather,.647,.044,.17);blade(gold,.795,.051,.029);
+      for(let i=0;i<4;i++)blade(accent,.542+.062*i,.047,.022);
+    }
+    if(archer){
+      const side=female?1:-1;
+      body.shape(leather,[[-.388,.092,.088],[.356,.124,.115]],16,-side*.56,side*.152,1.09,-.347);
+      body.shape(gold,[[.321,.126,.12],[.356,.129,.123]],16,-side*.56,side*.152,1.09,-.347);
+      for(let i=-1;i<=1;i++){
+        body.oval('#9d5a24',side*(.371+i*.073),1.458,-.337,.013,.199,.015,-side*.49);
+        body.oval(i===0?cream:silk,side*(.445+i*.073),1.581+i*.029,-.337,.04,.103,.024,-side*.49);
       }
     }
   }
-  if(archer||royal){
-    for(const side of [-1,1]){
-      const x=side*.22,y=1.159,z=archer?.359:.276;
-      for(let j=0;j<5;j++){
-        const a=j*2*Math.PI/5;
-        body.oval(cream,x+.034*Math.cos(a),y+.034*Math.sin(a),z,.033,.018,.013,a,7);
-      }
-      body.oval(gold,x,y,z+.012,.021,.021,.013,0,8);
+  if(ninja||boxing){
+    for(const s of [-1,1]){
+      body.oval(accent,-.164+s*.042,.927,.112,.056,.063,.051,-s*.66);
+      body.sweep(accent,[[-.164,.931,.112,.039],[-.249,.827,.129,.063],[-.299,.756,.174,.067],[-.381,.603+s*.064,.16,.051],[-.462,.48+s*.071,.112,.004]],.28);
+    }
+  }
+  if(!boxing&&!ninja){
+    // Braided border follows the scalloped edge of the cloak.
+    const radius=royal?.705:.482;
+    const y=royal?.105:role==='wizard'?.319:.273;
+    for(const lift of [.019]){
+      const chain=Array.from({length:43},(_,i)=>{
+        const a=(i/42-.5)*3.46,k=1+.048*Math.cos(14*a);
+        return [Math.sin(a)*(radius-lift*.25)*k,y+lift+.016*Math.cos(14*a),-.086-Math.cos(a)*(.448-lift*.29)*k,.008];
+      });
+      body.sweep(gold,chain,.95,5);
+    }
+    for(let i=-4;i<=4;i++){
+      const a=i*.32;
+      const x=Math.sin(a)*(radius-.031),z=-.088-Math.cos(a)*.442;
+      body.oval(gold,x,y+.102,z,.012,.029,.013,a,6);
+    }
+    if(!royal){
+      sun(body,0,.848,-.374,.105);
+      body.oval(gem,0,.848,-.39,.039,.041,.019);
     }
   }
   const torso=body.finish('Wizard • robe and harness',root,mat);
+  dressHero(torso,look,female);
   const nodes=new Map((rig?.getChildTransformNodes()??[]).map(n=>[n.name,n]));
   const arms:Mesh[]=[];
   let grip:Mesh|undefined,weapon:Mesh|undefined;
@@ -404,7 +262,23 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         const leatherGlove=heavy||ninja||archer;
         part.oval(leatherGlove?leather:look.skin,0,-.495,.021,.084,.099,.092);
         part.oval(leatherGlove?leather:look.skin,-s*.066,-.494,.086,.043,.059,.044,s*.3);
-        part.shape(cuff,[[-.421,.107,.106],[-.356,.105,.102],[-.235,.112,.114],[-.195,.135,.133],[-.088,.14,.138],[.017,.129,.128],[.084,0,0]]);
+        const short=archer||boxing||royal&&female;
+        const sleeve=short?-.18:-.421;
+        part.shape(cuff,[[sleeve,short?.148:.107,short?.148:.106],[-.105,.141,.138],[.012,.13,.131],[.087,0,0]]);
+        part.shape(gold,[[sleeve,short?.149:.11,short?.15:.109],[sleeve+.016,short?.149:.111,short?.15:.111]]);
+        if(ninja||archer||heavy){
+          for(const a of [-.385,-.333])for(const d of [-1,1])
+            part.oval(gold,d*.021,a,.125,.01,.031,.008,d*.68,6);
+        }
+        if(role==='wizard'||archer||role==='king'&&!female){
+          const hem=role==='king'?cream:silk;
+          part.shape(hem,[[-.128,.165,.169],[-.061,.162,.166],[.034,.15,.152],[.109,.07,.07],[.112,0,0]],18);
+          part.shape(gold,[[-.132,.167,.172],[-.116,.168,.173]]);
+          sun(part,0,-.027,.17,.054);
+        }
+        if(archer||boxing||royal&&female){
+          part.shape(look.skin,[[-.498,.078,.086],[-.304,.114,.119],[-.11,.13,.136]],18);
+        }
         if(archer||ninja||heavy){
           part.shape(heavy?steel:leather,[[-.454,.118,.121],[-.265,.124,.126]]);
           part.shape(gold,[[-.28,.128,.131],[-.259,.128,.131]]);
@@ -427,28 +301,38 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
           part.shape('#67271e',[[-.41,.146,.149],[-.308,.141,.14]]);
           sun(part,0,-.351,.154,.055);
         }
-        part.shape(gold,[[-.419,.126,.132],[-.397,.126,.132]]);
+        if(!short)part.shape(gold,[[-.419,.126,.132],[-.397,.126,.132]]);
         if(royal&&female)for(let i=0;i<5;i++){
           const a=i*Math.PI*2/5;
           part.oval(cream,.044*Math.sin(a),-.031+.044*Math.cos(a),.192,.022,.041,.014,-a,6);
         }
       }else{
-        part.oval(look.bottom,0,-.18,0,.126,.228,.132);
-        part.oval(leather,0,-.427,.044,.149,.128,.195);
-        part.oval(ink,0,-.513,.052,.154,.052,.202);
-        part.shape(leather,[[-.416,.14,.147],[-.273,.143,.153]]);
-        if(heavy){
-          part.shape(steel,[[-.389,.155,.171],[-.22,.158,.16],[-.167,.14,.14]],16);
-          sun(part,0,-.259,.17,.078);
+        // Gathered trouser leg with a fitted ankle and turned boot cuff.
+        const puff=female&&archer?.102:.139;
+        part.shape(look.bottom,[[-.438,0,0],[-.419,.101,.118],[-.406,puff,.126],[-.371,puff*.95,.123],
+          [-.327,puff*1.03,.138,.005,.019],[-.279,puff,.135,0,.023],[-.206,puff*.94,.127],
+          [-.075,puff,.128],[.097,.121,.109],[.128,0,0]],18);
+        part.oval('#653c32',0,-.566,.052,.125,.106,.175);
+        part.oval('#522e2c',0,-.635,.044,.129,.044,.181);
+        part.oval('#d18a48',0,-.617,.058,.126,.016,.173);
+        part.shape(leather,[[-.558,.11,.134],[-.509,.103,.123],[-.446,.105,.116],[-.405,.119,.131]]);
+        part.shape(ninja?ink:'#945433',[[-.455,.128,.138],[-.393,.137,.138],[-.382,.111,.121]]);
+        if(boxing||ninja)for(let k=0;k<3;k++)for(const side of [-1,1]){
+          part.oval(ninja?silk:gold,0,-.448-.046*k,.129,.071,.009,.012,side*.35,7);
         }
-        part.shape(gold,[[-.324,.15,.159],[-.289,.149,.155]]);
+        if(heavy){
+          part.shape(steel,[[-.536,.117,.143],[-.413,.14,.153],[-.326,.143,.151]],16);
+          part.shape(gold,[[-.365,.146,.155],[-.343,.148,.154]],16);
+          sun(part,0,-.419,.155,.068);
+        }
       }
       const mesh=part.finish(side+(arm?' sleeve':' boot'),root,mat);
-      mesh.position.set(s*(arm?.37:.172),arm?1.092:.56,0);
+      mesh.position.set(s*(arm?.269:.146),arm?1.223:.677,0);
+      if(arm)mesh.scaling.set(.84,1.054,.85);
       if(arm){
         arms.push(mesh);
         const carry=s===(female&&!royal?-1:1)&&(archer||heavy||role==='wizard'||role==='king'||(female&&royal));
-        mesh.rotation.z=s*(carry?.81:.28);
+        mesh.rotation.z=s*(carry?.88:.34);
         if(carry)grip=mesh;
         if(boxing){mesh.rotation.x=-1.42;mesh.rotation.z=s*.47;}
       }
@@ -492,9 +376,12 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         p.sweep(gold,arc);
       }else sun(p,0,.684,0,.158);
       jewel(p,0,.684,.027,.085);
+      for(let i=0;i<6;i++){
+        p.oval(gold,0,-.604+.073*i,.032,.032,.008,.005,i%2?.55:-.55,6);
+      }
     }
     weapon=p.finish('Hand equipment',root,mat);
-    weapon.scaling.y=heavy||archer?.87:.93;
+    weapon.scaling.y=heavy||archer?1.04:1.11;
   }
   // Retarget the animated limb directions, keeping short chibi proportions.
   const down=new Vector3(0,-1,0);
@@ -517,8 +404,9 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       const matrix=grip.computeWorldMatrix(true);
       const pos=Vector3.TransformCoordinates(new Vector3(0,-.492,.041),matrix);
       Vector3.TransformCoordinatesToRef(pos,root.computeWorldMatrix(true).clone().invert(),weapon.position);
-      weapon.rotation.z=Math.sign(grip.position.x)*(heavy?.14:-.086);
-      if(weapon.position.y<.73)weapon.rotation.x=Math.acos(Math.max(0,weapon.position.y/.73));else weapon.rotation.x=0;
+      weapon.rotation.z=Math.sign(grip.position.x)*(heavy?.14:-.037);
+      const reach=heavy?.845:archer?.846:.832;
+      weapon.rotation.x=weapon.position.y<reach?Math.acos(Math.max(0,weapon.position.y/reach)):0;
     }
   });
   root.onDisposeObservable.addOnce(()=>scene.onBeforeRenderObservable.remove(follow));
@@ -527,7 +415,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     if(!rig&&boxing)for(const arm of arms)arm.rotation.x=-1.88+.11*Math.sin(t*4+arm.position.x*4);
     skull.rotation.z=Math.sin(t*1.68)*.026;
     skull.rotation.y=Math.sin(t*1.15)*.053;
-    skull.position.y=1.563+Math.sin(t*2.9)*.009;
+    skull.position.y=1.66+Math.sin(t*2.9)*.009;
     gaze.scaling.y=(t%3.73)<.115?.074:(look.expression==='calm'?.72:1)*(look.eyeShape==='keen'?.71:look.eyeShape==='wide'?1.18:1);
     torso.rotation.y=moving?.055*Math.sin(t*6):.029*Math.sin(t*(role==='brawler'?4:royal?1:2));
     if(!moving){
