@@ -207,6 +207,12 @@ export function createOpening(services: Services) {
     paint();
   };
   const renderStep=()=>{
+    // The gender step always starts from the base Explorer, whatever class was
+    // chosen before, so the preview matches the Explorer portrait on both cards.
+    if(step===0&&look.archetype!=='hero-explorer-0'){
+      look=lookFromArchetype('hero-explorer-0');
+      services.chooseLook(look);
+    }
     services.resetPreview();
     document.documentElement.dataset.heroGender=gender;
     $('.hero-title').textContent=steps[step];
