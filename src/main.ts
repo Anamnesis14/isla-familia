@@ -657,7 +657,7 @@ const adventureHud = createAdventureHud(() => {
   currentCharacter:()=>animatedAvatar.getCharacter(),
   look:()=>animatedAvatar.getLook(),
   position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
-  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0]);audio.action(name);}
+  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0])&&audio.action(name);}
 });
 openAccount = () => adventureHud.open('account');
 // A camera mode change in Settings updates the existing HUD toggle state.
