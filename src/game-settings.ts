@@ -1,4 +1,4 @@
-import { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
+import type { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
 
 export type Quality = 'battery' | 'balanced' | 'sharp';
 export type CameraMode = 'world' | 'follow';
