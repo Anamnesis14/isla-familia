@@ -403,7 +403,7 @@ for (const village of (
       await page.getByText('Confirm Equinox',{exact:true}).tap();
       await closeJournal.tap();
       await frames(3);
-      await goto(0,6.9,-Math.PI/2,1.32,5.4);
+      await goto(0,18,Math.PI/2,1.38,5.4);
       await capture('flying-owl');
       const flight=await page.evaluate(async()=>{
         const {player,scene}=worldFixture;
