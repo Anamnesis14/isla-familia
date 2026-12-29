@@ -69,7 +69,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
   setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean;
   setStepHandler:(fn:(surface:FootSurface,running:boolean)=>void)=>void;
-  setSurfaceProbe:(fn:(x:number,y:number,z:number)=>FootSurface)=>void
+  setSurfaceProbe:(fn:(x:number,y:number,z:number)=>FootSurface)=>void;
+  pivotDust:()=>void;
 }{
   // Keep the official production character as the starting appearance.
   let choice:AvatarChoice='skater';
@@ -117,6 +118,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   // pace with the real displacement instead of sliding on the ground.
   const gait = new GroundMotion();
   let paceNow=0,stepCount=0;
+  let turnDustCooldown=0,brakeHold=0,brakeK=0,lastMovePace=0;
   // Main connects these to the surface probe and the audio layer.
   let stepHandler:((surface:FootSurface,running:boolean)=>void)|null=null;
   let surfaceProbe:((x:number,y:number,z:number)=>FootSurface)|null=null;
@@ -413,6 +415,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     setPose(next,hit){pose=next;strike=hit},
     setStepHandler(fn:(surface:FootSurface,running:boolean)=>void){stepHandler=fn;},
     setSurfaceProbe(fn:(x:number,y:number,z:number)=>FootSurface){surfaceProbe=fn;},
+    pivotDust(){
+      if(turnDustCooldown>0)return;
+      turnDustCooldown=.4;
+      const at=pivot.getAbsolutePosition();
+      const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
+      stepHandler?.(surface,false);
+      puffDust(at.x,at.y-.96,at.z,.3,.32,surface);
+    },
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
       // Ease the drive inputs: cloth and banking react a little after the input.
@@ -422,9 +432,21 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       const strideRatio=motion==='run'?Math.max(.6,Math.min(1.5,paceNow/9.5*1.1)):Math.max(.55,Math.min(1.35,paceNow/5.2));
       if(active&&!actionGroup&&!procAction&&pose==='land'&&motion!=='idle')active.speedRatio=strideRatio;
       const activeMove=pose==='land'&&motion!=='idle';
-      if(activeMove!==wasMoving){dipVel+=activeMove?0.42:-0.85;wasMoving=activeMove;}
+      if(activeMove){lastMovePace=Math.max(0,speed);}
+      if(activeMove!==wasMoving){
+        dipVel+=activeMove?0.42:-0.85;wasMoving=activeMove;
+        // A fast stride that stops leans back on the heels and kicks dust.
+        if(!activeMove&&pose==='land'&&strike===0&&lastMovePace>2.4){
+          brakeK=Math.min(1,lastMovePace/9.5);brakeHold=.22;
+          const at=pivot.getAbsolutePosition();
+          const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
+          for(const side of [-1,1])puffDust(at.x+side*.14,at.y-.96,at.z-side*.16,.24+.08*brakeK,.3,surface);
+        }
+      }
       dipVel+=(-dip*130-dipVel*15)*dt;
       dip+=dipVel*dt;
+      brakeHold=Math.max(0,brakeHold-dt);
+      turnDustCooldown=Math.max(0,turnDustCooldown-dt);
       if(actionGroup||procAction){
         actionRemaining-=dt;
         if(procAction)procAction.t+=dt;
@@ -466,7 +488,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       }
       // Bank into turns and settle with a small dip when a step stops.
       const bank=free?Math.max(-.2,Math.min(.2,-turnNow*(motion==='run'?.03:motion==='walk'?.045:0))):0;
-      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride;
+      const free2=pose==='land'&&!actionGroup&&!procAction;
+      const grounded=pose==='land';
+      const brake=brakeHold>0&&free2&&grounded?-Math.sin((1-brakeHold/.22)*Math.PI)*.16*brakeK:0;
+      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride+brake;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
       pivot.rotation.z+=(moodZ+sway+bank-pivot.rotation.z)*(1-Math.exp(-7*dt));
       // Wings lift the feet off the ground, with a slow bob while hovering.

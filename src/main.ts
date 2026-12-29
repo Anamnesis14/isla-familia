@@ -736,8 +736,17 @@ engine.runRenderLoop(() => {
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
   const cruise = skills.dashing ? 15 : (running ? 9.5 : 5.2);
   const strength = skills.dashing ? 1 : Math.min(1, direction.length());
-  const targetSpeed = moving ? (expedition?.speed || cruise)*strength : 0;
-  if (moving) direction.normalize();
+  let pivotScale = 1;
+  if (moving) {
+    direction.normalize();
+    const heading = Math.atan2(direction.x, direction.z);
+    const delta = heading - player.rotation.y;
+    const diff = Math.atan2(Math.sin(delta), Math.cos(delta));
+    const pivot = Math.max(0, Math.min(1, (Math.abs(diff) - 0.35) / 1.2));
+    pivotScale = 1 - 0.96 * pivot;
+    if (pivot > 0.5) animatedAvatar.pivotDust?.();
+  }
+  const targetSpeed = moving ? (expedition?.speed || cruise)*strength*pivotScale : 0;
   if (blocked || expedition?.carried) drive.reset();
   else drive.advance(dt,direction.x*targetSpeed,direction.z*targetSpeed,leap.height>0);
   const oldX = player.position.x, oldZ = player.position.z;
@@ -759,8 +768,12 @@ engine.runRenderLoop(() => {
   const speed = Math.hypot(actualX,actualZ)/Math.max(.001,dt);
   if (moving) {
     const heading = Math.atan2(direction.x,direction.z);
-    const rate = leap.height ? 7 : 15;
+    const diff = Math.atan2(Math.sin(heading-player.rotation.y), Math.cos(heading-player.rotation.y));
+    const pivot = Math.max(0, Math.min(1, (Math.abs(diff) - 0.35) / 1.2));
+    const rate = leap.height ? 7 : Math.max(4, 12 - 4 * pivot);
     player.rotation.y += arc(heading-player.rotation.y)*(1-Math.exp(-rate*dt));
+    // Sharp reversals bleed a little speed while the body pivots around.
+    if (Math.abs(diff) > 2.1) { drive.vx *= 0.6; drive.vz *= 0.6; }
   }
   // Turn rate feeds character lean and cloth swing.
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
