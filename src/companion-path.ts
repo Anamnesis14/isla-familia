@@ -9,7 +9,7 @@ export class CompanionPath {
   private refresh = 0;
   x = 0; z = 0;
   update(dt:number,x:number,z:number,yaw:number,pace:number,warp:boolean,
-         clear:(fromX:number,fromZ:number,toX:number,toZ:number)=>boolean) {
+         clear:(fromX:number,fromZ:number,toX:number,toZ:number)=>boolean,extraWidth=0) {
     const last = this.trail[this.at];
     const distance = Math.hypot(x-last.x,z-last.z);
     if (warp || !this.count || distance>4) {
@@ -35,7 +35,8 @@ export class CompanionPath {
       remaining-=span*u;
     }
     bx-=remaining*fx; bz-=remaining*fz;
-    const side=1.07-.38*pace;
+    // Keep sweeping wings and paired animals clear of the player's head and legs.
+    const side=1.07-.38*pace+extraWidth*(1+.5*pace);
     // Probe the shoulder formation periodically. In narrow doorways, fall in line.
     this.refresh-=dt;
     if (this.refresh<=0) {

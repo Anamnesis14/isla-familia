@@ -88,3 +88,14 @@ test('companion follows recent corners, narrows its formation at obstacles and r
   path.update(.03,120,-70,0,0,true,()=>true);
   assert.ok(Math.hypot(path.x-120,path.z+70)<1.6 && path.x>121);
 });
+
+test('wide companions leave room for their wings and tuck behind in narrow passages',()=>{
+  const path=new CompanionPath();
+  for(const pace of [0,.6,1]){
+    path.update(1/30,0,0,0,pace,true,()=>true,.52);
+    assert.ok(path.x>1.45);
+    path.update(1/30,0,0,0,pace,true,()=>false,.52);
+    assert.equal(path.x,0);
+    assert.ok(path.z<-.6);
+  }
+});
