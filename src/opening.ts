@@ -1,4 +1,4 @@
-import { classes } from './hero-styles';
+import { classRigKey, classes } from './hero-styles';
 import './opening.css';
 import { tryLandscape } from './orientation';
 import {
@@ -218,6 +218,7 @@ export function createOpening(services: Services) {
     if(step===0&&look.archetype!=='hero-explorer-0'){
       look=lookFromArchetype('hero-explorer-0');
       services.chooseLook(look);
+      chooseRig();
     }
     services.resetPreview();
     document.documentElement.dataset.heroGender=gender;
@@ -241,6 +242,7 @@ export function createOpening(services: Services) {
           const preset=lookFromArchetype(value);
           if(look.archetype.split('-')[1]!==value.split('-')[1])
             applyLook({...look,archetype:value,accessory:preset.accessory,top:preset.top,bottom:preset.bottom});
+          chooseClassRig(value.split('-')[1]);
         }else if(field==='top'){
           const id=look.archetype.split('-')[1];
           const group=classes.find(c=>c[0]===id)!;
@@ -281,6 +283,13 @@ export function createOpening(services: Services) {
   };
   const chooseRig=()=>{
     selected=gender==='female'?'skater-female':'skater';
+    services.chooseCharacter(selected);
+  };
+  // Classes with a KayKit motion rig load that rig; others keep the skater rig.
+  const chooseClassRig=(className:string)=>{
+    const rig=classRigKey(className,gender);
+    if(!rig){chooseRig();return;}
+    selected=rig;
     services.chooseCharacter(selected);
   };
   tabs.querySelectorAll('button').forEach(b=>b.onclick=()=>{

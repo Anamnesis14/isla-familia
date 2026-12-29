@@ -4,7 +4,7 @@ import { GroundMotion, Leap } from './locomotion';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
-import { applyLookToModel, buildAccessory, heroVisual, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
+import { applyLookToModel, buildAccessory, heroVisual, lookFromArchetype, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
 import type { FootSurface } from './footsteps';
 
 export type TravelPose='land'|'swim'|'dive'|'ride';
@@ -21,7 +21,7 @@ export const CHARACTER_ACTIONS:{key:CharacterAction;label:string}[]=[
 const ACTION_CLIPS:Record<CharacterAction,string[]> = {
   jump:[], sit:['sit','crouch'], wave:['emote-yes','wave'], dance:['dance'],
   celebrate:['emote-yes','jump'], attack:['attack','attack-melee-right','punch','kick'],
-  defend:['crouch','holding-both','guard'], cast:['shoot','holding-both-shoot'],
+  defend:['guard','crouch','holding-both'], cast:['spell','shoot','holding-both-shoot'],
   fish:['holding-right','shoot'], ride:['drive','sit','crouch'],
   interact:['pick-up','interact-right','crouch'], feedPet:['crouch','pick-up'], turn:['idle']
 };
@@ -29,7 +29,9 @@ const HOLD_ACTIONS:CharacterAction[]=['sit','defend','fish','ride','wave','dance
 const LOOK_STORAGE='isla-familia:look-v1';
 type AvatarChoice =
   'isla-chibi' | 'explorer' | 'farmer' | 'hoodie' |
-  'female-adventurer' | 'female-casual' | 'skater' | 'skater-female';
+  'female-adventurer' | 'female-casual' | 'skater' | 'skater-female' |
+  'kaykit-knight' | 'kaykit-knight-female' | 'kaykit-mage' | 'kaykit-mage-female' |
+  'kaykit-barbarian' | 'kaykit-barbarian-female' | 'kaykit-rogue' | 'kaykit-rogue-female';
 type Model = { skeletons: import('@babylonjs/core').Skeleton[]; root: AbstractMesh; groups: AnimationGroup[]; actions: Record<Motion, AnimationGroup>; clips: Map<string, AnimationGroup> };
 // In production, the old 'isla-chibi' choice actually loaded the skater GLB.
 // Isolate new choices so that persisted v4 data cannot silently switch players to chubby.
@@ -42,7 +44,16 @@ const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: str
   'female-adventurer': {label:'Island Adventurer',file:'Adventurer.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Female/'},
   'female-casual': {label:'Village Casual',file:'Casual.glb',base:'https://luanducate.github.io/Ducz.CharacterCreator/models/Female/'},
   skater: {label:'City Skater',file:'avatar-skater.glb'},
-  'skater-female': {label:'City Skater (Female)',file:'avatar-skater-female.glb'}
+  'skater-female': {label:'City Skater (Female)',file:'avatar-skater-female.glb'},
+  // Class motion rigs from the CC0 KayKit Adventurers pack. See assets/KAYKIT-RIG-SOURCE.md.
+  'kaykit-knight': {label:'Knight motion rig',file:'kaykit-knight.glb'},
+  'kaykit-knight-female': {label:'Knight motion rig (Female)',file:'kaykit-knight.glb'},
+  'kaykit-mage': {label:'Mage motion rig',file:'kaykit-mage.glb'},
+  'kaykit-mage-female': {label:'Mage motion rig (Female)',file:'kaykit-mage.glb'},
+  'kaykit-barbarian': {label:'Barbarian motion rig',file:'kaykit-barbarian.glb'},
+  'kaykit-barbarian-female': {label:'Barbarian motion rig (Female)',file:'kaykit-barbarian.glb'},
+  'kaykit-rogue': {label:'Rogue motion rig',file:'kaykit-rogue.glb'},
+  'kaykit-rogue-female': {label:'Rogue motion rig (Female)',file:'kaykit-rogue.glb'}
 };
 
 export type CharacterChoice = AvatarChoice;
@@ -56,7 +67,15 @@ export const CHARACTER_OPTIONS: CharacterOption[] = [
   { key: 'skater-female', label: 'City Skater (Female)', gender: 'female' },
   { key: 'female-adventurer', label: 'Island Adventurer', gender: 'female' },
   { key: 'female-casual', label: 'Village Casual', gender: 'female' },
-  { key: 'isla-chibi', label: 'Isla Familia Chibi · Animated', gender: 'female' }
+  { key: 'isla-chibi', label: 'Isla Familia Chibi · Animated', gender: 'female' },
+  { key: 'kaykit-knight', label: 'Knight motion rig', gender: 'male' },
+  { key: 'kaykit-knight-female', label: 'Knight motion rig (Female)', gender: 'female' },
+  { key: 'kaykit-mage', label: 'Mage motion rig', gender: 'male' },
+  { key: 'kaykit-mage-female', label: 'Mage motion rig (Female)', gender: 'female' },
+  { key: 'kaykit-barbarian', label: 'Barbarian motion rig', gender: 'male' },
+  { key: 'kaykit-barbarian-female', label: 'Barbarian motion rig (Female)', gender: 'female' },
+  { key: 'kaykit-rogue', label: 'Rogue motion rig', gender: 'male' },
+  { key: 'kaykit-rogue-female', label: 'Rogue motion rig (Female)', gender: 'female' }
 ];
 
 /** One real skinned GLB, not 30 primitive placeholder spheres.
@@ -173,7 +192,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     clearAttachments();
     const baseMeshes=root.getChildMeshes();
     for(const mesh of baseMeshes)mesh.isVisible=true;
-    const visual=heroVisual(look);
+    // A motion rig draws no base mesh. Keep the visible hero for any look.
+    const visual=heroVisual(look) ?? (baseMeshes.length?null:heroVisual(lookFromArchetype('hero-explorer-0')));
     if(visual){
       const character=buildHero(pivot,root,visual,CHARACTER_OPTIONS.find(option=>option.key===choice)?.gender==='female',gait);
       attachments.push(character);
@@ -335,11 +355,13 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       groups.forEach(g=>g.stop());
       const bounds=root.getHierarchyBoundingVectors();
       const capturedBounds={min:bounds.min.clone(),max:bounds.max.clone()};
-      const height=Math.max(.05,bounds.max.y-bounds.min.y);
+      // Motion rigs have no visible mesh, so they keep their native scale.
+      const visible=root.getChildMeshes().length>0;
+      const height=visible?Math.max(.05,bounds.max.y-bounds.min.y):2.15;
       const factor=2.15/height;
       root.scaling.scaleInPlace(factor);
       // The walking surface sits about 0.11 m above the terrain origin.
-      root.position.y=-1.01-bounds.min.y*factor;
+      root.position.y=-1.01-(visible?bounds.min.y*factor:0);
       root.parent=pivot;
       limbs=result.transformNodes.filter(n=>/^(upper(arm|leg)\.[lr]|(Left|Right)(Arm|UpLeg))$/i.test(n.name))
         .map(node=>({node,side:/left|\.l$/i.test(node.name)?-1:1,leg:/leg/i.test(node.name)}));

@@ -16,6 +16,14 @@ const colors=[
   ['#294893','#e681a8','#d9b77a'],['#992039','#d9b77a','#7ce0c4'],
   ['#e49b21','#c73f47']
 ];
+/** Class id to KayKit motion rig base key. Empty string keeps the skater rig. */
+export const CLASS_RIGS: Record<string,string> = {
+  wizard:'kaykit-mage', sword:'kaykit-knight', brawler:'kaykit-barbarian', ninja:'kaykit-rogue', archer:'kaykit-rogue'
+};
+export function classRigKey(className:string,gender:'male'|'female'):string|null{
+  const base=CLASS_RIGS[className];
+  return base ? base+(gender==='female'?'-female':'') : null;
+}
 export const heroStyles:ArchetypeOption[]=classes.flatMap(([id,label,,hat,...styles],i)=>
   styles.map((style,j):ArchetypeOption=>({
     key:'hero-'+id+'-'+j,label:label+' · '+style,tagline:style+' collection',

@@ -263,7 +263,10 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         if(carry)grip=mesh;
         if(boxing){mesh.rotation.x=-.441;mesh.rotation.z=s*.36;}
       }
-      const start=nodes.get(side+(arm?'Arm':'UpLeg')),end=nodes.get(side+(arm?'Hand':'Foot'));
+      // Skater rigs use LeftArm names; KayKit rigs use upperarm.l names.
+      const lr=s<0?'r':'l';
+      const start=nodes.get(side+(arm?'Arm':'UpLeg')) ?? nodes.get((arm?'upperarm':'upperleg')+'.'+lr);
+      const end=nodes.get(side+(arm?'Hand':'Foot')) ?? nodes.get((arm?'hand':'foot')+'.'+lr);
       if(start&&end&&skeleton)joints.push({mesh,start,end,limb:bindLimb(mesh,arm,skeleton)});
     }
   }
