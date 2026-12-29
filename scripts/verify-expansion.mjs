@@ -394,10 +394,46 @@ for (const village of (
       await page.getByText('View companions',{exact:true}).tap();
       await page.locator('.guardian-grid').waitFor();
       assert.equal(await page.locator('.guardian-grid button').count(),12);
-      await page.locator('[data-guardian="zodiac-gemini"]').tap();
-      await page.getByText('Gemini · Twin Spirits · Twin astral foxes',{exact:true}).waitFor();
-      assert.equal(await page.getByText('Choose Twin Spirits',{exact:true}).count(),0);
+      await page.getByText('Flying',{exact:true}).tap();
+      assert.equal(await page.locator('.guardian-grid button').count(),6);
+      assert.deepEqual(await page.locator('.guardian-grid small').allTextContents(), Array(6).fill('Flies'));
+      await page.locator('[data-guardian="zodiac-libra"]').tap();
+      await page.getByText('Equinox · Dusk owl',{exact:true}).waitFor();
+      await page.getByText('Choose Equinox',{exact:true}).tap();
+      await page.getByText('Confirm Equinox',{exact:true}).tap();
       await closeJournal.tap();
+      await frames(3);
+      await goto(0,18,Math.PI/2,1.38,5.4);
+      await capture('flying-owl');
+      const flight=await page.evaluate(async()=>{
+        const {player,scene}=worldFixture;
+        const owl=scene.getTransformNodeByName('Amikin Equinox');
+        const wing=scene.getMeshByName('Guardian wing 1');
+        const move=down=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{code:'KeyW'}));
+        let low=Infinity,min=Infinity,max=-Infinity,distance=0;
+        const start=owl.position.clone();
+        move(true);
+        for(let i=0;i<19;i++){
+          await new Promise(r=>scene.onAfterRenderObservable.addOnce(r));
+          low=Math.min(low,owl.position.y-player.position.y+1.01);
+          min=Math.min(min,wing.rotation.z);
+          max=Math.max(max,wing.rotation.z);
+          distance=Math.max(distance,start.subtract(owl.position).length());
+        }
+        move(false);
+        return {low,sweep:max-min,distance,old:!!scene.getTransformNodeByName('Amikin Solarius')};
+      });
+      console.log('Owl flight during walking',flight);
+      assert.ok(!flight.old && flight.low>.7 && flight.sweep>.15 && flight.distance>.1);
+      await petButton.tap();
+      await page.getByText('View companions',{exact:true}).tap();
+      await page.getByText('Walking',{exact:true}).tap();
+      assert.deepEqual(await page.locator('.guardian-grid small').allTextContents(), Array(6).fill('Walks'));
+      await page.locator('[data-guardian="zodiac-leo"]').tap();
+      await page.getByText('Choose Solarius',{exact:true}).tap();
+      await page.getByText('Confirm Solarius',{exact:true}).tap();
+      await closeJournal.tap();
+      await goto(8,6.9,-Math.PI/2,1.34,4);
       const buddyState = () => page.evaluate(()=>{
         const {scene,player}=worldFixture, buddy=scene.getTransformNodeByName('Amikin Solarius');
         return {enabled:buddy.isEnabled(),height:buddy.position.y-player.position.y,
@@ -412,7 +448,7 @@ for (const village of (
       await frames(2);
       assert.equal((await buddyState()).enabled,true);
       await capture('guardian-follow');
-      console.log('PASS 12 distinct guardian portraits, confirmation, cancellation, permanent choice, recall and summon');
+      console.log('PASS 12 distinct guardian portraits, confirmation, cancellation, switching, flight, recall and summon');
 
       // Test the final skinned geometry, not the undeformed mesh bounds.
       await goto(0,6.9,0,1.34,6);

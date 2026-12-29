@@ -19,21 +19,24 @@ test('ten Amikin pets each have their own ability, strength and weakness', () =>
   assert.match(catalog, /export const WILDS/);
 });
 
-test('a player can obtain only one Amikin and battle wild animals with it', () => {
+test('one active Amikin can be swapped while retaining independent progression', () => {
   const field = read('../src/field-skills.ts');
   const hud = read('../src/adventure-hud.ts');
   const battle = read('../src/pet-battle.ts');
   const expedition = read('../src/expedition.ts');
   const main = read('../src/main.ts');
   const duel = read('../src/pet-duel.ts');
-  assert.match(field, /if \(chosenId \|\| !PET_BY_ID\[id\]\) return false;/);
+  assert.match(field, /chosenId===id \|\| !Object.hasOwn\(PET_BY_ID,id\)/);
   assert.match(field, /localStorage\.setItem\(PET_STORAGE_KEY, id\)/);
   assert.match(field, /get pet\(\)/);
-  assert.match(hud, /Choose any of the 12 Zodiac Guardians/);
-  assert.match(hud, /This choice is permanent/);
-  const zodiac = read('../src/zodiac-pets.ts');
-  const signs = [...zodiac.matchAll(/id: 'zodiac-([a-z]+)'/g)].map(m => m[1]);
-  assert.deepEqual(signs.sort(), 'aquarius aries cancer capricorn gemini leo libra pisces sagittarius scorpio taurus virgo'.split(' '));
+  assert.match(hud, /Mystical animals/);
+  assert.doesNotMatch(hud, /Zodiac|permanent companion|0x2648/i);
+  assert.match(field, /xp = restore\(id\)/);
+  const catalog = read('../src/mystic-pets.ts');
+  const animals = [...catalog.matchAll(/species: '(\w+)', movement: '(walk|fly)'/g)];
+  assert.equal(new Set(animals.map(m=>m[1])).size,12);
+  assert.equal(animals.filter(m=>m[2]==='walk').length,6);
+  assert.equal(animals.filter(m=>m[2]==='fly').length,6);
   assert.match(hud, /for\(const pet of ALL_PETS\)/);
   assert.match(hud, /skills\.choose\(pet\.id\)/);
   assert.match(battle, /startDuel\(pet, def/);
@@ -62,7 +65,7 @@ test('the chosen Amikin earns XP and levels from battle wins', () => {
   assert.match(field, /get growth\(\)/);
   assert.match(field, /gainWin\(wild: WildDef\)/);
   assert.match(field, /localStorage\.setItem\(PET_XP_KEY, JSON\.stringify\(\{ pet: chosenId, xp \}\)\)/);
-  assert.match(field, /if \(chosenId \|\| !PET_BY_ID\[id\]\) return false;/);
+  assert.match(field, /chosenId===id \|\| !Object.hasOwn\(PET_BY_ID,id\)/);
   assert.match(battle, /startDuel\(pet, def, \(Date\.now\(\) % 100000\) \+ 1, skills\.growth\)/);
   assert.match(battle, /skills\.gainWin\(active\.def\)/);
   assert.match(battle, /Level up!/);

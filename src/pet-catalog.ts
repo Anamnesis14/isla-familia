@@ -1,6 +1,6 @@
-import { ZODIAC_PETS } from './zodiac-pets';
+import { MYSTIC_PETS } from './mystic-pets';
 
-/** Original Amikin companions plus twelve freely selectable Zodiac Guardians. */
+/** Original Amikin companions plus twelve freely selectable mystical animals. */
 export type PetElement = 'Light' | 'Shadow' | 'Fire' | 'Water' | 'Earth' | 'Wind';
 export type PetShape = 'firefly' | 'bird' | 'rooster' | 'carabao' | 'cat' | 'crow' | 'dog' | 'ray' | 'butterfly' | 'frog';
 export type AbilityEffect = 'dazzle' | 'dive' | 'charge' | 'pounce' | 'flare' | 'storm' | 'guard' | 'thunder' | 'heal' | 'venom';
@@ -11,6 +11,8 @@ export type PetDef = {
   kind: string;
   element: PetElement;
   shape: PetShape;
+  species?: 'ram'|'bull'|'fox'|'crab'|'lion'|'deer'|'owl'|'scorpion'|'horse'|'kirin'|'dragon'|'koi';
+  movement: 'walk'|'fly';
   color: string;
   accent: string;
   trait: string;
@@ -68,6 +70,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Golden firefly',
     element: 'Light',
     shape: 'firefly',
+    movement: 'fly',
     color: '#ffd45e',
     accent: '#fff3b0',
     trait: 'Gentle night light. Very fast, but fragile.',
@@ -82,6 +85,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Philippine eagle',
     element: 'Wind',
     shape: 'bird',
+    movement: 'fly',
     color: '#8b6a4f',
     accent: '#f6e7c8',
     trait: 'Proud sky hunter. Hits hard from above.',
@@ -96,6 +100,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Carabao',
     element: 'Earth',
     shape: 'carabao',
+    movement: 'walk',
     color: '#4c5666',
     accent: '#d8d2c4',
     trait: 'Patient and sturdy. Protects you like family.',
@@ -110,6 +115,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Alley cat',
     element: 'Shadow',
     shape: 'cat',
+    movement: 'walk',
     color: '#3a3446',
     accent: '#f3b46b',
     trait: 'Silent hunter. Fast and sharp, but light.',
@@ -124,6 +130,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Farm rooster',
     element: 'Fire',
     shape: 'rooster',
+    movement: 'walk',
     color: '#d96a3a',
     accent: '#ffcf5e',
     trait: 'Loud and brave. Wakes the farm at dawn.',
@@ -138,6 +145,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Night crow',
     element: 'Wind',
     shape: 'crow',
+    movement: 'fly',
     color: '#2f3145',
     accent: '#8fb7ff',
     trait: 'Clever scavenger. Attacks in quick bursts.',
@@ -152,6 +160,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Loyal dog',
     element: 'Earth',
     shape: 'dog',
+    movement: 'walk',
     color: '#b97a45',
     accent: '#fff0cd',
     trait: 'Loyal guard. Stands between you and danger.',
@@ -166,6 +175,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Reef stingray',
     element: 'Water',
     shape: 'ray',
+    movement: 'fly',
     color: '#3d9fbb',
     accent: '#c8f4ff',
     trait: 'Calm reef drifter. Turns enemy strength into healing.',
@@ -180,6 +190,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Garden butterfly',
     element: 'Light',
     shape: 'butterfly',
+    movement: 'fly',
     color: '#ff9bcb',
     accent: '#ffe9a8',
     trait: 'Kind healer. Calms foes with shining dust.',
@@ -194,6 +205,7 @@ export const PETS: readonly PetDef[] = [
     kind: 'Swamp frog',
     element: 'Water',
     shape: 'frog',
+    movement: 'walk',
     color: '#5da65a',
     accent: '#d7ef8e',
     trait: 'Patient swamp singer. Never rushes a fight.',
@@ -204,7 +216,7 @@ export const PETS: readonly PetDef[] = [
   },
 ];
 
-export const ALL_PETS: readonly PetDef[] = [...PETS, ...ZODIAC_PETS];
+export const ALL_PETS: readonly PetDef[] = [...PETS, ...MYSTIC_PETS];
 export const PET_BY_ID: Record<string, PetDef> = Object.fromEntries(ALL_PETS.map((pet) => [pet.id, pet]));
 
 /** Wild animals at the Farm. Your Amikin drives them away from the farm animals. */

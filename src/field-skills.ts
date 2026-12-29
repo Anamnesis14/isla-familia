@@ -9,10 +9,10 @@ import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef, type Wil
 import { LEVEL_GAIN, PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
 
 type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
-type PetModel = { root: TransformNode; hover: number; groundPet?: boolean; flap: (t: number,travel?:number,speed?:number,onLand?:boolean) => void };
+type PetModel = { root: TransformNode; hover: number; groundPet: boolean; sole:number; flap: (t: number,travel?:number,speed?:number,onLand?:boolean) => void };
 
 export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
-  if (pet.id.startsWith('zodiac-')) return buildGuardian(scene, pet);
+  if (pet.species) return buildGuardian(scene, pet);
   const root = new TransformNode('Amikin ' + pet.name, scene);
   const { color, accent } = pet;
   const ink = '#241f2b';
@@ -35,6 +35,8 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
   };
   const c = new Craft();
   let hover = 0;
+  const legs=[new Craft(),new Craft()];
+  const groundPet=pet.movement==='walk';
   if (pet.shape === 'firefly') {
     c.oval(color, 0, 0, 0, 0.4, 0.36, 0.5);
     c.oval(accent, 0, 0.02, -0.26, 0.3, 0.28, 0.3);
@@ -64,14 +66,17 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
       c.block(color, 0, 0.46, -0.6, 0.36, 0.13, 0.52, 0, -0.28, 0);
       c.block(accent, 0, 0.4, -0.82, 0.26, 0.09, 0.3, 0, -0.28, 0);
     }
-    c.oval('#f2b632', 0.16, 0.08, 0, 0.1, 0.34, 0.12);
-    c.oval('#f2b632', -0.16, 0.08, 0, 0.1, 0.34, 0.12);
+    for(const side of [-1,1]){
+      const part=rooster?legs[side>0?1:0]:c;
+      part.oval('#f2b632',side*.16,.142,0,.1,.32,.12);
+      part.oval('#ffba3c',side*.16,.018,.046,.129,.07,.204);
+    }
     for (const side of [-1, 1])
       addWing(side, side * 0.4, 0.66, 0, (w) => {
         w.oval(color, 0, 0, 0, 0.56, 0.08, 0.46);
         w.oval(accent, 0, 0, -0.1, 0.36, 0.07, 0.26);
       }, 0.1, 0.55, 7);
-    hover = 0.35;
+    hover = .83;
   } else if (pet.shape === 'carabao') {
     c.oval(color, 0, 0.78, 0, 1.06, 0.86, 1.46);
     c.oval(color, 0, 0.84, 0.66, 0.6, 0.56, 0.62);
@@ -82,8 +87,9 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
       c.block(accent, side * 0.36, 1.08, 0.6, 0.46, 0.13, 0.13, 0, 0, -side * 0.6);
       c.oval(color, side * 0.3, 0.98, 0.62, 0.2, 0.16, 0.12);
       for (const front of [-1, 1]) {
-        c.block(color, side * 0.34, 0.28, front * 0.46, 0.24, 0.56, 0.26);
-        c.block(ink, side * 0.34, 0.05, front * 0.46, 0.26, 0.14, 0.28);
+        const leg=legs[side*front>0?1:0];
+        leg.block(color, side * 0.34, 0.28, front * 0.46, 0.24, 0.56, 0.26);
+        leg.block(ink, side * 0.34, 0.05, front * 0.46, 0.26, 0.14, 0.28);
       }
     }
     c.block(color, 0, 0.68, -0.76, 0.14, 0.5, 0.14, 0, 0.35, 0);
@@ -107,7 +113,7 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
       }
     }
     for (const side of [-1, 1])
-      for (const front of [-1, 1]) c.oval(color, side * 0.19, 0.16, front * 0.3, 0.2, 0.34, 0.22);
+      for (const front of [-1, 1]) legs[side*front>0?1:0].oval(color, side * 0.19, 0.16, front * 0.3, 0.2, 0.34, 0.22);
     c.oval(color, 0, 0.68, -0.48, 0.13, 0.13, 0.42, 0, 0.5);
     c.oval(accent, 0, 0.83, -0.67, 0.15, 0.15, 0.15);
     hover = 0;
@@ -144,17 +150,25 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
       c.oval(color, side * 0.22, 0.7, 0.2, 0.28, 0.26, 0.26);
       c.oval('#fff7d6', side * 0.22, 0.73, 0.32, 0.14, 0.14, 0.1);
       c.oval(ink, side * 0.22, 0.75, 0.37, 0.07, 0.08, 0.06);
-      c.oval(color, side * 0.36, 0.16, 0.28, 0.2, 0.28, 0.34);
-      c.oval(color, side * 0.32, 0.2, -0.34, 0.22, 0.36, 0.42, 0, side * 0.3);
+      legs[side>0?1:0].oval(color, side * 0.36, 0.16, 0.28, 0.2, 0.28, 0.34);
+      legs[side>0?0:1].oval(color, side * 0.32, 0.2, -0.34, 0.22, 0.36, 0.42, 0, side * 0.3);
     }
     c.block(ink, 0, 0.5, 0.36, 0.3, 0.03, 0.04);
     hover = 0;
   }
   c.finish(root, pet.name + ' body', true);
+  const feet=groundPet?legs.map((leg,i)=>leg.finish(root,pet.name+' stride '+i,true)):[];
+  const sole=feet.length?Math.min(...feet.map(f=>f.getBoundingInfo().boundingBox.minimum.y)):0;
+  let cycle=0;
   return {
-    root,
-    hover,
-    flap(t: number) {
+    root, hover,groundPet,sole,
+    flap(t: number,travel=0,speed=0) {
+      cycle=(cycle+travel*6.5)%(2*Math.PI);
+      const pace=Math.min(1,speed/2);
+      feet.forEach((leg,i)=>{
+        leg.position.z=.124*pace*Math.sin(cycle+i*Math.PI);
+        leg.position.y=.09*pace*Math.max(0,Math.cos(cycle+i*Math.PI));
+      });
       for (const wing of wings)
         wing.mesh.rotation.z = wing.base + wing.side * wing.amp * Math.sin(t * wing.speed);
     },
@@ -185,16 +199,32 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     land = false;
   try {
     const saved = localStorage.getItem(PET_STORAGE_KEY);
-    if (saved && PET_BY_ID[saved]) chosenId = saved;
+    if (saved && Object.hasOwn(PET_BY_ID,saved)) chosenId = saved;
     else if (localStorage.getItem(LEGACY_ALITAPTAP_KEY) === 'caught') chosenId = 'alitaptap';
     following = !!chosenId;
   } catch {
     /* storage is optional */
   }
+  const levels=new Map<string,number>();
+  const levelKey=(id:string)=>PET_XP_KEY+':'+id;
+  function remember(){
+    if(!chosenId)return;
+    levels.set(chosenId,xp);
+    try{localStorage.setItem(levelKey(chosenId),String(xp));}catch{ /* offline session */ }
+  }
+  function restore(id:string){
+    if(levels.has(id))return levels.get(id)!;
+    try{
+      const value=Number(localStorage.getItem(levelKey(id)));
+      if(Number.isSafeInteger(value)&&value>0)return value;
+    }catch{ /* storage disabled */ }
+    return 0;
+  }
   if (chosenId) {
+    xp=restore(chosenId);
     try {
       const saved = JSON.parse(localStorage.getItem(PET_XP_KEY) || 'null');
-      if (saved && saved.pet === chosenId && Number.isFinite(saved.xp)) xp = Math.max(0, Math.floor(saved.xp));
+      if (saved && saved.pet === chosenId && Number.isFinite(saved.xp)) xp = Math.max(xp, Math.floor(saved.xp));
     } catch {
       /* storage is optional */
     }
@@ -259,6 +289,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       if (!chosenId) return null;
       const result = addPetXp(PET_BY_ID[chosenId], xp, xpForWild(wild));
       xp = result.xp;
+      remember();
       try {
         localStorage.setItem(PET_XP_KEY, JSON.stringify({ pet: chosenId, xp }));
       } catch {
@@ -270,11 +301,16 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     celebrate(level: number) {
       if (level > 1) pendingLevel = level;
     },
-    /** A player can obtain only one Amikin. The choice is permanent. */
+    /** Keep one active model. Remember progress even when switching offline. */
     choose(id: string) {
-      if (chosenId || !PET_BY_ID[id]) return false;
+      if (chosenId===id || !Object.hasOwn(PET_BY_ID,id)) return false;
+      const next=buildPetModel(scene,PET_BY_ID[id]);
+      remember();
       chosenId = id;
-      xp = 0;
+      xp = restore(id);
+      pendingLevel=celebrateTime=stillTime=petSpeed=0;
+      burstRoot.setEnabled(false);
+      levelToast.hidden=true;
       following = true;
       try {
         localStorage.setItem(PET_STORAGE_KEY, id);
@@ -283,10 +319,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         /* storage is optional */
       }
       model?.root.dispose();
-      model = buildPetModel(scene, PET_BY_ID[id]);
+      model = next;
       model.root.position.copyFrom(player.position);
       snap = true;
-      model.root.setEnabled(land || id.startsWith('zodiac-'));
+      model.root.setEnabled(land || !!PET_BY_ID[id].species);
       return true;
     },
     guard() {
@@ -315,7 +351,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     },
     follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number){
       if (!model) return;
-      const guardian = chosenId?.startsWith('zodiac-');
+      const guardian = chosenId ? PET_BY_ID[chosenId].species : undefined;
       const visible = (land || !!guardian) && !!chosenId && following;
       if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
       shadow.setEnabled(visible && pose==='land');
@@ -330,7 +366,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const ground=pose==='land';
       const warp=snap || Math.hypot(p.x-pos.x,p.z-pos.z)>12 || Math.abs(p.y-pos.y)>5;
       const pace=Math.min(1,speed/9.5);
-      path.update(dt,p.x,p.z,rot,pace,warp,clear);
+      const spread=guardian==='fox' || guardian==='koi' ? .35 : model.groundPet ? 0 : .52;
+      path.update(dt,p.x,p.z,rot,pace,warp,clear,spread);
       const dx=path.x-pos.x, dz=path.z-pos.z;
       const gap=Math.hypot(dx,dz);
       const blend=warp ? 1 : 1-Math.exp(-dt*(7+4*pace+Math.min(6,2*gap)));
@@ -341,7 +378,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const groundY=ground?walkingSurface(pos.x,pos.z,floor):p.y;
       shadow.position.set(pos.x,groundY+.012,pos.z);
       const walking=ground&&model.groundPet;
-      const targetY=groundY+(walking?-.052:model.hover+.064*Math.sin(time*3));
+      const flying=!model.groundPet;
+      const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65) : .12;
+      const targetY=groundY+(walking?-model.sole:lift);
+      shadow.scaling.setAll(flying?.62-.09*pace:1);
       pos.y+=(targetY-pos.y)*(warp||walking?1:blend);
       snap=false;
       stillTime=warp||gap>.16?0:stillTime+dt;
@@ -350,7 +390,13 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const faceOwner=Math.atan2(p.x-pos.x,p.z-pos.z)-heading;
       const yaw=heading+idleTurn*Math.atan2(Math.sin(faceOwner),Math.cos(faceOwner));
       const delta=yaw-model.root.rotation.y;
-      model.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(warp?1:1-Math.exp(-10*dt));
+      const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
+      model.root.rotation.y+=turn*(warp?1:1-Math.exp(-10*dt));
+      if(flying){
+        const bank=warp?0:-Math.max(-.52,Math.min(.52,turn*.64))*pace;
+        model.root.rotation.z+=(bank-model.root.rotation.z)*(warp?1:1-Math.exp(-7*dt));
+        model.root.rotation.x=.14*pace+.043*Math.sin(time*2.65);
+      }
       model.flap(time,travel,petSpeed,ground);
       if (pendingLevel) {
         const level = pendingLevel;

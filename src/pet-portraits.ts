@@ -46,26 +46,27 @@ export function portraits() {
         const model=buildPetModel(world,pet);
         const parts=model.root.getChildMeshes();
         model.flap(0);
-        const {min,max}=model.root.getHierarchyBoundingVectors(true);
+        const {min,max}=model.root.getHierarchyBoundingVectors(true,mesh=>!mesh.name.endsWith(' motes'));
         const center=min.add(max).scale(.5);
         const span=Math.max(max.x-min.x,max.y-min.y,max.z-min.z,.8);
         const camera=world.activeCamera as FreeCamera;
-        camera.position.set(0,center.y+span*.23,span*1.41);
+        const wings=pet.species==='owl'||pet.species==='horse'||pet.species==='deer';
+        camera.position.set(0,center.y+span*(wings?.13:.19),span*(wings?1.23:1.38));
         camera.setTarget(center);
         const ctx=canvas.getContext('2d')!;
         let last=-100;
         const started=performance.now();
-        const profile=pet.id==='zodiac-pisces'?.76:pet.id==='zodiac-sagittarius'?.69:
-          pet.id==='zodiac-gemini'?.04:pet.id==='zodiac-aquarius'||pet.id==='zodiac-capricorn'?.57:.24;
+        const profile=pet.species==='koi'?.76:pet.species==='horse'?.35:
+          pet.species==='fox'?.04:pet.species==='dragon'||pet.species==='kirin'?.57:.24;
         let pointer=-1,prevX=0,rotation=profile,manual=false;
         const motion=animated&&!matchMedia('(prefers-reduced-motion: reduce)').matches;
         function paint(now:number){
           if(!canvas.isConnected)return;
           if(now-last>=50){
-            last=now;
             const elapsed=motion?Math.max(0,now-started)*.001:0;
-            model.flap(elapsed);
-            model.root.rotation.y=manual?rotation:profile+.49*Math.sin(elapsed);
+            model.flap(elapsed,motion ? Math.min(.12,(now-last)/1000)*1.1 : 0,motion?1.1:0,true);
+            last=now;
+            model.root.rotation.y=manual?rotation:profile+(wings?.29:.49)*Math.sin(elapsed);
             world.render();
             // Shader compilation can span frames on mobile. Do not cache an empty frame.
             if(!parts.every(part=>part.isReady(true))){

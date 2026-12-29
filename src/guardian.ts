@@ -1,4 +1,4 @@
-import {Color3, StandardMaterial, TransformNode, type Scene, type Mesh} from '@babylonjs/core';
+import {Color3, FresnelParameters, StandardMaterial, TransformNode, type Scene, type Mesh} from '@babylonjs/core';
 import { Part } from './sculpt';
 import type { PetDef } from './pet-catalog';
 
@@ -39,16 +39,22 @@ class Spirit extends Part {
 
 export function buildGuardian(scene:Scene,pet:PetDef){
   const root=new TransformNode('Amikin '+pet.name,scene);
-  const sign=pet.id.slice(7);
-  const ram=sign==='aries',bull=sign==='taurus',fox=sign==='gemini',crab=sign==='cancer',
-    lion=sign==='leo',deer=sign==='virgo',owl=sign==='libra',scorpion=sign==='scorpio',
-    horse=sign==='sagittarius',goat=sign==='capricorn',dragon=sign==='aquarius',koi=sign==='pisces';
+  const species=pet.species;
+  const ram=species==='ram',bull=species==='bull',fox=species==='fox',crab=species==='crab',
+    lion=species==='lion',deer=species==='deer',owl=species==='owl',scorpion=species==='scorpion',
+    horse=species==='horse',goat=species==='kirin',dragon=species==='dragon',koi=species==='koi';
   const twin=fox||koi,water=goat||dragon||koi,shell=crab||scorpion;
-  const groundPet=!twin&&!water&&!shell&&!owl;
+  const groundPet=pet.movement==='walk';
+  const stride=fox?.59:shell?.47:.79;
   let pace=0, cycle=0, grounded=false;
   const pigment=new StandardMaterial('Enamel · '+pet.name,scene);
   pigment.specularColor=new Color3(.085,.068,.101);
   pigment.emissiveColor=new Color3(.067,.048,.076);
+  // Rim light shares the existing StandardMaterial pass in portraits and the world.
+  pigment.emissiveFresnelParameters=new FresnelParameters({
+    leftColor: Color3.FromHexString(pet.accent).scale(.34),
+    rightColor: new Color3(.025,.014,.036), power:3.2, bias:0
+  });
   pigment.backFaceCulling=false;
   root.onDisposeObservable.addOnce(()=>pigment.dispose());
   const motions:((t:number)=>void)[]=[];
@@ -56,12 +62,13 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     const coat=index<0?pet.accent:pet.color;
     const trim=index<0?pet.color:pet.accent;
     const deep=tint(coat,night,scorpion?.47:.37);
-    const gem=ram||lion?'#ff5536':bull||goat?'#00e0bf':deer?'#ed438b':dragon?'#43f4ff':'#aa70ff';
+    const gem=ram||lion?'#ff3920':bull||owl?'#21ffe1':deer||scorpion?'#fc297d':dragon?'#3af7ff':goat||koi?'#ff7838':'#9970ff';
     const paint=new Spirit();
     const oval=paint.oval.bind(paint);
     const y=shell?.47:owl?.68:horse?.86:water?.64:.72;
     const z=horse?.22:.155;
-    const paws=[new Spirit(),new Spirit()];
+    const paws=Array.from({length:shell?6:4},()=>new Spirit());
+    let limb=0;
     const parts:{mesh:Mesh;side:number;kind:'fin'|'wing'|'claw'|'tail'|'ear'}[]=[];
     // The body tapers into the chin. Eyes, ears and snouts are modelled
     // separately, so the profile reads correctly in a rotating preview.
@@ -152,7 +159,7 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       if(owl||shell||water)continue;
       for(const foot of [.071,horse?-.427:-.294]){
         const x=s*(horse?.134:.148);
-        const paw=groundPet ? paws[s*foot>0 ? 1 : 0] : paint;
+        const paw=groundPet ? paws[limb++] : paint;
         paw.oval(coat,x,.222,foot,.086,.155,.098);
         paw.oval(fox||lion?light:deep,x,.124,foot+.033,.093,.072,.105);
         paw.oval(honey,x,.178,foot,.089,.016,.099);
@@ -197,15 +204,18 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       }
       if(shell){
         for(let i=0;i<3;i++){
-          paint.sweep(deep,[[s*.233,.39,.135-i*.163,.037],[s*.451,.236,.181-i*.171,.048],[s*.528,.124,.215-i*.175,.012]],1.04);
+          const leg=paws[limb++];
+          leg.sweep(deep,[[s*.233,.39,.135-i*.163,.037],[s*.451,.236,.181-i*.171,.048],[s*.528,.072,.215-i*.175,.018]],1.04);
+          leg.oval(honey,s*.451,.236,.181-i*.171,.052,.043,.047,0,7);
+          leg.oval(trim,s*.528,.074,.215-i*.175,.034,.022,.054,0,7);
         }
         if(crab)oval(white,s*.218,.682,.111,.059,.062,.062);
       }
       if(owl){
-        paint.sweep(honey,[[0,y+.274,0,.023],[s*.354,y+.32,0,.02],[s*.534,y+.271,0,.019]]);
-        paint.sweep(honey,[[s*.53,y+.27,0,.009],[s*.53,.408,0,.009]],1,6);
-        oval(honey,s*.53,.4,0,.149,.031,.125);
-        paint.crystal(s*.53,.478,0,.065,gem);
+        // A horned owl with swept brows, ear tufts and a layered breast.
+        paint.drop(coat,s*.236,y+.2,z+.13,.091,.414,-s*.63);
+        paint.sweep(honey,[[0,y+.08,z+.291,.018],[s*.111,y+.17,z+.273,.034],[s*.236,y+.153,z+.233,.024],[s*.37,y+.231,z+.12,.001]]);
+        for(let m=0;m<3;m++) paint.drop(m===1?honey:trim,s*(.108-m*.021),.38-.08*m,.165,.056,.118,s*2.69);
         oval(honey,s*.1,.172,-.044,.079,.061,.095);
       }
       if(fox){
@@ -219,6 +229,26 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       if(koi){
         for(let i=0;i<3;i++)oval(i%2===0?trim:honey,s*(.183-i*.04),.519,-.163-i*.097,.055,.11,.064,-s*.6);
       }
+    }
+    // The camera usually sees the companion from behind. Carry its colours
+    // from the face to the back with individual scales, petals or wool.
+    for(const side of sides){
+      if(bull)for(let i=0;i<4;i++)
+        paint.crystal(side*(.121+i*.029),.688-i*.053,-.129-i*.071,.167-i*.021,i%2?trim:gem,-side*(.33+i*.17));
+      if(ram)for(let i=0;i<5;i++){
+        const h=i*.55;
+        oval(i%2?light:'#ffca82',side*.181,.489+.139*Math.cos(h),-.111-.226*Math.sin(h),.119,.121,.116,0,8);
+      }
+      if(lion||fox)for(let i=0;i<3;i++){
+        const x=side*(.149+i*.029);
+        paint.drop(i===1?honey:trim,x,.603-.047*i,-.326,.039,.141,side*.74);
+        paint.drop(trim,side*(.244+i*.016),y-.023-.034*i,z+.205-.021*i,.018,.068,-side*1.11);
+      }
+      if(deer)paint.blossom(side*.132,.61,-.314,.091,side<0?'#fc70d0':light);
+      if(shell)for(let i=0;i<3;i++)
+        paint.crystal(side*(.205-i*.058),.61+i*.032,-.236,.108-i*.014,crab?light:gem,-side*.63);
+      if(water)for(let i=0;i<4;i++)
+        paint.drop(i%2?trim:honey,side*.166-(dragon?.228:.118),.554-.029*i,-.185-i*.091,.069,.145,-side*.9);
     }
     if(horse)paint.crystal(0,1.159,.294,.181,honey);
     if(!shell&&!water)for(const s of sides){
@@ -263,12 +293,23 @@ export function buildGuardian(scene:Scene,pet:PetDef){
         fin.drop(trim,s*.103,.24,.166,.056,.174,-s*.125);
         fin.sparkle(s*.188,.165,.277,.055);
       }else{
-        const length=water?.269:owl?.269:deer?.391:.453;
-        for(let i=0;i<4;i++){
+        const length=water?.336:owl?.638:deer?.526:.68;
+        if(!water){
+          // Sweep the primaries backwards, with a gold shaft and contrasting tips.
+          for(let i=0;i<7;i++){
+            const q=i/6, d=length*(1.22-.53*q),h=.24-.38*q,z=.112-.603*q;
+            const feather=deer?(i%2?'#ff996c':'#f43e98'):i%2?coat:deep;
+            fin.sweep(feather,[[0,0,0,.077],[s*d*.38,.074,z*.37,.106],[s*d*.8,h*.63,z*.85,.092],[s*d,h,z,.006]],.83,7);
+            fin.sweep(i%2?trim:light,[[s*d*.51,.066,z*.51,.038],[s*d*.8,h*.63,z*.85,.077],[s*d,h,z,.007]],.94,7);
+            fin.sweep(honey,[[s*d*.14,.09,z*.22,.013],[s*d*.51,.151,z*.56,.009],[s*d*.88,h*.82+.054,z*.93,.002]],1,5);
+          }
+          fin.oval(coat,s*.194,.081,-.068,.238,.105,.188,s*.15);
+          for(let i=0;i<3;i++)fin.oval(i===1?honey:trim,s*(.126+.078*i),.177,-.05*i,.047,.022,.053,0,7);
+        }else for(let i=0;i<4;i++){
           const a=.82+i*.315;
           const x=s*length*Math.sin(a)*.55;
           const h=length*Math.cos(a)*.55;
-          fin.drop(i%2?trim:deer?'#ff89be':deep,x,h,-.045*i,.082,length*1.21,-s*a);
+          fin.drop(i%2?trim:deep,x,h,-.045*i,.082,length*1.21,-s*a);
           fin.drop(i%2?light:coat,x,h,-.045*i+.036,.046,length*.93,-s*a);
         }
       }
@@ -276,25 +317,38 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       piece.position.set(s*(shell?.328:.18),shell?.275:horse?.661:.526,shell?.169:water?-.114:-.186);
       parts.push({mesh:piece,side:s,kind:shell?'claw':water?'fin':'wing'});
     }
-    const legs=groundPet?paws.map((p,i)=>p.bake(root,'Guardian paws '+i,pigment)):[];
+    const scale=twin?.686:1;
+    const walkOrder=[0,.5,1,1.5];
+    const legs=groundPet?paws.map((p,i)=>{
+      const leg=p.bake(root,'Guardian paws '+i,pigment);
+      leg.scaling.setAll(scale);
+      leg.position.x=index*.397;
+      return leg;
+    }):[];
     const body=paint.bake(root,pet.name+' spirit',pigment);
     const gaze=eyes.bake(body,'Guardian eyes',pigment);
     gaze.position.y=y;
     for(const part of parts)part.mesh.parent=body;
-    body.scaling.setAll(twin?.686:1);
+    body.scaling.setAll(scale);
     body.position.x=index*.397;
     motions.push((t:number)=>{
       const phase=t*3.1+index*Math.PI/2,beat=Math.sin(phase);
       for(let i=0;i<legs.length;i++){
-        const swing=cycle+Math.PI*i;
-        legs[i].position.z=.139*Math.sin(swing)*pace;
-        legs[i].position.y=.098*Math.max(0,Math.cos(swing))*pace;
+        // Four-beat walk becomes a diagonal trot. Shells use alternating tripods.
+        const trot=Math.min(1,Math.max(0,(pace-.42)*3));
+        const phaseOffset=Math.PI*(shell?i%2:walkOrder[i]+(i%2)*.5*trot);
+        const swing=cycle+phaseOffset+index*.38;
+        const u=(swing/(Math.PI*2)+2)%1;
+        const recovery=Math.max(0,(u-.5)*2);
+        const reach=(shell?.068:.14)*pace*scale;
+        legs[i].position.z=reach*(u<.5?1-4*u:-Math.cos(recovery*Math.PI));
+        legs[i].position.y=scale*(shell?.061:.098)*Math.sin(recovery*Math.PI)*pace;
       }
       body.rotation.z=beat*(water?.12:grounded?.021:.044);
-      body.rotation.y=.094*Math.sin(t*1.75+index)-index*.21;
-      body.rotation.x=.042*Math.cos(phase);
-      body.position.y=twin?.126+.103*beat:grounded?.013*beat+.044*pace*Math.abs(Math.cos(cycle)):.023*beat;
-      if(twin)body.position.z=.132*Math.cos(phase);
+      body.rotation.y=.071*Math.sin(t*1.75+index)-index*(grounded?.035:.21);
+      body.rotation.x=.035*Math.cos(phase);
+      body.position.y=grounded?.011*beat+.029*pace*Math.abs(Math.cos(cycle)):koi?.126+.103*beat:.029*beat;
+      if(koi)body.position.z=.132*Math.cos(phase);
       gaze.scaling.y=1-.94*Math.max(0,1-Math.abs(((t+.5*index+4)%4)-2)*10);
       for(const {mesh,kind,side} of parts){
         if(kind==='ear'){
@@ -304,7 +358,16 @@ export function buildGuardian(scene:Scene,pet:PetDef){
           mesh.rotation.y=.49*Math.sin(phase+.6)+.17*pace*Math.cos(cycle-.48);
           mesh.rotation.z=.19*beat;
         }else if(kind==='claw')mesh.rotation.z=side*(.082+.151*Math.sin(phase+side));
-        else mesh.rotation.z=side*((kind==='fin'?-.36:.065)+(.322+.13*pace)*Math.sin(phase*1.5));
+        else if(kind==='fin'){
+          mesh.rotation.z=side*(-.24+.49*Math.sin(phase*1.63));
+          mesh.rotation.x=.28*Math.cos(phase*1.63);
+        }else{
+          const stroke=t*(owl?9.8:deer?12:8.5);
+          const glide=.48*pace*Math.max(0,Math.cos(t*1.56));
+          mesh.rotation.z=side*(.17+(.62-glide)*Math.sin(stroke));
+          mesh.rotation.y=side*(-.09+.14*Math.cos(stroke)+.19*pace);
+          mesh.rotation.x=.19*Math.cos(stroke-.39);
+        }
       }
     });
   }
@@ -313,11 +376,11 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     const a=i*Math.PI/3;
     sparks.sparkle(.692*Math.cos(a),.24+.153*i,.618*Math.sin(a),.038+.014*(i%2),i%2?pet.accent:honey);
   }
-  const stars=sparks.bake(root,pet.name+' constellation',pigment);
-  return {root,groundPet,hover:water||owl?.42:.232,flap(t:number,travel=0,speed=0,onLand=false){
+  const stars=sparks.bake(root,pet.name+' motes',pigment);
+  return {root,groundPet,sole:.052*(fox?.686:1),hover:koi?.79:water?.92:owl?1.08:.87,flap(t:number,travel=0,speed=0,onLand=false){
     grounded=onLand&&groundPet;
-    pace=Math.min(1,speed/4);
-    cycle=(cycle+travel*2*Math.PI/(.78+.049*Math.min(10,speed)))%(Math.PI*2);
+    pace=Math.min(1,speed/2.8);
+    cycle=(cycle+travel*2*Math.PI/(stride+.083*Math.min(10,speed)))%(Math.PI*2);
     for(const step of motions)step(t);
     stars.position.y=.084*Math.cos(t*2.6);
     stars.rotation.y=t*.86;
