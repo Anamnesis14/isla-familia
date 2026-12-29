@@ -48,6 +48,8 @@ export function createStudio(engine:Engine){
   }
   const mount=new TransformNode('Hero',scene);
   let hero:Attachment|undefined,last='',time=.4;
+  // Creator preview action: Wave, Dance or Jump on the studio hero.
+  let preview:{kind:'wave'|'dance'|'jump';t:number;duration:number}|null=null;
   const cache=new Map<string,string>();
   let pending:{image:HTMLImageElement;id:string;item:Attachment}|undefined;
   const portraitMount=new TransformNode('Card',scene);
@@ -101,7 +103,11 @@ export function createStudio(engine:Engine){
     return item.root.getChildMeshes().every(m=>m.isReady(true))?tileImage():null;
   }
 
-  return {dispose:()=>scene.dispose(),badge,render(look:CharacterLook,female:boolean,yaw:number,radius:number,dt:number,review:boolean){
+  return {dispose:()=>scene.dispose(),badge,
+    previewAction(kind:'wave'|'dance'|'jump'){
+      preview={kind,t:0,duration:kind==='jump'?.72:kind==='dance'?3.2:2.4};
+    },
+    render(look:CharacterLook,female:boolean,yaw:number,radius:number,dt:number,review:boolean){
     time+=dt;
     const item=fit(look,female);
     if(!review)portrait();
@@ -110,10 +116,15 @@ export function createStudio(engine:Engine){
     const tall=look.archetype.startsWith('hero-wizard-');
     camera.setTarget(new Vector3(0,face?(tall?.669:.604):tall?.126:.054,0));
     camera.beta=face?1.536:1.49;
-    camera.radius=radius*(face?(tall?.451:.397):tall?.793:.742);
+    // A preview jump lifts the hero slightly and eases the camera back so the
+    // head stays in frame.
+    const hop=preview?.kind==='jump'?Math.sin(Math.min(1,preview.t/.72)*Math.PI):0;
+    camera.radius=radius*(face?(tall?.451:.397):tall?.793:.742)*(1+.34*hop);
     mount.rotation.y=yaw+(review?.42*Math.sin(time*.7):0);
+    mount.position.y=hop*.42;
     stars.position.y=Math.sin(time*.55)*.118;
-    item.animate(time,false);
+    item.animate(time,false,preview?{kind:preview.kind,t:preview.t}:undefined);
+    if(preview){preview.t+=dt;if(preview.t>preview.duration)preview=null;}
     scene.render();
   }};
 }

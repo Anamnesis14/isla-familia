@@ -19,6 +19,7 @@ type Services = {
   look: () => CharacterLook;
   chooseLook: (look: CharacterLook) => void;
   zoomPreview: (delta: number) => void;
+  previewAction?: (name: 'wave' | 'dance' | 'jump') => void;
   audio: { start: () => void; click: () => void; chime: () => void };
   onBegin: (profile: Profile) => void;
   onContinue: (profile: Profile) => void;
@@ -119,6 +120,11 @@ export function createOpening(services: Services) {
         <div class="hero-tools">
           <button type="button" data-look-action="zoom-out" aria-label="Zoom out">−</button>
           <button type="button" data-look-action="zoom-in" aria-label="Zoom in">+</button>
+        </div>
+        <div class="hero-moves" role="group" aria-label="Preview animations">
+          <button type="button" data-move="wave">Wave</button>
+          <button type="button" data-move="dance">Dance</button>
+          <button type="button" data-move="jump">Jump</button>
         </div>
         <div class="hero-caption"><strong></strong><span>↔ Drag to turn</span></div>
       </div>
@@ -282,6 +288,10 @@ export function createOpening(services: Services) {
     chooseRig();renderStep();
   });
   $('.hero-tools').querySelectorAll('button').forEach(b=>b.onclick=()=>services.zoomPreview(b.dataset.lookAction==='zoom-in'?.55:-.55));
+  root.querySelectorAll<HTMLButtonElement>('.hero-moves button').forEach(b=>b.onclick=()=>{
+    services.audio.click();
+    services.previewAction?.(b.dataset.move as 'wave'|'dance'|'jump');
+  });
   const setPhase = (next: OpeningPhase) => {
     phase = next;
     panel(next);

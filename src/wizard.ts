@@ -357,7 +357,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     }
   });
   root.onDisposeObservable.addOnce(()=>scene.onBeforeRenderObservable.remove(follow));
-  return {root,kind:look.accessory,animate(t,moving){
+  return {root,kind:look.accessory,animate(t,moving,emote){
     walking=moving;
     if(!rig)for(const arm of arms){
       if(boxing)arm.rotation.x=-.441+.105*Math.sin(t*4+arm.position.x*4);
@@ -382,5 +382,34 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       if(role==='prince')skull.rotation.z+=.059*Math.cos(t*1.47);
     }else skull.rotation.x=0;
     if(role==='brawler'&&!moving)skull.position.y+=.031*Math.sin(t*4);
+    // Action flourishes for the procedural hero, with or without a rig.
+    if(emote){
+      const et=emote.t;
+      if(emote.kind==='wave')skull.rotation.z+=.11*Math.sin(et*3.1);
+      else if(emote.kind==='dance'){
+        skull.rotation.z+=.15*Math.sin(et*7);
+        skull.rotation.y+=.1*Math.sin(et*3.5);
+        torso.rotation.z=.045*Math.sin(et*7);
+      }else if(emote.kind==='celebrate'){
+        skull.rotation.x=-.13+.045*Math.sin(et*8);
+        skull.position.y+=.028+.018*Math.sin(et*8);
+      }else if(emote.kind==='attack'||emote.kind==='cast')skull.rotation.x=.07;
+      else if(emote.kind==='defend')skull.rotation.x=.09;
+      else if(emote.kind==='interact'||emote.kind==='feedPet')skull.rotation.x=.13+.05*Math.sin(et*6);
+      if(weapon){
+        if(emote.kind==='celebrate'||emote.kind==='dance')weapon.rotation.y=et*9;
+        else if(emote.kind==='attack'||emote.kind==='cast')weapon.rotation.y=Math.sin(et*8)*.5;
+        else if(emote.kind==='defend')weapon.rotation.y=0;
+        else weapon.rotation.y=.04*Math.sin(t*2);
+      }
+    }else if(weapon){
+      const speed=gait?.pace??0;
+      const heavy2=role==='sword';
+      if(heavy2||role==='sword')weapon.rotation.y=.12*Math.sin(t*1.1)-speed*.08;
+      else if(role==='archer')weapon.rotation.y=.08*Math.sin(t*1.5)+speed*.05;
+      else if(role==='ninja')weapon.rotation.y=.18*Math.sin(t*3.4);
+      else if(role==='wizard'||role==='king')weapon.rotation.y=.06*Math.sin(t*.9);
+      else weapon.rotation.y=.05*Math.sin(t*1.7);
+    }
   }};
 }

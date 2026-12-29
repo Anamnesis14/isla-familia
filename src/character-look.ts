@@ -370,10 +370,13 @@ export async function applyLookToModel(
 
 /* ---------- modular accessories (cosmetic meshes attached to the model) ---------- */
 
+export type HeroEmoteKind = 'wave' | 'dance' | 'jump' | 'celebrate' | 'attack' | 'defend' | 'cast' | 'fish' | 'ride' | 'interact' | 'feedPet' | 'sit' | 'turn';
+/** A short pose: creator previews and in-world character actions both use it. */
+export type HeroEmote = { kind: HeroEmoteKind; t: number };
 export type Attachment = {
   kind: Accessory;
   root: TransformNode;
-  animate: (time: number, moving: boolean) => void;
+  animate: (time: number, moving: boolean, emote?: HeroEmote) => void;
 };
 /** Movement state that drives cloth and wing motion. 0..1 speed, signed turn rate. */
 export const motionDrive = { speed: 0, turn: 0 };

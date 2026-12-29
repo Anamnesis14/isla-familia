@@ -489,7 +489,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
-      for(const item of attachments)item.animate(time,motion!=='idle');
+      for(const item of attachments)item.animate(time,motion!=='idle',procAction?{kind:procAction.kind,t:procAction.t}:undefined);
       for(const puff of dust){
         if(puff.life<=0)continue;
         puff.life-=dt;

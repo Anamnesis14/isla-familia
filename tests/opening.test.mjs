@@ -120,7 +120,7 @@ test('modular accessories exist for head, face, back and feet with light motion'
   assert.match(look, /export function buildAccessory/);
   assert.match(look, /animate = \(time, moving\)/);
   assert.match(avatar, /buildAccessory\(look\.accessory,look,scene,root,bounds\)/);
-  assert.match(avatar, /for\(const item of attachments\)item\.animate\(time,motion!=='idle'\)/);
+  assert.match(avatar, /for\(const item of attachments\)item\.animate\(time,motion!=='idle'/);
 });
 
 test('animation list is covered by bundled clips or light in-engine poses', () => {

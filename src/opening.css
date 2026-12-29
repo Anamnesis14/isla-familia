@@ -232,6 +232,9 @@ html.hero-preview #game{transform:translateX(-21.15vw)}
 .hero-caption span{font-size:11px}
 .hero-tools{position:absolute;right:3%;bottom:6%;display:flex;gap:5px}
 .hero-tools button{width:42px;height:42px;border-radius:50%;background:#0a3448cf;color:white;border:1px solid #fff7;font-size:22px}
+.hero-moves{position:absolute;left:3%;top:4%;display:flex;flex-wrap:wrap;gap:6px}
+.hero-moves button{min-height:34px;padding:0 12px;border-radius:18px;background:#0a3448cf;color:#fff8e4;border:1px solid #fff7;font:700 12px system-ui;cursor:pointer}
+.hero-moves button:active{transform:scale(.96)}
 .hero-sheet{display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;padding:4dvh 2vw;gap:2dvh;background:linear-gradient(145deg,#fffbef,#eef8ef);color:#18404a;text-align:left}
 .hero-progress,.hero-tabs:not([hidden]){display:flex;gap:6px}
 .hero-progress i{height:5px;flex:1;background:#dae7df;border-radius:8px}

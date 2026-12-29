@@ -4,6 +4,8 @@ import { normalizeLook } from './character-look';
 export type RemoteFigure = {
   animate: (time: number, moving: boolean) => void;
   wave: () => void;
+  jump: () => void;
+  dance: () => void;
 };
 
 /** Light body for other online players. Uses their saved look colors and character. */
@@ -123,9 +125,11 @@ export function buildRemoteFigure(scene: Scene, parent: TransformNode, character
     }
   }
 
-  let waveLeft = 0;
+  let waveLeft = 0, jumpLeft = 0, danceLeft = 0;
   return {
     wave() { waveLeft = 2.2; },
+    jump() { jumpLeft = 1.0; },
+    dance() { danceLeft = 2.2; },
     animate(time: number, moving: boolean) {
       const swing = moving ? Math.sin(time * 9) * 0.55 : Math.sin(time * 2) * 0.04;
       legs[0].rotation.x = swing;
@@ -136,8 +140,17 @@ export function buildRemoteFigure(scene: Scene, parent: TransformNode, character
         waveLeft = Math.max(0, waveLeft - 1 / 60);
         arms[1].rotation.x = 0;
         arms[1].rotation.z = 2.3 + Math.sin(time * 10) * 0.4;
+      } else if (danceLeft > 0) {
+        danceLeft = Math.max(0, danceLeft - 1 / 60);
+        arms[0].rotation.x = Math.sin(time * 7) * 0.6;
+        arms[1].rotation.x = -Math.sin(time * 7) * 0.6;
+        arms[0].rotation.z = 0.9;
+        arms[1].rotation.z = -0.9;
       } else {
         arms[1].rotation.z = 0;
+      }
+      if (jumpLeft > 0) {
+        jumpLeft = Math.max(0, jumpLeft - 1 / 60);
       }
       if (cape) cape.rotation.x = moving ? Math.sin(time * 7) * 0.12 : Math.sin(time * 2) * 0.04;
       for (const wing of wings) wing.rotation.y = Math.sin(time * (moving ? 9 : 3)) * 0.28;

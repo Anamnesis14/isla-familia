@@ -118,7 +118,9 @@ export class MultiplayerWorld {
         case 'anim': {
           const emote = String(packet.name || '');
           this.showEmote(packet.id, emote);
-          if (/wave|hello|dance|celebrate/i.test(emote)) this.others.get(packet.id)?.figure.wave();
+          if (/jump|hop/i.test(emote)) this.others.get(packet.id)?.figure.jump();
+          else if (/dance/i.test(emote)) this.others.get(packet.id)?.figure.dance();
+          else if (/wave|hello|celebrate/i.test(emote)) this.others.get(packet.id)?.figure.wave();
           break;
         }
         case 'time':
@@ -252,13 +254,19 @@ export class MultiplayerWorld {
 
   getOnlinePlayers() { return [...this.onlinePlayers.entries()].map(([id,name])=>({id,name})).filter(p=>p.id!==this.localId); }
   getLocalId() { return this.localId; }
-  requestTrade(targetId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'request', to:targetId })); }
-  acceptTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'accept', tradeId })); }
-  declineTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'decline', tradeId })); }
-  offerTrade(tradeId: string, offer: {items:string[];coins:number}) { this.socket?.send(JSON.stringify({ t:'trade', a:'offer', tradeId, offer })); }
-  confirmTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'confirm', tradeId })); }
-  cancelTrade(tradeId: string) { this.socket?.send(JSON.stringify({ t:'trade', a:'cancel', tradeId })); }
-  sendAnim(name: string) { this.socket?.send(JSON.stringify({ t:'anim', name })); }
+  // Never send on a socket that is still connecting or closed: that throws
+  // and an uncaught error would stop the game render loop.
+  private sendPacket(payload: unknown) {
+    const ws = this.socket;
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(payload));
+  }
+  requestTrade(targetId: string) { this.sendPacket({ t:'trade', a:'request', to:targetId }); }
+  acceptTrade(tradeId: string) { this.sendPacket({ t:'trade', a:'accept', tradeId }); }
+  declineTrade(tradeId: string) { this.sendPacket({ t:'trade', a:'decline', tradeId }); }
+  offerTrade(tradeId: string, offer: {items:string[];coins:number}) { this.sendPacket({ t:'trade', a:'offer', tradeId, offer }); }
+  confirmTrade(tradeId: string) { this.sendPacket({ t:'trade', a:'confirm', tradeId }); }
+  cancelTrade(tradeId: string) { this.sendPacket({ t:'trade', a:'cancel', tradeId }); }
+  sendAnim(name: string) { this.sendPacket({ t:'anim', name }); }
 
   update(dt: number) {
     this.sendPosition(false);
