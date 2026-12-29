@@ -5,7 +5,7 @@ import { createFace } from './hero-face';
 import { sculptHair } from './hero-hair';
 import { Color3, Matrix, Quaternion, Mesh, TransformNode, Vector3 } from '@babylonjs/core';
 import type { AbstractMesh } from '@babylonjs/core';
-import type { Attachment, CharacterLook } from './character-look';
+import { motionDrive, type Attachment, type CharacterLook } from './character-look';
 
 export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:CharacterLook,female:boolean):Attachment{
   const [,role,variant]=look.archetype.split('-');
@@ -189,7 +189,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   for(let i=1;i<body.p.length;i+=3)body.p[i]=fittedHeight(body.p[i],royal||role==='wizard');
   const torso=body.finish('Explorer • robe and harness',root,mat);
   torso.scaling.set(.834,1,.86);
-  dressHero(torso,look,female);
+  const woven=dressHero(torso,look,female);
   const nodes=new Map((rig?.getChildTransformNodes()??[]).map(n=>[n.name,n]));
   const arms:Mesh[]=[];
   let grip:Mesh|undefined,weapon:Mesh|undefined;
@@ -348,11 +348,13 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     skull.position.y=headHeight+Math.sin(t*2.9)*.009;
     blink(t);
     if(tail) {
+      const drive=Math.min(1,motionDrive.speed);
       const pace=moving?8.5:2.25;
-      tail.rotation.x=(moving?.19:.025)+Math.sin(t*pace)*(moving?.111:.038);
-      tail.rotation.z=Math.sin(t*pace*.5)*(moving?.116:.047);
+      tail.rotation.x=(moving?.19:.025)+drive*.2+Math.sin(t*pace)*(moving?.111:.038);
+      tail.rotation.z=Math.sin(t*pace*.5)*(moving?.116:.047)-motionDrive.turn*drive*.035;
     }
     torso.rotation.y=moving?.055*Math.sin(t*6):.029*Math.sin(t*(role==='brawler'?4:royal?1:2));
+    woven?.sway(t,motionDrive.speed,motionDrive.turn,motionDrive.air);
     if(!moving){
       if(role==='archer')skull.rotation.y+=.16*Math.sin(t*1.2);
       if(role==='ninja')skull.rotation.x=.089+.041*Math.sin(t*2);

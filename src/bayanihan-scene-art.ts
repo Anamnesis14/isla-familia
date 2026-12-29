@@ -90,12 +90,19 @@ export function createVillageShadows(scene:Scene,sun:DirectionalLight,player:Abs
   if(timer>=.5){
    timer=0;
    const casters:AbstractMesh[]=[];
+   // Only dry Earth terrain receives and casts the moving sun shadow.
+   // Water surfaces (sea, lake, pond, fountain, river) and fully underwater
+   // terrain (sandy skirts, reef, seabed) never receive the semi-transparent shadow map.
+   const notEarth=/shadow|shade|cloud|billboard|marker|ripple|water|pond|lake|lagoon|ocean|sea\b|river|creek|stream|canal|pool|reef|seabed|paraw|sign|blade|parol/i;
    for(const m of scene.meshes){
-    if(!m.isEnabled()||!m.isVisible||!m.material||m.getTotalVertices()===0||/shadow|shade|cloud|billboard|marker|ripple|water|sign|blade|ocean|sea|parol/i.test(m.name))continue;
+    if(notEarth.test(m.name)){m.receiveShadows=false;continue;}
+    if(!m.isEnabled()||!m.isVisible||!m.material||m.getTotalVertices()===0)continue;
     m.computeWorldMatrix(true);
     const b=m.getBoundingInfo().boundingBox;
     // Ground and road receive, but never cast. Ignore thin decorative surfaces.
-    m.receiveShadows=true;
+    // A mesh whose highest point is below ground level is underwater: keep it dry.
+    m.receiveShadows=b.maximumWorld.y>=0;
+    if(!m.receiveShadows)continue;
     const h=b.maximumWorld.y-b.minimumWorld.y;
     if(h<.4||b.maximumWorld.y<.5||/shoreline/i.test(m.name))continue;
     const dx=Math.max(0,b.minimumWorld.x-x,x-b.maximumWorld.x),dz=Math.max(0,b.minimumWorld.z-z,z-b.maximumWorld.z);

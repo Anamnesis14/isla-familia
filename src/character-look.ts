@@ -376,7 +376,7 @@ export type Attachment = {
   animate: (time: number, moving: boolean) => void;
 };
 /** Movement state that drives cloth and wing motion. 0..1 speed, signed turn rate. */
-export const motionDrive = { speed: 0, turn: 0 };
+export const motionDrive = { speed: 0, turn: 0, air: 0 };
 type Bounds = { min: Vector3; max: Vector3 };
 
 function solid(scene: Scene, name: string, hex: string, emissive = 0.08, alpha = 1): StandardMaterial {

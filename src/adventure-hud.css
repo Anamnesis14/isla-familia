@@ -289,6 +289,14 @@ body:has(.residential-shade:not([hidden]),.guide-shade:not([hidden]),.basilica-s
 .isla-hud-actions [data-shortcut=menu] {grid-area:2/1}
 .isla-hud-actions [data-shortcut=recall] {grid-area:2/2}
 html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interact {left:0;top:0;width:calc(50% - 2px);height:var(--cell)}
+/* Round jump button beside the action cluster. It stays clear of the grid. */
+.isla-hud-actions .isla-hud-jump {position:absolute;left:calc(100% + 8px);bottom:0;width:var(--cell);height:var(--cell);min-width:0;padding:0;gap:1px;border-radius:50%;font-size:9px}
+html[data-joystick-side="left"] .isla-hud-actions .isla-hud-jump {left:auto;right:calc(100% + 8px)}
+@media(max-width:740px) {
+  /* Narrow screens: the quick menu overlaps the right of the cluster, so the
+     jump button sits above it instead. */
+  .isla-hud-actions .isla-hud-jump,html[data-joystick-side="left"] .isla-hud-actions .isla-hud-jump {left:0;right:auto;bottom:calc(100% + 8px)}
+}
 .isla-hud-interact small {font-size:11px;overflow-wrap:anywhere}
 .isla-hud-interact svg {display:none}
 .isla-adventure-hud .isla-hud-actions .isla-hud-interact[data-caption]::after {position:fixed;bottom:calc(var(--base) + 68px);left:50%;right:auto;transform:translateX(-50%);pointer-events:none}

@@ -4,17 +4,19 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('ten Amikin pets each have their own ability, strength and weakness', () => {
+test('twelve Zodiac Guardian pets each have their own ability, strength and weakness', () => {
   const catalog = read('../src/pet-catalog.ts');
-  const petsPart = catalog.split('export const PET_BY_ID')[0];
-  const ids = [...petsPart.matchAll(/id: '([a-z-]+)',\s*\n\s*name:/g)].map((m) => m[1]);
+  const petsPart = read('../src/zodiac-pets.ts');
+  const ids = [...petsPart.matchAll(/id: '([a-z-]+)'/g)].map((m) => m[1]);
   const abilities = [...petsPart.matchAll(/ability: \{ name: '([^']+)'/g)].map((m) => m[1]);
-  assert.ok(ids.length >= 10, 'at least ten pets: ' + ids.length);
+  assert.equal(ids.length, 12, 'twelve pets: ' + ids.length);
   assert.equal(new Set(ids).size, ids.length, 'pet ids are unique');
-  assert.ok(abilities.length >= 10, 'each pet has an ability');
+  assert.equal(abilities.length, 12, 'each pet has an ability');
   assert.equal(new Set(abilities).size, abilities.length, 'abilities are unique');
   assert.equal((petsPart.match(/strength: \{ text: '[^']+'/g) || []).length, ids.length, 'each pet has a strength');
   assert.equal((petsPart.match(/weakness: \{ text: '[^']+'/g) || []).length, ids.length, 'each pet has a weakness');
+  assert.doesNotMatch(catalog, /export const PETS\b/);
+  assert.match(catalog, /export const ALL_PETS: readonly PetDef\[\] = \[\.\.\.ZODIAC_PETS\]/);
   assert.match(catalog, /export function elementMultiplier/);
   assert.match(catalog, /export const WILDS/);
 });

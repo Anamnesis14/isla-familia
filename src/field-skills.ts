@@ -2,160 +2,13 @@ import { buildGuardian } from './guardian';
 import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
-import { LEGACY_ALITAPTAP_KEY, PET_BY_ID, PET_STORAGE_KEY, type PetDef, type WildDef } from './pet-catalog';
+import { PET_BY_ID, PET_STORAGE_KEY, type PetDef, type WildDef } from './pet-catalog';
 import { LEVEL_GAIN, PET_XP_KEY, addPetXp, growthFor, xpForWild } from './pet-progress';
 
-type Wing = { mesh: Mesh; side: number; base: number; amp: number; speed: number };
 type PetModel = { root: TransformNode; hover: number; flap: (t: number) => void };
 
 export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
-  if (pet.id.startsWith('zodiac-')) return buildGuardian(scene, pet);
-  const root = new TransformNode('Amikin ' + pet.name, scene);
-  const { color, accent } = pet;
-  const ink = '#241f2b';
-  const wings: Wing[] = [];
-  const addWing = (
-    side: number,
-    x: number,
-    y: number,
-    z: number,
-    draw: (c: Craft) => void,
-    base: number,
-    amp: number,
-    speed: number,
-  ) => {
-    const wing = new Craft();
-    draw(wing);
-    const mesh = wing.finish(root, pet.name + ' wing', true);
-    mesh.position.set(x, y, z);
-    wings.push({ mesh, side, base, amp, speed });
-  };
-  const c = new Craft();
-  let hover = 0;
-  if (pet.shape === 'firefly') {
-    c.oval(color, 0, 0, 0, 0.4, 0.36, 0.5);
-    c.oval(accent, 0, 0.02, -0.26, 0.3, 0.28, 0.3);
-    c.oval(ink, 0.12, 0.06, 0.17, 0.09, 0.11, 0.07);
-    c.oval(ink, -0.12, 0.06, 0.17, 0.09, 0.11, 0.07);
-    c.oval(accent, 0.22, -0.02, 0.16, 0.08, 0.09, 0.2);
-    for (const side of [-1, 1])
-      addWing(side, side * 0.2, 0.1, 0, (w) => {
-        w.oval(accent, 0, 0, 0, 0.38, 0.1, 0.28);
-        w.oval(color, 0, 0, 0.02, 0.2, 0.08, 0.16);
-      }, 0, 0.7, 26);
-    hover = 0.75;
-  } else if (pet.shape === 'bird' || pet.shape === 'rooster' || pet.shape === 'crow') {
-    const rooster = pet.shape === 'rooster';
-    c.oval(color, 0, 0.54, 0, 0.72, 0.66, 1.06);
-    c.oval(accent, 0, 0.48, 0.26, 0.5, 0.46, 0.52);
-    c.oval(color, 0, 0.99, 0.4, 0.5, 0.48, 0.5);
-    c.oval('#f2b632', 0, 0.94, 0.7, 0.2, 0.16, 0.34);
-    c.oval(ink, 0.16, 1.07, 0.6, 0.09, 0.11, 0.07);
-    c.oval(ink, -0.16, 1.07, 0.6, 0.09, 0.11, 0.07);
-    if (rooster) {
-      for (let i = 0; i < 3; i++) c.oval('#e65651', 0, 1.27 - i * 0.03, 0.28 + i * 0.11, 0.16, 0.3, 0.16);
-      c.oval('#e65651', 0, 0.82, 0.62, 0.14, 0.22, 0.12);
-      for (let i = 0; i < 4; i++)
-        c.oval(i % 2 ? accent : color, 0, 0.48 + i * 0.13, -0.62 - i * 0.05, 0.3, 0.14, 0.62, 0, 0.35 + i * 0.12);
-    } else {
-      c.block(color, 0, 0.46, -0.6, 0.36, 0.13, 0.52, 0, -0.28, 0);
-      c.block(accent, 0, 0.4, -0.82, 0.26, 0.09, 0.3, 0, -0.28, 0);
-    }
-    c.oval('#f2b632', 0.16, 0.08, 0, 0.1, 0.34, 0.12);
-    c.oval('#f2b632', -0.16, 0.08, 0, 0.1, 0.34, 0.12);
-    for (const side of [-1, 1])
-      addWing(side, side * 0.4, 0.66, 0, (w) => {
-        w.oval(color, 0, 0, 0, 0.56, 0.08, 0.46);
-        w.oval(accent, 0, 0, -0.1, 0.36, 0.07, 0.26);
-      }, 0.1, 0.55, 7);
-    hover = 0.35;
-  } else if (pet.shape === 'carabao') {
-    c.oval(color, 0, 0.78, 0, 1.06, 0.86, 1.46);
-    c.oval(color, 0, 0.84, 0.66, 0.6, 0.56, 0.62);
-    c.oval(accent, 0, 0.72, 0.93, 0.4, 0.28, 0.28);
-    c.oval(ink, 0.2, 0.93, 0.86, 0.09, 0.11, 0.07);
-    c.oval(ink, -0.2, 0.93, 0.86, 0.09, 0.11, 0.07);
-    for (const side of [-1, 1]) {
-      c.block(accent, side * 0.36, 1.08, 0.6, 0.46, 0.13, 0.13, 0, 0, -side * 0.6);
-      c.oval(color, side * 0.3, 0.98, 0.62, 0.2, 0.16, 0.12);
-      for (const front of [-1, 1]) {
-        c.block(color, side * 0.34, 0.28, front * 0.46, 0.24, 0.56, 0.26);
-        c.block(ink, side * 0.34, 0.05, front * 0.46, 0.26, 0.14, 0.28);
-      }
-    }
-    c.block(color, 0, 0.68, -0.76, 0.14, 0.5, 0.14, 0, 0.35, 0);
-    c.oval(ink, 0, 0.42, -0.86, 0.16, 0.24, 0.16);
-    hover = 0;
-  } else if (pet.shape === 'cat' || pet.shape === 'dog') {
-    const dog = pet.shape === 'dog';
-    c.oval(color, 0, 0.46, 0, dog ? 0.72 : 0.6, dog ? 0.6 : 0.54, dog ? 1.08 : 0.96);
-    c.oval(color, 0, 0.84, 0.4, dog ? 0.6 : 0.56, dog ? 0.54 : 0.5, 0.54);
-    c.oval(dog ? accent : color, 0, 0.74, dog ? 0.7 : 0.63, dog ? 0.36 : 0.2, dog ? 0.26 : 0.16, dog ? 0.3 : 0.16);
-    c.oval(ink, 0.13, 0.9, 0.62, 0.09, 0.11, 0.07);
-    c.oval(ink, -0.13, 0.9, 0.62, 0.09, 0.11, 0.07);
-    c.oval(ink, 0, 0.78, dog ? 0.84 : 0.69, 0.08, 0.06, 0.06);
-    if (dog) {
-      for (const side of [-1, 1]) c.oval(color, side * 0.3, 0.9, 0.36, 0.18, 0.34, 0.16, 0, side * 0.3);
-    } else {
-      for (const side of [-1, 1]) {
-        c.round(color, side * 0.19, 1.07, 0.39, 0.18, 0.3, 0.14, true);
-        c.oval(accent, side * 0.19, 1.04, 0.4, 0.09, 0.14, 0.07);
-        c.block(accent, side * 0.32, 0.8, 0.62, 0.2, 0.03, 0.03);
-      }
-    }
-    for (const side of [-1, 1])
-      for (const front of [-1, 1]) c.oval(color, side * 0.19, 0.16, front * 0.3, 0.2, 0.34, 0.22);
-    c.oval(color, 0, 0.68, -0.48, 0.13, 0.13, 0.42, 0, 0.5);
-    c.oval(accent, 0, 0.83, -0.67, 0.15, 0.15, 0.15);
-    hover = 0;
-  } else if (pet.shape === 'ray') {
-    c.oval(color, 0, 0.62, 0, 1.2, 0.16, 1.02);
-    c.oval(accent, 0, 0.68, 0.06, 0.7, 0.12, 0.6);
-    c.oval(ink, 0.26, 0.68, 0.2, 0.09, 0.1, 0.07);
-    c.oval(ink, -0.26, 0.68, 0.2, 0.09, 0.1, 0.07);
-    c.pole(color, { x: 0, y: 0.62, z: -0.46 }, { x: 0, y: 0.72, z: -1.3 }, 0.08);
-    c.oval(accent, 0, 0.72, -1.32, 0.12, 0.12, 0.18);
-    for (const side of [-1, 1]) addWing(side, side * 0.55, 0.62, 0, (w) => {
-      w.oval(color, 0, 0, 0, 0.46, 0.1, 0.6);
-      w.oval(accent, 0, 0.01, 0, 0.24, 0.08, 0.32);
-    }, 0.05, 0.25, 4);
-    hover = 0.7;
-  } else if (pet.shape === 'butterfly') {
-    c.oval(color, 0, 0.6, 0, 0.16, 0.18, 0.62);
-    c.oval(color, 0, 0.72, 0.3, 0.2, 0.18, 0.2);
-    c.oval(ink, 0.08, 0.74, 0.39, 0.06, 0.07, 0.05);
-    c.oval(ink, -0.08, 0.74, 0.39, 0.06, 0.07, 0.05);
-    c.pole(ink, { x: 0.06, y: 0.8, z: 0.3 }, { x: 0.16, y: 0.98, z: 0.44 }, 0.03);
-    c.pole(ink, { x: -0.06, y: 0.8, z: 0.3 }, { x: -0.16, y: 0.98, z: 0.44 }, 0.03);
-    for (const side of [-1, 1]) addWing(side, side * 0.07, 0.62, 0, (w) => {
-      w.oval(accent, side * 0.26, 0.06, 0.02, 0.5, 0.07, 0.42);
-      w.oval(color, side * 0.22, 0.02, -0.26, 0.36, 0.06, 0.3);
-      w.oval('#fff7d6', side * 0.3, 0.09, 0.06, 0.14, 0.06, 0.12);
-    }, 0, 0.6, 15);
-    hover = 0.8;
-  } else {
-    // Frog.
-    c.oval(color, 0, 0.4, 0, 0.74, 0.54, 0.74);
-    c.oval(accent, 0, 0.33, 0.26, 0.48, 0.3, 0.34);
-    for (const side of [-1, 1]) {
-      c.oval(color, side * 0.22, 0.7, 0.2, 0.28, 0.26, 0.26);
-      c.oval('#fff7d6', side * 0.22, 0.73, 0.32, 0.14, 0.14, 0.1);
-      c.oval(ink, side * 0.22, 0.75, 0.37, 0.07, 0.08, 0.06);
-      c.oval(color, side * 0.36, 0.16, 0.28, 0.2, 0.28, 0.34);
-      c.oval(color, side * 0.32, 0.2, -0.34, 0.22, 0.36, 0.42, 0, side * 0.3);
-    }
-    c.block(ink, 0, 0.5, 0.36, 0.3, 0.03, 0.04);
-    hover = 0;
-  }
-  c.finish(root, pet.name + ' body', true);
-  return {
-    root,
-    hover,
-    flap(t: number) {
-      for (const wing of wings)
-        wing.mesh.rotation.z = wing.base + wing.side * wing.amp * Math.sin(t * wing.speed);
-    },
-  };
+  return buildGuardian(scene, pet);
 }
 
 export function fieldSkills(scene: Scene, player: Mesh) {
@@ -163,6 +16,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   let xp = 0;
   let snap = true;
   let stillTime = 0;
+  // Recent player positions let the companion follow the same path around
+  // corners instead of cutting straight through obstacles.
+  let trail: { x: number; z: number }[] = [];
+  let lastX = Number.NaN, lastZ = Number.NaN, pace = 0, lean = 0;
   let following = false;
   let guard = 0,
     dash = 0,
@@ -172,7 +29,6 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   try {
     const saved = localStorage.getItem(PET_STORAGE_KEY);
     if (saved && PET_BY_ID[saved]) chosenId = saved;
-    else if (localStorage.getItem(LEGACY_ALITAPTAP_KEY) === 'caught') chosenId = 'alitaptap';
     following = !!chosenId;
   } catch {
     /* storage is optional */
@@ -264,7 +120,6 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       following = true;
       try {
         localStorage.setItem(PET_STORAGE_KEY, id);
-        if (id === 'alitaptap') localStorage.setItem(LEGACY_ALITAPTAP_KEY, 'caught');
       } catch {
         /* storage is optional */
       }
@@ -272,7 +127,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       model = buildPetModel(scene, PET_BY_ID[id]);
       model.root.position.copyFrom(player.position);
       snap = true;
-      model.root.setEnabled(land || id.startsWith('zodiac-'));
+      model.root.setEnabled(true);
       return true;
     },
     guard() {
@@ -299,8 +154,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       guard = Math.max(0, guard - dt);
       recharge = Math.max(0, recharge - dt);
       if (!model) return;
-      const guardian = chosenId?.startsWith('zodiac-');
-      const visible = (land || !!guardian) && !!chosenId && following;
+      const visible = !!chosenId && following;
       if (model.root.isEnabled() !== visible) model.root.setEnabled(visible);
       if (!visible) {
         snap = true;
@@ -309,34 +163,73 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       }
       const p = player.position,
         rot = player.rotation.y;
-      const fx = Math.sin(rot),
-        fz = Math.cos(rot),
-        rx = Math.cos(rot),
-        rz = -Math.sin(rot);
+      const speed = Number.isFinite(lastX) && dt > 0 ? Math.hypot(p.x - lastX, p.z - lastZ) / dt : 0;
+      lastX = p.x; lastZ = p.z;
+      // Eased travel speed (m/s) picks the follow distance, lean and bounce.
+      pace += (Math.min(14, speed) - pace) * (1 - Math.exp(-8 * Math.max(0, dt)));
+      const tail = trail[trail.length - 1];
+      if (!tail || Math.hypot(p.x - tail.x, p.z - tail.z) > .4) {
+        trail.push({ x: p.x, z: p.z });
+        if (trail.length > 32) trail.shift();
+      }
       // Travel pose sets the altitude. An open menu pauses actions only.
-      const behind = guardian ? .86 : 1.45;
-      const beside = guardian ? 1.19 : 1.05;
-      const targetX = p.x - fx * behind + rx * beside;
-      const targetY = p.y - (pose === 'land' ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3);
-      const targetZ = p.z - fz * behind + rz * beside;
+      const behind = .86 + Math.min(.95, pace * .085);
+      const beside = 1.19 + Math.min(.36, pace * .028);
+      // Walk back along the trail to choose a point behind the player.
+      let trailX = p.x - Math.sin(rot) * behind, trailZ = p.z - Math.cos(rot) * behind, left = behind;
+      if (trail.length > 1) {
+        let cx = p.x, cz = p.z;
+        for (let i = trail.length - 1; i >= 0 && left > 0; i--) {
+          const q = trail[i];
+          const seg = Math.hypot(cx - q.x, cz - q.z);
+          if (seg < .001) continue;
+          if (seg >= left) {
+            const t = left / seg;
+            trailX = cx + (q.x - cx) * t; trailZ = cz + (q.z - cz) * t; left = 0;
+          } else { trailX = q.x; trailZ = q.z; left -= seg; }
+          cx = q.x; cz = q.z;
+        }
+      }
+      // Keep to the explorer's side so the pet never sits inside the body.
+      const rx = Math.cos(rot), rz = -Math.sin(rot);
+      const targetX = trailX + rx * beside * .58;
+      const bounce = pace > .4 ? Math.min(.13, pace * .018) * Math.abs(Math.sin(time * 7)) : 0;
+      const targetY = p.y - (pose === 'land' ? 1.01 : 0) + model.hover + 0.09 * Math.sin(time * 3) + bounce;
+      const targetZ = trailZ + rz * beside * .58;
       const gap = Math.hypot(targetX - model.root.position.x, targetZ - model.root.position.z);
       // Smooth pursuit during walking/running; snap safely after fast travel or large teleports.
       const jump = snap || gap > 12 || Math.abs(targetY - model.root.position.y) > 4;
       const blend = jump ? 1 : 1 - Math.exp(-Math.max(0, dt) * (gap > 2 ? 10 : 6));
+      const fromX = model.root.position.x, fromZ = model.root.position.z;
       model.root.position.set(
         model.root.position.x + (targetX - model.root.position.x) * blend,
         model.root.position.y + (targetY - model.root.position.y) * blend,
         model.root.position.z + (targetZ - model.root.position.z) * blend,
       );
+      if (jump) trail = [{ x: p.x, z: p.z }];
+      // Never overlap the explorer when turning quickly in place.
+      const offX = model.root.position.x - p.x, offZ = model.root.position.z - p.z;
+      const off = Math.hypot(offX, offZ);
+      if (off > .001 && off < .62) {
+        const push = (.62 - off) / off;
+        model.root.position.x += offX * push;
+        model.root.position.z += offZ * push;
+      }
       snap = false;
-      // Catch up along the shortest arc, turning back to greet the explorer at rest.
+      // Face the way the pet travels; turn back to greet the explorer at rest.
       stillTime = jump || gap > .19 ? 0 : stillTime + dt;
-      const idleTurn = guardian ? Math.min(1, Math.max(0, (stillTime-.55)/.7)) : 0;
-      const yaw = rot - idleTurn*2.37;
+      const idleTurn = Math.min(1, Math.max(0, (stillTime-.55)/.7));
+      const moveX = model.root.position.x - fromX, moveZ = model.root.position.z - fromZ;
+      const travelling = gap > .35 && Math.hypot(moveX, moveZ) > .002;
+      const yaw = travelling ? Math.atan2(moveX, moveZ) : rot - idleTurn*2.37;
       const delta = yaw - model.root.rotation.y;
       model.root.rotation.y += Math.atan2(Math.sin(delta),Math.cos(delta)) *
         (jump ? 1 : 1-Math.exp(-9*dt));
-      model.flap(time);
+      // Lean into fast movement and settle upright at rest.
+      const leanTarget = pace > .4 ? Math.min(.18, pace * .02) : 0;
+      lean += (leanTarget - lean) * (1 - Math.exp(-7 * Math.max(0, dt)));
+      model.root.rotation.x = lean;
+      model.flap(time + (pace > .4 ? Math.sin(time * 7) * .12 : 0));
       if (pendingLevel) {
         const level = pendingLevel;
         pendingLevel = 0;

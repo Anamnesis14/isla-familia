@@ -5,6 +5,7 @@ import '@babylonjs/loaders/glTF';
 import './avatar.css';
 import { applyLookToModel, buildAccessory, heroVisual, motionDrive, normalizeLook, type Attachment, type CharacterLook } from './character-look';
 import type { FootSurface } from './footsteps';
+import { JUMP, createLocomotion, stepLocomotion } from './locomotion';
 
 export type TravelPose='land'|'swim'|'dive'|'ride';
 type Motion = 'idle' | 'walk' | 'run';
@@ -47,6 +48,12 @@ const CHARACTERS: Record<AvatarChoice, { label: string; file: string; base?: str
 export type CharacterChoice = AvatarChoice;
 export type CharacterOption = { key: AvatarChoice; label: string; gender: 'male' | 'female' };
 /** Playable bundled rigged models. No new modular art is implied here. */
+/** Ground speeds (m/s) for walking, running and the short pet dash. */
+export const AVATAR_CRUISE = { walk: 2.2, run: 6.5, dash: 15 };
+/** Natural ground speed (m/s) of the bundled walk and run clips at speedRatio 1. */
+const CLIP_PACE = { walk: 1.1, run: 4.6 };
+/** Step phase speed (rad/s) at speedRatio 1, so dust puffs land on real footfalls. */
+const CLIP_CADENCE = { walk: 5.89, run: 9.42 };
 export const CHARACTER_OPTIONS: CharacterOption[] = [
   { key: 'skater', label: 'City Skater', gender: 'male' },
   { key: 'explorer', label: 'Island Explorer', gender: 'male' },
@@ -67,7 +74,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
   setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean;
   setStepHandler:(fn:(surface:FootSurface,running:boolean)=>void)=>void;
-  setSurfaceProbe:(fn:(x:number,y:number,z:number)=>FootSurface)=>void
+  setSurfaceProbe:(fn:(x:number,y:number,z:number)=>FootSurface)=>void;
+  jump:()=>boolean; isAirborne:()=>boolean
 }{
   // Keep the official production character as the starting appearance.
   let choice:AvatarChoice='skater';
@@ -130,6 +138,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     groundShadow=disc;
   }
   let pose:TravelPose='land',time=0,strike=0;
+  // Vertical movement: the collider stays on the ground plane while the
+  // visible character jumps. Landing squash and dust follow the real impact.
+  const flight=createLocomotion();
+  let jumpQueued=false,landHold=0,landK=0;
   // Ground speed in metres per second, eased so the walk and run clips keep
   // pace with the real displacement instead of sliding on the ground.
   let paceNow=0,stridePhase=0,stepCount=0;
@@ -215,7 +227,9 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
   scene.onAfterAnimationsObservable.add(()=>{
     const emote=pose==='land'&&!strike?procAction:null;
     const hover=flying&&hovering&&strike===0&&!emote;
-    if(pose==='land'&&strike===0&&!emote&&!hover)return;
+    const airborne=pose==='land'&&!flight.grounded&&strike===0&&!emote&&!hover;
+    const squash=pose==='land'&&strike===0&&!emote&&!hover&&!airborne&&landHold>0;
+    if(pose==='land'&&strike===0&&!emote&&!hover&&!airborne&&!squash)return;
     const seated=pose==='ride';
     for(const {node,side,leg} of (hover?[]:limbs)){
       if(strike>0&&(leg||side===-1))continue;
@@ -224,6 +238,17 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       const cycle=time*5+(side<0?Math.PI:0);
       let bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):leg?(seated?-1.14:.32*Math.sin(cycle*2)):(seated?-.46:.92*Math.sin(cycle));
       let roll=leg?0:side*(seated?.06:.59+.41*Math.cos(cycle));
+      if(airborne){
+        // Tuck the legs and raise the arms on the way up; reach down to the
+        // ground and spread the arms for balance on the way down.
+        const rise=Math.max(-1,Math.min(1,flight.vy/JUMP.speed));
+        if(leg){bend=rise>0?-.16-.62*rise:-.2;roll=0;}
+        else{bend=rise>0?-.28-1.05*rise:-.5;roll=side*(rise>0?.34:.56);}
+      }else if(squash){
+        // Short knee bend as the impact is absorbed.
+        const k=landK*Math.min(1,landHold/.22);
+        bend=leg?-.62*k:.34*k;roll=leg?0:side*(.32+.2*k);
+      }
       if(emote){
         const t=emote.t;
         if(emote.kind==='wave'){
@@ -299,8 +324,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     if(!actionGroup&&!procAction)return;
     stopAction();active=null;fadingFrom=null;changeMotion(requestedMotion);
   }
+  function triggerJump(){
+    if(pose!=='land'||strike>0)return false;
+    jumpQueued=true;return true;
+  }
   function playAction(name:CharacterAction):boolean{
     if(!model||!Object.prototype.hasOwnProperty.call(ACTION_CLIPS,name))return false;
+    // The journal Jump button uses the same live jump as the Jump key.
+    if(name==='jump'&&triggerJump())return true;
     const clip=(ACTION_CLIPS[name]||[]).map(key=>model!.clips.get(key)).find(Boolean) as AnimationGroup|undefined;
     stopAction();
     if(!clip){
@@ -433,18 +464,35 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
     getCharacter:()=>choice,
     ready:()=>latestLoad,
     setPose(next,hit){pose=next;strike=hit},
+    jump:triggerJump,
+    isAirborne:()=>!flight.grounded,
     setStepHandler(fn:(surface:FootSurface,running:boolean)=>void){stepHandler=fn;},
     setSurfaceProbe(fn:(x:number,y:number,z:number)=>FootSurface){surfaceProbe=fn;},
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
       // Ease the drive inputs: cloth and banking react a little after the input.
-      speedNow+=(Math.max(0,Math.min(1,speed/9.5))-speedNow)*(1-Math.exp(-10*dt));
+      speedNow+=(Math.max(0,Math.min(1,speed/AVATAR_CRUISE.run))-speedNow)*(1-Math.exp(-10*dt));
       paceNow+=(Math.max(0,speed)-paceNow)*(1-Math.exp(-12*dt));
       turnNow+=(Math.max(-6,Math.min(6,turn))-turnNow)*(1-Math.exp(-8*dt));
-      const strideRatio=motion==='run'?Math.max(.6,Math.min(1.5,paceNow/9.5*1.1)):Math.max(.55,Math.min(1.35,paceNow/5.2));
+      // Play each clip at the rate that matches the real ground speed, so the
+      // planted feet stay on the ground instead of sliding.
+      const strideRatio=motion==='run'?Math.max(.6,Math.min(1.6,paceNow/CLIP_PACE.run)):Math.max(.55,Math.min(2,paceNow/CLIP_PACE.walk));
       if(active&&!actionGroup&&!procAction&&pose==='land'&&motion!=='idle')active.speedRatio=strideRatio;
       const activeMove=pose==='land'&&motion!=='idle';
       if(activeMove!==wasMoving){dipVel+=activeMove?0.42:-0.85;wasMoving=activeMove;}
+      // Jump physics. Buffered input lets a slightly early press still jump.
+      const jumped=stepLocomotion(flight,dt,jumpQueued&&pose==='land'&&strike===0);
+      jumpQueued=false;
+      if(pose!=='land'){flight.y=0;flight.vy=0;flight.grounded=true;}
+      if(jumped.landed>0){
+        const at=pivot.getAbsolutePosition();
+        const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
+        const ring=(path:number)=>{for(let i=0;i<5;i++){const a=i*1.2566+path;puffDust(at.x+Math.cos(a)*.2,at.y-.96,at.z+Math.sin(a)*.2,.2+.08*jumped.landed,.26,surface);}};
+        ring(stepCount*.7);
+        dipVel-=1.5*jumped.landed;
+        landHold=.22;landK=jumped.landed;
+      }
+      landHold=Math.max(0,landHold-dt);
       dipVel+=(-dip*130-dipVel*15)*dt;
       dip+=dipVel*dt;
       if(actionGroup||procAction){
@@ -472,14 +520,14 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       // movement reads clearly even when a clip is subtle on a small screen.
       const free=pose==='land'&&!actionGroup&&!procAction;
       const stride=free?(motion==='run'?.11:motion==='walk'?.05:0):0;
-      // Step cadence follows the real ground speed, so the same phase drives
-      // the body bounce and the footstep dust puffs.
-      const refPace=motion==='run'?9.5:5.2;
-      const cadence=(motion==='run'?9:6)*Math.max(.5,Math.min(1.4,paceNow/refPace));
-      if(free&&motion!=='idle')stridePhase+=dt*cadence;
+      // Step cadence follows the clip playback, so the same phase drives the
+      // body bounce and the footstep dust puffs at each footfall.
+      const cadence=(motion==='run'?CLIP_CADENCE.run:CLIP_CADENCE.walk)*strideRatio;
+      const grounded=pose==='land'&&flight.grounded;
+      if(free&&motion!=='idle'&&grounded)stridePhase+=dt*cadence;
       const sway=free?(motion==='run'?Math.sin(stridePhase)*.035:motion==='walk'?Math.sin(stridePhase)*.02:0):0;
       const bounce=free&&motion!=='idle'?Math.abs(Math.sin(stridePhase))*.045:0;
-      if(free&&motion!=='idle'&&!flying){
+      if(free&&motion!=='idle'&&!flying&&grounded){
         const steps=Math.floor(stridePhase/Math.PI);
         if(steps!==stepCount){
           if(steps>stepCount&&groundShadow){
@@ -495,21 +543,21 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       }
       // Bank into turns and settle with a small dip when a step stops.
       const bank=free?Math.max(-.2,Math.min(.2,-turnNow*(motion==='run'?.03:motion==='walk'?.045:0))):0;
-      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride;
+      const airTilt=pose==='land'&&!flight.grounded?(flight.vy>0?.1:-.09):0;
+      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride+airTilt;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
       pivot.rotation.z+=(moodZ+sway+bank-pivot.rotation.z)*(1-Math.exp(-7*dt));
       // Wings lift the feet off the ground, with a slow bob while hovering.
       const lift=flying?(hovering?.17+.03*Math.sin(time*2.1):.05):0;
-      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce+Math.max(-.085,Math.min(.06,dip));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce+Math.max(-.085,Math.min(.06,dip))+flight.y;
       if(groundShadow){
-        const grounded=pose==='land'||pose==='ride';
-        groundShadow.setEnabled(grounded);
-        if(grounded){
-          const air=Math.max(0,Math.min(.35,lift));
-          const k=Math.max(.55,1-air*2.1);
-          groundShadow.scaling.x=k;groundShadow.scaling.z=k;
+        const shadowOn=pose==='land'||pose==='ride';
+        groundShadow.setEnabled(shadowOn);
+        if(shadowOn){
+          const air=Math.max(0,Math.min(1.25,lift+flight.y));
+          groundShadow.scaling.x=Math.max(.42,1-air*.34);groundShadow.scaling.z=Math.max(.42,1-air*.34);
           const gm=groundShadow.material as StandardMaterial|null;
-          if(gm)gm.alpha=Math.max(.14,.55-air*1.9);
+          if(gm)gm.alpha=Math.max(.12,.55-air*.62);
         }
       }
       if(pose!=='land')motion='idle';
@@ -517,6 +565,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh):{
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
+      motionDrive.air=pose==='land'&&!flight.grounded?Math.max(-1,Math.min(1,flight.vy/JUMP.speed)):0;
       for(const item of attachments)item.animate(time,motion!=='idle');
       for(const puff of dust){
         if(puff.life<=0)continue;

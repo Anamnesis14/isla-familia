@@ -8,7 +8,7 @@ import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
-import { createAnimatedAvatar, CHARACTER_OPTIONS } from './avatar';
+import { createAnimatedAvatar, CHARACTER_OPTIONS, AVATAR_CRUISE } from './avatar';
 import { createOpening, readProfile, saveProfile, type Profile } from './opening';
 import { createIslandAudio } from './audio';
 import { createFootstepSurface } from './footsteps';
@@ -686,6 +686,7 @@ const sceneryLod=safeMode?null:createBayanihanDetailLod(scene);
 sceneryLod?.update(player.position.x,player.position.z);
 window.addEventListener('keydown', event => {
   keys.add(event.code);
+  if (['Space', 'KeyJ'].includes(event.code) && !event.repeat) jumpRequest = true;
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
 });
 window.addEventListener('keyup', event => keys.delete(event.code));
@@ -694,7 +695,10 @@ const isDown = (code: string) => keys.has(code);
 let avatarYaw = player.rotation.y, avatarTurn = 0;
 // Eased ground speed (m/s) and the heading kept during deceleration.
 let moveSpeedNow = 0;
+// Ground speed from collision-resolved travel drives the gait and footsteps.
+let groundSpeed = 0;
 let lastStrike = 0;
+let jumpRequest = false;
 const moveDir = new Vector3(0, 0, 1);
 if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
@@ -736,12 +740,13 @@ engine.runRenderLoop(() => {
   // Ease into and out of a speed instead of jumping to it: this gives the
   // body weight, a short glide when the stick is released, and lets the walk
   // and run clips match the real ground speed.
-  const cruise = skills.dashing ? 15 : (running ? 9.5 : 5.2);
+  const cruise = skills.dashing ? AVATAR_CRUISE.dash : (running ? AVATAR_CRUISE.run : AVATAR_CRUISE.walk);
   const targetSpeed = moving && !expedition?.carried ? (expedition?.speed || cruise) : 0;
   if (moving) { direction.normalize(); moveDir.copyFrom(direction); }
   const accel = targetSpeed > moveSpeedNow ? 26 : 30;
   moveSpeedNow += Math.max(-accel * dt, Math.min(accel * dt, targetSpeed - moveSpeedNow));
   if (targetSpeed === 0 && moveSpeedNow < 0.04) moveSpeedNow = 0;
+  const stepX = player.position.x, stepZ = player.position.z;
   if (moveSpeedNow > 0.02 && !expedition?.carried) {
     const oldX = player.position.x, oldZ = player.position.z;
     const deltaMove = moveDir.scale(moveSpeedNow * dt);
@@ -760,7 +765,18 @@ engine.runRenderLoop(() => {
       const targetAngle = Math.atan2(moveDir.x, moveDir.z);
       const delta = targetAngle - player.rotation.y;
       player.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * Math.min(1, dt * 12);
+      // Sharp reversals bleed a little speed while the body pivots around.
+      if (Math.abs(delta) > 2.1 && moveSpeedNow > AVATAR_CRUISE.walk)
+        moveSpeedNow = Math.max(AVATAR_CRUISE.walk, moveSpeedNow - 18 * dt);
     }
+  }
+  // A wall stops the collider. Use the real travel distance so the walk
+  // cycle, footsteps and dust stop instead of running in place.
+  {
+    const travelled = Math.hypot(player.position.x - stepX, player.position.z - stepZ);
+    const actual = dt > 0 ? Math.min(travelled / dt, AVATAR_CRUISE.dash + 1) : 0;
+    groundSpeed += (actual - groundSpeed) * (1 - Math.exp(-(actual > groundSpeed ? 16 : 10) * dt));
+    if (actual === 0 && groundSpeed < 0.05) groundSpeed = 0;
   }
   // Turn rate feeds character lean and cloth swing.
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
@@ -769,11 +785,16 @@ engine.runRenderLoop(() => {
   expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
+  if (jumpRequest) {
+    jumpRequest = false;
+    // Jump on land only. Menus and carried objects block the jump.
+    if (!blocked && !expedition?.carried && (expedition?.pose ?? 'land') === 'land' && animatedAvatar.jump()) audio.action('jump');
+  }
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;
-  animatedAvatar.update(moveSpeedNow > 7.4 ? 'run' : moveSpeedNow > 0.35 ? 'walk' : 'idle', dt, moveSpeedNow, avatarTurn);
+  animatedAvatar.update(groundSpeed > 4.2 ? 'run' : groundSpeed > 0.35 ? 'walk' : 'idle', dt, groundSpeed, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;

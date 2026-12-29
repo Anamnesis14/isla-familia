@@ -1,5 +1,5 @@
 import { fittedHeight } from './hero-tailoring';
-import { Color3, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
+import { Color3, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexBuffer, VertexData } from '@babylonjs/core';
 import { heroStyles } from './hero-styles';
 import type { CharacterLook } from './character-look';
 
@@ -91,7 +91,7 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   const plain=role==='explorer';
   // The weave sheet keeps its original seven class columns; Explorer has its own painted tunic.
   const slot=['wizard','archer','sword','ninja','prince','king','brawler'].indexOf(role);
-  if(slot<0&&!plain)return;
+  if(slot<0&&!plain)return null;
   const royal=role==='king'||role==='prince',gown=royal&&female;
   const mage=role==='wizard',knight=role==='sword';
   const scene=torso.getScene();
@@ -108,7 +108,7 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
     ? linenTexture(scene,look.top)
     : new Texture('/models/isla-weave.webp',scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);
   material.setTexture('cloth',fabric).setColor3('dye',dye).setFloat('recolor',plain?0:change?1:0);
-  const data=new VertexData(),pos:number[]=[],tri:number[]=[],uv:number[]=[],tone:number[]=[];
+  const data=new VertexData(),pos:number[]=[],tri:number[]=[],uv:number[]=[],tone:number[]=[],swayWeight:number[]=[];
   // [vertical location, width radius, depth radius, fabric height]
   type Row=[number,number,number,number];
   const waist=female?.174:.205;
@@ -144,6 +144,8 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
         const split=mage&&!rear&&v>.64?Math.max(0,1-Math.abs(a)*2.8)*(v-.64)*.38:0;
         const lift=plain?.051*amount*Math.sin(a)**2+.004*amount*fold:.016*amount*fold;
         pos.push(x,fittedHeight(y+lift+split,train&&royal||gown||mage),z);
+        // Lower hem and cape rows move most; stiff front panels move less.
+        swayWeight.push(train?Math.max(0,(v-.05)/.95):Math.max(0,(v-.39)/.61)*(rear?.8:.45));
         const edge=.45*Math.sin(a)+.1*(u-.5);
         const tx=train?Math.abs(2*u-1):.5+edge*(v<.14?.78:v<.54?.95:1);
         if(plain)uv.push((Number(rear)*256+2+252*tx)/512,(2+508*v)/512);
@@ -162,7 +164,34 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   data.applyToMesh(cloth);cloth.parent=torso;cloth.material=material;
   cloth.isPickable=false;cloth.hasVertexAlpha=false;
   cloth.onDisposeObservable.addOnce(()=>fabric.dispose());
-  return cloth;
+  // Cloth motion: light ripple in the wind, trailing hem at speed, lateral
+  // swing on turns and a lift on jumps. Positions relax back when still.
+  const basePos=pos.slice();
+  let lastT=-1,side=0,sideVel=0,lift=0,liftVel=0;
+  const sway=(time:number,speed:number,turn:number,air:number)=>{
+    const vertices=cloth.getVerticesData(VertexBuffer.PositionKind);
+    if(!vertices)return;
+    const dt=lastT<0?.016:Math.min(.05,Math.max(.004,time-lastT));lastT=time;
+    const sideTarget=Math.max(-.16,Math.min(.16,-turn*.022*(.4+speed)));
+    sideVel+=(sideTarget-side)*46*dt;sideVel*=Math.exp(-9*dt);side+=sideVel*dt;
+    const liftTarget=Math.max(-.16,Math.min(.2,air*.18));
+    liftVel+=(liftTarget-lift)*40*dt;liftVel*=Math.exp(-10*dt);lift+=liftVel*dt;
+    const phase=time*(1.6+speed*5.6);
+    // More speed pushes the hem backward and adds a small flutter.
+    const flow=.03*speed+.06*Math.max(0,speed-.2);
+    for(let i=0;i<swayWeight.length;i++){
+      const w=swayWeight[i]??0,k=i*3;
+      const bx=basePos[k],by=basePos[k+1],bz=basePos[k+2];
+      if(w<=0){vertices[k]=bx;vertices[k+1]=by;vertices[k+2]=bz;continue;}
+      const wave=Math.sin(phase-by*3.4+bx*4.2);
+      const flutter=Math.sin(phase*1.7-by*5.1+bx*2.3);
+      vertices[k]=bx+w*(side+flutter*.012*(.3+speed));
+      vertices[k+1]=by+w*(lift*.9+Math.abs(wave)*.012*speed);
+      vertices[k+2]=bz-w*(flow+wave*.014*(.35+speed));
+    }
+    cloth.updateVerticesData(VertexBuffer.PositionKind,vertices,false,false);
+  };
+  return {cloth,sway};
 }
 
 // The tunic and complexion already have baked lighting. Give the rest of

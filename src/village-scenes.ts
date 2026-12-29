@@ -297,20 +297,23 @@ function cave(c: Craft, root: TransformNode, x: number, z: number, magic: boolea
   for (const s of [-1, 1]) c.block(gold, x + s * 0.58, 0.84, z + 8, 0.15, 1.18, 1.57);
   c.block(gold, x, 0.89, z + 7.24, 0.44, 0.45, 0.12);
 }
-function cascade(c: Craft, x: number, z: number) {
+function cascade(c: Craft, x: number, z: number, water: Craft = c) {
   for (let i = -4; i <= 4; i++) {
     const h = 7 + 2 * cos(i * 1.51);
     c.oval('#667d75', x + i * 1.25, h * 0.5, z, 3.71, h + 1.7, 3.48);
     c.oval(leaf, x + i * 1.25, h + 0.02, z, 3.82, 1.86, 3.74);
     if (Math.abs(i) < 3) {
-      c.block(i % 2 ? '#81e2df' : '#b5f2ec', x + i * 0.92, 3.55, z - 1.76, 0.97, 6.94, 0.42, 0, 0.115);
-      c.oval(milk, x + i, 0.49, z - 2.26, 1.8, 0.65, 1.31);
+      water.block(i % 2 ? '#81e2df' : '#b5f2ec', x + i * 0.92, 3.55, z - 1.76, 0.97, 6.94, 0.42, 0, 0.115);
+      water.oval(milk, x + i, 0.49, z - 2.26, 1.8, 0.65, 1.31);
     }
   }
   for (let j = 0; j < 12; j++)
-    c.oval(lagoon, x + 0.69 * sin(j), 0.251 + j * 0.002, z - 2 - j * 0.79, 3.5, 0.18, 2.44);
+    water.oval(lagoon, x + 0.69 * sin(j), 0.251 + j * 0.002, z - 2 - j * 0.79, 3.5, 0.18, 2.44);
 }
 function forest(c: Craft, root: TransformNode) {
+  // Lake, cascade pool and shore rim stay in their own water batch so the
+  // shadow gate can keep sun shadows off water.
+  const water = new Craft();
   for (const [index, p] of treehouses.entries()) {
     const { x, z, y } = p;
     const leaves = new Craft();
@@ -354,8 +357,8 @@ function forest(c: Craft, root: TransformNode) {
       top: y + 5,
     });
   }
-  c.round('#97ddd8', lake.x, 0.215, lake.z, 18.65, 0.21, 14.6);
-  c.round(lagoon, lake.x, 0.292, lake.z, 17.2, 0.2, 13.2);
+  water.round('#97ddd8', lake.x, 0.215, lake.z, 18.65, 0.21, 14.6);
+  water.round(lagoon, lake.x, 0.292, lake.z, 17.2, 0.2, 13.2);
   for (let i = 0; i < 32; i++) {
     const a = (i * TAU) / 32;
     if (Math.abs(cos(a)) > 0.36 && cos(a) < 0.91)
@@ -370,7 +373,7 @@ function forest(c: Craft, root: TransformNode) {
       );
   }
   for (const p of stones) c.round('#c3b9a9', p.x, 0.45, p.z, 2.35, 0.23, 2.07);
-  cascade(c, 116, -170);
+  cascade(c, 116, -170, water);
   cave(c, root, 136, -204, true);
   for (let i = 0; i < 36; i++) {
     const a = i * 2.4,
@@ -381,6 +384,7 @@ function forest(c: Craft, root: TransformNode) {
     c.round(milk, x, 0.59, z, 0.28, 1);
     c.oval(i % 2 ? '#b780e0' : coral, x, 1, z, 1.18, 0.68, 1.13);
   }
+  water.finish(root, 'Enchanted forest lake and cascade water');
 }
 function fishing(c: Craft, root: TransformNode) {
   const { x, z, y } = lighthouse;
@@ -439,8 +443,10 @@ function fishing(c: Craft, root: TransformNode) {
   seabed.finish(root, 'Sampaguita reef and sunken paraw');
 }
 function fighting(c: Craft, root: TransformNode) {
+  // The pond and cascade pool stay in their own water batch for the shadow gate.
+  const water = new Craft();
   cave(c, root, -215, 94, false);
-  cascade(c, -161, 151);
+  cascade(c, -161, 151, water);
   c.round(wood, summit.x, summit.y - 0.23, summit.z, 7.8, 0.43);
   c.round('#738573', summit.x, 2.7, summit.z, 9.4, 6.95, 9.4);
   pavilion(c, summit.x, summit.z, summit.y, 5, 5, jade);
@@ -468,10 +474,11 @@ function fighting(c: Craft, root: TransformNode) {
   }
   for (let i = 0; i < 16; i++)
     c.shrub(-191 + cos(i * 0.4) * 9, 88 + sin(i * 0.4) * 5, 2.38, i % 2 ? milk : coral);
-  c.oval(lagoon, -191, 0.19, 88, 9, 0.24, 6);
+  water.oval(lagoon, -191, 0.19, 88, 9, 0.24, 6);
   for (const s of [-1, 1]) c.block(teak, -191 + s * 6, 0.63, 88, 1, 0.44, 3.78);
   label(root, 'PALARUAN', -176, 3, 140, 6.72);
   for (const s of [-1, 1]) c.round(teak, -176 + s * 3, 1.6, 140, 0.22, 3);
+  water.finish(root, 'Fighting village pond and cascade water');
 }
 
 function fiesta(c: Craft, root: TransformNode) {
