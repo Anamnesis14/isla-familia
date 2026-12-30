@@ -37,7 +37,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 - [x] Source updated: each default house uses `houseFacingAngle(lot)`, calculated from lot coordinates toward the fountain at (0, 0), instead of the outward radial lot angle. Door geometry remains on local +Z. Existing lot positions, paths, house selections, saved coordinates and custom rotation offsets are unchanged. [Housing](src/housing.ts) · [Layout helper](src/bayanihan-landscape-layout.ts)
 - [x] Regression assertions added for all 30 default door directions, inward frontage vectors, steps and optional user rotation. [House orientation checks](tests/bayanihan-clearance-and-culling.test.mjs)
-- [ ] Re-run GitHub CI build and test suite on current branch.
+- [x] GitHub Actions verification succeeded on PR #51 at commit `3ef0c4f`: 224/224 gameplay tests, asset audit, quality simulation, TypeScript check, Vite build and generated output. [Review and CI](https://github.com/Anamnesis14/isla-familia/pull/51). This is source/build verification, not phone visual acceptance.
 - [ ] Verify actual door appearance, approach and custom rotations in browser and on Android/iPhone before production release.
 - [ ] No changes to official production until explicit deployment approval.
 
