@@ -6,7 +6,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { HOME_PLOTS, plotEntrance } from '../src/bayanihan-landscape-layout.ts';
+import { HOME_PLOTS, plotAccessRoute } from '../src/bayanihan-landscape-layout.ts';
 
 const base = 'http://127.0.0.1:' + (process.env.PORT || '4173');
 const browser = await chromium.launch({
@@ -97,34 +97,35 @@ try {
   }
   console.log('PASS actual Babylon door + step orientation on plots:', selected.join(', '));
 
-  // Simulate capsule movement from existing reserved lot access to just outside
-  // the actual door. Do not cross a building or the fountain collider.
+  // Follow the actual marked route with Babylon collisions enabled. Plot 01
+  // has a safe dogleg around its facade; the other plots have straight entries.
   for (const id of [1, 9, 18, 27]) {
-    const p = HOME_PLOTS.find(plot => plot.id === id);
-    const start = plotEntrance(p);
-    const inward = { x: -p.x / Math.hypot(p.x,p.z), z: -p.z / Math.hypot(p.x,p.z) };
-    const goal = { x: p.x + inward.x*6.5, z: p.z + inward.z*6.5 };
-    const reached = await page.evaluate(({start,goal}) => {
+    const plot = HOME_PLOTS.find(p => p.id === id);
+    const route = plotAccessRoute(plot);
+    const reached = await page.evaluate(route => {
       const { player, expedition, cozyCamera } = window.worldFixture;
-      player.position.set(start.x,1.12,start.z);
+      player.position.set(route[0].x,1.12,route[0].z);
       player.computeWorldMatrix(true);
       cozyCamera.snap();
-      const count = Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.12);
-      for (let i=0;i<count;i++) {
+      for(let j=1;j<route.length;j++){
+        const goal=route[j],start=player.position.clone();
+        const count=Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.11);
         const dx=(goal.x-start.x)/count,dz=(goal.z-start.z)/count;
-        player.computeWorldMatrix(true);
-        const before = player.position.clone();
-        player.moveWithCollisions(before.clone().set(dx,0,dz));
-        expedition.walk(before.x,before.z);
+        for(let i=0;i<count;i++){
+          player.computeWorldMatrix(true);
+          const before=player.position.clone();
+          player.moveWithCollisions(before.clone().set(dx,0,dz));
+          expedition.walk(before.x,before.z);
+        }
+        const distance=Math.hypot(player.position.x-goal.x,player.position.z-goal.z);
+        if(distance>.65) return { distance, stage:j, x:player.position.x,z:player.position.z };
       }
-      return {
-        x: player.position.x, z: player.position.z,
-        distance: Math.hypot(player.position.x-goal.x,player.position.z-goal.z),
-      };
-    }, {start,goal});
+      const last=route.at(-1);
+      return {distance:Math.hypot(player.position.x-last.x,player.position.z-last.z),stage:'complete'};
+    }, route);
     assert.ok(reached.distance < .65,
       'Lot ' + id + ' doorway approach blocked: ' + JSON.stringify(reached));
-    console.log('PASS unobstructed house approach',id);
+    console.log('PASS unobstructed house approach',id,'via',route.length-1,'segments');
   }
   // Exterior walls must now stop the capsule, even when they are decorative
   // render meshes. The player enters through the existing authorized home UI.
