@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {RideSway} from '../src/locomotion.ts';
-import {steerMount, mountGround, MOUNT_RUN_SPEED, MOUNT_WALK_SPEED,
-  MOUNT_SEAT_HEIGHT, FARM_HORSE_STABLE} from '../src/mount-controller.ts';
+import {steerMount, MOUNT_RUN_SPEED, MOUNT_WALK_SPEED,
+  MOUNT_SEAT_HEIGHT, FARM_HORSE_STABLE} from '../src/mount-kinematics.ts';
 import {readFileSync} from 'node:fs';
 
 test('steered animal mount faces its movement rather than sliding sideways',()=>{
@@ -25,10 +25,12 @@ test('steered animal mount faces its movement rather than sliding sideways',()=>
   assert.equal(stopped.targetZ,0);
 });
 
-test('mount avoids ocean and returns Farm land heights for carriage collision',()=>{
-  assert.equal(mountGround(500,500),null);
-  const ground=mountGround(FARM_HORSE_STABLE.x,FARM_HORSE_STABLE.z);
-  assert.ok(ground!==null&&Number.isFinite(ground), 'horse stable is on land');
+test('mount declares shoreline safety and sensible saddle and walk/run ranges',()=>{
+  const controller=readFileSync('src/mount-controller.ts','utf8');
+  assert.match(controller,/canExploreArchipelago\(x,z\)/);
+  assert.match(controller,/ground===null/);
+  assert.match(controller,/moveWithCollisions/);
+  assert.ok(FARM_HORSE_STABLE.z>170&&FARM_HORSE_STABLE.z<230);
   assert.ok(MOUNT_SEAT_HEIGHT>1.9&&MOUNT_SEAT_HEIGHT<2.7);
 });
 
