@@ -5,6 +5,7 @@ import { GUIDE } from './bayanihan-guide-state';
 import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
 import { icon } from './hud-art';
+import { titleForLevel, xpForNextPlayerLevel } from './player-levels';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -460,13 +461,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           return;
         }
         row('Signed in as',p.name);
-        row('Level',String(p.level||1));
+        const lv=Math.max(1,Math.floor(p.level||1));
+        const xpInfo=xpForNextPlayerLevel(p.xp||0);
+        row('Level',String(lv));
+        row('Title',titleForLevel(lv));
+        row('XP',xpInfo.next>0 ? xpInfo.into+' / '+xpInfo.next+' to next level' : 'Max level');
+        row('Daily streak',String(p.dailyStreak||0)+' day'+(p.dailyStreak===1?'':'s'));
         row('Coins',(e.wallet().coins??0)+' coins');
         row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
         row('Restore from server','Sync',async()=>{ await e.restore(); show('account'); });
-        row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,level:p.level,xp:p.xp,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
+        row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
         const status2=document.createElement('p');status2.style.cssText='min-height:18px;color:#ffe099';content.append(status2);
+        row('Claim daily reward','Coins',async()=>{ const r=await e.claimDaily(); status2.textContent=r.ok?('Daily reward: +'+r.coins+' coins. Streak '+r.streak+' day'+(r.streak===1?'':'s')+'.'):(r.error||'Daily reward not ready.'); });
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
         text('Account data is private. Other players see only your name, level and look.');
       }

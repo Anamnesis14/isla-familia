@@ -2,7 +2,8 @@ import './coin-rewards.css';
 
 type CoinEconomy = {
   isSignedIn(): boolean;
-    earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number; currency?: string }>; };
+    earn(source: string, key?: string): Promise<{ awarded: number; ok: boolean; error?: string; retryIn?: number; currency?: string }>;
+    earnXp?(source: string, key?: string): Promise<{ ok: boolean; awarded: number; level: number; leveledUp: boolean }>; };
 
 export type CoinRewards = {
   earn(source: string, opts: { key?: string; label: string }): Promise<{ ok: boolean; awarded: number }>;
@@ -43,6 +44,8 @@ export function createCoinRewards(economy: CoinEconomy): CoinRewards {
       const symbol = currency === 'pearls' ? '✨' : '🪙';
       const unit = currency === 'pearls' ? 'pearls' : 'coins';
       show(symbol + ' +' + result.awarded + ' ' + unit + ' · ' + opts.label, 'reward');
+      const xp = economy.earnXp ? await economy.earnXp(source, opts.key) : null;
+      if (xp?.leveledUp) show('⭐ Level up! You are now level ' + xp.level + '.', 'reward');
       return { ok: true, awarded: result.awarded };
     }
     if (result.retryIn && result.retryIn > 0) {

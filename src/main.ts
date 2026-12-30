@@ -538,7 +538,7 @@ const opening = skipOpening ? null : createOpening({
     camera.radius = openingView.radius;
     player.position.set(openingView.x, 1.12, openingView.z);
     cozyCamera.snap();
-    if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,level:1,xp:0,health:100,energy:100,discovered:[],preferences:{},x:player.position.x,z:player.position.z});
+    if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,health:100,energy:100,discovered:[],preferences:{},x:player.position.x,z:player.position.z});
   },
   onContinue: profile => {
     currentProfile = profile;

@@ -10,6 +10,7 @@ export type PlayerProfile = {
   x?: number; z?: number; lot?: number | null; house?: string | null;
   furniture?: Array<{ id: string; item: string; x: number; z: number; rot: number }>;
   friends?: string[]; invites?: string[]; guest?: boolean;
+  dailyStreak?: number; lastDailyDay?: number; lastXp?: Record<string, number>;
 };
 
 export type Session = { token: string; player: PlayerProfile };
@@ -185,6 +186,31 @@ export function createEconomy() {
         state.session.player = data.player;
         persist(); notify();
       } catch (error) { state.status = 'error'; state.message = error instanceof Error ? error.message : 'Sync failed.'; notify(); }
+    },
+    async earnXp(source: string, key?: string): Promise<{ ok: boolean; awarded: number; level: number; leveledUp: boolean; error?: string }> {
+      if (!state.session) return { ok: false, awarded: 0, level: 1, leveledUp: false };
+      try {
+        const data = await api<{ awarded: number; leveledUp: boolean; player: PlayerProfile }>('/api/progression/earn', 'POST', { source, key }, state.session.token);
+        if (data.player) state.session.player = data.player;
+        persist(); notify();
+        return { ok: true, awarded: data.awarded || 0, level: data.player?.level ?? 1, leveledUp: !!data.leveledUp };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, awarded: 0, level: state.session.player.level || 1, leveledUp: false, error: data?.error || (error instanceof Error ? error.message : 'XP not added.') };
+      }
+    },
+    async claimDaily(): Promise<{ ok: boolean; coins: number; streak: number; error?: string }> {
+      if (!state.session) return { ok: false, coins: 0, streak: 0, error: 'Not signed in.' };
+      try {
+        const data = await api<{ coins: number; streak: number; wallet: Wallet; player: PlayerProfile }>('/api/progression/daily', 'POST', {}, state.session.token);
+        if (data.player) state.session.player = data.player;
+        if (data.wallet) state.wallet = data.wallet;
+        persist(); notify();
+        return { ok: true, coins: data.coins || 0, streak: data.streak || 0 };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, coins: 0, streak: state.session.player.dailyStreak || 0, error: data?.error || (error instanceof Error ? error.message : 'Daily reward not ready.') };
+      }
     },
     async buy(itemId: string, qty = 1): Promise<boolean> {
       const def = ITEM_BY_ID[itemId]; if (!def) return false;

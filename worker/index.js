@@ -1,4 +1,5 @@
 import { reserveBoat } from "./harbor.js";
+import { awardXp, claimDaily, progressionView } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
 import {
   ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, EARNINGS, ENABLED_CURRENCIES,
@@ -49,7 +50,8 @@ function defaultPlayer(id, name, character, look) {
     quests: {}, achievements: [], discovered: [], preferences: {},
     x: 0, z: 18, lot: null, house: null, ownedHouses: [],
     furniture: [], friends: [], invites: [], visitor: "public",
-    lastErrands: {}, lastHarvestAt: 0
+    lastErrands: {}, lastHarvestAt: 0,
+    dailyStreak: 0, lastDailyDay: -1, lastXp: {}
   };
 }
 
@@ -155,7 +157,8 @@ export class WorldRoom extends DurableObject {
   }
 
   sanitizePlayerPatch(player, patch) {
-    const allowed = ["character", "look", "level", "xp", "health", "energy", "companions", "rides", "quests", "achievements", "discovered", "preferences", "x", "z"];
+    // level and xp are server-owned; /api/me POST cannot set them.
+    const allowed = ["character", "look", "health", "energy", "companions", "rides", "quests", "achievements", "discovered", "preferences", "x", "z"];
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) {
         let v = patch[key];
@@ -344,6 +347,24 @@ export class WorldRoom extends DurableObject {
         const updated = this.sanitizePlayerPatch(player, body || {});
         return json({ player: updated });
       }
+    }
+
+    // progression: server decides XP, level and the daily reward
+    if (url.pathname === "/api/progression" && request.method === "GET") {
+      return json({ progression: progressionView(player), player });
+    }
+    if (url.pathname === "/api/progression/earn" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const result = awardXp(player, String(body?.source || ""), body?.key, now());
+      if (!result.ok) return result.retry ? json({ error: result.error }, 429) : err(result.error, 409);
+      this.savePlayer(player);
+      return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, progression: progressionView(player), player });
+    }
+    if (url.pathname === "/api/progression/daily" && request.method === "POST") {
+      const result = claimDaily(player, now());
+      if (!result.ok) return err(result.error, 409);
+      this.savePlayer(player);
+      return json({ ok: true, coins: result.coins, streak: result.streak, wallet: { coins: player.coins, currencies: player.currencies }, player });
     }
 
     // economy buy
