@@ -99,6 +99,18 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       trimMat.emissiveColor = new Color3(.12, .1, .14);
     }
     const w = 7.2, d = 8.4, h = 3.6;
+    // Decorative house meshes have no collision. Without a separate proxy,
+    // players can walk straight through every home's solid exterior facade.
+    // One invisible child follows house rotation and saved placement offsets.
+    // Home entry uses the existing authorized Enter button / interior scene,
+    // rather than letting the player clip through an opaque exterior door.
+    const solid = MeshBuilder.CreateBox('house collision envelope ' + plotId,
+      { width: w, height: h, depth: d }, scene);
+    solid.parent = root;
+    solid.position.set(0, h / 2, 0);
+    solid.isVisible = false;
+    solid.isPickable = false;
+    solid.checkCollisions = true;
     const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, mat: StandardMaterial) => {
       const b = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
       b.position.set(x, y, z); b.material = mat; b.parent = root; return b;
