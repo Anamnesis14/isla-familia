@@ -122,7 +122,9 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     box('plinth band', w + 0.18, 0.14, d + 0.18, 0, 0.37, 0, trimMat);
     // walls
     const walls = box('walls', w, h, d, 0, h / 2 + 0.3, 0, wallMat);
-    walls.checkCollisions = true;
+    // The invisible envelope is the sole exterior collider. The rendered wall
+    // shares the footprint and must not trigger a second collision response.
+    walls.checkCollisions = false;
     // Pitched roof: deep panels with overhanging eaves, a ridge cap with
     // finials, and solid gable triangles so no hollow gap shows from outside.
     const rise = 2.05, roofBase = h + 0.3, slope = Math.atan2(rise, w / 2);
