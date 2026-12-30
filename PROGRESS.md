@@ -4,6 +4,13 @@
 
 **223 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
+## Latest cross-branch audit • 30 December 2026
+
+- **Production source branch `main`:** `6c2cb83fab` includes five newer commits since the original documented audit `c2f58c0`: stride/arm movement tuning (`b097d55`, `f32f335`), HUD adjustments (`6b40035`), two-sided trade reconfirmation (`3be7acf`) and atomic trade saves (`6c2cb83`). [Latest main CI](https://github.com/Anamnesis14/isla-familia/actions/runs/52755653030) passed **226/226 gameplay tests**, **10/10 asset tests**, adaptive-quality simulation, TypeScript and Vite build. This main push did **not** run the PR-only browser walkthrough.
+- **Part 1 development branch `fix/houses-face-fountain`:** `800b2be` has tested inward-facing home doors, Plot 01 access dogleg, and house collisions. [Draft PR #51](https://github.com/Anamnesis14/isla-familia/pull/51) is still **open/unmerged**, and the branch is **5 commits behind main**. [Its CI](https://github.com/Anamnesis14/isla-familia/actions/runs/52689847259) passed. Do not equate branch previews with the official game.
+- **Cloudflare official Worker:** latest production deployment was reported at **2026-12-30 13:05:18 UTC**, version `047f0b5f-aed5-4ec5-8d98-8b4cc15a5437` (100% traffic). The Cloudflare version response does not itself identify a Git commit; matching that deployment to exact gameplay source and on-device acceptance requires separate verification.
+- **Scope caution:** main and development checks were run on different commits. Rebase/merge the five latest main changes into Part 1 and re-run CI + browser checks before any production release. Assets and partial implementations do **not** imply finished gameplay for the full 57-section plan.
+
 ## Confirmed in source or automated checks
 
 Ticks below cover only the stated scope. Full feature acceptance remains in the linked design checklists.
@@ -23,7 +30,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Confirmed differences and remaining work
 
-- [ ] §§19,41 Reset **both** confirmations on either offer change. [Offer handler](worker/index.js#L742-L757) resets the editor only. Add a regression test for each direction and require both fresh confirmations. Verify atomic settlement after interruption.
+- [x] §§19,41 **Fixed on `main` (2026-12-30), not yet merged into this Part 1 branch:** [offer handler](https://github.com/Anamnesis14/isla-familia/blob/6c2cb83fabf4b835e855fdb9c9fdd886bfd0479d/worker/index.js#L742-L749) now resets both confirmations when either offer changes. Trade persistence uses `transactionSync` for both players and trade history (main commit `6c2cb83`). [Source-level regression assertions](https://github.com/Anamnesis14/isla-familia/blob/6c2cb83fabf4b835e855fdb9c9fdd886bfd0479d/tests/stage03.test.mjs) pass; live interruption/reconnect and 30-player trade-load tests remain unverified.
 - [ ] §§21,46 Starter state has [four seeds](src/garden-state.ts#L15) versus five requested. [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration.
 - [ ] §§13,49 [Configuration](wrangler.jsonc) sets 60 minutes versus the proposed 40. Verify phase lengths and scripted night access before changing balance.
 - [ ] §§29,50 Review [profile patch handling](worker/index.js#L158-L175) for server ownership of progression and quests. Verify duplicate session rules, replay protection, backups and recovery.
