@@ -139,7 +139,7 @@ test('landscape action controls keep side-position overrides for both joystick m
 
 test('screenshot feedback reduces redundant HUD panels and oversize movement thumbstick',()=>{
  const css=readFileSync(new URL('../src/adventure-hud.css',import.meta.url),'utf8');
- assert.match(css,/\.residential-open,\.settings-toggle/);
+ assert.match(css,/\.settings-toggle/);
  assert.match(css,/\.exploration-hud \{display:none!important;\}/);
  assert.match(css,/width:108px;height:108px/);
  assert.match(css,/\.isla-hud-interact:disabled \{/);

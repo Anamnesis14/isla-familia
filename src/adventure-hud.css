@@ -157,7 +157,7 @@ body:has(.isla-adventure-hud) .isla-controls-hint {
 }
 body:has(.isla-adventure-hud) :is(.guide-objective,.basilica-location,.isla-old-overlay,.isla-old-map-link),
 body:has(.residential-navigation:not([hidden])) .isla-location-ribbon {display:none}
-.residential-open,.settings-toggle,.guide-talk,.basilica-pray,.basilica-light-candle,.jeepney-board-nearby,.garden-action {
+.settings-toggle,.guide-talk,.basilica-pray,.basilica-light-candle,.jeepney-board-nearby,.garden-action {
   opacity:0;pointer-events:none!important;position:fixed;left:-200vw!important
 }
 /* Small online count sits left of the eye (view) button at the top right.
