@@ -1,8 +1,8 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source ca79e92](https://github.com/Anamnesis14/isla-familia/tree/ca79e92)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 65fc8a8](https://github.com/Anamnesis14/isla-familia/tree/65fc8a8)
 
-**226 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**230 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 
@@ -35,4 +35,4 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Next handoff
 
-Stage 1 on-device checks: plot entrances now reachable (ca79e92 unhide the Home plots button); church approaches, character motion and camera still need a real device. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83), hardened (8802f9c). For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
+Stage 1 browser checks done: walk, run, world/follow camera switch, and Home plots dialog verified with screenshots (65fc8a8). Church approaches and on-device motion/camera still need a real device. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83), hardened (8802f9c). Deployed version 84ac9310. For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
