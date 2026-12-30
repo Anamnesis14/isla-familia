@@ -1,3 +1,4 @@
+import type { HeroMotionFrame } from './hero-motion';
 import { heroStyles } from './hero-styles';
 import {
   Color3, Material, MeshBuilder, PBRMaterial, Scene, SceneLoader, StandardMaterial, Texture, TransformNode, Vector3,
@@ -376,7 +377,7 @@ export type HeroEmote = { kind: HeroEmoteKind; t: number };
 export type Attachment = {
   kind: Accessory;
   root: TransformNode;
-  animate: (time: number, moving: boolean, emote?: HeroEmote) => void;
+  animate: (time: number, moving: boolean, emote?: HeroEmote, frame?: HeroMotionFrame) => void;
 };
 /** Movement state that drives cloth and wing motion. 0..1 speed, signed turn rate. */
 export const motionDrive = { speed: 0, turn: 0 };

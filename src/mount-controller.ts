@@ -6,6 +6,7 @@
 import { MeshBuilder, Quaternion, Scene, SceneLoader, TransformNode, Vector3,
   type AnimationGroup } from '@babylonjs/core';
 import { Drive } from './locomotion';
+import { mountGait } from './hero-motion';
 import {steerMount, FARM_HORSE_STABLE, MOUNT_WALK_SPEED, MOUNT_RUN_SPEED, MOUNT_SEAT_HEIGHT} from './mount-kinematics';
 import { elevation, type Waypoint } from './expansion-layout';
 import { shoreline } from './sea-travel';
@@ -41,17 +42,16 @@ export function createFarmHorse(scene:Scene) {
   let yaw=0, speed=0, turn=0;
   const drive=new Drive();
 
-  function animate(name:'Idle'|'Walk'|'Gallop',dt=1/30){
+  function animate(dt=1/30){
     // Both clips stay alive and cross-fade their weights. Stopping the idle
     // group abruptly at every first step caused a visible pose snap.
     // The optimized asset does not contain a distinct Gallop clip.
     if(!idleClip||!walkClip)return;
-    const target=name==='Idle'?0:1;
-    gaitBlend+=(target-gaitBlend)*(1-Math.exp(-11*Math.max(0,dt)));
+    const gait=mountGait(gaitBlend,mounted?speed:0,dt);
+    gaitBlend=gait.blend;
     idleClip.setWeightForAllAnimatables(1-gaitBlend);
     walkClip.setWeightForAllAnimatables(gaitBlend);
-    walkClip.speedRatio=name==='Gallop'?Math.min(2,1.35+.12*speed):
-      Math.min(1.5,.65+speed*.12);
+    walkClip.speedRatio=gait.ratio;
   }
   async function prepare():Promise<boolean> {
     if(ready)return true;
@@ -108,7 +108,7 @@ export function createFarmHorse(scene:Scene) {
     capsule.setEnabled(true);
     const ground=mountGround(root.position.x,root.position.z)??.11;
     root.position.y=ground;
-    animate('Idle');
+    animate();
     return {seat:new Vector3(root.position.x,ground+MOUNT_SEAT_HEIGHT,root.position.z),
       yaw,speed,turn};
   }
@@ -137,15 +137,14 @@ export function createFarmHorse(scene:Scene) {
       speed=Math.hypot(x-from.x,z-from.z)/Math.max(dt,.001);
     }
     root.position.y=mountGround(root.position.x,root.position.z,from.y)??from.y;
-    if(speed<.12)animate('Idle',dt);
-    else animate(speed>MOUNT_WALK_SPEED*1.45?'Gallop':'Walk',dt);
+    animate(dt);
     return {seat:new Vector3(root.position.x,root.position.y+MOUNT_SEAT_HEIGHT,root.position.z),
       yaw,speed,turn};
   }
   function dismount():Vector3 {
     mounted=false;
     drive.reset();
-    animate('Idle');
+    animate();
     capsule.setEnabled(false);
     speed=turn=0;
     const side={x:Math.cos(yaw),z:-Math.sin(yaw)};
@@ -165,6 +164,7 @@ export function createFarmHorse(scene:Scene) {
   }
   return {
     root, prepare, board, update, dismount,
+    settle(dt:number){if(ready&&!mounted&&gaitBlend>0)animate(dt);},
     get ready(){return ready},
     get mounted(){return mounted},
     get speed(){return speed},

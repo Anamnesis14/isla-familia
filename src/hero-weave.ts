@@ -1,7 +1,7 @@
 import '@babylonjs/core/Shaders/ShadersInclude/bonesDeclaration';
 import '@babylonjs/core/Shaders/ShadersInclude/bonesVertex';
 import { fittedHeight } from './hero-tailoring';
-import { Color3, Vector4, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
+import { Color3, Vector2, Vector4, DynamicTexture, Mesh, ShaderMaterial, Texture, TransformNode, VertexData } from '@babylonjs/core';
 import { heroStyles } from './hero-styles';
 import type { CharacterLook } from './character-look';
 
@@ -12,9 +12,11 @@ precision highp float;
 attribute vec3 position;
 attribute vec2 uv;
 attribute vec4 color;
+attribute float train;
 uniform mat4 worldViewProjection;
 uniform vec4 motion;
 uniform float stride;
+uniform vec2 inertia;
 varying vec2 clothUV;
 varying vec4 shade;
 void main(){
@@ -23,12 +25,15 @@ void main(){
   float loose = 1.-smoothstep(.1,.95,p.y);
   float wave = sin(motion.x*3.1+5.*p.y+4.*p.x);
   float trailing = smoothstep(.03,.35,-p.z);
-  float flare = loose*(.16*motion.y+.12*motion.w);
-  p.x += loose*(.012*wave-.018*motion.z);
+  // The waist remains pinned. Only the cape/train receives the full
+  // trailing inertia; sleeves and tunic don't inflate like a balloon.
+  float tail = loose*train;
+  float flare = loose*(.095*motion.y+.08*motion.w)*(1.-.6*train);
+  p.x += loose*.009*wave + inertia.y*(.10*loose+.32*tail);
   p.z += flare*(smoothstep(-.16,.16,p.z)*2.-1.);
-  p.z -= trailing*loose*(.12*motion.y+.025*wave);
-  p.y += loose*(.026*(1.+wave)*trailing + .075*motion.w +
-    .055*motion.y*(1.+sin(stride+5.*p.x)));
+  p.z -= tail*(inertia.x+.018*wave);
+  p.y += loose*(.014*(1.+wave)*trailing + .045*motion.w +
+    .031*motion.y*(1.+sin(stride+5.*p.x))) + tail*inertia.x*.30;
   gl_Position = worldViewProjection * vec4(p,1.);
   clothUV = uv;
   shade = color;
@@ -116,14 +121,14 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   const change=base!==look.top;
   const night=Color3.FromHexString("#242346");
   const material=new ShaderMaterial('Island embroidery',scene,{vertexSource,fragmentSource},{
-    attributes:['position','uv','color'],uniforms:['worldViewProjection','dye','recolor','motion','stride'],samplers:['cloth']
+    attributes:['position','uv','color','train'],uniforms:['worldViewProjection','dye','recolor','motion','stride','inertia'],samplers:['cloth']
   });
   material.backFaceCulling=false;
   const fabric=plain
     ? linenTexture(scene,look.top)
     : new Texture('/models/isla-weave.webp',scene,false,false,Texture.TRILINEAR_SAMPLINGMODE);
   material.setTexture('cloth',fabric).setColor3('dye',dye).setFloat('recolor',plain?0:change?1:0);
-  const data=new VertexData(),pos:number[]=[],tri:number[]=[],uv:number[]=[],tone:number[]=[];
+  const data=new VertexData(),pos:number[]=[],tri:number[]=[],uv:number[]=[],tone:number[]=[],trainWeight:number[]=[];
   // [vertical location, width radius, depth radius, fabric height]
   type Row=[number,number,number,number];
   const waist=female?.174:.205;
@@ -159,6 +164,7 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
         const split=mage&&!rear&&v>.64?Math.max(0,1-Math.abs(a)*2.8)*(v-.64)*.38:0;
         const lift=plain?.051*amount*Math.sin(a)**2+.004*amount*fold:.016*amount*fold;
         pos.push(x,fittedHeight(y+lift+split,train&&royal||gown||mage),z);
+        trainWeight.push(train?1:0);
         const edge=.45*Math.sin(a)+.1*(u-.5);
         const tx=train?Math.abs(2*u-1):.5+edge*(v<.14?.78:v<.54?.95:1);
         if(plain)uv.push((Number(rear)*256+2+252*tx)/512,(2+508*v)/512);
@@ -174,13 +180,14 @@ export function dressHero(torso:TransformNode,look:CharacterLook,female:boolean)
   sew(front,false,false);sew(front,true,false);
   if(royal||knight||mage||role==='archer')sew(cape,true,true);
   data.positions=pos;data.indices=tri;data.uvs=uv;data.colors=tone;
-  data.applyToMesh(cloth);cloth.parent=torso;cloth.material=material;
+  data.applyToMesh(cloth);cloth.setVerticesData('train',trainWeight,false,1);cloth.parent=torso;cloth.material=material;
   cloth.isPickable=false;cloth.hasVertexAlpha=false;
   cloth.onDisposeObservable.addOnce(()=>fabric.dispose());
-  const motion = new Vector4();
-  material.setVector4('motion',motion).setFloat('stride',0);
-  return (time:number,pace:number,turn:number,air:number,phase:number)=>{
+  const motion = new Vector4(),inertia=new Vector2();
+  material.setVector4('motion',motion).setFloat('stride',0).setVector2('inertia',inertia);
+  return (time:number,pace:number,turn:number,air:number,phase:number,trail=pace*.25,sway=-turn*.04)=>{
     motion.set(time,pace,turn,air);
+    inertia.set(trail,sway);
     material.setFloat('stride',phase*Math.PI*2);
   };
 }
