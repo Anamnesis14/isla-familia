@@ -344,10 +344,11 @@ for (const village of (
         const rider=scene.getTransformNodeByName('Explorer posture');
         return {
           horse:horse.isEnabled(),seatGap:player.position.y-horse.position.y,
-          riderDrop:rider.position.y,collider:scene.getMeshByName('Farm horse travel capsule')?.checkCollisions
+          riderDrop:rider.position.y,collider:scene.getMeshByName('Farm horse travel capsule')?.checkCollisions,
+          riderCollision:player.checkCollisions
         };
       });
-      assert.ok(mounted.horse && mounted.collider);
+      assert.ok(mounted.horse && mounted.collider && !mounted.riderCollision);
       assert.ok(mounted.seatGap>1.9 && mounted.seatGap<2.8,JSON.stringify(mounted));
       assert.ok(mounted.riderDrop<-.15,JSON.stringify(mounted));
       await capture('farm-horse-mounted',true);
@@ -361,6 +362,8 @@ for (const village of (
         'Horse did not move using the existing walking key');
       await tap('Dismount');
       assert.equal((await state()).mode,'land');
+      assert.equal(await page.evaluate(()=>worldFixture.player.checkCollisions),true,
+        'Dismount restores on-foot collision');
       console.log('PASS farm mounted horse: load, seat, joystick-equivalent movement and dismount');
     }
     if (village === 'fighting') {
