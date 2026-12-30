@@ -85,6 +85,21 @@ export function plotEntrance(p:HomePlot) {
   if(p.id===1)return {x:p.x-6.4,z:p.z+1};
   return {x:p.x+p.frontX*(p.d/2+3),z:p.z+p.frontZ*(p.d/2+3)};
 }
+/** A safe standing position just outside the house facade, toward the fountain. */
+export function plotDoorApproach(p:HomePlot):{x:number;z:number} {
+  return {x:p.x+p.frontX*6.5,z:p.z+p.frontZ*6.5};
+}
+/**
+ * Plot 01 keeps its existing side entrance clear of the jeepney stop.
+ * Walking directly toward the door cuts diagonally through the house.
+ * Route around its western side before turning across the open frontage.
+ */
+export function plotAccessRoute(p:HomePlot):readonly {x:number;z:number}[] {
+  const start=plotEntrance(p),front=plotDoorApproach(p);
+  if(p.id!==1)return [start,front];
+  const elbow={x:start.x+p.frontX*6,z:start.z+p.frontZ*6};
+  return [start,elbow,front];
+}
 export function plotDistance(p:HomePlot,x:number,z:number):number {const e=plotEntrance(p);return Math.hypot(e.x-x,e.z-z);}
 export function nearestPlot(x:number,z:number,maxDistance=3.5):HomePlot|undefined {
   if(!Number.isFinite(x)||!Number.isFinite(z)||maxDistance<0)return undefined;
