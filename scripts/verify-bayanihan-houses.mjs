@@ -125,6 +125,38 @@ try {
       'Lot ' + id + ' doorway approach blocked: ' + JSON.stringify(reached));
     console.log('PASS unobstructed house approach',id);
   }
+  // Exterior walls must now stop the capsule, even when they are decorative
+  // render meshes. The player enters through the existing authorized home UI.
+  // Check both default and manually rotated/offset house envelopes.
+  for (const id of [9, 30]) {
+    const hit = await page.evaluate(id => {
+      const { scene, player } = window.worldFixture;
+      const root = scene.getTransformNodeByName('house-' + id);
+      const solid = root.getChildMeshes().find(mesh =>
+        mesh.name === 'house collision envelope ' + id);
+      if (!solid) return { valid: false };
+      root.computeWorldMatrix(true);
+      solid.computeWorldMatrix(true);
+      const yaw = root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
+      const p = root.getAbsolutePosition();
+      player.position.set(p.x + fx * 6.8, 1.12, p.z + fz * 6.8);
+      player.computeWorldMatrix(true);
+      for (let i = 0; i < 45; i++) {
+        const delta = player.position.clone().set(-fx * .09, 0, -fz * .09);
+        player.moveWithCollisions(delta);
+      }
+      const signed = (player.position.x - p.x)*fx +
+        (player.position.z - p.z)*fz;
+      return {
+        valid: solid.checkCollisions && !solid.isVisible && !solid.isPickable,
+        signed, yaw,
+      };
+    }, id);
+    assert.ok(hit.valid,'Missing or invalid collision envelope on lot ' + id);
+    assert.ok(hit.signed > 4.5 && hit.signed < 6.7,
+      'House ' + id + ' exterior wall does not stop player: ' + JSON.stringify(hit));
+    console.log('PASS solid exterior collision, plot', id);
+  }
   // Capture one actual WebGL frame for visual review.
   await page.evaluate(() => {
     const { player, camera, cozyCamera, scene } = window.worldFixture;
