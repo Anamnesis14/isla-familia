@@ -68,10 +68,13 @@ jobs:
             sleep 1
           done
           VILLAGES=farm,bayanihan npm run test:expansion
+          npm run test:houses-browser
       - name: Archive village browser screenshots
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: farm-browser-screenshots
-          path: artifacts/expansion/
+          path: |
+            artifacts/expansion/
+            artifacts/houses/
           if-no-files-found: ignore
