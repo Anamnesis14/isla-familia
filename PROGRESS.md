@@ -1,6 +1,6 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 65fc8a8](https://github.com/Anamnesis14/isla-familia/tree/65fc8a8)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source d81bbec](https://github.com/Anamnesis14/isla-familia/tree/d81bbec)
 
 **230 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
@@ -35,4 +35,4 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Next handoff
 
-Stage 1 browser checks done: walk, run, world/follow camera switch, and Home plots dialog verified with screenshots (65fc8a8). Church approaches and on-device motion/camera still need a real device. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83), hardened (8802f9c). Deployed version 84ac9310. For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
+Stage 1 browser checks done: walk, run, world/follow camera switch, and Home plots dialog verified with screenshots (65fc8a8). Walk/run cadence tuned: WALK_SPEED 2.4, RUN_SPEED 8.5, longer steps; measured walk 1.30 cycles/s, run 2.53 cycles/s (d81bbec, deployed da8b5e63). Church approaches and on-device motion/camera still need a real device. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83), hardened (8802f9c). Deployed version 84ac9310. For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
