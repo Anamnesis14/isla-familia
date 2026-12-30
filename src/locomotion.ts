@@ -1,7 +1,7 @@
 /** Cruise speeds in metres per second, shared by input and animation. */
-export const WALK_SPEED = 2.2;
-export const RUN_SPEED = 7.6;
-export const DASH_SPEED = 11;
+export const WALK_SPEED = 2.4;
+export const RUN_SPEED = 8.5;
+export const DASH_SPEED = 12;
 
 /** World coordinates are in metres. The avatar and its collision capsule share one jump. */
 export class Leap {
@@ -121,7 +121,7 @@ export class GroundMotion {
     // foot stays within reach of the hip, so the boot rests on the ground.
     // A walk stays grounded. A run adds a flight phase for a bigger stride.
     const flight = Math.max(0, Math.min(1, (this.pace - .35) / .65));
-    const step = .52 + .62*this.pace + .14*flight;
+    const step = .68 + .85*this.pace + .15*flight;
     const stance = .5 - .22*flight;
     if (!enabled || reset || height) this.phase = 0;
     else if (moving) {
@@ -151,7 +151,7 @@ export class GroundMotion {
         else if (!foot.planted || reach>.001 || Math.abs(foot.y-base)>.29)
           foot.set(bx,this.ground(bx,bz,base),bz,yaw,true);
       } else if (t < stance) {
-        if (!foot.planted || reach > .54 || Math.abs(foot.y-base)>.31) {
+        if (!foot.planted || reach > .60 || Math.abs(foot.y-base)>.31) {
           const advance = (stance-2*t)*step/d;
           const px = bx + dx*advance, pz = bz + dz*advance;
           if (!foot.planted) contact = foot;
@@ -163,9 +163,9 @@ export class GroundMotion {
         foot.swing(bx+dx*lead,base,bz+dz*lead,yaw,(t-stance)/(1-stance),.09+.2*this.pace);
         // During sudden direction changes, keep the swinging leg within reach.
         const reach = Math.hypot(foot.x-bx, foot.z-bz);
-        if (reach>.46) {
-          foot.x = bx+(foot.x-bx)*.46/reach;
-          foot.z = bz+(foot.z-bz)*.46/reach;
+        if (reach>.52) {
+          foot.x = bx+(foot.x-bx)*.52/reach;
+          foot.z = bz+(foot.z-bz)*.52/reach;
         }
       }
     }
