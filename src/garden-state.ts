@@ -12,7 +12,7 @@ const BALANCE_MAX = 999_999;
 
 export function newGarden(): GardenState {
   return {
-    version: 1, seeds: 4, vegetables: 0, coins: 0, harvests: 0,
+    version: 1, seeds: 5, vegetables: 0, coins: 0, harvests: 0,
     firstHarvestRewarded: false,
     plots: Array.from({ length: PLOT_COUNT }, () => ({ stage: 'empty' as const, readyAt: null }))
   };

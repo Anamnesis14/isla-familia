@@ -1,8 +1,8 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source ca79e92](https://github.com/Anamnesis14/isla-familia/tree/ca79e92)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source ed5e5d6](https://github.com/Anamnesis14/isla-familia/tree/ed5e5d6)
 
-**226 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**230 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 
@@ -24,9 +24,9 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 ## Confirmed differences and remaining work
 
 - [x] §§19,41 Reset **both** confirmations on either offer change. Fixed in `3be7acf`: server and client now clear both sides' confirmations on any offer change; regression tests added for both directions (stage03). Atomic settlement now wrapped in transactionSync in `6c2cb83`, hardened in `8802f9c` (reverts in-memory state and resets both confirmations on save failure).
-- [ ] §§21,46 Starter state has [four seeds](src/garden-state.ts#L15) versus five requested. [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration.
-- [ ] §§13,49 [Configuration](wrangler.jsonc) sets 60 minutes versus the proposed 40. Verify phase lengths and scripted night access before changing balance.
-- [ ] §§29,50 Review [profile patch handling](worker/index.js#L158-L175) for server ownership of progression and quests. Verify duplicate session rules, replay protection, backups and recovery.
+- [x] §§21,46 Starter state now has five seeds (was four). [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration (still open).
+- [x] §§13,49 [Configuration](wrangler.jsonc) now sets 40 minutes, matching the proposed cycle. Phase lengths scale via solarTime. Scripted night access still needs verification.
+- [~] §§29,50 Reviewed [profile patch handling](worker/index.js#L158-L175): progression (level/xp/quests/achievements/discovered/companions/rides) is client-owned and synced via /api/me POST; server only clamps and stores. True server ownership needs dedicated server-side progression endpoints (Stage 3). Duplicate sessions, replay protection, backups and recovery still to verify.
 - [ ] §§03–05,25–26 Existing opening and village guide do not establish the full Umbra campaign. Check all 40 objectives, catch-up, bilingual guidance and progressive book.
 - [ ] §§06–17 Verify memory islands, full forest regions, playable rides, detailed creation and animation, level progression, elements, pet evolution, wildlife, loot, combat and equipment in play.
 - [ ] §§18–22 Verify zero-coin recovery, all shop and trading modes, house relocation, fishing, crafting, cooking and complete transport options.

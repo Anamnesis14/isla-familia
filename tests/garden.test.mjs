@@ -7,7 +7,7 @@ import {
 test('starter garden has four plots and no coins', () => {
   const state = newGarden();
   assert.equal(state.plots.length, PLOT_COUNT);
-  assert.equal(state.seeds, 4);
+  assert.equal(state.seeds, 5);
   assert.equal(state.coins, 0);
 });
 test('planting and watering consume one seed and start timed growth', () => {
@@ -15,7 +15,7 @@ test('planting and watering consume one seed and start timed growth', () => {
   const plant = actOnGarden(state, 0, 'plant', 1000);
   assert.equal(plant.event, 'plant');
   state = plant.state;
-  assert.equal(state.seeds, 3);
+  assert.equal(state.seeds, 4);
   assert.equal(state.plots[0].stage, 'seeded');
   const watered = actOnGarden(state, 0, 'water', 3000);
   assert.equal(watered.event, 'water');
@@ -32,7 +32,7 @@ test('first harvest rewards once, replanting remains possible', () => {
   assert.equal(state.coins, 15);
   assert.equal(state.harvests, 1);
   assert.equal(state.vegetables, 1);
-  assert.equal(state.seeds, 5);
+  assert.equal(state.seeds, 6);
   state = actOnGarden(state, 0, 'plant', 20000).state;
   state = actOnGarden(state, 0, 'water', 21000).state;
   state = actOnGarden(state, 0, 'harvest', 21000 + GROW_TIME_MS).state;
@@ -57,7 +57,7 @@ test('save validation ignores corrupted local storage and retains valid crops', 
     { stage: 'hacked', readyAt: null }, ...original.plots.slice(1)
   ] };
   const safe = loadGarden(bogus);
-  assert.equal(safe.seeds, 4);
+  assert.equal(safe.seeds, 5);
   assert.equal(safe.coins, 0);
   assert.equal(safe.plots[0].stage, 'empty');
 });
