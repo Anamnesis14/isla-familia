@@ -3,6 +3,7 @@ import { ArcRotateCamera, DirectionalLight, HemisphericLight, Mesh, Scene, Vecto
 import { createDistricts } from './village-scenes';
 import { festivalRides, type Ride } from './fiesta-rides';
 import { createIslandLife } from './island-life';
+import { createFarmHorse, FARM_HORSE_STABLE } from './mount-controller';
 import { canExploreArchipelago } from './outer-islands';
 import { callBanca, createLighting, inReef, oceanEdge, shoreline, steerBanca } from './sea-travel';
 import {
@@ -28,7 +29,7 @@ import './expedition.css';
 export type Activity = { title: string; caption: string; perform: () => void; priority: number };
 type Offer = (title: string, caption: string, perform: () => void, priority?: number) => void;
 const shops = Array.from({ length: 20 }, (_, i) => marketFront(i));
-type Mode = 'land' | 'swim' | 'dive' | 'ride' | 'boat' | 'room';
+type Mode = 'land' | 'swim' | 'dive' | 'ride' | 'mount' | 'boat' | 'room';
 type Boat = ReturnType<typeof callBanca> & { token: string; dock: number };
 const local = location.hostname === '127.0.0.1' || location.hostname === 'localhost';
 async function harbor(type: string, token = '', dock = -1) {
@@ -75,6 +76,7 @@ export function createExpedition(
     speech.showModal();
   }
   const life = createIslandLife(scene, say);
+  const farmHorse = createFarmHorse(scene);
   const message = document.createElement('output');
   message.className = 'isla-toast';
   message.hidden = true;
@@ -94,7 +96,10 @@ export function createExpedition(
     best: Activity | null = null,
     elapsed = 0,
     ride: Ride | undefined,
-    rideTime = 0;
+    rideTime = 0,
+    mountLoading = false,
+    rideSpeed = 0,
+    rideTurn = 0;
   let room: ReturnType<typeof enterRoom> | undefined,
     boat: Boat | undefined,
     waiting = false,
@@ -146,6 +151,7 @@ export function createExpedition(
       ride.step(0, 0, Vector3.Zero());
       ride = undefined;
     }
+    if (mode === 'mount') p.copyFrom(farmHorse.dismount());
     if (mode === 'boat' && boat) {
       const q = docks[boat.dock].gate;
       p.set(q.x, 1.12, q.z);
@@ -160,6 +166,7 @@ export function createExpedition(
     raised = false;
     fishingWait = 0;
     mode = 'land';
+    rideSpeed = rideTurn = 0;
     best = null;
     rescue.hidden = true;
   }
@@ -207,6 +214,29 @@ export function createExpedition(
     p.copyFrom(start.seat);
     snap();
     if (item.name === 'BUMPER CARS') notify('Use the joystick to steer.');
+  }
+  async function boardFarmHorse(){
+    if(mountLoading || mode!=='land')return;
+    mountLoading=true;
+    try{
+      if(!await farmHorse.prepare()){
+        notify('The horse is unavailable. Try visiting the Farm again.');
+        return;
+      }
+      if(mode!=='land'||distance(p,farmHorse.root.position)>6)return;
+      remember();
+      const seat=farmHorse.board();
+      if(!seat)return;
+      mode='mount';
+      rideSpeed=rideTurn=0;
+      reset();
+      camera.radius=12.5;
+      camera.beta=1.2;
+      p.copyFrom(seat.seat);
+      player.rotation.y=seat.yaw;
+      snap();
+      notify('Horse ride · inner joystick walk, outer ring run.');
+    }finally{mountLoading=false;}
   }
   function walk(oldX: number, oldZ: number) {
     if (room) {
@@ -258,8 +288,10 @@ export function createExpedition(
       canExploreArchipelago(oldX, oldZ)
     );
   }
-  function update(dt: number, input: Vector3, blocked: boolean) {
+  function update(dt: number, input: Vector3, blocked: boolean, running = false) {
     elapsed += dt;
+    const beforeSeat=p.clone(),beforeYaw=player.rotation.y;
+    rideSpeed=rideTurn=0;
     best = null;
     const { day } = lighting(mode === 'dive');
     districts(p);
@@ -281,6 +313,12 @@ export function createExpedition(
         .catch(() => notify('Checking harbor connection…'));
     }
     if (mode === 'land') {
+      // Lazy-load a single already-shipped licensed animal when the Farm is
+      // approached. Never download the horse for users outside this village.
+      if(Math.hypot(p.x-FARM_HORSE_STABLE.x,p.z-FARM_HORSE_STABLE.z)<26)
+        void farmHorse.prepare();
+      if(canAct && farmHorse.ready && distance(p,farmHorse.root.position)<4.5)
+        offer('Ride','White horse · Farm meadow',()=>{void boardFarmHorse()},3.2);
       if (jump.active) {
         jump.step(dt);
         p.y = level + 1.01 + jump.height;
@@ -348,6 +386,13 @@ export function createExpedition(
         }
         extraOffer?.(offer);
       }
+    } else if (mode === 'mount') {
+      const result=farmHorse.update(dt,blocked?Vector3.Zero():input,running&&!blocked);
+      p.copyFrom(result.seat);
+      player.rotation.y=result.yaw;
+      rideSpeed=result.speed;
+      rideTurn=result.turn;
+      offer('Dismount','White horse',leave,9);
     } else if (mode === 'room') {
       room?.constrain();
       offer('Exit', 'Return outside', leave);
@@ -434,6 +479,13 @@ export function createExpedition(
         onEarn?.('fishing-catch');
       }
     }
+    if ((mode==='ride'||mode==='boat')&&dt>0) {
+      // Carnival rides and boats carry the avatar without controller travel.
+      // Feed their actual displacement to the seated animation instead.
+      const dist=Math.hypot(p.x-beforeSeat.x,p.z-beforeSeat.z);
+      rideSpeed=dist<12?Math.min(9,dist/dt):0;
+      rideTurn=arc(player.rotation.y-beforeYaw)/dt;
+    }
     if (!canAct) best = null;
   }
   const { sin } = Math;
@@ -483,14 +535,16 @@ export function createExpedition(
       return mode === 'room' || mode === 'ride' || mode === 'dive' || mode === 'boat';
     },
     get carried() {
-      return mode === 'ride' || mode === 'boat';
+      return mode === 'ride' || mode === 'boat' || mode === 'mount';
     },
     get speed() {
       return mode === 'dive' ? 3.7 : mode === 'swim' ? 5.1 : mode === 'room' ? 3.2 : 0;
     },
     get pose(): TravelPose {
-      return mode === 'room' ? 'land' : mode === 'boat' ? 'ride' : mode;
+      return mode==='room'?'land':mode==='boat'||mode==='mount'?'ride':mode;
     },
+    get rideSpeed(){return rideSpeed;},
+    get rideTurn(){return rideTurn;},
     get striking() {
       return hit;
     },
