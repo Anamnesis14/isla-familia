@@ -1,8 +1,8 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 3be7acf](https://github.com/Anamnesis14/isla-familia/tree/3be7acf)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 6c2cb83](https://github.com/Anamnesis14/isla-familia/tree/6c2cb83)
 
-**225 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**226 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 
@@ -23,7 +23,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Confirmed differences and remaining work
 
-- [x] §§19,41 Reset **both** confirmations on either offer change. Fixed in `3be7acf`: server and client now clear both sides' confirmations on any offer change; regression tests added for both directions (stage03). Atomic settlement after interruption still to verify.
+- [x] §§19,41 Reset **both** confirmations on either offer change. Fixed in `3be7acf`: server and client now clear both sides' confirmations on any offer change; regression tests added for both directions (stage03). Atomic settlement now wrapped in transactionSync in `6c2cb83` (both player saves and history row commit together; confirmations reset on save failure).
 - [ ] §§21,46 Starter state has [four seeds](src/garden-state.ts#L15) versus five requested. [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration.
 - [ ] §§13,49 [Configuration](wrangler.jsonc) sets 60 minutes versus the proposed 40. Verify phase lengths and scripted night access before changing balance.
 - [ ] §§29,50 Review [profile patch handling](worker/index.js#L158-L175) for server ownership of progression and quests. Verify duplicate session rules, replay protection, backups and recovery.
@@ -35,4 +35,4 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Next handoff
 
-Start with Stage 1 on-device checks of the church approaches, plot entrances, character motion and camera. Preserve existing work. Trade confirmation reset fixed and deployed; atomic settlement after interruption still to verify. For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
+Start with Stage 1 on-device checks of the church approaches, plot entrances, character motion and camera. Preserve existing work. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83). For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
