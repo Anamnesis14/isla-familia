@@ -137,6 +137,10 @@ try {
       if (!solid) return { valid: false };
       root.computeWorldMatrix(true);
       solid.computeWorldMatrix(true);
+      let collisionChecks = 0;
+      const originalCheck = solid._checkCollision.bind(solid);
+      solid._checkCollision = (...args) => { collisionChecks++; return originalCheck(...args); };
+      const bounds = solid.getBoundingInfo().boundingBox;
       const yaw = root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
       const p = root.getAbsolutePosition();
       player.position.set(p.x + fx * 6.8, 1.12, p.z + fz * 6.8);
@@ -147,9 +151,17 @@ try {
       }
       const signed = (player.position.x - p.x)*fx +
         (player.position.z - p.z)*fz;
+      solid._checkCollision = originalCheck;
       return {
         valid: solid.checkCollisions && solid.isVisible && solid.visibility === 0 && !solid.isPickable,
-        signed, yaw,
+        signed, yaw, collisionChecks,
+        collisionEnabled: scene.collisionsEnabled, playerCheck: player.checkCollisions,
+        collisionMask: player.collisionMask, collisionGroup: solid.collisionGroup,
+        submeshes: solid.subMeshes?.length,
+        boundingCenter: { x: bounds.centerWorld.x, y: bounds.centerWorld.y, z: bounds.centerWorld.z },
+        boundingMin: {x:bounds.minimumWorld.x,y:bounds.minimumWorld.y,z:bounds.minimumWorld.z},
+        boundingMax: {x:bounds.maximumWorld.x,y:bounds.maximumWorld.y,z:bounds.maximumWorld.z},
+        root: {x:p.x,y:p.y,z:p.z},
       };
     }, id);
     assert.ok(hit.valid,'Missing or invalid collision envelope on lot ' + id);
