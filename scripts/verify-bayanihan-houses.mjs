@@ -6,7 +6,7 @@
 import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { HOME_PLOTS, plotAccessRoute } from '../src/bayanihan-landscape-layout.ts';
+import { HOME_PLOTS, plotAccessRoute, plotDoorApproach } from '../src/bayanihan-landscape-layout.ts';
 
 const base = 'http://127.0.0.1:' + (process.env.PORT || '4173');
 const browser = await chromium.launch({
@@ -127,6 +127,22 @@ try {
       'Lot ' + id + ' doorway approach blocked: ' + JSON.stringify(reached));
     console.log('PASS unobstructed house approach',id,'via',route.length-1,'segments');
   }
+  // Standing at the physical Plot 01 door must expose Enter home. Its side
+  // plot marker is more than 4.5m away, so marker-only interaction fails.
+  const doorApproach=plotDoorApproach(HOME_PLOTS[0]);
+  await page.evaluate(door => {
+    const { player } = window.worldFixture;
+    player.position.set(door.x,1.12,door.z);
+    player.computeWorldMatrix(true);
+  },doorApproach);
+  await page.waitForFunction(() => {
+    const row=document.querySelector('.housing-nearby-row');
+    const enter=document.querySelector('.housing-nearby-enter');
+    return row && !row.hidden && enter && !enter.hidden &&
+      enter.textContent.includes('home');
+  },undefined,{timeout:18000});
+  console.log('PASS Plot 01 Enter home interaction at real front door');
+
   // Exterior walls must now stop the capsule, even when they are decorative
   // render meshes. The player enters through the existing authorized home UI.
   // Check both default and manually rotated/offset house envelopes.
