@@ -1,0 +1,227 @@
+# Automated evidence • 2026-12-30
+
+[Progress](../PROGRESS.md) · Source c2f58c0 · Node 24.24.0 · 27 game test files. These are test names from the repository, including static checks and historical labels. A tick means only that this test passed in the retrieved snapshot. It does not certify runtime behavior.
+
+- [x] six themed islands surround the unchanged Bayanihan center
+- [x] every outer island has a bridge and playable shoreline, farm remains independent
+- [x] dry walking routes exclude open water except across pedestrian bridges
+- [x] all islands render in Bayanihan preview and cull distant destinations
+- [x] Market has twenty named stalls facing inward around an open central fountain
+- [x] Outer village arches display readable lettering outside the timber lintel
+- [x] A second bridge directly joins Farm to Fishing without removing radial bridge access
+- [x] Radial tiles cover the ring junction without coplanar flicker
+- [x] Market central fountain is not blocked by generic village roads
+- [x] Market awnings have alternate shaded fabric strips without external textures
+- [x] Bridges reuse one lightweight painted wood texture instead of flat timber decks
+- [x] Market gateway has a unique arched crown without covering its two-sided labels
+- [x] Market shop names share a single small texture atlas instead of twenty textures
+- [x] Inward-facing market stores use sloped roofs and thematic merchandise
+- [x] Static island scenery batches by material without merging collision or gameplay meshes
+- [x] Outer villages preserve painterly colorwash and theme-specific shared finish atlases
+- [x] Six islands have individual asymmetrical coastlines beyond the walkable boundary
+- [x] Playable world has a lightweight gradient sky and ambient wildlife, not companion mechanics
+- [x] Outer villages reuse existing licensed 3D nature assets without separate downloads or collisions
+- [x] Faraway island villages are disabled without hiding their low-cost coastlines and bridges
+- [x] Storefront and village arch signs show only front-facing, non-mirrored lettering
+- [x] Outer village detail and licensed vegetation only initialize when players approach
+- [x] Signs are oriented using the negative-Z front face of Babylon planes
+- [x] Farm creates heavy crops and decorations only after player approaches
+- [x] Opt-in performance meter reports measured FPS and visible mesh count
+- [x] Island nature loads only the approached village from cached CC0 GLB containers
+- [x] Enchanted Forest is a distinctive light build with an original balete, storybook cottage and arch
+- [x] Fishing Village has dimensional nipa roofs, connected banca outriggers and a landmark lantern tower
+- [x] Village scenery builds across frames instead of blocking the first game frame
+- [x] Festival Village is a dimensional Filipino fiesta with accessible court, food stalls and handcrafted parols
+- [x] Fighting Village has an open arena, ceremonial training pavilions, accessible hurdles and decorated galleries
+- [x] basilica rear headland stays connected to Bayanihan without opening the sea
+- [x] basilica promenade has continuous side approaches and an unobstructed rear crossing
+- [x] basilica coastal access remains grounded and its side entrances stay open
+- [x] Fishing walks reach both docks but stop before open water
+- [x] All five bancas and both floats of each boat sit in water clear of sand and the piers
+- [x] Licensed trees stay clear of the bridge lanes including the approach to Fighting
+- [x] both chapel side paths remain navigable to the rear promenade
+- [x] the rear headland boundary follows the narrowing shoreline
+- [x] all 30 reserved 10-by-12m rotated parcels have clearance and remain buildable
+- [x] home footprints and first two reserved lots avoid the parked jeepney and bridge lanes
+- [x] empty home lots cull only when the player is away from Bayanihan
+- [x] church remains accessible while distant church visuals and collision proxies unload
+- [x] rotated home footprints remain clear of trees and garden beds
+- [x] church rear promenade and side passages stay clear of reserved house footprints
+- [x] church planters and bell tower leave both paved seaside passages open
+- [x] church-side walkways physically meet rear promenade without a gap
+- [x] painted coastal layers use one static mesh and bridge-safe heights
+- [x] ocean watercolor uses a small procedural texture rather than geometry waves
+- [x] the tall green shoreline never crosses a bridge deck
+- [x] shoreline gently rises outside railings but remains unaltered farther away
+- [x] bridge approaches keep feathered shorelines without opaque tile-covering slabs
+- [x] the mobile joystick is not covered by tutorial overlay
+- [x] camera follows with frame-independent easing and snaps on teleport
+- [x] right joystick default preserved with corrected camera guidance
+- [x] cozy pass includes fountain and flowers without duplicate facades
+- [x] Bayanihan uses its own fountain and planters without old duplicate scenery
+- [x] Forest bridge approaches from east of the church, not through the altar
+- [x] Thirty home plots stay clear of church and Forest bridge and face fountain
+- [x] Painted path texture uses a single mesh and no overlapping paving tiles
+- [x] Plot 01 number sign and access stay outside the parked jeepney bay
+- [x] Seven-village travel has one Bayanihan station at the entrance, not T-poles in the plaza
+- [x] Plot 01 shifts only 2m outward to clear the jeepney bay without leaving Bayanihan
+- [x] starter garden has four plots and no coins
+- [x] planting and watering consume one seed and start timed growth
+- [x] first harvest rewards once, replanting remains possible
+- [x] invalid actions never change balances
+- [x] save validation ignores corrupted local storage and retains valid crops
+- [x] world art pass uses deterministic procedural painted textures
+- [x] painted pass is applied after building original world geometry
+- [x] world defaults to balanced, softly lit daytime across all seven villages
+- [x] graphics pass keeps authored colorful building palettes
+- [x] Bayanihan storefront and station have detailed three-dimensional dressing
+- [x] basilica retains distinct marble and walnut grain materials
+- [x] landscape crown details stay in the merged geometry batches
+- [x] outer villages preserve original landmarks while layering vegetation
+- [x] Farm graphics keep barn, cottage and orchard locations
+- [x] reference-inspired HUD preserves functional existing game shortcuts
+- [x] default character uses a rigged textured GLB instead of temporary primitive parts
+- [x] landscape action cluster is functional, and reverse joystick layout stays usable
+- [x] round minimap cursor follows player orientation without changing station discovery
+- [x] mini map is centered on the player and zooms a local slice of the actual world
+- [x] mobile profile progression uses true discovered jeepney stops, not fake XP
+- [x] landscape action controls keep side-position overrides for both joystick modes
+- [x] screenshot feedback reduces redundant HUD panels and oversize movement thumbstick
+- [x] compass points along and across the camera-relative movement axes
+- [x] practice health validates saves, respects shields and recovers only while resting
+- [x] only consume owned food while hurt and cap HP at 100
+- [x] landscape action bar keeps all eight field commands in order
+- [x] seven unique village stops lie inside the playable archipelago
+- [x] only Bayanihan Home is initially unlocked and older town progress cannot unlock outer islands
+- [x] walking near outer stops unlocks them once, not other islands
+- [x] travel only to discovered stations, not an already occupied station
+- [x] expanded map is north-up and jeepney animation reaches the selected destination
+- [x] closest stop identifies each of the seven physical jeepney stations
+- [x] map artwork follows real village centers and station labels do not render mirrored
+- [x] Jeepney journeys warm destination geometry while the map ride is still animating
+- [x] centered stick means stopped and not running
+- [x] inner ring gives gradual walking, no running
+- [x] outer ring triggers running at maximum directional speed
+- [x] moving outside the circle remains capped to joystick travel
+- [x] run hysteresis holds through small finger fluctuations
+- [x] invalid coordinates do not move or run
+- [x] acceleration, braking and peak jump height are consistent across frame rates
+- [x] a collision cancels normal velocity while sliding along a wall remains possible
+- [x] planted feet hold world position on a ramp and standing against a wall creates no footsteps
+- [x] jump respects air control, rejects double jumps and gives the bamboo trail extra height
+- [x] companion follows recent corners, narrows its formation at obstacles and resets after travel
+- [x] wide companions leave room for their wings and tuck behind in narrow passages
+- [x] Market keeps ten distinct product departments and twenty accessible shop interaction points
+- [x] saved Market inventory accepts only finite safe integer quantities for known items
+- [x] Market transactions debit coins, persist inventory, and disable unaffordable purchases
+- [x] mobile render pixel budget protects high DPI phones
+- [x] sustained low FPS lowers quality while preserving selectable joystick side
+- [x] animated avatars do not intercept picking or collide
+- [x] mobile shadows use stable contact shading rather than a snapping dynamic shadow frustum
+- [x] touch camera movement skips expensive mesh picking without changing tap interactions
+- [x] Bayanihan keeps sculpted flowers but builds one geometry buffer per color
+- [x] Painted meadow uses batched watercolor strokes rather than 42k separate draw calls
+- [x] Farm on-demand batching never captures Bayanihan or player meshes
+- [x] Demonstration fields share thin-instance crops beside the personal plots
+- [x] Farm textured nature shares the same 183m distance-culling boundary as its built scenery
+- [x] Opt-in mobile telemetry reports CPU frame hitches without collecting external analytics
+- [x] Farm gables and textured porches sharing paint stay in compatible merge batches
+- [x] ground and crop paint paths work without native rounded rectangles
+- [x] only scenery between the camera and player obstructs the view
+- [x] small decorative geometry culls earlier; buildings and world terrain stay visible
+- [x] 8m distance hysteresis avoids flickering while crossing a LOD boundary
+- [x] avenue batching is split into districts, retains materials and collision-safe meshes
+- [x] dynamic characters, water, church, signs, roads, and physical collisions are exempt
+- [x] distance LOD scans only after walking 3 meters and integrates into render loop
+- [x] opening screen has logo, subtitle, welcome, Start, Continue, Settings and Close
+- [x] first play follows intro, creation, confirmation and arrival
+- [x] character creation offers female and male options from the bundled rigged models
+- [x] settings include sound, camera, sensitivity, reduced effects and persist them
+- [x] audio is an original WebAudio ambience without external media
+- [x] ten original archetypes are offered without powers or equipment
+- [x] look colors are applied to the model texture and saved in the profile
+- [x] modular accessories exist for head, face, back and feet with light motion
+- [x] animation list is covered by bundled clips or light in-engine poses
+- [x] story intro draft is kept outside the game until approved
+- [x] main integrates the opening, blocks input until Start, and keeps the player name
+- [x] landscape startup is user-gesture driven and has browser fallback
+- [x] right stick is the default, left stick remains selectable and action buttons stay separate
+- [x] ten Amikin pets each have their own ability, strength and weakness
+- [x] one active Amikin can be swapped while retaining independent progression
+- [x] the chosen Amikin earns XP and levels from battle wins
+- [x] a level up shows a toast and a brief effect on the pet beside the player
+- [x] roaming population contains only three traveling vendors and church staff
+- [x] NPC event clock is cached and sampled at most once per elapsed second
+- [x] distant NPCs are disabled and event banner DOM updates are conditional
+- [x] client and server catalogs list the same items and ten house designs
+- [x] coins are the only active currency and pearls stay a future token
+- [x] account rules check names, passwords and quantities
+- [x] thirty lots exist and only one owner can hold each lot
+- [x] house purchase needs enough coins and placement snaps to 15 degree steps
+- [x] trade rules validate offers and exchange items and coins on both sides
+- [x] worker persists accounts, sessions, economy, housing and furniture
+- [x] housing UI places, moves, rotates and removes furniture through the economy client
+- [x] home access is checked on the server and friend lists stay private
+- [x] saved position never points inside a home interior
+- [x] play is open: the device gets a guest profile and can claim a lot without signing in
+- [x] trade history shows which items and coins each side gave
+- [x] a player can leave a lot and friends or invites find guests by name
+- [x] other players show their saved look and character
+- [x] outer village major structures have cheap, correctly culled physical proxies
+- [x] market counter collision follows shop rotation and keeps plaza aisle open
+- [x] Bayanihan is central and exactly six named surrounding land areas exist
+- [x] terrain route is independent of current live prototype
+- [x] overview uses low-poly sculpted terrain and village scenes unload on travel
+- [x] central village opens playable scene rather than twelve-lot placeholder
+- [x] original village landmarks are bounded, reusable GLB meshes and preserve collision fallback
+- [x] landscape leaves every residential parcel and jeepney arrival point clear
+- [x] residential directory has exactly 30 unique walkable plot entrances and accurate steering
+- [x] original jeepney asset stays within mobile budget and outside every home and arrival point
+- [x] village NPC tutorial is sequential, resumable and reviewable without assigning homes
+- [x] CC0 textured nature assets have complete glTF headers, provenance and bounded sizes
+- [x] outdoor art is render-only and keeps residential parcels and navigation intact
+- [x] KayKit village props have embedded textures, verified source paths and no external decoders
+- [x] local shadows are quality-gated and preserve the original contact-shadow fallback
+- [x] Little Vatican occupies the north avenue without consuming home plots or obstructing the crossroad
+- [x] expanded nave provides unobstructed multiple portals and optional votive prayer
+- [x] original visual identities exist for all seven named villages
+- [x] mobile art motifs share batched geometry and unload outside village radius
+- [x] art does not pre-place homes or alter established gameplay navigation
+- [x] Farm architecture keeps an original pitched tile roof, dormer detailing, and playable paths
+- [x] outer villages share original painted tile, wood and foliage materials
+- [x] Fishing houses and Market storefronts have distinct architectural joinery
+- [x] Festival stage and Fighting dojos include detailed original architectural layers
+- [x] Enchanted Forest cottage keeps moonstone detailing without blocking the glade
+- [x] Bayanihan Basilica retains open entrances while adding crafted facade detail
+- [x] Mobile roof atlas avoids unsupported Canvas roundRect and preserves painting
+- [x] Character startup defaults to official local skater without legacy selection migration
+- [x] 30 stable plot addresses form five separated curved groups with four distinct beds each
+- [x] the consolidated game keeps the official skater while retaining the chibi as an optional character
+- [x] all Farm plots are visibly framed and numbered, and roaming animals are preloaded from the entrance
+- [x] island time follows one epoch, with a configurable day length and continuous dusk and dawn
+- [x] Beacon is traversable at walking and running speeds in both directions
+- [x] Canopy is traversable at walking and running speeds in both directions
+- [x] Palengke is traversable at walking and running speeds in both directions
+- [x] Ridge is traversable at walking and running speeds in both directions
+- [x] Balance is traversable at walking and running speeds in both directions
+- [x] ground routes stay on the ground below bridges, and the lake distinguishes stepping stones
+- [x] all twenty shop thresholds have separate interaction zones outside the fountain
+- [x] both launches clear the moored scenic craft and land on a pier
+- [x] two pier reservations are exclusive, departure frees the berth, and a disconnected session expires
+- [x] a full session fleet has room for exactly 30 active boats
+- [x] regional animal rigs share a valid skeleton ancestor and only three runtime clips
+- [x] the back wall hides sanctuary ornament only when both player and lens are behind solid masonry
+- [x] batching bridge railings preserves trim geometry and excludes moving and solid parts
+- [x] the seven entrance sight lines keep signage clear and restore the HUD beyond the gate
+- [x] right-hand movement is the default while a saved left-handed choice is respected
+- [x] Festival island walking boundary stays landward of the entire wavy coast
+- [x] every attraction and ticket queue fits on the Festival headland
+- [x] Market and Forest sandy banks have a continuous sea channel
+- [x] visual QA teleport fixtures are strictly localhost only and cannot touch player saves
+- [x] jeepney stops use mounted, double-sided readable boards and a pitched local roof
+- [x] Bayanihan welcome objective disappears when visiting another island
+- [x] sculpted coast bluffs stay outside every village and bridge walking boundary
+- [x] landscape HUD keeps playable controls and removes duplicated Map and progress surfaces
+- [x] seven village gardens have original curved leaves and distinctive sculpted cultural ornaments
+- [x] sky clouds are lightweight, original batched geometry without particles or downloads
+- [x] chubby NPCs have painted facial features and portable vendor hats without added collisions
