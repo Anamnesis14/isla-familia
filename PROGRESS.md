@@ -1,6 +1,6 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 8802f9c](https://github.com/Anamnesis14/isla-familia/tree/8802f9c)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source ca79e92](https://github.com/Anamnesis14/isla-familia/tree/ca79e92)
 
 **226 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
@@ -35,4 +35,4 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 
 ## Next handoff
 
-Start with Stage 1 on-device checks of the church approaches, plot entrances, character motion and camera. Preserve existing work. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83). For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
+Stage 1 on-device checks: plot entrances now reachable (ca79e92 unhide the Home plots button); church approaches, character motion and camera still need a real device. Preserve existing work. Trade confirmation reset fixed and deployed (3be7acf); atomic settlement made atomic and deployed (6c2cb83). For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
