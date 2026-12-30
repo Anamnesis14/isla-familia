@@ -137,9 +137,26 @@ try {
       if (!solid) return { valid: false };
       root.computeWorldMatrix(true);
       solid.computeWorldMatrix(true);
-      let collisionChecks = 0;
+      let collisionChecks = 0, broadphaseHits = 0, triangleHits = 0;
+      let firstCollider = null;
       const originalCheck = solid._checkCollision.bind(solid);
-      solid._checkCollision = (...args) => { collisionChecks++; return originalCheck(...args); };
+      solid._checkCollision = (collider) => {
+        collisionChecks++;
+        if (!firstCollider) {
+          firstCollider = {
+            base: collider._basePointWorld && {
+              x:collider._basePointWorld.x,y:collider._basePointWorld.y,z:collider._basePointWorld.z},
+            velocity:collider._velocityWorld && {
+              x:collider._velocityWorld.x,y:collider._velocityWorld.y,z:collider._velocityWorld.z},
+            radius:collider._radius && {
+              x:collider._radius.x,y:collider._radius.y,z:collider._radius.z},
+          };
+        }
+        if(solid.getBoundingInfo()._checkCollision(collider))broadphaseHits++;
+        const result=originalCheck(collider);
+        if(collider.collisionFound)triangleHits++;
+        return result;
+      };
       const bounds = solid.getBoundingInfo().boundingBox;
       const yaw = root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
       const p = root.getAbsolutePosition();
@@ -154,7 +171,7 @@ try {
       solid._checkCollision = originalCheck;
       return {
         valid: solid.checkCollisions && solid.isVisible && solid.visibility === 0 && !solid.isPickable,
-        signed, yaw, collisionChecks,
+        signed, yaw, collisionChecks, broadphaseHits, triangleHits, firstCollider,
         collisionEnabled: scene.collisionsEnabled, playerCheck: player.checkCollisions,
         collisionMask: player.collisionMask, collisionGroup: solid.collisionGroup,
         submeshes: solid.subMeshes?.length,
