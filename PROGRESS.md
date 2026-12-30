@@ -33,15 +33,16 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [ ] §§23–24,27–30,35–53 No end-to-end evidence yet for LP ledger, trivia, events, official PvP, admin audit, leaderboard closeout or all integrity safeguards. Review each separately.
 - [ ] §§31–34,54–57 Run full build including asset suite, live gameplay, Android/iPhone FPS and controls, 30 simultaneous players, interrupted actions and restore tests. No live deployment verified in this audit.
 
-## Part 1 • Residential facades face the central fountain (2026-12-30)
+## Part 1 • House fronts, walkable entrances and exterior collision (2026-12-30)
 
-- [x] Source updated: each default house uses `houseFacingAngle(lot)`, calculated from lot coordinates toward the fountain at (0, 0), instead of the outward radial lot angle. Door geometry remains on local +Z. Existing lot positions, paths, house selections, saved coordinates and custom rotation offsets are unchanged. [Housing](src/housing.ts) · [Layout helper](src/bayanihan-landscape-layout.ts)
-- [x] Regression assertions added for all 30 default door directions, inward frontage vectors, steps and optional user rotation. [House orientation checks](tests/bayanihan-clearance-and-culling.test.mjs)
-- [x] GitHub Actions verification succeeded on PR #51 at commit `3ef0c4f`: 224/224 gameplay tests, asset audit, quality simulation, TypeScript check, Vite build and generated output. [Review and CI](https://github.com/Anamnesis14/isla-familia/pull/51). This is source/build verification, not phone visual acceptance.
-- [x] Real mobile-landscape Chromium QA, not only source math: rendered Babylon door and step meshes checked on plots 01, 09, 18, 27 and 30; saved 90° customization and offsets verified on plot 30; avatar collision walks passed on the approaches to plots 01, 09, 18 and 27. [Browser acceptance script](scripts/verify-bayanihan-houses.mjs) · [passing CI run](https://github.com/Anamnesis14/isla-familia/actions/runs/52686576363) · [screenshot artifact](https://github.com/Anamnesis14/isla-familia/actions/runs/52686576363/artifacts/18213243573). A single exterior screenshot was generated but still requires human visual review.
-- [x] CI reverified on test branch: 224/224 gameplay tests, 10/10 asset tests, quality simulation, TypeScript and Vite build, plus existing Farm/Bayanihan Playwright routes and church interactions. The QA uses software rendering and a mocked plot directory; no real player homes were changed.
-- [ ] Visually inspect the screenshot and test actual Android/iPhone rendering, home approach, responsiveness, and FPS before release. Software-rendered CI FPS is **not** a phone performance measurement.
-- [ ] No changes to official production until explicit deployment approval.
+- [x] Default facades and entrance doors face the Bayanihan fountain on all 30 lots. Model local +Z now uses the computed inward-facing angle, preserving saved manual rotation, lot positions, design choice and placement offsets. [Housing](src/housing.ts) · [Plot helpers](src/bayanihan-landscape-layout.ts)
+- [x] All 30 default door directions and parcel separations verified by deterministic regression tests. [Tests](tests/bayanihan-clearance-and-culling.test.mjs)
+- [x] Plot 01 retains its jeepney-safe side entrance. A two-segment paved dogleg now walks around the house corner, avoiding both solid building walls and jeepney parking; no lots moved or occupied. [Walkway art](src/bayanihan-residences.ts) · [Route](src/bayanihan-landscape-layout.ts)
+- [x] Placed homes receive one inexpensive, non-rendered Babylon collision proxy per house, following saved house rotation and placement. Reserved empty lots stay buildable and collision-free. Home interior entry still uses the authorized Enter action. [Housing](src/housing.ts)
+- [x] Real mobile-landscape Chromium browser QA with mocked local-only housing API: door and step meshes faced correctly on plots 01, 09, 18, 27 and rotated plot 30; approaches reached the doorway on plots 01, 09, 18 and 27; exterior walls physically stopped the avatar on plots 09 and 30. All checks passed in [run 52688800055](https://github.com/Anamnesis14/isla-familia/actions/runs/52688800055). [Browser test](scripts/verify-bayanihan-houses.mjs) · [Screenshot artifact](https://github.com/Anamnesis14/isla-familia/actions/runs/52688800055/artifacts/18215970392)
+- [x] CI on code commit `b4522a5`: 225/225 gameplay tests, 10/10 asset tests, quality simulation, asset audit, TypeScript and Vite build passed. Existing Farm/Bayanihan full browser walkthrough and church interactions passed too.
+- [ ] Review archived exterior image by eye and verify on actual Android and iPhone devices, including responsiveness, performance and subjective appearance. Software Chromium FPS is not a phone measurement.
+- [ ] Official production unchanged. Require explicit approval, merge and production validation before claiming this feature live.
 
 ## Next handoff
 
