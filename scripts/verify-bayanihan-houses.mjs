@@ -88,8 +88,11 @@ try {
       const expected = Math.atan2(-lot.x,-lot.z) + Math.PI / 2;
       assert.ok(Math.abs(Math.atan2(Math.sin(row.yaw-expected),Math.cos(row.yaw-expected))) < 1e-7,
         'Existing user rotation was lost');
-      assert.ok(Math.abs(row.center.x-(lot.x+.5)) < 1e-7 &&
-        Math.abs(row.center.z-(lot.z+.25)) < 1e-7, 'Placement offsets were lost');
+      // Babylon packs world-matrix translation into Float32 elements, so
+      // absolute positions at ~80 metres can differ by a few micrometres.
+      const dx = row.center.x-(lot.x+.5), dz = row.center.z-(lot.z+.25);
+      assert.ok(Math.abs(dx) < .002 && Math.abs(dz) < .002,
+        'Placement offsets were lost: ' + JSON.stringify({dx,dz,actual:row.center,expected:{x:lot.x+.5,z:lot.z+.25}}));
     }
   }
   console.log('PASS actual Babylon door + step orientation on plots:', selected.join(', '));
