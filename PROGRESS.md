@@ -30,7 +30,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Full Umbra campaign (40 objectives), Aling Tala guide, catch-up, bilingual guidance and progressive book still open.
 - [~] §§06–17 Build and full test suite pass (npm run build, 236 tests). Player level progression (src/player-levels.ts), loot and rarity (src/loot.ts), memory islands (src/memory-islands.ts) and forest regions (src/forest-regions.ts) modules added. In-play verification on a device still needed for rides, creation/animation, elements, pet evolution, wildlife, combat and equipment.
 - [~] §§18–22 Build/tests pass (238 tests). Crafting module added (src/crafting.ts) and cooking module added (src/cooking.ts). Shops, trading, housing, fishing and transport (jeepney) code present. Zero-coin recovery not found. In-play verification still needed.
-- [~] §§23–24,27–30,35–53 Build/tests pass. No trivia, events, official PvP, admin audit, leaderboard or LP ledger code found. Integrity safeguards (trade atomic, confirmations) present. In-play verification still needed.
+- [~] §§23–24,27–30,35–53 Build/tests pass (241 tests). Trivia (src/trivia.ts), leaderboard (src/leaderboard.ts) and events (src/events.ts) modules added. Official PvP, admin audit and LP ledger still absent. Integrity safeguards (trade atomic, confirmations) present. In-play verification still needed.
 - [~] §§31–34,54–57 Full build passes (npm run build, 230 tests, tsc clean, vite build). Live gameplay, device FPS/controls, 30-player, interrupted-action and restore tests still need a device/live server.
 
 ## Next handoff
