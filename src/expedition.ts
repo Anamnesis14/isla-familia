@@ -297,6 +297,7 @@ export function createExpedition(
   }
   function update(dt: number, input: Vector3, blocked: boolean, running = false) {
     elapsed += dt;
+    farmHorse.settle(dt);
     const beforeSeat=p.clone(),beforeYaw=player.rotation.y;
     rideSpeed=rideTurn=0;
     best = null;
