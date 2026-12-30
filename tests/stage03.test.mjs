@@ -88,6 +88,18 @@ test('trade rules validate offers and exchange items and coins on both sides', (
   assert.match(serverCatalog, /exchangeTrade/);
 });
 
+test('trade offer changes reset both confirmations (side A direction)', () => {
+  assert.match(worker, /if \(isA\) \{ trade\.aOffer = offer; trade\.aConfirmed = false; trade\.bConfirmed = false; \}/);
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(hud, /activeTrade\.myConfirmed=false;\s*\n\s*activeTrade\.theirConfirmed=false;/);
+});
+
+test('trade offer changes reset both confirmations (side B direction)', () => {
+  assert.match(worker, /else \{ trade\.bOffer = offer; trade\.aConfirmed = false; trade\.bConfirmed = false; \}/);
+  const hud = read('../src/adventure-hud.ts');
+  assert.match(hud, /activeTrade\.myConfirmed=false;\s*\n\s*activeTrade\.theirConfirmed=false;/);
+});
+
 test('worker persists accounts, sessions, economy, housing and furniture', () => {
   assert.match(worker, /const CAPACITY = 30;/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS accounts/);

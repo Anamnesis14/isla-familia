@@ -490,7 +490,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           for(const id of inv){const o=document.createElement('option');o.value=id;o.textContent=economy.itemDef(id)?.name||id;itemSel.appendChild(o);}
           const qtyInput=document.createElement('input');qtyInput.type='number';qtyInput.min='1';qtyInput.value='1';qtyInput.style.cssText=coinsInput.style.cssText;qtyInput.style.width='70px';
           const offerBtn=document.createElement('button');offerBtn.className='isla-entry';offerBtn.textContent='Send offer';
-          offerBtn.onclick=()=>{ const items=itemSel.value?[{id:itemSel.value,qty:Math.max(1,Number(qtyInput.value)||1)}]:[]; const offer={items,coins:Number(coinsInput.value)||0}; activeTrade.myOffer=offer; mp.offerTrade(activeTrade.id,offer); show('trade'); };
+          offerBtn.onclick=()=>{ const items=itemSel.value?[{id:itemSel.value,qty:Math.max(1,Number(qtyInput.value)||1)}]:[]; const offer={items,coins:Number(coinsInput.value)||0}; activeTrade.myOffer=offer; activeTrade.myConfirmed=false; activeTrade.theirConfirmed=false; mp.offerTrade(activeTrade.id,offer); show('trade'); };
           const confirmBtn=document.createElement('button');confirmBtn.className='isla-entry';confirmBtn.textContent='Confirm trade';
           confirmBtn.onclick=()=>{ activeTrade.myConfirmed=true; mp.confirmTrade(activeTrade.id); show('trade'); };
           const cancelBtn=document.createElement('button');cancelBtn.className='isla-entry';cancelBtn.textContent='Cancel trade';
@@ -574,6 +574,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         if(packet.action==='offer'&&packet.offer){
           if(packet.side===activeTrade.side) activeTrade.myOffer=packet.offer;
           else activeTrade.theirOffer=packet.offer;
+          // A changed offer clears both confirmations.
+          activeTrade.myConfirmed=false;
+          activeTrade.theirConfirmed=false;
         }
         if(packet.action==='confirm'){ if(packet.side===activeTrade.side) activeTrade.myConfirmed=true; else activeTrade.theirConfirmed=true; }
         if(packet.action==='accepted'){ activeTrade.myConfirmed=false; activeTrade.theirConfirmed=false; }

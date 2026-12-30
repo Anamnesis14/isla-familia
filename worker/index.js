@@ -743,8 +743,9 @@ export class WorldRoom extends DurableObject {
       const offer = data.offer || { items: [], coins: 0 };
       const check = canTrade(player, offer);
       if (!check.ok) { this.send(ws, { t: "trade", action: "error", error: check.error }); return; }
-      if (isA) { trade.aOffer = offer; trade.aConfirmed = false; }
-      else { trade.bOffer = offer; trade.bConfirmed = false; }
+      if (isA) { trade.aOffer = offer; trade.aConfirmed = false; trade.bConfirmed = false; }
+      else { trade.bOffer = offer; trade.aConfirmed = false; trade.bConfirmed = false; }
+      // Any changed offer invalidates both confirmations, so both sides must confirm again.
       trade.updatedAt = Date.now();
       const payload = { t: "trade", action: "offer", tradeId, side: isA ? "a" : "b", offer };
       this.send(ws, payload);
