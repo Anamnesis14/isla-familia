@@ -69,7 +69,8 @@
 ## 29 Multiplayer
 
 
-## 30 simultaneous players, registration, persistent identity, unique names, session restore, synchronized movement and animation, join/leave and automatic reconnect|Persist inventory, progress and transaction history. Share clock while keeping quests, loot eligibility and ranks individual. Enforce §§36–52 including invalid movement and simultaneous claims. Keep separate from SMFCC Connect.
+- [ ] 30 simultaneous players, registration, persistent identity, unique names, session restore, synchronized movement and animation, join/leave and automatic reconnect
+- [ ] Persist inventory, progress and transaction history. Share clock while keeping quests, loot eligibility and ranks individual. Enforce §§36–52 including invalid movement and simultaneous claims. Keep separate from SMFCC Connect.
 
 
 ## 30 Game Master
