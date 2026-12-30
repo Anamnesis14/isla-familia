@@ -498,7 +498,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       const floor = pose==='land' ? gait.sample(at.x,at.z,at.y-1.01-leap.height) : at.y-1.01;
       const foot = gait.advance(dt,at.x,floor,at.z,player.rotation.y,
         free && !flying,leap.height,turnNow);
-      const stride = free ? .12*gait.pace : 0;
+      const stride = free ? .15*gait.pace : 0;
       const cycle = gait.phase*2*Math.PI;
       const sway = free ? Math.sin(cycle)*.03*gait.pace : 0;
       // A light crouch keeps the knees bent, so the planted boots reach the

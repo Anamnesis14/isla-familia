@@ -1,6 +1,6 @@
 /** Cruise speeds in metres per second, shared by input and animation. */
-export const WALK_SPEED = 3.2;
-export const RUN_SPEED = 6.4;
+export const WALK_SPEED = 2.2;
+export const RUN_SPEED = 7.6;
 export const DASH_SPEED = 11;
 
 /** World coordinates are in metres. The avatar and its collision capsule share one jump. */
@@ -119,8 +119,10 @@ export class GroundMotion {
     this.pace += (Math.min(1,speed/RUN_SPEED)-this.pace)*(1-Math.exp(-15*dt));
     // Longer steps and a calmer cadence read as a real stride. The planted
     // foot stays within reach of the hip, so the boot rests on the ground.
-    const step = .44 + .62*this.pace;
-    const stance = Math.min(.5,.29/step);
+    // A walk stays grounded. A run adds a flight phase for a bigger stride.
+    const flight = Math.max(0, Math.min(1, (this.pace - .35) / .65));
+    const step = .52 + .62*this.pace + .14*flight;
+    const stance = .5 - .22*flight;
     if (!enabled || reset || height) this.phase = 0;
     else if (moving) {
       // From rest the support foot starts under the hip, halfway through stance.
