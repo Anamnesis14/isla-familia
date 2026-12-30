@@ -148,7 +148,7 @@ try {
       const signed = (player.position.x - p.x)*fx +
         (player.position.z - p.z)*fz;
       return {
-        valid: solid.checkCollisions && !solid.isVisible && !solid.isPickable,
+        valid: solid.checkCollisions && solid.isVisible && solid.visibility === 0 && !solid.isPickable,
         signed, yaw,
       };
     }, id);
