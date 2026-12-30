@@ -4,12 +4,22 @@
  * until the eventual server-authoritative mount ownership feature is ready.
  */
 import { MeshBuilder, Quaternion, Scene, SceneLoader, TransformNode, Vector3,
-  type AbstractMesh, type AnimationGroup } from '@babylonjs/core';
+  type AnimationGroup } from '@babylonjs/core';
 import { Drive } from './locomotion';
 import {steerMount, FARM_HORSE_STABLE, MOUNT_WALK_SPEED, MOUNT_RUN_SPEED, MOUNT_SEAT_HEIGHT} from './mount-kinematics';
 import { elevation, type Waypoint } from './expansion-layout';
 import { shoreline } from './sea-travel';
 import { canExploreArchipelago } from './outer-islands';
+
+/**
+ * Keep mounts on dry, walkable terrain, not in the sea or outside the world.
+ * Sample the same terrain elevation used by the on-foot controller.
+ */
+export function mountGround(x:number,z:number,from=.11):number|null {
+  if(!Number.isFinite(x)||!Number.isFinite(z)||!canExploreArchipelago(x,z))return null;
+  const p={x,z};
+  return elevation(p as Waypoint,from) ?? shoreline(p as Waypoint);
+}
 
 export type MountMotion={seat:Vector3;yaw:number;speed:number;turn:number};
 export function createFarmHorse(scene:Scene) {
@@ -30,7 +40,7 @@ export function createFarmHorse(scene:Scene) {
   let yaw=0, speed=0, turn=0;
   const drive=new Drive();
 
-  function animate(name:'Idle'|'Walk'|'Gallop',pace=1){
+  function animate(name:'Idle'|'Walk'|'Gallop'){
     // The current web-optimized asset retains Idle, Eating, Walk only.
     // Use the native walk with speed-based playback, never claim a
     // missing gallop animation exists.
