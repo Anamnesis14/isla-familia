@@ -10,7 +10,7 @@ This segmented working edition condenses the supplied 57 sections into trackable
 |---|---|---:|
 | 01–05 | [The Seven Lights of Home](docs/01-story.md) | 52 |
 | 06–17 | [World and characters](docs/06-world.md) | 55 |
-| 18–32 | [Life, competition and operations](docs/18-systems.md) | 41 |
+| 18–32 | [Life, competition and operations](docs/18-systems.md) | 43 |
 | 33–34 | [Development order](ROADMAP.md) | 12 |
 | 35–53 | [Integrity and recovery](docs/35-integrity.md) | 52 |
 | 54–57 | [Release gates](docs/54-release.md) | 57 |
