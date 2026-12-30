@@ -112,6 +112,7 @@ try {
       const count = Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.12);
       for (let i=0;i<count;i++) {
         const dx=(goal.x-start.x)/count,dz=(goal.z-start.z)/count;
+        player.computeWorldMatrix(true);
         const before = player.position.clone();
         player.moveWithCollisions(before.clone().set(dx,0,dz));
         expedition.walk(before.x,before.z);
@@ -137,48 +138,23 @@ try {
       if (!solid) return { valid: false };
       root.computeWorldMatrix(true);
       solid.computeWorldMatrix(true);
-      let collisionChecks = 0, broadphaseHits = 0, triangleHits = 0;
-      let firstCollider = null;
-      const originalCheck = solid._checkCollision.bind(solid);
-      solid._checkCollision = (collider) => {
-        collisionChecks++;
-        if (!firstCollider) {
-          firstCollider = {
-            base: collider._basePointWorld && {
-              x:collider._basePointWorld.x,y:collider._basePointWorld.y,z:collider._basePointWorld.z},
-            velocity:collider._velocityWorld && {
-              x:collider._velocityWorld.x,y:collider._velocityWorld.y,z:collider._velocityWorld.z},
-            radius:collider._radius && {
-              x:collider._radius.x,y:collider._radius.y,z:collider._radius.z},
-          };
-        }
-        if(solid.getBoundingInfo()._checkCollision(collider))broadphaseHits++;
-        const result=originalCheck(collider);
-        if(collider.collisionFound)triangleHits++;
-        return result;
-      };
-      const bounds = solid.getBoundingInfo().boundingBox;
+
       const yaw = root.rotation.y, fx = Math.sin(yaw), fz = Math.cos(yaw);
       const p = root.getAbsolutePosition();
       player.position.set(p.x + fx * 6.8, 1.12, p.z + fz * 6.8);
       player.computeWorldMatrix(true);
       for (let i = 0; i < 45; i++) {
+        // This mirrors the real render loop. moveWithCollisions uses the
+        // player's cached absolute world matrix: refresh before every step.
+        player.computeWorldMatrix(true);
         const delta = player.position.clone().set(-fx * .09, 0, -fz * .09);
         player.moveWithCollisions(delta);
       }
       const signed = (player.position.x - p.x)*fx +
         (player.position.z - p.z)*fz;
-      solid._checkCollision = originalCheck;
       return {
-        valid: solid.checkCollisions && solid.isVisible && solid.visibility === 0 && !solid.isPickable,
-        signed, yaw, collisionChecks, broadphaseHits, triangleHits, firstCollider,
-        collisionEnabled: scene.collisionsEnabled, playerCheck: player.checkCollisions,
-        collisionMask: player.collisionMask, collisionGroup: solid.collisionGroup,
-        submeshes: solid.subMeshes?.length,
-        boundingCenter: { x: bounds.centerWorld.x, y: bounds.centerWorld.y, z: bounds.centerWorld.z },
-        boundingMin: {x:bounds.minimumWorld.x,y:bounds.minimumWorld.y,z:bounds.minimumWorld.z},
-        boundingMax: {x:bounds.maximumWorld.x,y:bounds.maximumWorld.y,z:bounds.maximumWorld.z},
-        root: {x:p.x,y:p.y,z:p.z},
+        valid: solid.checkCollisions && !solid.isVisible && !solid.isPickable,
+        signed, yaw,
       };
     }, id);
     assert.ok(hit.valid,'Missing or invalid collision envelope on lot ' + id);
