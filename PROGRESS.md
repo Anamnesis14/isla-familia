@@ -33,6 +33,14 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [ ] §§23–24,27–30,35–53 No end-to-end evidence yet for LP ledger, trivia, events, official PvP, admin audit, leaderboard closeout or all integrity safeguards. Review each separately.
 - [ ] §§31–34,54–57 Run full build including asset suite, live gameplay, Android/iPhone FPS and controls, 30 simultaneous players, interrupted actions and restore tests. No live deployment verified in this audit.
 
+## Part 1 • Residential facades face the central fountain (2026-12-30)
+
+- [x] Source updated: each default house uses `houseFacingAngle(lot)`, calculated from lot coordinates toward the fountain at (0, 0), instead of the outward radial lot angle. Door geometry remains on local +Z. Existing lot positions, paths, house selections, saved coordinates and custom rotation offsets are unchanged. [Housing](src/housing.ts) · [Layout helper](src/bayanihan-landscape-layout.ts)
+- [x] Regression assertions added for all 30 default door directions, inward frontage vectors, steps and optional user rotation. [House orientation checks](tests/bayanihan-clearance-and-culling.test.mjs)
+- [ ] Re-run GitHub CI build and test suite on current branch.
+- [ ] Verify actual door appearance, approach and custom rotations in browser and on Android/iPhone before production release.
+- [ ] No changes to official production until explicit deployment approval.
+
 ## Next handoff
 
 Start with Stage 1 on-device checks of the church approaches, plot entrances, character motion and camera. Preserve existing work. Track the trade issue before enabling competitive use. For every update record date, source commit, section, evidence, limitations and next action. Recheck changed code before carrying ticks forward.
