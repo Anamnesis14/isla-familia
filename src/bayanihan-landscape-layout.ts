@@ -67,6 +67,15 @@ export function landscapeRand(seed:number) {
 }
 
 export type HomePlot = (typeof HOME_PLOTS)[number];
+/**
+ * House model entrances are built on local +Z. Default to the direction of
+ * the central fountain, not the outward radial angle of the reserved lot.
+ * Derive facing from the actual parcel position so relocated lots also work.
+ * Saved player rotation remains an additional, optional adjustment.
+ */
+export function houseFacingAngle(plot: HomePlot): number {
+  return Math.atan2(-plot.x, -plot.z);
+}
 export const PLOT_ARRIVAL_RADIUS=2.8;
 export function plotNumber(id:number):string { return String(id).padStart(2,'0'); }
 export function findPlot(id:number):HomePlot|undefined { return HOME_PLOTS.find(p=>p.id===id); }
