@@ -59,7 +59,7 @@ try {
       const root = scene.getTransformNodeByName('house-' + id);
       const door = root.getChildMeshes().find(mesh => mesh.name === 'door');
       const step = root.getChildMeshes().find(mesh => mesh.name === 'entrance step');
-      assert: if (!door || !step) break assert;
+      if (!door || !step) return { id, hasDoor: !!door, hasStep: !!step };
       root.computeWorldMatrix(true);
       door?.computeWorldMatrix(true);
       step?.computeWorldMatrix(true);
@@ -109,8 +109,9 @@ try {
       const count = Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.12);
       for (let i=0;i<count;i++) {
         const dx=(goal.x-start.x)/count,dz=(goal.z-start.z)/count;
-        player.moveWithCollisions(player.position.clone().set(dx,0,dz));
-        expedition.walk(player.position.x,player.position.z);
+        const before = player.position.clone();
+        player.moveWithCollisions(before.clone().set(dx,0,dz));
+        expedition.walk(before.x,before.z);
       }
       return {
         x: player.position.x, z: player.position.z,
@@ -135,7 +136,7 @@ try {
     cozyCamera.snap();
   });
   await page.evaluate(() => new Promise(resolve =>
-    window.worldFixture.scene.onAfterRenderObservable.addOnce(resolve)));
+    window.worldFixture.scene.onAfterRenderObservable.addOnce(() => resolve(null))));
   const screenshot = await page.evaluate(() => new Promise(resolve =>
     window.worldFixture.scene.onAfterRenderObservable.addOnce(
       () => resolve(document.querySelector('#game').toDataURL('image/jpeg',.92)))));
