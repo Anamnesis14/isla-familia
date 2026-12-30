@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
-import { HOME_PLOTS, plotEntrance, findPlot, plotNumber, houseFacingAngle } from './bayanihan-landscape-layout';
+import { HOME_PLOTS, plotEntrance, plotDoorApproach, findPlot, plotNumber, houseFacingAngle } from './bayanihan-landscape-layout';
 import { HOUSE_DESIGNS, HOUSE_BY_ID, type HouseDesign } from './item-catalog';
 
 type Economy = any;
@@ -736,8 +736,11 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
   function updateNearby() {
     let nearest: any = null; let best = 4.5;
     for (const plot of HOME_PLOTS) {
-      const e = plotEntrance(plot);
-      const d = Math.hypot(player.position.x - e.x, player.position.z - e.z);
+      const e = plotEntrance(plot), door = plotDoorApproach(plot);
+      // A house must be enterable while standing at its front door, not only
+      // near a side plot marker (especially Plot 01 by the jeepney bay).
+      const d = Math.min(Math.hypot(player.position.x - e.x, player.position.z - e.z),
+        Math.hypot(player.position.x - door.x, player.position.z - door.z));
       if (d < best) { best = d; nearest = plot; }
     }
     if (!nearest) { nearbyRow.hidden = true; return; }
