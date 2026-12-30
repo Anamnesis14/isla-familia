@@ -2,7 +2,7 @@ import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
 import { fieldSkills } from './field-skills';
-import { Drive, Leap, arc } from './locomotion';
+import { DASH_SPEED, Drive, Leap, RUN_SPEED, WALK_SPEED, arc } from './locomotion';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
@@ -734,7 +734,7 @@ engine.runRenderLoop(() => {
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const cruise = skills.dashing ? 15 : (running ? 9.5 : 5.2);
+  const cruise = skills.dashing ? DASH_SPEED : (running ? RUN_SPEED : WALK_SPEED);
   const strength = skills.dashing ? 1 : Math.min(1, direction.length());
   let pivotScale = 1;
   if (moving) {
@@ -793,7 +793,7 @@ engine.runRenderLoop(() => {
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;
-  animatedAvatar.update(speed > 7.4 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, speed, avatarTurn);
+  animatedAvatar.update(speed > (WALK_SPEED+RUN_SPEED)/2 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, speed, avatarTurn);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;

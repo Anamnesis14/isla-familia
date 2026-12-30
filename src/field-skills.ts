@@ -2,6 +2,7 @@ import { contactShadow } from './contact-shadow';
 import { buildGuardian } from './guardian';
 import { CompanionPath } from './companion-path';
 import { walkingSurface } from './footsteps';
+import { RUN_SPEED } from './locomotion';
 import { Ray, Vector3, TransformNode, type Mesh, type Scene } from '@babylonjs/core';
 import { GUIDE } from './bayanihan-guide-state';
 import { Craft } from './village-craft';
@@ -365,7 +366,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const pos=model.root.position;
       const ground=pose==='land';
       const warp=snap || Math.hypot(p.x-pos.x,p.z-pos.z)>12 || Math.abs(p.y-pos.y)>5;
-      const pace=Math.min(1,speed/9.5);
+      const pace=Math.min(1,speed/RUN_SPEED);
       const spread=guardian==='fox' || guardian==='koi' ? .35 : model.groundPet ? 0 : .52;
       path.update(dt,p.x,p.z,rot,pace,warp,clear,spread);
       const dx=path.x-pos.x, dz=path.z-pos.z;

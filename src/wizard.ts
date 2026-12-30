@@ -337,14 +337,30 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         const pace=gait?.enabled?gait.pace:0;
         const air=gait?.air??0;
         const swing=-side*Math.cos((gait?.phase??0)*Math.PI*2-.85);
-        dir.x=side*Math.max(held?1.27:.396,Math.abs(dir.x));
+        dir.x=side*Math.max(held?1.27:.32,Math.abs(dir.x));
         if(held)dir.z*=.48;
         if(boxing&&!walking&&dir.y<-.55)dir.set(.36*side,-.86,.41);
         const drive=Math.min(1,pace*3.5+air*2);
-        dir.x+=(side*(held?1.35:.4+air*.65)-dir.x)*drive;
-        dir.y+=(-.87+air*.37-dir.y)*drive;
-        dir.z+=((held?.17:boxing?.46:.05)+swing*(held?.24:1.01)*pace+air*.24-dir.z)*drive;
-        bend=boxing?(side===(female?1:-1)?1.85:1.29):held?.53:.18+pace*.76+air*.31;
+        if(boxing){
+          // Hold the guard, but let the gloves ride the stride.
+          dir.x+=(side*(.34+air*.65)-dir.x)*drive;
+          dir.y+=(-.86+air*.37-dir.y)*drive;
+          dir.z+=(.42+swing*.24*pace+air*.24-dir.z)*drive;
+          bend=side===(female?1:-1)?1.85:1.29;
+        }else if(held){
+          // The carrying arm hangs close and sways with the step.
+          dir.x+=(side*(1.32+air*.2)-dir.x)*drive;
+          dir.y+=(-.86+air*.41-dir.y)*drive;
+          dir.z+=(.16+swing*(.24+.12*pace)+air*.22-dir.z)*drive;
+          bend=.5+pace*.14+air*.31;
+        }else{
+          // Free arms swing opposite the same-side leg. The elbows fold more
+          // as the hero speeds up, and the forearm leads on the forward pass.
+          dir.x+=(side*(.32+air*.65)-dir.x)*drive;
+          dir.y+=(-.86+air*.37-dir.y)*drive;
+          dir.z+=(.04+swing*(.4+1.04*pace)+air*.24-dir.z)*drive;
+          bend=.2+swing*.2*pace+pace*.9+air*.31;
+        }
         dir.normalize();
       }
       limb.aim(dir,bend,mesh===grip?handOffset:undefined);

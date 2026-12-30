@@ -1,6 +1,6 @@
 import { contactShadow } from './contact-shadow';
 import { buildHero } from './wizard';
-import { GroundMotion, Leap } from './locomotion';
+import { GroundMotion, Leap, RUN_SPEED } from './locomotion';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
@@ -448,10 +448,11 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
       // Ease the drive inputs: cloth and banking react a little after the input.
-      speedNow+=(Math.max(0,Math.min(1,speed/9.5))-speedNow)*(1-Math.exp(-10*dt));
+      speedNow+=(Math.max(0,Math.min(1,speed/RUN_SPEED))-speedNow)*(1-Math.exp(-10*dt));
       paceNow+=(Math.max(0,speed)-paceNow)*(1-Math.exp(-12*dt));
       turnNow+=(Math.max(-6,Math.min(6,turn))-turnNow)*(1-Math.exp(-8*dt));
-      const strideRatio=motion==='run'?Math.max(.6,Math.min(1.5,paceNow/9.5*1.1)):Math.max(.55,Math.min(1.35,paceNow/5.2));
+      const clipPace=Math.min(1,paceNow/RUN_SPEED);
+      const strideRatio=motion==='run'?Math.max(.7,Math.min(1.4,.7+.6*clipPace)):Math.max(.55,Math.min(1.3,.55+.9*clipPace));
       if(active&&!actionGroup&&!procAction&&pose==='land'&&motion!=='idle')active.speedRatio=strideRatio;
       const activeMove=pose==='land'&&motion!=='idle';
       if(activeMove){lastMovePace=Math.max(0,speed);}
@@ -459,7 +460,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
         dipVel+=activeMove?0.42:-0.85;wasMoving=activeMove;
         // A fast stride that stops leans back on the heels and kicks dust.
         if(!activeMove&&pose==='land'&&strike===0&&lastMovePace>2.4){
-          brakeK=Math.min(1,lastMovePace/9.5);brakeHold=.22;
+          brakeK=Math.min(1,lastMovePace/RUN_SPEED);brakeHold=.22;
           const at=pivot.getAbsolutePosition();
           const surface:FootSurface=surfaceProbe?surfaceProbe(at.x,at.y,at.z):'grass';
           for(const side of [-1,1])puffDust(at.x+side*.14,at.y-.96,at.z-side*.16,.24+.08*brakeK,.3,surface);
@@ -499,8 +500,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
         free && !flying,leap.height,turnNow);
       const stride = free ? .12*gait.pace : 0;
       const cycle = gait.phase*2*Math.PI;
-      const sway = free ? Math.sin(cycle)*.036*gait.pace : 0;
-      const bounce = free ? (-.038-.04*Math.cos(2*cycle))*gait.pace : 0;
+      const sway = free ? Math.sin(cycle)*.03*gait.pace : 0;
+      // A light crouch keeps the knees bent, so the planted boots reach the
+      // full stride length instead of floating. It bobs twice per cycle.
+      const bounce = free ? -(.085+.02*Math.cos(2*cycle))*Math.min(1,gait.pace*6) : 0;
       if (foot && groundShadow) {
         stepCount++;
         const surface = surfaceProbe?.(foot.x,foot.y,foot.z) ?? 'grass';

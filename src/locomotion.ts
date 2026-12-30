@@ -1,3 +1,8 @@
+/** Cruise speeds in metres per second, shared by input and animation. */
+export const WALK_SPEED = 3.2;
+export const RUN_SPEED = 6.4;
+export const DASH_SPEED = 11;
+
 /** World coordinates are in metres. The avatar and its collision capsule share one jump. */
 export class Leap {
   elapsed = -1;
@@ -111,9 +116,11 @@ export class GroundMotion {
     this.air = Math.min(1, height/.81);
     const moving = !reset && enabled && d > Math.max(.0001, .12*dt);
     const speed = moving ? d/dt : 0;
-    this.pace += (Math.min(1,speed/9.5)-this.pace)*(1-Math.exp(-15*dt));
-    const step = .52 + .86*this.pace;
-    const stance = Math.min(.5,.36/step);
+    this.pace += (Math.min(1,speed/RUN_SPEED)-this.pace)*(1-Math.exp(-15*dt));
+    // Longer steps and a calmer cadence read as a real stride. The planted
+    // foot stays within reach of the hip, so the boot rests on the ground.
+    const step = .44 + .62*this.pace;
+    const stance = Math.min(.5,.29/step);
     if (!enabled || reset || height) this.phase = 0;
     else if (moving) {
       // From rest the support foot starts under the hip, halfway through stance.
@@ -151,7 +158,7 @@ export class GroundMotion {
       } else {
         if (!this.moving) foot.set(bx,base,bz,yaw,false);
         const lead = (1-t+stance*.5)*2*step/d;
-        foot.swing(bx+dx*lead,base,bz+dz*lead,yaw,(t-stance)/(1-stance),.085+.182*this.pace);
+        foot.swing(bx+dx*lead,base,bz+dz*lead,yaw,(t-stance)/(1-stance),.09+.2*this.pace);
         // During sudden direction changes, keep the swinging leg within reach.
         const reach = Math.hypot(foot.x-bx, foot.z-bz);
         if (reach>.46) {
