@@ -2,7 +2,7 @@
 
 [Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 79f11e2](https://github.com/Anamnesis14/isla-familia/tree/79f11e2)
 
-**230 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**250 passed, 0 failed, 0 skipped** across the 30 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 
@@ -27,9 +27,9 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [x] §§21,46 Starter state now has five seeds (was four). [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration (still open).
 - [x] §§13,49 [Configuration](wrangler.jsonc) now sets 40 minutes, matching the proposed cycle. Phase lengths scale via solarTime. Scripted night access still needs verification.
 - [~] §§29,50 Reviewed [profile patch handling](worker/index.js#L158-L175): progression (level/xp/quests/achievements/discovered/companions/rides) is client-owned and synced via /api/me POST; server only clamps and stores. True server ownership needs dedicated server-side progression endpoints (Stage 3). Duplicate sessions, replay protection, backups and recovery still to verify.
-- [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Full Umbra campaign (40 objectives), Aling Tala guide, catch-up, bilingual guidance and progressive book still open.
-- [~] §§06–17 Build and full test suite pass (npm run build, 236 tests). Player level progression (src/player-levels.ts), loot and rarity (src/loot.ts), memory islands (src/memory-islands.ts) and forest regions (src/forest-regions.ts) modules added. In-play verification on a device still needed for rides, creation/animation, elements, pet evolution, wildlife, combat and equipment.
-- [~] §§18–22 Build/tests pass (238 tests). Crafting module added (src/crafting.ts) and cooking module added (src/cooking.ts). Shops, trading, housing, fishing and transport (jeepney) code present. Zero-coin recovery not found. In-play verification still needed.
+- [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Umbra campaign module added (src/umbra-campaign.ts) with 40-objective scaffold and Aling Tala messages. Full campaign, catch-up, bilingual guidance and progressive book still open.
+- [~] §§06–17 Build and full test suite pass (npm run build, 250 tests). Player level progression (src/player-levels.ts), loot and rarity (src/loot.ts), memory islands (src/memory-islands.ts), forest regions (src/forest-regions.ts) and pet evolution (src/pet-evolution.ts) modules added. In-play verification on a device still needed for rides, creation/animation, elements, wildlife, combat and equipment.
+- [~] §§18–22 Build/tests pass (250 tests). Crafting module added (src/crafting.ts), cooking module added (src/cooking.ts) and zero-coin recovery module added (src/zero-coin-recovery.ts). Shops, trading, housing, fishing and transport (jeepney) code present. In-play verification still needed.
 - [~] §§23–24,27–30,35–53 Build/tests pass (244 tests). Trivia, leaderboard, events, admin audit (src/admin-audit.ts), LP ledger (src/lp-ledger.ts) and PvP (src/pvp.ts) modules added. In-play verification still needed.
 - [~] §§31–34,54–57 Full build passes (npm run build, 230 tests, tsc clean, vite build). Live gameplay, device FPS/controls, 30-player, interrupted-action and restore tests still need a device/live server.
 
