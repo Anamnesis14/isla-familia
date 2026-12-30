@@ -1,0 +1,147 @@
+/**
+ * Browser acceptance for the actual housing meshes and arrival paths.
+ * Uses localhost QA only and intercepts the plot directory in the browser.
+ * No persistent accounts, saved homes, or Cloudflare data are modified.
+ */
+import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { HOME_PLOTS, plotEntrance } from '../src/bayanihan-landscape-layout.ts';
+
+const base = 'http://127.0.0.1:' + (process.env.PORT || '4173');
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM_PATH,
+  headless: true,
+  args: ['--use-gl=angle','--use-angle=swiftshader',
+    '--enable-unsafe-swiftshader','--disable-dev-shm-usage'],
+});
+const context = await browser.newContext({
+  viewport: { width: 780, height: 360 },
+  isMobile: true, hasTouch: true, deviceScaleFactor: 1,
+});
+const page = await context.newPage();
+const errors = [];
+page.on('pageerror', error => errors.push(error.message));
+const selected = [1, 9, 18, 27, 30];
+const lots = selected.map(id => ({
+  plotId: id, ownerId: 'local-qa-owner', ownerName: 'Browser QA',
+  houseId: 'regular', rotation: id === 30 ? 90 : 0,
+  offsetX: id === 30 ? .5 : 0, offsetZ: id === 30 ? .25 : 0,
+  visitor: 'public', canVisit: true,
+}));
+// A browser-local mocked API. Never create, buy, claim or alter real player homes.
+await page.route('**/api/housing/plots', route => route.fulfill({
+  status: 200, contentType: 'application/json', body: JSON.stringify({ plots: lots }),
+}));
+await page.addInitScript(() => {
+  document.addEventListener('isla-qa-frame', ({ detail }) => {
+    window.worldFixture = detail;
+  }, { capture: true, once: true });
+});
+const folder = 'artifacts/houses';
+mkdirSync(folder, { recursive: true });
+try {
+  await page.goto(base + '/?qaVillage=bayanihan&qaTime=12', { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(
+    () => window.worldFixture || document.getElementById('isla-render-error'),
+    undefined, { timeout: 90000 },
+  );
+  assert.equal(await page.locator('#isla-render-error').count(), 0, '3D render error');
+  await page.waitForFunction(
+    n => n.every(id => !!window.worldFixture?.scene.getTransformNodeByName('house-' + id)),
+    selected, { timeout: 60000 },
+  );
+
+  // Verify actual rendered Babylon child door meshes, not just rotation math.
+  const results = await page.evaluate(ids => {
+    const { scene } = window.worldFixture;
+    return ids.map(id => {
+      const root = scene.getTransformNodeByName('house-' + id);
+      const door = root.getChildMeshes().find(mesh => mesh.name === 'door');
+      const step = root.getChildMeshes().find(mesh => mesh.name === 'entrance step');
+      assert: if (!door || !step) break assert;
+      root.computeWorldMatrix(true);
+      door?.computeWorldMatrix(true);
+      step?.computeWorldMatrix(true);
+      const pos = root.getAbsolutePosition(), dp = door?.getAbsolutePosition(), sp = step?.getAbsolutePosition();
+      return {
+        id, hasDoor: !!door, hasStep: !!step,
+        center: { x: pos.x, z: pos.z },
+        door: dp && { x: dp.x, z: dp.z },
+        step: sp && { x: sp.x, z: sp.z },
+        yaw: root.rotation.y,
+      };
+    });
+  }, selected);
+  for (const row of results) {
+    assert.ok(row.hasDoor && row.hasStep, 'Missing front door / step on plot ' + row.id);
+    const lot = HOME_PLOTS.find(p => p.id === row.id);
+    const centerDistance = Math.hypot(row.center.x,row.center.z);
+    const doorDistance = Math.hypot(row.door.x,row.door.z);
+    if (row.id !== 30) {
+      assert.ok(doorDistance < centerDistance - 3.7,
+        'Actual rendered door of plot ' + row.id + ' does not face fountain');
+      assert.ok(Math.hypot(row.step.x,row.step.z) < doorDistance - .25,
+        'Entrance step of plot ' + row.id + ' is not in front of door');
+    } else {
+      // Existing custom rotation must be added to inward facing, not erased.
+      const expected = Math.atan2(-lot.x,-lot.z) + Math.PI / 2;
+      assert.ok(Math.abs(Math.atan2(Math.sin(row.yaw-expected),Math.cos(row.yaw-expected))) < 1e-7,
+        'Existing user rotation was lost');
+      assert.ok(Math.abs(row.center.x-(lot.x+.5)) < 1e-7 &&
+        Math.abs(row.center.z-(lot.z+.25)) < 1e-7, 'Placement offsets were lost');
+    }
+  }
+  console.log('PASS actual Babylon door + step orientation on plots:', selected.join(', '));
+
+  // Simulate capsule movement from existing reserved lot access to just outside
+  // the actual door. Do not cross a building or the fountain collider.
+  for (const id of [1, 9, 18, 27]) {
+    const p = HOME_PLOTS.find(plot => plot.id === id);
+    const start = plotEntrance(p);
+    const inward = { x: -p.x / Math.hypot(p.x,p.z), z: -p.z / Math.hypot(p.x,p.z) };
+    const goal = { x: p.x + inward.x*6.5, z: p.z + inward.z*6.5 };
+    const reached = await page.evaluate(({start,goal}) => {
+      const { player, expedition, cozyCamera } = window.worldFixture;
+      player.position.set(start.x,1.12,start.z);
+      player.computeWorldMatrix(true);
+      cozyCamera.snap();
+      const count = Math.ceil(Math.hypot(goal.x-start.x,goal.z-start.z)/.12);
+      for (let i=0;i<count;i++) {
+        const dx=(goal.x-start.x)/count,dz=(goal.z-start.z)/count;
+        player.moveWithCollisions(player.position.clone().set(dx,0,dz));
+        expedition.walk(player.position.x,player.position.z);
+      }
+      return {
+        x: player.position.x, z: player.position.z,
+        distance: Math.hypot(player.position.x-goal.x,player.position.z-goal.z),
+      };
+    }, {start,goal});
+    assert.ok(reached.distance < .65,
+      'Lot ' + id + ' doorway approach blocked: ' + JSON.stringify(reached));
+    console.log('PASS unobstructed house approach',id);
+  }
+  // Capture one actual WebGL frame for visual review.
+  await page.evaluate(() => {
+    const { player, camera, cozyCamera, scene } = window.worldFixture;
+    const root = scene.getTransformNodeByName('house-9');
+    const pos = root.getAbsolutePosition();
+    const yaw = root.rotation.y;
+    player.position.set(pos.x+Math.sin(yaw)*9,1.12,pos.z+Math.cos(yaw)*9);
+    player.rotation.y = yaw + Math.PI;
+    camera.alpha = Math.atan2(-Math.cos(yaw),-Math.sin(yaw));
+    camera.beta = 1.15;
+    camera.radius = 13;
+    cozyCamera.snap();
+  });
+  await page.evaluate(() => new Promise(resolve =>
+    window.worldFixture.scene.onAfterRenderObservable.addOnce(resolve)));
+  const screenshot = await page.evaluate(() => new Promise(resolve =>
+    window.worldFixture.scene.onAfterRenderObservable.addOnce(
+      () => resolve(document.querySelector('#game').toDataURL('image/jpeg',.92)))));
+  writeFileSync(folder+'/plot-09-front.jpg',Buffer.from(screenshot.split(',')[1],'base64'));
+  assert.deepEqual(errors,[], 'Uncaught browser errors');
+  console.log('PASS house entrance browser QA, screenshot archived');
+} finally {
+  await browser.close();
+}
