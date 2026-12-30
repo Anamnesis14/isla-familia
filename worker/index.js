@@ -775,10 +775,22 @@ export class WorldRoom extends DurableObject {
         }
         pA.coins = result.nextA.coins; pA.currencies.coins = pA.coins; pA.inventory = result.nextA.inventory;
         pB.coins = result.nextB.coins; pB.currencies.coins = pB.coins; pB.inventory = result.nextB.inventory;
-        this.savePlayer(pA); this.savePlayer(pB);
-        // history
         const histId = crypto.randomUUID();
-        this.sql().exec("INSERT INTO trade_history (id,a_id,a_name,b_id,b_name,data,at) VALUES (?,?,?,?,?,?,?)", histId, pA.id, pA.name, pB.id, pB.name, JSON.stringify({ aOffer: trade.aOffer, bOffer: trade.bOffer }), Date.now());
+        // Persist both sides and the history row as one atomic unit so an
+        // interruption (crash/restart) cannot leave one player saved and the
+        // other not. The trade is only cleared once the commit succeeds.
+        try {
+          this.ctx.storage.transactionSync(() => {
+            this.savePlayer(pA);
+            this.savePlayer(pB);
+            this.sql().exec("INSERT INTO trade_history (id,a_id,a_name,b_id,b_name,data,at) VALUES (?,?,?,?,?,?,?)", histId, pA.id, pA.name, pB.id, pB.name, JSON.stringify({ aOffer: trade.aOffer, bOffer: trade.bOffer }), Date.now());
+          });
+        } catch (e) {
+          if (isA) trade.aConfirmed = false; else trade.bConfirmed = false;
+          const payload = { t: "trade", action: "failed", tradeId, error: "Save failed." };
+          this.send(ws, payload); if (other) this.send(other.ws, payload);
+          return;
+        }
         this.trades.delete(tradeId);
         const payload = { t: "trade", action: "complete", tradeId };
         this.send(ws, payload); if (other) this.send(other.ws, payload);

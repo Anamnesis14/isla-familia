@@ -100,6 +100,12 @@ test('trade offer changes reset both confirmations (side B direction)', () => {
   assert.match(hud, /activeTrade\.myConfirmed=false;\s*\n\s*activeTrade\.theirConfirmed=false;/);
 });
 
+test('trade settlement persists both sides and history atomically', () => {
+  assert.match(worker, /this\.ctx\.storage\.transactionSync\(\(\) => \{/);
+  assert.match(worker, /this\.savePlayer\(pA\);\s*\n\s*this\.savePlayer\(pB\);/);
+  assert.match(worker, /this\.trades\.delete\(tradeId\);/);
+});
+
 test('worker persists accounts, sessions, economy, housing and furniture', () => {
   assert.match(worker, /const CAPACITY = 30;/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS accounts/);
