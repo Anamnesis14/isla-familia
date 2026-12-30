@@ -1,6 +1,7 @@
 import { contactShadow } from './contact-shadow';
 import { buildHero } from './wizard';
 import { GroundMotion, Leap, RideSway, RUN_SPEED } from './locomotion';
+import { HeroSecondaryMotion, type MotionAction } from './hero-motion';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
@@ -137,6 +138,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   // pace with the real displacement instead of sliding on the ground.
   const gait = new GroundMotion();
   const seatedMotion = new RideSway();
+  const secondary = new HeroSecondaryMotion();
+  let strikeDuration=0;
   let paceNow=0,stepCount=0;
   let turnDustCooldown=0,brakeHold=0,brakeK=0,lastMovePace=0;
   // Main connects these to the surface probe and the audio layer.
@@ -209,6 +212,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   }
   // Action playback: bundled clips when the rig has them, else a short pose.
   let actionGroup:AnimationGroup|null=null, actionRemaining=0;
+  let heroAction:{kind:CharacterAction;t:number;duration:number}|null=null;
   let procAction:{kind:CharacterAction;t:number;duration:number}|null=null;
   // Apply strokes after the rig evaluates its base clip. Restore before the
   // next animation tick so the additive rotation never accumulates.
@@ -307,7 +311,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   }
   function stopAction(){
     if(actionGroup){actionGroup.stop();actionGroup=null;}
-    procAction=null;actionRemaining=0;
+    procAction=null;heroAction=null;actionRemaining=0;
   }
   function cancelAction(){
     if(!actionGroup&&!procAction)return;
@@ -327,6 +331,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       if(name==='turn')return false;
       procAction={kind:name,t:0,duration:name==='dance'?3.2:name==='wave'?2.4:2};
       actionRemaining=procAction.duration;
+      heroAction={...procAction};
       if(active)active.setWeightForAllAnimatables(.35);
       return true;
     }
@@ -340,7 +345,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     clip.start(hold,1);
     actionGroup=clip;
     actionRemaining=hold?Math.max(2.4,Math.min(4.5,seconds)):Math.max(.4,Math.min(4,seconds));
-    if(!hold)clip.onAnimationGroupEndObservable.addOnce(()=>{if(actionGroup===clip){actionGroup=null;active=null;changeMotion(requestedMotion);}});
+    heroAction={kind:name,t:0,duration:actionRemaining};
+    if(!hold)clip.onAnimationGroupEndObservable.addOnce(()=>{if(actionGroup===clip){actionGroup=null;heroAction=null;active=null;changeMotion(requestedMotion);}});
     return true;
   }
   function load(selected:AvatarChoice,retry=true){
@@ -397,7 +403,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       model={root,groups,skeletons:result.skeletons,actions:{idle,walk,run},clips:new Map(groups.map(g=>[g.name.toLowerCase(),g]))};
       modelBounds=capturedBounds;
       active=null;fadingFrom=null;fadeProgress=1;currentMotion='idle';
-      actionGroup=null;procAction=null;actionRemaining=0;
+      actionGroup=null;procAction=null;heroAction=null;actionRemaining=0;
       changeMotion(requestedMotion);
       choice=selected;selector.value=choice;
       applyLook();
@@ -450,7 +456,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     playAction,
     getCharacter:()=>choice,
     ready:()=>latestLoad,
-    setPose(next,hit){pose=next;strike=hit},
+    setPose(next,hit){
+      pose=next;
+      if(hit>strike)strikeDuration=hit;
+      strike=hit;
+      if(!hit)strikeDuration=0;
+    },
     setStepHandler(fn:(surface:FootSurface,running:boolean)=>void){stepHandler=fn;},
     setSurfaceProbe(fn:(x:number,y:number,z:number)=>FootSurface){surfaceProbe=fn;},
     pivotDust(){
@@ -490,6 +501,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       if(actionGroup||procAction){
         actionRemaining-=dt;
         if(procAction)procAction.t+=dt;
+        if(heroAction)heroAction.t+=dt;
         if(motion!=='idle'||pose!=='land')cancelAction();
         else if(actionRemaining<=0)cancelAction();
       }
@@ -558,7 +570,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
-      for(const item of attachments)item.animate(time,motion!=='idle'||(pose==='ride'&&paceNow>.8),procAction?{kind:procAction.kind,t:procAction.t}:undefined);
+      const action:MotionAction|undefined=strike>0?{kind:'attack',progress:1-strike/Math.max(strikeDuration,.001)}:
+        heroAction?{kind:heroAction.kind,progress:heroAction.t/heroAction.duration}:undefined;
+      const frame=secondary.update(dt,{mode:pose,speed,turn,air:gait.air,seat:seatedMotion.seat,
+        phase:gait.phase,action});
+      for(const item of attachments)item.animate(time,motion!=='idle'||(pose==='ride'&&paceNow>.8),
+        heroAction?{kind:heroAction.kind,t:heroAction.t}:undefined,frame);
       for(const puff of dust){
         if(puff.life<=0)continue;
         puff.life-=dt;

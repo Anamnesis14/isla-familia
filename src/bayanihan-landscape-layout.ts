@@ -67,6 +67,15 @@ export function landscapeRand(seed:number) {
 }
 
 export type HomePlot = (typeof HOME_PLOTS)[number];
+/**
+ * House model entrances are built on local +Z. Default to the direction of
+ * the central fountain, not the outward radial angle of the reserved lot.
+ * Derive facing from the actual parcel position so relocated lots also work.
+ * Saved player rotation remains an additional, optional adjustment.
+ */
+export function houseFacingAngle(plot: HomePlot): number {
+  return Math.atan2(-plot.x, -plot.z);
+}
 export const PLOT_ARRIVAL_RADIUS=2.8;
 export function plotNumber(id:number):string { return String(id).padStart(2,'0'); }
 export function findPlot(id:number):HomePlot|undefined { return HOME_PLOTS.find(p=>p.id===id); }
@@ -75,6 +84,21 @@ export function plotEntrance(p:HomePlot) {
   // instead of placing entrance paving and signage inside the vehicle bay.
   if(p.id===1)return {x:p.x-6.4,z:p.z+1};
   return {x:p.x+p.frontX*(p.d/2+3),z:p.z+p.frontZ*(p.d/2+3)};
+}
+/** A safe standing position just outside the house facade, toward the fountain. */
+export function plotDoorApproach(p:HomePlot):{x:number;z:number} {
+  return {x:p.x+p.frontX*6.5,z:p.z+p.frontZ*6.5};
+}
+/**
+ * Plot 01 keeps its existing side entrance clear of the jeepney stop.
+ * Walking directly toward the door cuts diagonally through the house.
+ * Route around its western side before turning across the open frontage.
+ */
+export function plotAccessRoute(p:HomePlot):readonly {x:number;z:number}[] {
+  const start=plotEntrance(p),front=plotDoorApproach(p);
+  if(p.id!==1)return [start,front];
+  const elbow={x:start.x+p.frontX*6,z:start.z+p.frontZ*6};
+  return [start,elbow,front];
 }
 export function plotDistance(p:HomePlot,x:number,z:number):number {const e=plotEntrance(p);return Math.hypot(e.x-x,e.z-z);}
 export function nearestPlot(x:number,z:number,maxDistance=3.5):HomePlot|undefined {

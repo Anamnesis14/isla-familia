@@ -1,4 +1,5 @@
 import type { GroundMotion } from './locomotion';
+import { equipmentPose, heroArmPose, type HeroMotionFrame } from './hero-motion';
 import { heroSkeleton, bindLimb } from './hero-rig';
 import { boxingGlove, breechesAndBoots, collarAndBelt, hands, linenSleeve, hipHeight, fittedHeight } from './hero-tailoring';
 import {Part} from './sculpt';
@@ -317,6 +318,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
   const inverse=Matrix.Identity(),inverseRotation=Quaternion.Identity();
   const dir=new Vector3(),handOffset=new Vector3(0,-.492,.041),handPosition=new Vector3();
   let walking=false;
+  let frame:HeroMotionFrame|undefined;
   const follow=scene.onBeforeRenderObservable.add(()=>{
     if(joints.length){
       root.computeWorldMatrix(true).invertToRef(inverse);
@@ -361,6 +363,13 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
           dir.z+=(.04+swing*(.4+1.04*pace)+air*.24-dir.z)*drive;
           bend=.2+swing*.2*pace+pace*.9+air*.31;
         }
+        const override=frame?heroArmPose(role,side,held,frame):null;
+        if(override){
+          dir.x+=(override.x-dir.x)*override.blend;
+          dir.y+=(override.y-dir.y)*override.blend;
+          dir.z+=(override.z-dir.z)*override.blend;
+          bend+=(override.bend-bend)*override.blend;
+        }
         dir.normalize();
       }
       limb.aim(dir,bend,mesh===grip?handOffset:undefined);
@@ -370,27 +379,36 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       Vector3.TransformCoordinatesToRef(handOffset,matrix,handPosition);
       root.computeWorldMatrix(true).invertToRef(inverse);
       Vector3.TransformCoordinatesToRef(handPosition,inverse,weapon.position);
-      weapon.rotation.z=Math.sign(grip.position.x)*(heavy?.14:-.037);
-      const reach=heavy?.869:archer?.868:.854;
-      weapon.rotation.x=weapon.position.y<reach?Math.acos(Math.max(0,weapon.position.y/reach)):0;
+      const side=Math.sign(grip.position.x);
+      if(frame){
+        const angles=equipmentPose(role,side,frame,weapon.position.y);
+        weapon.rotation.set(angles.pitch,angles.yaw,angles.roll);
+      }else{
+        // Creator portraits retain a calm pose. The in-world weapon has
+        // no independent spinning animation: its origin stays in the hand.
+        const reach=heavy?.869:archer?.868:.854;
+        weapon.rotation.set(weapon.position.y<reach?Math.acos(Math.max(0,weapon.position.y/reach)):0,0,side*.08);
+      }
     }
   });
   root.onDisposeObservable.addOnce(()=>scene.onBeforeRenderObservable.remove(follow));
-  return {root,kind:look.accessory,animate(t,moving,emote){
-    walking=moving;
+  return {root,kind:look.accessory,animate(t,moving,emote,motion){
+    walking=moving;frame=motion;
     if(!rig)for(const arm of arms){
       if(boxing)arm.rotation.x=-.441+.105*Math.sin(t*4+arm.position.x*4);
       else if(arm!==grip)arm.rotation.z=Math.sign(arm.position.x)*(.414+.023*Math.sin(2.9*t));
     }
+    skull.rotation.x=0;torso.rotation.z=0;
     skull.rotation.z=Math.sin(t*1.68)*.026;
     skull.rotation.y=Math.sin(t*1.15)*.053+(gait?.turn??0)*.024;
     skull.position.y=headHeight+Math.sin(t*2.9)*.009;
     blink(t,gait?.turn??0);
-    weave?.(t,gait?.pace??0,gait?.turn??0,gait?.air??0,gait?.phase??0);
+    weave?.(t,frame?.pace??gait?.pace??0,frame?.turn??gait?.turn??0,frame?.air??gait?.air??0,
+      frame?.phase??gait?.phase??0,frame?.trail,frame?.sway);
     if(tail) {
-      const phase=moving&&gait ? gait.phase*Math.PI*2 : t*2.25;
-      tail.rotation.x=(moving?.19:.025)+Math.sin(phase*2-.6)*(moving?.111:.038)+(gait?.air??0)*.19;
-      tail.rotation.z=Math.sin(phase)*(moving?.116:.047)-(gait?.turn??0)*.029;
+      const phase=moving&&gait?.enabled ? gait.phase*Math.PI*2 : t*2.25;
+      tail.rotation.x=(frame?.hairPitch??(moving?.19:.025))+Math.sin(phase*2-.6)*(moving?.065:.025);
+      tail.rotation.z=Math.sin(phase)*(moving?.075:.032)+(frame?.hairRoll??0);
     }
     torso.rotation.y=moving?.055*Math.sin(gait?gait.phase*Math.PI*2:t*6):.029*Math.sin(t*(role==='brawler'?4:royal?1:2));
     if(!moving){
@@ -415,20 +433,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       }else if(emote.kind==='attack'||emote.kind==='cast')skull.rotation.x=.07;
       else if(emote.kind==='defend')skull.rotation.x=.09;
       else if(emote.kind==='interact'||emote.kind==='feedPet')skull.rotation.x=.13+.05*Math.sin(et*6);
-      if(weapon){
-        if(emote.kind==='celebrate'||emote.kind==='dance')weapon.rotation.y=et*9;
-        else if(emote.kind==='attack'||emote.kind==='cast')weapon.rotation.y=Math.sin(et*8)*.5;
-        else if(emote.kind==='defend')weapon.rotation.y=0;
-        else weapon.rotation.y=.04*Math.sin(t*2);
-      }
-    }else if(weapon){
-      const speed=gait?.pace??0;
-      const heavy2=role==='sword';
-      if(heavy2||role==='sword')weapon.rotation.y=.12*Math.sin(t*1.1)-speed*.08;
-      else if(role==='archer')weapon.rotation.y=.08*Math.sin(t*1.5)+speed*.05;
-      else if(role==='ninja')weapon.rotation.y=.18*Math.sin(t*3.4);
-      else if(role==='wizard'||role==='king')weapon.rotation.y=.06*Math.sin(t*.9);
-      else weapon.rotation.y=.05*Math.sin(t*1.7);
     }
+    // Equipment is positioned and rotated only by the post-animation grip solver.
   }};
 }
