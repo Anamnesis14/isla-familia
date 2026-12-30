@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,houseFacingAngle,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
+import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,plotAccessRoute,houseFacingAngle,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const residences=read('src/bayanihan-residences.ts');
@@ -155,4 +155,27 @@ test('all house entrances face Bayanihan fountain by default',()=>{
   assert.match(housing,/root\.rotation\.y = houseFacingAngle\(lot\);/);
   assert.match(housing,/if \(lot\.rotation\) m\.rotation\.y \+=/);
   assert.match(housing,/0° faces fountain/);
+});
+
+test('Plot 01 has a paved, house-clear dogleg away from the jeepney bay',()=>{
+  const p=HOME_PLOTS[0], route=plotAccessRoute(p),yaw=houseFacingAngle(p);
+  assert.equal(route.length,3);
+  for(let segment=1;segment<route.length;segment++){
+    const a=route[segment-1],b=route[segment];
+    for(let i=0;i<=80;i++){
+      const t=i/80,x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t;
+      const dx=x-p.x,dz=z-p.z;
+      const localX=dx*Math.cos(yaw)-dz*Math.sin(yaw);
+      const localZ=dx*Math.sin(yaw)+dz*Math.cos(yaw);
+      const houseGap=Math.hypot(Math.max(0,Math.abs(localX)-3.6),
+        Math.max(0,Math.abs(localZ)-4.2));
+      assert.ok(houseGap>.55,'route crosses house at segment '+segment+' t='+t);
+      const bayGap=Math.hypot(Math.max(0,Math.abs(x-JEEPNEY_BAY.x)-JEEPNEY_BAY.vehicleWidth/2),
+        Math.max(0,Math.abs(z-JEEPNEY_BAY.z)-JEEPNEY_BAY.vehicleLength/2));
+      assert.ok(bayGap>.9,'route blocks jeepney at segment '+segment+' t='+t);
+    }
+  }
+  assert.match(residences,/plotAccessRoute\(p\)/);
+  assert.match(residences,/plot 01 safe curved entry segment/);
+  for(const p of HOME_PLOTS.slice(1))assert.equal(plotAccessRoute(p).length,2);
 });
