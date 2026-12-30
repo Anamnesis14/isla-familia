@@ -779,7 +779,7 @@ engine.runRenderLoop(() => {
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
   avatarYaw = player.rotation.y;
   avatarTurn += (Math.max(-6, Math.min(6, yawStep / Math.max(dt, 0.001))) - avatarTurn) * (1 - Math.exp(-9 * dt));
-  expedition?.update(dt,blocked?Vector3.Zero():direction,blocked);
+  expedition?.update(dt,blocked?Vector3.Zero():direction,blocked,running);
   if (!expedition && leap.active) {
     player.position.y -= leap.height;
     leap.step(dt);
@@ -793,7 +793,11 @@ engine.runRenderLoop(() => {
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;
-  animatedAvatar.update(speed > (WALK_SPEED+RUN_SPEED)/2 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, speed, avatarTurn);
+  // Mounted, boating and carnival travel happens inside expedition.update.
+  // The on-foot movement speed is zero on a carrier; use actual seat motion.
+  const avatarSpeed=expedition?.carried?expedition.rideSpeed:speed;
+  const avatarSpin=expedition?.carried?expedition.rideTurn:avatarTurn;
+  animatedAvatar.update(speed > (WALK_SPEED+RUN_SPEED)/2 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, avatarSpeed, avatarSpin);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;

@@ -1,6 +1,6 @@
 import { contactShadow } from './contact-shadow';
 import { buildHero } from './wizard';
-import { GroundMotion, Leap, RUN_SPEED } from './locomotion';
+import { GroundMotion, Leap, RideSway, RUN_SPEED } from './locomotion';
 import { AbstractMesh, AnimationGroup, Color3, DynamicTexture, Mesh, MeshBuilder, Scene, SceneLoader, StandardMaterial, TransformNode, Quaternion, Vector3 } from '@babylonjs/core';
 import '@babylonjs/loaders/glTF';
 import './avatar.css';
@@ -136,6 +136,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   // Ground speed in metres per second, eased so the walk and run clips keep
   // pace with the real displacement instead of sliding on the ground.
   const gait = new GroundMotion();
+  const seatedMotion = new RideSway();
   let paceNow=0,stepCount=0;
   let turnDustCooldown=0,brakeHold=0,brakeK=0,lastMovePace=0;
   // Main connects these to the surface probe and the audio layer.
@@ -220,14 +221,19 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     const emote=pose==='land'&&!strike?procAction:null;
     const hover=flying&&hovering&&strike===0&&!emote;
     if(pose==='land'&&strike===0&&!emote&&!hover)return;
-    const seated=pose==='ride';
+    const seated=seatedMotion.seat;
     for(const {node,side,leg} of (hover?[]:limbs)){
       if(strike>0&&(leg||side===-1))continue;
       const q=node.rotationQuaternion;if(!q)continue;
       rest.set(node,q.clone());
       const cycle=time*5+(side<0?Math.PI:0);
-      let bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):leg?(seated?-1.14:.32*Math.sin(cycle*2)):(seated?-.46:.92*Math.sin(cycle));
-      let roll=leg?0:side*(seated?.06:.59+.41*Math.cos(cycle));
+      // Fade from the biped locomotion pose into balanced hips and braced
+      // forearms. No walk/run limb cycling while sitting on a moving animal.
+      let bend=strike>0?-1.77*Math.sin(strike*Math.PI*2):
+        leg?(-1.14*seated+.32*(1-seated)*Math.sin(cycle*2)):
+        (-.77*seated+.92*(1-seated)*Math.sin(cycle));
+      let roll=leg?side*.095*seated:
+        side*(.13*seated+(.59+.41*Math.cos(cycle))*(1-seated));
       if(emote){
         const t=emote.t;
         if(emote.kind==='wave'){
@@ -250,6 +256,16 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
         }
       }
       q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,bend,roll));
+    }
+    if(seated>.01&&!hover){
+      for(const {node,foot} of toes){
+        if(!foot||!node.rotationQuaternion)continue;
+        const q=node.rotationQuaternion;
+        if(!rest.has(node))rest.set(node,q.clone());
+        // Keep toes lifted on both sides of the saddle instead of intersecting
+        // the horse's legs. The correction fades away on dismount.
+        q.multiplyInPlace(Quaternion.RotationYawPitchRoll(0,.26*seated,0));
+      }
     }
     if(hover){
       // Point the feet down and ease the knees, like a light tip-toe in air.
@@ -447,6 +463,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     },
     update(motion:Motion,dt:number,speed=0,turn=0){
       time+=dt;
+      seatedMotion.update(dt,pose==='ride',speed,turn);
       // Ease the drive inputs: cloth and banking react a little after the input.
       speedNow+=(Math.max(0,Math.min(1,speed/RUN_SPEED))-speedNow)*(1-Math.exp(-10*dt));
       paceNow+=(Math.max(0,speed)-paceNow)*(1-Math.exp(-12*dt));
@@ -516,14 +533,16 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       const free2=pose==='land'&&!actionGroup&&!procAction;
       const grounded=pose==='land';
       const brake=brakeHold>0&&free2&&grounded?-Math.sin((1-brakeHold/.22)*Math.PI)*.16*brakeK:0;
-      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride+brake;
+      const target=(swimming?(pose==='dive'?1.59:1.09)+.059*Math.sin(time*4):0)+moodX+stride+brake+seatedMotion.pitch;
       pivot.rotation.x+=(target-pivot.rotation.x)*(1-Math.exp(-12*dt));
-      pivot.rotation.z+=(moodZ+sway+bank-pivot.rotation.z)*(1-Math.exp(-7*dt));
+      pivot.rotation.z+=(moodZ+sway+bank+seatedMotion.roll-pivot.rotation.z)*(1-Math.exp(-7*dt));
       // Wings lift the feet off the ground, with a slow bob while hovering.
       const lift=flying?(hovering?.17+.03*Math.sin(time*2.1):.05):0;
-      pivot.position.y=(swimming?.08*Math.sin(time*4):pose==='ride'?-.42:lift)+moodY+bounce-leap.compression+Math.max(-.085,Math.min(.06,dip));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):lift)-.42*seatedMotion.seat+seatedMotion.bob+moodY+bounce-leap.compression+Math.max(-.085,Math.min(.06,dip));
       if(groundShadow){
-        const grounded=pose==='land'||pose==='ride';
+        const grounded=pose==='land';
+        // Rides carry their own contact point; a passenger shadow floating
+        // beneath a Ferris wheel or horse seat is visually incorrect.
         groundShadow.setEnabled(grounded);
         if(grounded){
           groundShadow.position.y=floor+.014-at.y;
@@ -539,7 +558,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       if(!actionGroup&&!procAction&&(motion!==previousMotion||!active))changeMotion(motion);
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
-      for(const item of attachments)item.animate(time,motion!=='idle',procAction?{kind:procAction.kind,t:procAction.t}:undefined);
+      for(const item of attachments)item.animate(time,motion!=='idle'||(pose==='ride'&&paceNow>.8),procAction?{kind:procAction.kind,t:procAction.t}:undefined);
       for(const puff of dust){
         if(puff.life<=0)continue;
         puff.life-=dt;

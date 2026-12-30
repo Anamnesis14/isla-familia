@@ -173,3 +173,28 @@ export class GroundMotion {
     return contact;
   }
 }
+
+
+/**
+ * Frame-rate-independent secondary rider animation. Keeps the pelvis seated
+ * while the torso reacts to acceleration and bends into a mount's turns.
+ * This is local visual motion only; the carrier remains the source of truth.
+ */
+export class RideSway {
+  seat=0; pitch=0; roll=0; bob=0;
+  private phase=0;
+  update(dt:number,active:boolean,speed:number,turn:number){
+    const t=Math.min(.05,Math.max(0,dt));
+    if(!t)return;
+    const settle=1-Math.exp(-11*t);
+    this.seat+=(Number(active)-this.seat)*settle;
+    const pace=active?Math.max(0,Math.min(1,Math.abs(speed)/RUN_SPEED)):0;
+    const targetPitch=active?.055+.095*pace:0;
+    const targetRoll=active?Math.max(-.17,Math.min(.17,-turn*.045)):0;
+    this.pitch+=(targetPitch-this.pitch)*(1-Math.exp(-7*t));
+    this.roll+=(targetRoll-this.roll)*(1-Math.exp(-9*t));
+    if(active&&pace>.01)this.phase+=t*(2.8+pace*5.5);
+    this.bob=Math.sin(this.phase*2)*.022*pace*this.seat;
+  }
+  reset(){this.seat=this.pitch=this.roll=this.bob=this.phase=0;}
+}

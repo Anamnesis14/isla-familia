@@ -306,7 +306,10 @@ export function createIslandLife(scene: Scene, say: (name: string, text: string)
         npc.step(d < 3.5 || atGate ? 0 : 0.34 * sin(elapsed * 4.5));
         actor.rotation.y =
           d < 4.5 ? Math.atan2(actor.position.x - p.x, actor.position.z - p.z) : t - Math.PI / 2;
-        if (d < 4.5) offer('Talk', name, () => say(name, text), 3);
+        // Prioritize the nearest guide versus a roaming animal by distance:
+        // an animal passing behind the guide must not hide the Talk action.
+        // Directly approaching the animal still keeps Feed available.
+        if (d < 4.5) offer('Talk', name, () => say(name, text), 4.1 - d * 0.1);
       });
     },
   };

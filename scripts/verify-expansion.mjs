@@ -321,6 +321,50 @@ for (const village of (
       await page.getByText('Return to land', { exact: true }).tap();
       assert.equal((await state()).mode, 'land');
       assert.ok((await position())[2] < 255);
+
+      // Browser-based acceptance of the first mount, using the real Farm
+      // GLB, scene, mobile camera, collision capsule and keyboard controls.
+      await goto(15.5,187.5,Math.PI/2,1.2,13);
+      await page.waitForFunction(
+        () => {
+          const mount=worldFixture.scene.getTransformNodeByName('Farm rideable white horse');
+          return !!mount?.isEnabled() && mount.getChildMeshes().some(m=>m.getTotalVertices()>0);
+        },
+        undefined,{timeout:60000},
+      );
+      await tap('Ride');
+      await page.waitForFunction(
+        () => worldFixture.expedition.state.mode==='mount',
+        undefined,{timeout:12000},
+      );
+      await frames(4);
+      const mounted=await page.evaluate(()=>{
+        const {player,scene}=worldFixture;
+        const horse=scene.getTransformNodeByName('Farm rideable white horse');
+        const rider=scene.getTransformNodeByName('Explorer posture');
+        return {
+          horse:horse.isEnabled(),seatGap:player.position.y-horse.position.y,
+          riderDrop:rider.position.y,collider:scene.getMeshByName('Farm horse travel capsule')?.checkCollisions,
+          riderCollision:player.checkCollisions
+        };
+      });
+      assert.ok(mounted.horse && mounted.collider && !mounted.riderCollision);
+      assert.ok(mounted.seatGap>1.9 && mounted.seatGap<2.8,JSON.stringify(mounted));
+      assert.ok(mounted.riderDrop<-.15,JSON.stringify(mounted));
+      await capture('farm-horse-mounted',true);
+      const rideStart=await position();
+      await page.keyboard.down('KeyW');
+      await frames(25);
+      await page.keyboard.up('KeyW');
+      await frames(3);
+      const rideEnd=await position();
+      assert.ok(Math.hypot(rideEnd[0]-rideStart[0],rideEnd[2]-rideStart[2])>.1,
+        'Horse did not move using the existing walking key');
+      await tap('Dismount');
+      assert.equal((await state()).mode,'land');
+      assert.equal(await page.evaluate(()=>worldFixture.player.checkCollisions),true,
+        'Dismount restores on-foot collision');
+      console.log('PASS farm mounted horse: load, seat, joystick-equivalent movement and dismount');
     }
     if (village === 'fighting') {
       await goto(-161, 83);
