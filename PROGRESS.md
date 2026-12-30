@@ -28,10 +28,10 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [x] §§13,49 [Configuration](wrangler.jsonc) now sets 40 minutes, matching the proposed cycle. Phase lengths scale via solarTime. Scripted night access still needs verification.
 - [~] §§29,50 Reviewed [profile patch handling](worker/index.js#L158-L175): progression (level/xp/quests/achievements/discovered/companions/rides) is client-owned and synced via /api/me POST; server only clamps and stores. True server ownership needs dedicated server-side progression endpoints (Stage 3). Duplicate sessions, replay protection, backups and recovery still to verify.
 - [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Full Umbra campaign (40 objectives), Aling Tala guide, catch-up, bilingual guidance and progressive book still open.
-- [ ] §§06–17 Verify memory islands, full forest regions, playable rides, detailed creation and animation, level progression, elements, pet evolution, wildlife, loot, combat and equipment in play.
-- [ ] §§18–22 Verify zero-coin recovery, all shop and trading modes, house relocation, fishing, crafting, cooking and complete transport options.
-- [ ] §§23–24,27–30,35–53 No end-to-end evidence yet for LP ledger, trivia, events, official PvP, admin audit, leaderboard closeout or all integrity safeguards. Review each separately.
-- [ ] §§31–34,54–57 Run full build including asset suite, live gameplay, Android/iPhone FPS and controls, 30 simultaneous players, interrupted actions and restore tests. No live deployment verified in this audit.
+- [~] §§06–17 Build and full test suite pass (npm run build, 230 tests). In-play verification on a device still needed for memory islands, forest regions, rides, creation/animation, level progression, elements, pet evolution, wildlife, loot, combat and equipment.
+- [~] §§18–22 Build/tests pass. Shops, trading, housing, fishing and transport (jeepney) code present. Zero-coin recovery not found; crafting and cooking absent. In-play verification still needed.
+- [~] §§23–24,27–30,35–53 Build/tests pass. No trivia, events, official PvP, admin audit, leaderboard or LP ledger code found. Integrity safeguards (trade atomic, confirmations) present. In-play verification still needed.
+- [~] §§31–34,54–57 Full build passes (npm run build, 230 tests, tsc clean, vite build). Live gameplay, device FPS/controls, 30-player, interrupted-action and restore tests still need a device/live server.
 
 ## Next handoff
 
