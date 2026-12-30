@@ -1,9 +1,10 @@
-import { Leap } from './locomotion';
+import { Leap, arc } from './locomotion';
 import { ArcRotateCamera, DirectionalLight, HemisphericLight, Mesh, Scene, Vector3 } from '@babylonjs/core';
 import { createDistricts } from './village-scenes';
 import { festivalRides, type Ride } from './fiesta-rides';
 import { createIslandLife } from './island-life';
-import { createFarmHorse, FARM_HORSE_STABLE } from './mount-controller';
+import { createFarmHorse } from './mount-controller';
+import { FARM_HORSE_STABLE } from './mount-kinematics';
 import { canExploreArchipelago } from './outer-islands';
 import { callBanca, createLighting, inReef, oceanEdge, shoreline, steerBanca } from './sea-travel';
 import {
