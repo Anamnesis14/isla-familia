@@ -180,7 +180,7 @@ export class MultiplayerWorld {
   }
 
   private setOnlineCount(limit = 30) {
-    this.show('ONLINE ' + (this.others.size + 1) + '/' + limit + ' · ' + this.name + ' (guest)');
+    this.show('ONLINE ' + (this.others.size + 1) + '/' + limit);
   }
 
   private removeEveryone() {
