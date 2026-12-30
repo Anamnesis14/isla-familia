@@ -2,6 +2,10 @@ name: Deploy Isla Familia to Cloudflare
 
 on:
   workflow_dispatch:
+  # One-time release on the explicitly tagged merge commit; future ordinary
+  # pushes remain non-deploying. Manual dispatch remains available.
+  push:
+    branches: [main]
 
 permissions:
   contents: read
@@ -12,6 +16,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[isla-mount-release-20261230]'))
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
