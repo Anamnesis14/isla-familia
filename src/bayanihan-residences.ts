@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, Texture, VertexBuffer, VertexData } from '@babylonjs/core';
-import { HOME_PLOTS, plotNumber, plotEntrance } from './bayanihan-landscape-layout';
+import { HOME_PLOTS, plotNumber, plotEntrance, plotAccessRoute } from './bayanihan-landscape-layout';
 
 /** The physical home parcels use the shared reservation plan; all are empty. */
 export function buildResidentialPlots(scene:Scene) {
@@ -106,7 +106,24 @@ export function buildResidentialPlots(scene:Scene) {
       add(face,signs);
     }
   }
-  for(const p of HOME_PLOTS){flatPlot(p);marker(p);const e=plotEntrance(p);const access=box('plot access stone',walk,e.x,.075,e.z,2.4,.07,3);access.rotation.y=p.angle;}
+  for(const p of HOME_PLOTS){
+    flatPlot(p);marker(p);
+    const e=plotEntrance(p),access=box('plot access stone',walk,e.x,.075,e.z,2.4,.07,3);
+    access.rotation.y=p.angle;
+    if(p.id===1){
+      // The lateral gate must turn around the house, not cut through its
+      // now-solid footprint. Two small paved segments show this safe route
+      // without shifting the parcel into the jeepney parking lane.
+      const route=plotAccessRoute(p);
+      for(let i=1;i<route.length;i++){
+        const a=route[i-1],b=route[i],dx=b.x-a.x,dz=b.z-a.z;
+        const length=Math.hypot(dx,dz);
+        const stone=box('plot 01 safe curved entry segment',walk,
+          (a.x+b.x)/2,.08,(a.z+b.z)/2,1.65,.06,length+.18);
+        stone.rotation.y=Math.atan2(dx,dz);
+      }
+    }
+  }
   lawn.backFaceCulling=false;
   for(const [mat,meshes] of batches){try {const m=Mesh.MergeMeshes(meshes,true,true);if(m){m.name='residential details '+mat.name;m.material=mat;m.isPickable=false;m.checkCollisions=false;m.freezeWorldMatrix();}}catch(e){console.warn('Residential batch left unmerged',e);}}
   // Empty parcel lawns and markers are visual-only: far island exploration
