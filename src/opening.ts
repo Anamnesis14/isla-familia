@@ -38,6 +38,10 @@ const INTRO_CARDS = [
   {
     title: 'Your own explorer',
     body: 'Choose how you look and what you will be called. Your hero is ready to explore. Coins, tools and a home come later, through play.'
+  },
+  {
+    title: 'A balikbayan box arrives',
+    body: 'A mysterious box from home holds a golden key, a glowing fragment of a Philippine parol and a handwritten invitation. The seven lights of home are waiting to be restored.'
   }
 ];
 
