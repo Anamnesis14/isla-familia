@@ -1,6 +1,6 @@
 # Isla Familia • What already exists?
 
-[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source ed5e5d6](https://github.com/Anamnesis14/isla-familia/tree/ed5e5d6)
+[Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 79f11e2](https://github.com/Anamnesis14/isla-familia/tree/79f11e2)
 
 **230 passed, 0 failed, 0 skipped** across the 27 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
@@ -27,7 +27,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 - [x] §§21,46 Starter state now has five seeds (was four). [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration (still open).
 - [x] §§13,49 [Configuration](wrangler.jsonc) now sets 40 minutes, matching the proposed cycle. Phase lengths scale via solarTime. Scripted night access still needs verification.
 - [~] §§29,50 Reviewed [profile patch handling](worker/index.js#L158-L175): progression (level/xp/quests/achievements/discovered/companions/rides) is client-owned and synced via /api/me POST; server only clamps and stores. True server ownership needs dedicated server-side progression endpoints (Stage 3). Duplicate sessions, replay protection, backups and recovery still to verify.
-- [ ] §§03–05,25–26 Existing opening and village guide do not establish the full Umbra campaign. Check all 40 objectives, catch-up, bilingual guidance and progressive book.
+- [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Full Umbra campaign (40 objectives), Aling Tala guide, catch-up, bilingual guidance and progressive book still open.
 - [ ] §§06–17 Verify memory islands, full forest regions, playable rides, detailed creation and animation, level progression, elements, pet evolution, wildlife, loot, combat and equipment in play.
 - [ ] §§18–22 Verify zero-coin recovery, all shop and trading modes, house relocation, fishing, crafting, cooking and complete transport options.
 - [ ] §§23–24,27–30,35–53 No end-to-end evidence yet for LP ledger, trivia, events, official PvP, admin audit, leaderboard closeout or all integrity safeguards. Review each separately.
