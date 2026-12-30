@@ -108,11 +108,9 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       { width: w, height: h, depth: d }, scene);
     solid.parent = root;
     solid.position.set(0, h / 2, 0);
-    // Keep the mesh eligible for Babylon's collision traversal while making
-    // it fully transparent to the renderer. isVisible=false can remove
-    // collider candidates in certain scene/culling paths.
-    solid.isVisible = true;
-    solid.visibility = 0;
+    // Babylon still tests invisible checkCollisions meshes. Keep the proxy
+    // out of rendering and picking; its world transform follows the house.
+    solid.isVisible = false;
     solid.isPickable = false;
     solid.checkCollisions = true;
     const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, mat: StandardMaterial) => {
