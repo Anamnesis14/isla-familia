@@ -364,6 +364,14 @@ for (const village of (
       assert.equal((await state()).mode,'land');
       assert.equal(await page.evaluate(()=>worldFixture.player.checkCollisions),true,
         'Dismount restores on-foot collision');
+      await page.waitForFunction(()=>{
+        const {scene}=worldFixture;
+        const horse=scene.getTransformNodeByName('Farm rideable white horse');
+        const walk=scene.animationGroups.find(g=>g.name.toLowerCase().endsWith('|walk')&&
+          g.targetedAnimations.some(a=>a.target?.isDescendantOf?.(horse)));
+        return !!walk&&walk.animatables.length>0&&walk.animatables.every(a=>a.weight===0);
+      },undefined,{timeout:30000});
+      console.log('PASS horse idle weight fully restored after dismount');
       console.log('PASS farm mounted horse: load, seat, joystick-equivalent movement and dismount');
     }
     if (village === 'fighting') {
@@ -407,6 +415,30 @@ for (const village of (
       });
       await goto(8, 6.9, -Math.PI / 2, 1.34, 4);
       await capture('wizard-garden');
+      // Assert the actual WebGL cloth shader and weapon object, not only the math.
+      await page.waitForFunction(()=>{
+        const cloth=worldFixture.scene.getMeshByName('Woven wizard panels');
+        return !!cloth?.material?.isReady(cloth);
+      },undefined,{timeout:30000});
+      const cast=await page.evaluate(async()=>{
+        const {scene,animatedAvatar}=worldFixture;
+        const cloth=scene.getMeshByName('Woven wizard panels');
+        const weapon=scene.getMeshByName('Hand equipment');
+        const weights=cloth.getVerticesData('train');
+        let yawMin=Infinity,yawMax=-Infinity,finite=true;
+        const started=animatedAvatar.playAction('cast');
+        for(let i=0;i<18;i++){
+          await new Promise(resolve=>scene.onAfterRenderObservable.addOnce(resolve));
+          yawMin=Math.min(yawMin,weapon.rotation.y);yawMax=Math.max(yawMax,weapon.rotation.y);
+          finite&&=weapon.position.asArray().every(Number.isFinite)&&
+            weapon.rotation.asArray().every(Number.isFinite)&&Math.abs(weapon.rotation.y)<=1.25;
+        }
+        return {started,finite,variation:yawMax-yawMin,
+          train:weights?.some(w=>w===1),tunic:weights?.some(w=>w===0)};
+      });
+      assert.ok(cast.started&&cast.finite&&cast.train&&cast.tunic&&cast.variation>.015,JSON.stringify(cast));
+      await capture('wizard-cast');
+      console.log('PASS real wizard cloth shader, cape weights and bounded animated cast grip',cast);
       // Exercise the real selection UI in this isolated browser profile.
       const petButton = page.locator('[data-shortcut="pet"]');
       const recall = page.locator('[data-shortcut="recall"]');
