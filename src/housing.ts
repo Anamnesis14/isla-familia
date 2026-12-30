@@ -1,5 +1,5 @@
 import { Color3, DynamicTexture, Mesh, MeshBuilder, Scene, StandardMaterial, TransformNode, Vector3, VertexData } from '@babylonjs/core';
-import { HOME_PLOTS, plotEntrance, findPlot, plotNumber } from './bayanihan-landscape-layout';
+import { HOME_PLOTS, plotEntrance, findPlot, plotNumber, houseFacingAngle } from './bayanihan-landscape-layout';
 import { HOUSE_DESIGNS, HOUSE_BY_ID, type HouseDesign } from './item-catalog';
 
 type Economy = any;
@@ -76,11 +76,10 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
     const design = HOUSE_BY_ID[designId] || HOUSE_DESIGNS[0];
     const lot = HOME_PLOTS.find(p => p.id === plotId)!;
     const root = new TransformNode('house-' + plotId, scene);
-    const angle = lot.angle;
-    const cx = lot.x + (lot as any).frontX * 0; // center of lot
-    const cz = lot.z;
-    root.position.set(cx, 0, cz);
-    root.rotation.y = angle;
+    root.position.set(lot.x, 0, lot.z);
+    // Model's entrance is on local +Z; radial plot angles point away from
+    // Bayanihan's fountain. Face each default house inward instead.
+    root.rotation.y = houseFacingAngle(lot);
     const wallMat = material('house wall ' + plotId, design.wall);
     const roofMat = material('house roof ' + plotId, design.roof);
     roofMat.specularColor = new Color3(0.11, 0.1, 0.09);
@@ -100,6 +99,20 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       trimMat.emissiveColor = new Color3(.12, .1, .14);
     }
     const w = 7.2, d = 8.4, h = 3.6;
+    // Decorative house meshes have no collision. Without a separate proxy,
+    // players can walk straight through every home's solid exterior facade.
+    // One invisible child follows house rotation and saved placement offsets.
+    // Home entry uses the existing authorized Enter button / interior scene,
+    // rather than letting the player clip through an opaque exterior door.
+    const solid = MeshBuilder.CreateBox('house collision envelope ' + plotId,
+      { width: w, height: h, depth: d }, scene);
+    solid.parent = root;
+    solid.position.set(0, h / 2, 0);
+    // Babylon still tests invisible checkCollisions meshes. Keep the proxy
+    // out of rendering and picking; its world transform follows the house.
+    solid.isVisible = false;
+    solid.isPickable = false;
+    solid.checkCollisions = true;
     const box = (name: string, width: number, height: number, depth: number, x: number, y: number, z: number, mat: StandardMaterial) => {
       const b = MeshBuilder.CreateBox(name, { width, height, depth }, scene);
       b.position.set(x, y, z); b.material = mat; b.parent = root; return b;
@@ -510,7 +523,7 @@ export function createHousing(scene: Scene, player: any, camera: any, economy: E
       if (sel.value) { const c = houseCards.get(sel.value); if (c) c.classList.add('is-selected'); }
       body.appendChild(houseGrid);
       // placement controls (created first so the buttons can read them)
-      const rotLabel = document.createElement('label'); rotLabel.textContent = 'Rotation (15° steps)';
+      const rotLabel = document.createElement('label'); rotLabel.textContent = 'House rotation (0° faces fountain; 15° steps)';
       const rot = document.createElement('input'); rot.type = 'range'; rot.min = '-180'; rot.max = '180'; rot.step = '15'; rot.value = String(lot.rotation || 0);
       const oxLabel = document.createElement('label'); oxLabel.textContent = 'Side offset';
       const ox = document.createElement('input'); ox.type = 'range'; ox.min = '-1.5'; ox.max = '1.5'; ox.step = '0.25'; ox.value = String(lot.offsetX || 0);
