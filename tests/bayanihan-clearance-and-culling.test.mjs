@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
+import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,houseFacingAngle,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const residences=read('src/bayanihan-residences.ts');
 const church=read('src/bayanihan-church.ts');
 const main=read('src/main.ts');
+const housing=read('src/housing.ts');
 
 function corners(p){
  const {x,z,w,d,angle}=p;
@@ -131,4 +132,27 @@ test('church-side walkways physically meet rear promenade without a gap',()=>{
    assert.equal(collide(landing,path),true,
      'side doorway landing is disconnected from public walkway');
  }
+});
+
+test('all house entrances face Bayanihan fountain by default',()=>{
+  assert.equal(HOME_PLOTS.length,30);
+  // House doors are constructed on model-local +Z; Babylon yaw rotates this
+  // into (sin(yaw), cos(yaw)) in world X/Z. Check every lot, not only Plot 01.
+  for(const plot of HOME_PLOTS){
+    const angle=houseFacingAngle(plot);
+    const r=Math.hypot(plot.x,plot.z);
+    const dx=Math.sin(angle),dz=Math.cos(angle);
+    assert.ok(Math.abs(dx+plot.x/r)<1e-10,
+      'Plot '+plot.id+' has a door facing away from the fountain');
+    assert.ok(Math.abs(dz+plot.z/r)<1e-10,
+      'Plot '+plot.id+' has a door facing away from the fountain');
+    assert.ok(Math.hypot(dx-plot.frontX,dz-plot.frontZ)<1e-10,
+      'Plot '+plot.id+' door faces away from its inward lot frontage');
+    // The entrance step is about 4.56m in front of the model center.
+    assert.ok(Math.hypot(plot.x+4.56*dx,plot.z+4.56*dz)<r-4.5);
+  }
+  // Preserve individual rotation adjustments; zero degrees now means inward.
+  assert.match(housing,/root\.rotation\.y = houseFacingAngle\(lot\);/);
+  assert.match(housing,/if \(lot\.rotation\) m\.rotation\.y \+=/);
+  assert.match(housing,/0° faces fountain/);
 });
