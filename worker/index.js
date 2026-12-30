@@ -773,6 +773,8 @@ export class WorldRoom extends DurableObject {
           this.send(ws, payload); if (other) this.send(other.ws, payload);
           return;
         }
+        const oldACoins = pA.coins; const oldAInv = pA.inventory;
+        const oldBCoins = pB.coins; const oldBInv = pB.inventory;
         pA.coins = result.nextA.coins; pA.currencies.coins = pA.coins; pA.inventory = result.nextA.inventory;
         pB.coins = result.nextB.coins; pB.currencies.coins = pB.coins; pB.inventory = result.nextB.inventory;
         const histId = crypto.randomUUID();
@@ -786,7 +788,9 @@ export class WorldRoom extends DurableObject {
             this.sql().exec("INSERT INTO trade_history (id,a_id,a_name,b_id,b_name,data,at) VALUES (?,?,?,?,?,?,?)", histId, pA.id, pA.name, pB.id, pB.name, JSON.stringify({ aOffer: trade.aOffer, bOffer: trade.bOffer }), Date.now());
           });
         } catch (e) {
-          if (isA) trade.aConfirmed = false; else trade.bConfirmed = false;
+          pA.coins = oldACoins; pA.currencies.coins = oldACoins; pA.inventory = oldAInv;
+          pB.coins = oldBCoins; pB.currencies.coins = oldBCoins; pB.inventory = oldBInv;
+          trade.aConfirmed = false; trade.bConfirmed = false;
           const payload = { t: "trade", action: "failed", tradeId, error: "Save failed." };
           this.send(ws, payload); if (other) this.send(other.ws, payload);
           return;
