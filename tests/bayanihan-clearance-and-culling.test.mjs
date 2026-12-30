@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,plotAccessRoute,houseFacingAngle,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
+import {HOME_PLOTS,JEEPNEY_BAY,plotEntrance,plotDoorApproach,plotAccessRoute,houseFacingAngle,overlapsHome,TREE_PLAN,GARDEN_PLAN} from '../src/bayanihan-landscape-layout.ts';
 
 const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
 const residences=read('src/bayanihan-residences.ts');
@@ -178,4 +178,18 @@ test('Plot 01 has a paved, house-clear dogleg away from the jeepney bay',()=>{
   assert.match(residences,/plotAccessRoute\(p\)/);
   assert.match(residences,/plot 01 safe curved entry segment/);
   for(const p of HOME_PLOTS.slice(1))assert.equal(plotAccessRoute(p).length,2);
+});
+
+
+test('front-door interaction is reachable at every house, including side-marker Plot 01',()=>{
+  const p=HOME_PLOTS[0],marker=plotEntrance(p),door=plotDoorApproach(p);
+  assert.ok(Math.hypot(marker.x-door.x,marker.z-door.z)>4.5,
+    'Plot 01 cannot be opened from the door if only side-marker distance is used');
+  assert.match(housing,/const e = plotEntrance\(plot\), door = plotDoorApproach\(plot\);/);
+  assert.match(housing,/const d = Math\.min\(/);
+  assert.match(housing,/walls\.checkCollisions = false;/,
+    'only the cheap hidden envelope should collide, not the decorative duplicate wall');
+  for(const lot of HOME_PLOTS){const approach=plotDoorApproach(lot);
+    assert.ok(Math.hypot(approach.x-lot.x,approach.z-lot.z)>6.3);
+  }
 });
