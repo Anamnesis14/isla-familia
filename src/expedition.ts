@@ -152,7 +152,10 @@ export function createExpedition(
       ride.step(0, 0, Vector3.Zero());
       ride = undefined;
     }
-    if (mode === 'mount') p.copyFrom(farmHorse.dismount());
+    if (mode === 'mount') {
+      p.copyFrom(farmHorse.dismount());
+      player.checkCollisions=true;
+    }
     if (mode === 'boat' && boat) {
       const q = docks[boat.dock].gate;
       p.set(q.x, 1.12, q.z);
@@ -229,6 +232,9 @@ export function createExpedition(
       const seat=farmHorse.board();
       if(!seat)return;
       mode='mount';
+      // The rider is attached to the saddle; the separate horse capsule
+      // handles obstacles. Otherwise it collides against its own rider.
+      player.checkCollisions=false;
       rideSpeed=rideTurn=0;
       reset();
       camera.radius=12.5;
