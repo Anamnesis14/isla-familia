@@ -12,6 +12,7 @@
     "predev": "node scripts/materialize-chibi.mjs",
     "prebuild": "node scripts/materialize-chibi.mjs",
     "test:expansion": "node scripts/verify-expansion.mjs",
+    "test:houses-browser": "node scripts/verify-bayanihan-houses.mjs",
     "test:stage03-local": "node tools/local-stage03-check.mjs"
   },
   "dependencies": {
