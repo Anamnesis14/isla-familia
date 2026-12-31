@@ -373,6 +373,52 @@ for (const village of (
       },undefined,{timeout:30000});
       console.log('PASS horse idle weight fully restored after dismount');
       console.log('PASS farm mounted horse: load, seat, joystick-equivalent movement and dismount');
+      // Fight one wild animal with the selected hero and one actual 3D companion.
+      await page.evaluate(()=>worldFixture.skills.choose('zodiac-leo'));
+      const wild=await page.evaluate(()=>worldFixture.scene.getTransformNodeByName('Wild animal Baboy-damo')?.position.asArray());
+      assert.ok(wild,'Farm wild encounter missing');
+      let foundBattle=false;
+      for(const [dx,dz] of [[0,1.8],[1.8,0],[-1.8,0],[0,-1.8]]){
+        await goto(wild[0]+dx,wild[2]+dz,Math.atan2(dz,dx),1.31,7);
+        await frames(4);
+        if((await page.locator('.isla-hud-interact').getAttribute('aria-label'))?.startsWith('Battle')){
+          foundBattle=true;break;
+        }
+      }
+      assert.ok(foundBattle,'Could not approach wild boar on foot');
+      await tap('Battle');
+      const battle=page.locator('.isla-duel[open]');
+      await battle.waitFor();
+      assert.equal(await battle.locator('[data-foe-name]').textContent(),'Baboy-damo');
+      assert.equal(await battle.locator('[data-pet-name]').textContent(),'Solarius');
+      const textHp=async key=>Number((await battle.locator('[data-'+key+'-hp-text]').textContent()).match(/HP (\d+)/)[1]);
+      const heroBefore=await textHp('hero'),foeBefore=await textHp('foe');
+      const turn=async action=>{
+        await battle.locator('[data-act="'+action+'"]').tap();
+        await page.waitForFunction(()=>!document.querySelector('.isla-duel [data-act="run"]')?.disabled ||
+          !document.querySelector('.isla-duel [data-close]')?.hidden,undefined,{timeout:45000});
+      };
+      await turn('guard');
+      assert.equal(await textHp('hero'),heroBefore,'Guard should block incoming damage');
+      await turn('hero');
+      assert.ok(await textHp('foe')<foeBefore,'Hero attack must damage the actual enemy');
+      const afterHero=await textHp('foe');
+      await turn('strike');
+      assert.ok(await textHp('foe')<afterHero,'Companion strike must also damage the enemy');
+      assert.ok(await textHp('hero')<heroBefore,'Enemy retaliates against explorer with saved HP');
+      assert.ok(await page.evaluate(()=>worldFixture.skills.combatPosition!==null),'Companion must enter the encounter');
+      await capture('farm-field-encounter',true);
+      await battle.locator('[data-act="run"]').tap();
+      await battle.locator('[data-close]').tap();
+      await frames(3);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.following),true);
+      await page.evaluate(()=>{
+        localStorage.removeItem('isla-familia:pet-v1');
+        localStorage.removeItem('isla-familia:practice-hp-v1');
+      });
+      console.log('PASS hero guard, hero attack, companion strike, counter damage and return to exploration');
+
     }
     if (village === 'fighting') {
       await goto(-161, 83);
@@ -850,4 +896,5 @@ try {
   await browser.close();
 }
 if (errors) process.exitCode = 1;
+
 

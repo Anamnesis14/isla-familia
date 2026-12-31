@@ -163,3 +163,22 @@
     max-height: 58px;
   }
 }
+
+
+/* Preserve the 3D encounter in the middle of the landscape screen. */
+.isla-duel { width:min(360px,45vw); max-height:94dvh; margin:auto auto 3dvh 2vw; padding:10px; border-radius:16px; }
+.isla-duel::backdrop { background:#07192724; }
+.isla-duel-board { grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
+.isla-duel-side { gap:2px; }
+.isla-duel-side strong { font-size:12px; }
+.isla-duel-side:last-child { text-align:left; }
+.isla-duel-hp.hero i { background:linear-gradient(90deg,#66a6ff,#82d5ef); }
+.isla-duel-tip { font-size:10px; margin:6px 0 3px; padding:4px 6px; }
+.isla-duel-log { max-height:46px; margin:4px 0 6px; padding:4px 6px; font-size:11px; }
+.isla-duel-actions { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
+.isla-duel-actions button { min-height:36px; padding:6px; border-radius:9px; font-size:11px; }
+.isla-duel-actions button[data-act="hero"] { background:#356996; border-color:#8fc4ff; }
+.isla-duel-actions button[data-act="run"] { grid-column:1/-1; min-height:32px; }
+@media (orientation:portrait) {
+  .isla-duel {width:min(360px,94vw);margin:auto auto 2vh;}
+}
