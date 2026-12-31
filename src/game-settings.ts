@@ -1,4 +1,5 @@
 import type { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
+import { DEFAULT_A11Y, updateA11y, clampTextScale, type A11ySettings } from './accessibility';
 
 export type Quality = 'battery' | 'balanced' | 'sharp';
 export type CameraMode = 'world' | 'follow';
@@ -8,6 +9,7 @@ export type Options = {
   joystickSide: 'right' | 'left';
   musicVolume: number; effectsVolume: number; audioVolume: number; muted: boolean; sensitivity: number;
   cameraMode: CameraMode; reducedEffects: boolean;
+  reducedMotion: boolean; highContrast: boolean; textScale: number;
 };
 const STORAGE_KEY = 'isla-familia:graphics-v2';
 const LEGACY_STORAGE_KEY = 'isla-familia:graphics-v1';
@@ -15,7 +17,8 @@ const defaults: Options = {
   quality: 'balanced', invertX: false, invertY: false, invertMoveX: false, invertMoveY: false,
   musicVolume: 60, effectsVolume: 70, audioVolume: 100, muted: false, sensitivity: 1,
   cameraMode: 'world', reducedEffects: false,
-  joystickSide: 'right' };
+  reducedMotion: DEFAULT_A11Y.reducedMotion, highContrast: DEFAULT_A11Y.highContrast,
+  textScale: DEFAULT_A11Y.textScale, joystickSide: 'right' };
 const multipliers: Record<Quality, number> = { battery: 0.85, balanced: 1.4, sharp: 1.85 };
 const MAX_RENDER_PIXELS: Record<Quality, number> = { battery: 650_000, balanced: 1_000_000, sharp: 1_750_000 };
 const MIN_RENDER_SCALE = 0.65;
@@ -43,7 +46,10 @@ function readOptions(): Options {
       muted: stored.muted === true,
       sensitivity: clampSensitivity(stored.sensitivity),
       cameraMode: stored.cameraMode === 'follow' ? 'follow' : 'world',
-      reducedEffects: stored.reducedEffects === true
+      reducedEffects: stored.reducedEffects === true,
+      reducedMotion: stored.reducedMotion === true,
+      highContrast: stored.highContrast === true,
+      textScale: clampTextScale(typeof stored.textScale === 'number' ? stored.textScale : DEFAULT_A11Y.textScale)
     };
   } catch { return { ...defaults }; }
 }
@@ -108,6 +114,9 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   const apply = () => {
     document.documentElement.dataset.joystickSide = options.joystickSide;
     document.documentElement.classList.toggle('isla-reduced-effects', options.reducedEffects);
+    document.documentElement.classList.toggle('isla-reduced-motion', options.reducedMotion);
+    document.documentElement.classList.toggle('isla-high-contrast', options.highContrast);
+    document.documentElement.style.setProperty('--isla-text-scale', String(options.textScale));
     if (pointers) {
       // Higher sensitivity lowers the pointer resistance value.
       pointers.angularSensibilityX = (options.invertX ? -1 : 1) * baseX / options.sensitivity;
@@ -153,6 +162,11 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
       <label class="settings-check"><input type="checkbox" id="invert-move-horizontal"> Reverse joystick left/right</label>
       <label class="settings-check"><input type="checkbox" id="invert-move-vertical"> Reverse joystick forward/back</label>
       <p>Swipe outside the joystick to look around. Use the joystick to move.</p>
+      <div class="settings-heading">Accessibility</div>
+      <label class="settings-check"><input type="checkbox" id="reduced-motion"> Reduce motion</label>
+      <label class="settings-check"><input type="checkbox" id="high-contrast"> High contrast</label>
+      <label for="text-scale">Text size</label>
+      <select id="text-scale"><option value="1">Normal</option><option value="1.15">Large</option><option value="1.3">Extra large</option></select>
       <button type="button" class="settings-close">Close</button>
     </div>
   `;
@@ -173,8 +187,11 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   const my = root.querySelector<HTMLInputElement>('#invert-move-vertical');
   const side = root.querySelector<HTMLSelectElement>('#joystick-side');
   const close = root.querySelector<HTMLButtonElement>('.settings-close');
+  const reducedMotion = root.querySelector<HTMLInputElement>('#reduced-motion');
+  const highContrast = root.querySelector<HTMLInputElement>('#high-contrast');
+  const textScale = root.querySelector<HTMLSelectElement>('#text-scale');
   if (!toggle || !panel || !quality || !reduced || !mute || !audioVolume || !music || !effects || !cameraMode || !sensitivity ||
-      !x || !y || !mx || !my || !side || !close) throw new Error('Settings UI missing');
+      !x || !y || !mx || !my || !side || !close || !reducedMotion || !highContrast || !textScale) throw new Error('Settings UI missing');
   quality.value = options.quality;
   reduced.checked = options.reducedEffects;
   mute.checked = options.muted;
@@ -188,6 +205,9 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   mx.checked = options.invertMoveX;
   my.checked = options.invertMoveY;
   side.value = options.joystickSide;
+  reducedMotion.checked = options.reducedMotion;
+  highContrast.checked = options.highContrast;
+  textScale.value = String(options.textScale);
   quality.addEventListener('change', () => {
     renderQuality = options.quality = quality.value as Quality;
     resetSampling();
@@ -205,6 +225,16 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
   mx.addEventListener('change', () => { options.invertMoveX = mx.checked; apply(); });
   my.addEventListener('change', () => { options.invertMoveY = my.checked; apply(); });
   side.addEventListener('change', () => { options.joystickSide = side.value === 'left' ? 'left' : 'right'; apply(); });
+  const syncA11y = (patch: Partial<A11ySettings>) => {
+    const next = updateA11y({ reducedMotion: options.reducedMotion, highContrast: options.highContrast, textScale: options.textScale, joystickLeft: options.joystickSide === 'left' }, patch);
+    options.reducedMotion = next.reducedMotion;
+    options.highContrast = next.highContrast;
+    options.textScale = next.textScale;
+    apply();
+  };
+  reducedMotion.addEventListener('change', () => syncA11y({ reducedMotion: reducedMotion.checked }));
+  highContrast.addEventListener('change', () => syncA11y({ highContrast: highContrast.checked }));
+  textScale.addEventListener('change', () => syncA11y({ textScale: clampTextScale(Number(textScale.value)) }));
   const setOpen = (open: boolean) => {
     panel.hidden = !open;
     toggle.setAttribute('aria-expanded', String(open));

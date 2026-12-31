@@ -376,3 +376,7 @@ html[data-joystick-side] .isla-adventure-hud .isla-hud-actions .isla-hud-interac
 .guardian-detail .isla-pet-warn {color:#ffdb8e;font-weight:700}
 @media(max-width:660px){.guardian-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.guardian-detail{grid-template-columns:33% 1fr}}
 @media(max-width:450px){.guardian-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.guardian-detail{grid-template-columns:1fr}.guardian-stage{position:static}}
+
+html.isla-high-contrast { --glass:#08141ff5; --deep:#06101afa; --line:2px solid #ffffff; --stroke:2px solid #ffffff; --frost:none; --mist:#ffffff; --sea:#c8fff3; --sun:#ffeaa8; }
+html.isla-reduced-motion .isla-adventure-hud *, html.isla-reduced-motion .isla-opening-sparks { animation:none!important; transition:none!important; }
+.isla-adventure-hud .isla-journal { font-size:calc(12px*var(--isla-text-scale,1)); }

@@ -8,6 +8,8 @@ import { icon } from './hud-art';
 import { titleForLevel, xpForNextPlayerLevel } from './player-levels';
 import { topScores, rankFor } from './leaderboard';
 import { rewardForDay, nextStreak } from './daily-rewards';
+import { weatherForDay, affectsFishing } from './weather-cycle';
+import { addFriend, removeFriend, MAX_FRIENDS, type Friend } from './friends';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -426,6 +428,24 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           if(myRank>0){ const p=document.createElement('p'); p.textContent='Your rank: #'+myRank+' of '+entries.length+'.'; box.append(p); }
         });
       };
+      const addFriends=()=>{
+        const box=document.createElement('div');content.append(box);
+        const head=document.createElement('p');head.textContent='Friends';box.append(head);
+        const form=document.createElement('div');form.style.cssText='display:flex;gap:8px;margin:6px 0';
+        const input=document.createElement('input');input.placeholder='Player name';input.style.cssText='flex:1;padding:9px;border-radius:10px;border:1px solid #ffffff44;background:#ffffff14;color:white';
+        const addBtn=document.createElement('button');addBtn.className='isla-entry';addBtn.textContent='Add friend';
+        const status=document.createElement('p');status.style.cssText='min-height:18px;color:#ffe099';
+        const listEl=document.createElement('div');
+        let list:Friend[]=[];
+        const render=()=>{
+          listEl.textContent='';
+          if(!list.length){ const p=document.createElement('p'); p.textContent='No friends yet.'; listEl.append(p); return; }
+          for(const f of list){ const el=document.createElement('button'); el.className='isla-entry'; el.textContent=f.name; const b=document.createElement('b'); b.textContent='Remove'; el.append(b); el.onclick=()=>{ void e.setFriend(f.name,false).then((ok:boolean)=>{ if(!ok){status.textContent='Could not remove friend.';return;} list=removeFriend(list,f.id); render(); }); }; listEl.append(el); }
+        };
+        const load=()=>{ void e.friends?.()?.then?.((rows:any[])=>{ if(!Array.isArray(rows))return; let next:Friend[]=[]; for(const r of rows) next=addFriend(next,{id:r.id,name:r.name,lastSeenDay:-1}); list=next; render(); }); };
+        addBtn.onclick=()=>{ const name=input.value.trim(); if(!name){ status.textContent='Type a player name.'; return; } if(list.length>=MAX_FRIENDS){ status.textContent='Friend list is full ('+MAX_FRIENDS+').'; return; } void e.setFriend(name,true).then((ok:boolean)=>{ status.textContent=ok?'Friend added.':'Could not add friend. Check the name.'; if(ok){ input.value=''; load(); } }); };
+        form.append(input,addBtn); box.append(head,form,status,listEl); render(); load();
+      };
       if(!e||!e.isSignedIn()){
         text('Sign in or create an account to save progress on any device.');
         const form=document.createElement('div');
@@ -461,6 +481,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       }else{
         const p=e.state.session.player;
         if(e.state.session.player.guest){
+          const gToday=Math.floor(Date.now()/86400000);
+          const gWeather=weatherForDay(gToday);
+          row('Weather',gWeather[0].toUpperCase()+gWeather.slice(1)+(affectsFishing(gWeather)===1?'':' · fishing ×'+affectsFishing(gWeather)));
           row('Playing as',p.name);
           row('Coins',(e.wallet().coins??0)+' coins');
           row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
@@ -483,6 +506,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         const today=Math.floor(Date.now()/86400000);
         const nextDay=nextStreak(p.dailyStreak||0,Number.isFinite(p.lastDailyDay)?Number(p.lastDailyDay):-1,today);
         row('Daily streak',String(p.dailyStreak||0)+' day'+(p.dailyStreak===1?'':'s')+' · next reward '+rewardForDay(nextDay)+' coins');
+        const wToday=today;
+        const weather=weatherForDay(wToday);
+        row('Weather',weather[0].toUpperCase()+weather.slice(1)+(affectsFishing(weather)===1?'':' · fishing ×'+affectsFishing(weather)));
         row('Coins',(e.wallet().coins??0)+' coins');
         row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
@@ -521,6 +547,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         };
         void e.progressionInfo?.()?.then(fillExtra);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
+        addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
       }
