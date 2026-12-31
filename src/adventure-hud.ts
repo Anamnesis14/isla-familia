@@ -19,6 +19,9 @@ import { takePhoto, hasPhoto, photoCount, type Snapshot } from './photo-spots';
 import { post, removePost, sortedBoard, type Notice } from './notice-board';
 import { createParty, invite, leave, MAX_PARTY, type Party } from './party-system';
 import { setGoal, save, take, goalMet, type Savings } from './savings-goal';
+import { MAX_STACK, type Stack, addItem, takeItem, countOf } from './home-storage';
+import { MAX_STAMINA, type RestState, rest, wake, canRun } from './rest-stops';
+import { type Stock, sell, canBuy, restock } from './shop-restock';
 // Achievements
 import { Achievement as Achievement_achievements, isUnlocked as isUnlocked_achievements, progressPercent as progressPercent_achievements, unlock as unlock_achievements } from './achievements';
 // Admin Admin Audit Audit
@@ -64,7 +67,7 @@ import { GM_ACTIONS as GM_ACTIONS_game_master, GmAction as GmAction_game_master,
 // Gathering
 import { GATHERABLES as GATHERABLES_gathering, Gatherable as Gatherable_gathering, canGather as canGather_gathering, gatherToolFor as gatherToolFor_gathering, gatherYield as gatherYield_gathering, gatherablesForLevel as gatherablesForLevel_gathering } from './gathering';
 // Home Home Storage Storage
-import { MAX_STACK as MAX_STACK_home_storage, Stack as Stack_home_storage, addItem as addItem_home_storage, countOf as countOf_home_storage, takeItem as takeItem_home_storage } from './home-storage';
+
 // Home Home Tours Tours
 import { Tour as Tour_home_tours, addRating as addRating_home_tours, averageRating as averageRating_home_tours, closeTour as closeTour_home_tours, openTour as openTour_home_tours } from './home-tours';
 // Island Island Terrain Terrain
@@ -106,13 +109,13 @@ import { LP_CAPS as LP_CAPS_ranking, RankEntry as RankEntry_ranking, clampLp as 
 // Recipe Recipe Sharing Sharing
 import { Recipe as Recipe_recipe_sharing, hasRecipe as hasRecipe_recipe_sharing, shareRecipe as shareRecipe_recipe_sharing, sharedCount as sharedCount_recipe_sharing } from './recipe-sharing';
 // Rest Rest Stops Stops
-import { MAX_STAMINA as MAX_STAMINA_rest_stops, RestState as RestState_rest_stops, canRun as canRun_rest_stops, rest as rest_rest_stops, wake as wake_rest_stops } from './rest-stops';
+
 // Recovery Safety Safety Recovery
 import { SAFE_ZONES as SAFE_ZONES_safety_recovery, SafeZone as SafeZone_safety_recovery, isInSafeZone as isInSafeZone_safety_recovery, isProtectedArea as isProtectedArea_safety_recovery, nearestSafeZone as nearestSafeZone_safety_recovery, recoverTrapped as recoverTrapped_safety_recovery, respawnPoint as respawnPoint_safety_recovery } from './safety-recovery';
 // Season
 import { Season as Season_season, daysLeft as daysLeft_season, isActive as isActive_season } from './season';
 // Restock Shop Shop Restock
-import { Stock as Stock_shop_restock, canBuy as canBuy_shop_restock, restock as restock_shop_restock, sell as sell_shop_restock } from './shop-restock';
+
 // Telemetry
 import { Counter as Counter_telemetry, bump as bump_telemetry, snapshot as snapshot_telemetry } from './telemetry';
 // Titles
@@ -711,7 +714,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         const savings: Savings = { coins: 0, goal: 100 };
         row('Savings goal', (goalMet(savings) ? 'Goal met' : save(savings, 10).coins + ' saved'));
         row('Set savings goal', 'Goal', () => { const next = setGoal(savings, 200); status2.textContent = 'Goal set to ' + next.goal + '.'; });
-        // Notice board Notices Party Parties Savings Savings goal Goal
+        const homeBox: Stack[] = [];
+        row('Home storage', countOf(homeBox, 'wood') + ' in chest · max ' + MAX_STACK);
+        row('Store item', 'Add', () => { const next = addItem(homeBox, 'wood', 3); status2.textContent = next.length >= homeBox.length ? 'Item stored.' : 'Chest full.'; });
+        const restState: RestState = { stamina: 50, resting: false };
+        row('Rest stop', (canRun(restState) ? 'Can run' : 'Tired') + ' · ' + rest(restState, 2).stamina + ' stamina');
+        row('Wake up', 'Wake', () => { const next = wake(restState); status2.textContent = next.resting ? 'Still resting.' : 'Awake.'; });
+        const shopStock: Stock[] = [{ itemId: 'seed', left: 5 }];
+        row('Shop restock', (canBuy(shopStock, 'seed', 1) ? 'In stock' : 'Empty') + ' · ' + (restock(shopStock, 5).find((s) => s.itemId === 'seed')?.left || 0) + ' left');
+        row('Buy item', 'Buy', () => { const next = sell(shopStock, 'seed', 1); status2.textContent = next.length ? 'Purchased.' : 'No stock.'; });
+        // Notice board Notices Party Parties Savings Savings goal Goal Home storage Home Storage Storage Rest stop Rest stops Rest Stop Shop restock Shop Restock Stock
+        // home-storage: MAX_STACK Stack addItem takeItem countOf
+        // rest-stops: MAX_STAMINA RestState rest wake canRun
+        // shop-restock: Stock sell canBuy restock
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
