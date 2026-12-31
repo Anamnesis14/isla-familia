@@ -1,5 +1,5 @@
 import type { GroundMotion } from './locomotion';
-import { equipmentPose, equipmentBackPose, equipmentDrawBlend, heroArmPose, type HeroMotionFrame } from './hero-motion';
+import { equipmentPose, equipmentBackPose, equipmentDrawBlend, swordHipPose, freeArmPose, heroArmPose, type HeroMotionFrame } from './hero-motion';
 import { heroSkeleton, bindLimb } from './hero-rig';
 import { boxingGlove, breechesAndBoots, collarAndBelt, hands, linenSleeve, hipHeight, fittedHeight } from './hero-tailoring';
 import {Part} from './sculpt';
@@ -184,10 +184,58 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       }
     }
   }
+  if(heavy){
+    const waist=female?.174:.205;
+    body.shape(leather,[[.913,waist+.019,.169],[.963,waist+.019,.169]],32);
+    body.shape(gold,[[.913,waist+.021,.171],[.921,waist+.021,.171]],32);
+    body.shape(gold,[[.956,waist+.021,.171],[.963,waist+.021,.171]],32);
+    body.oval(gold,0,.937,.174,.055,.036,.013,0,12);
+    body.oval(ink,0,.937,.185,.034,.019,.009,0,12);
+    body.oval(gold,.023,.937,.193,.026,.006,.006);
+  }
   for(let i=1;i<body.p.length;i+=3)body.p[i]=fittedHeight(body.p[i],royal||role==='wizard');
   const torso=body.finish('Explorer • robe and harness',root,mat);
   torso.scaling.set(.834,1,.86);
   const weave=dressHero(torso,look,female);
+  // A real belt-mounted right hip holster. Its transform derives from the
+  // swaying torso itself, so it cannot lag behind or float away from the belt.
+  let swordSocket:TransformNode|undefined;
+  if(heavy){
+    const hip=swordHipPose(female);
+    const mount=new TransformNode('Right hip belt socket',scene);
+    mount.parent=torso;
+    mount.position.set(hip.x/torso.scaling.x,hip.y/torso.scaling.y,hip.z/torso.scaling.z);
+    mount.scaling.set(1/torso.scaling.x,1/torso.scaling.y,1/torso.scaling.z);
+    swordSocket=new TransformNode('Right hip scabbard socket',scene);
+    swordSocket.parent=mount;
+    swordSocket.rotation.set(hip.pitch,hip.yaw,hip.roll);
+    const sheath=new Part();
+    // Follow the existing blade's silhouette and keep the mouth open below
+    // the crossguard. The sword and scabbard use exactly the same local scale.
+    sheath.shape('#49312c',[[-.842,0,0,.113],[-.831,.042,.030,.113],[-.677,.086,.044,.035],[-.517,.088,.047],[-.169,.075,.041],[-.163,.075,.041],[-.163,.061,.029],[-.192,.061,.029]],12);
+    sheath.shape(gold,[[-.842,0,0,.113],[-.826,.044,.031,.112],[-.798,.052,.033,.105]],12);
+    sheath.shape(gold,[[-.202,.079,.046],[-.171,.079,.046],[-.168,.062,.031]],12);
+    sheath.shape('#9e6346',[[-.60,.087,.046,.017],[-.579,.087,.046,.012]],12);
+    sheath.shape('#9e6346',[[-.315,.08,.044],[-.294,.08,.044]],12);
+    const cover=sheath.finish('Sword scabbard — right hip',swordSocket,mat);
+    cover.scaling.setAll(1.07);
+    // Visible leather hanger bridges from the torso belt surface to the
+    // scabbard mouth. Both ends are on the same animated body hierarchy.
+    const hanger=new Part();
+    const mouth=new Vector3(0,-.19*1.07,0);
+    mouth.rotateByQuaternionToRef(Quaternion.RotationYawPitchRoll(hip.yaw,hip.pitch,hip.roll),mouth);
+    mouth.addInPlace(new Vector3(hip.x,hip.y,hip.z));
+    const waist=female?.174:.205,ex=mouth.x/torso.scaling.x,ey=mouth.y/torso.scaling.y,ez=mouth.z/torso.scaling.z;
+    for(const lift of [-.021,.021]){
+      hanger.sweep(leather,[[-waist-.005,1.055+lift,-.055,.027],
+        [(-waist+ex)*.5,1.045+lift,(ez-.055)*.5,.027],[ex,ey+lift,ez,.027]],1.22,10);
+    }
+    // Flat connector panel and brass fastener occupy the gap rather than air.
+    hanger.oval(leather,(ex-waist)*.5,1.048,(ez-.055)*.5,.094,.049,.031,.05,16);
+    hanger.oval(gold,-waist-.018,1.055,-.045,.013,.015,.012,0,10);
+    hanger.oval(gold,ex,ey,ez+.039,.017,.017,.01,0,10);
+    hanger.finish('Right hip leather belt hanger',torso,mat);
+  }
   const nodes=new Map((rig?.getChildTransformNodes()??[]).map(n=>[n.name,n]));
   const arms:Mesh[]=[];
   let primaryGrip:Mesh|undefined;
@@ -198,7 +246,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
     const side=s<0?'Right':'Left';
     for(const arm of [true,false]){
       const part=new Part();
-      const carry=arm&&(ninja||s===(female?-1:1)&&(archer||heavy||role==='wizard'||role==='king'||(female&&royal)));
+      const carry=arm&&(ninja||heavy&&s===1||s===(female?-1:1)&&(archer||role==='wizard'||role==='king'||(female&&royal)));
       if(arm){
         const cuff=heavy?steel:ninja?ink:royal||archer?cream:silk;
         const leatherGlove=heavy||ninja||archer;
@@ -314,7 +362,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         p.oval(gold,0,-.604+.073*i,.032,.032,.008,.005,i%2?.55:-.55,6);
       }
     }
-    const weapon=p.finish(grip===primaryGrip?'Hand equipment':'Hand equipment offhand',root,mat);
+    const weapon=p.finish(grip===primaryGrip?'Hand equipment':'Hand equipment offhand',swordSocket??root,mat);
     weapon.scaling.setAll(ninja?1:heavy||archer?1.07:1.14);
     gear.push({weapon,grip,handOffset:new Vector3(0,-.492,.041)});
   }
@@ -345,7 +393,7 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         // Both arms move freely while equipment is stowed. The chosen arm
         // changes pose only on an actual draw, attack or return.
         const held=armed&&(!frame||frame.equipmentActive||frame.equipment>.55);
-        const pace=gait?.enabled?gait.pace:0;
+        const pace=frame?.mode==='land'?Math.max(gait?.enabled?gait.pace:0,frame.pace):gait?.enabled?gait.pace:0;
         const air=gait?.air??0;
         const swing=-side*Math.cos((gait?.phase??0)*Math.PI*2-.85);
         dir.x=side*Math.max(held?1.27:.32,Math.abs(dir.x));
@@ -367,10 +415,11 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         }else{
           // Free arms swing opposite the same-side leg. The elbows fold more
           // as the hero speeds up, and the forearm leads on the forward pass.
-          dir.x+=(side*(.32+air*.65)-dir.x)*drive;
-          dir.y+=(-.86+air*.37-dir.y)*drive;
-          dir.z+=(.04+swing*(.4+1.04*pace)+air*.24-dir.z)*drive;
-          bend=.2+swing*.2*pace+pace*.9+air*.31;
+          const natural=freeArmPose(pace,swing,air,side);
+          dir.x+=(natural.x-dir.x)*drive;
+          dir.y+=(natural.y-dir.y)*drive;
+          dir.z+=(natural.z-dir.z)*drive;
+          bend=natural.bend;
         }
         const override=frame?heroArmPose(role,side,held,frame):null;
         if(override){
@@ -381,9 +430,9 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
         }
         if(armed&&frame&&frame.equipment>0&&frame.equipment<1){
           const reach=Math.sin(frame.equipment*Math.PI)*.66;
-          dir.x+=(side*.8-dir.x)*reach;
-          dir.y+=(-.58-dir.y)*reach;
-          dir.z+=(-.6-dir.z)*reach;
+          dir.x+=((heavy?-side*.86:side*.8)-dir.x)*reach;
+          dir.y+=((heavy?-.40:-.58)-dir.y)*reach;
+          dir.z+=((heavy?.32:-.6)-dir.z)*reach;
           bend+=(.85-bend)*reach;
         }
         dir.normalize();
@@ -391,6 +440,14 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       limb.aim(dir,bend,sockets.get(mesh));
     }
     for(const {weapon,grip,handOffset} of gear){
+      if(swordSocket&&(!frame||frame.equipment<=0)){
+        // At rest the actual sword lives inside its scabbard transform,
+        // not at an approximate world position. The holder stays on the hip.
+        if(weapon.parent!==swordSocket)weapon.parent=swordSocket;
+        weapon.position.setAll(0);weapon.rotation.setAll(0);
+        continue;
+      }
+      if(weapon.parent!==root)weapon.parent=root;
       const matrix=grip.computeWorldMatrix(true);
       Vector3.TransformCoordinatesToRef(handOffset,matrix,handPosition);
       root.computeWorldMatrix(true).invertToRef(inverse);
@@ -398,16 +455,23 @@ export function buildHero(pivot:TransformNode,rig:AbstractMesh|null,look:Charact
       const side=Math.sign(grip.position.x);
       if(frame){
         const angles=equipmentPose(role,side,frame,weapon.position.y);
-        const back=equipmentBackPose(role,side,female,frame.trail);
         const t=equipmentDrawBlend(frame.equipment);
-        backPosition.set(back.x,back.y,back.z);
+        if(swordSocket){
+          swordSocket.computeWorldMatrix(true);
+          Vector3.TransformCoordinatesToRef(swordSocket.getAbsolutePosition(),inverse,backPosition);
+          root.absoluteRotationQuaternion.conjugateToRef(inverseRotation);
+          inverseRotation.multiplyToRef(swordSocket.absoluteRotationQuaternion,backRotation);
+        }else{
+          const back=equipmentBackPose(role,side,female,frame.trail);
+          backPosition.set(back.x,back.y,back.z);
+          Quaternion.RotationYawPitchRollToRef(back.yaw,back.pitch,back.roll,backRotation);
+        }
         // The same mesh moves around its own shoulder, never vanishes or
         // duplicates. At both endpoints it is exactly at its real socket.
         Vector3.LerpToRef(backPosition,weapon.position,t,weapon.position);
         const arc=Math.sin(t*Math.PI);
-        weapon.position.x+=side*.30*arc;
-        weapon.position.y+=.14*arc;
-        Quaternion.RotationYawPitchRollToRef(back.yaw,back.pitch,back.roll,backRotation);
+        if(swordSocket){weapon.position.z+=.27*arc;weapon.position.y+=.14*arc;}
+        else{weapon.position.x+=side*.30*arc;weapon.position.y+=.14*arc;}
         Quaternion.RotationYawPitchRollToRef(angles.yaw,angles.pitch,angles.roll,handRotation);
         Quaternion.SlerpToRef(backRotation,handRotation,t,drawRotation);
         drawRotation.toEulerAnglesToRef(weapon.rotation);

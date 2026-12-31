@@ -82,11 +82,25 @@ export function heroArmPose(role:string,side:number,held:boolean,f:HeroMotionFra
 /** Local back sockets: the long gear lies diagonally, above the knees,
  * outside of the mantle. Quivers remain mounted separately. Twin ninja
  * blades cross, with a shallow depth stagger so their meshes cannot overlap. */
+/** A right-hip socket for both genders (the hero's anatomical right is -X).
+ * The grip sits just above the belt, and the scabbard falls behind the thigh. */
+export function swordHipPose(female:boolean){
+  return {x:female?-.225:-.251,y:1.18,z:-.045,pitch:.53,yaw:0,roll:-.13};
+}
+/** Free arms use measured gait pace, with visibly folded elbows while jogging
+ * and running. They still swing in opposition to the legs. */
+export function freeArmPose(pace:number,swing:number,air:number,side:number){
+  const p=clamp(pace,0,1),a=clamp(air,0,1),s=clamp(swing,-1,1);
+  const walk=clamp(p/(3/8.5),0,1),r=clamp((p-3/8.5)/(1-3/8.5),0,1);
+  const run=r*r*(3-2*r);
+  return {x:side*(.29+.06*run+.43*a),y:-.94+.14*run+.34*a,
+    z:.035+.12*run+s*(.22+.12*walk+.49*run)+.21*a,
+    bend:.17+.24*walk+.40*run+.11*s*run+.24*a};
+}
 export function equipmentBackPose(role:string,side:number,female:boolean,trail=0){
   const s=side<0?-1:1;
   const cloth=clamp(trail,0,.46);
   if(role==='ninja')return {x:s*.07,y:1.10,z:-.31-(s>0?.055:0),pitch:0,yaw:0,roll:-s*.86};
-  if(role==='sword')return {x:s*.075,y:1.26,z:-.47-cloth*.40,pitch:.06,yaw:0,roll:-s*.78};
   if(role==='archer')return {x:s*.13,y:1.06,z:-.49-cloth*.38,pitch:.03,yaw:0,roll:-s*.94};
   if(role==='prince'||role==='king'&&female)
     return {x:s*.13,y:1.10,z:-.43-cloth*.35,pitch:.05,yaw:0,roll:-s*.45};

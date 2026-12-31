@@ -470,6 +470,37 @@ for (const village of (
       },undefined,{timeout:60000});
       console.log('PASS rendered wizard staff stows again after casting');
 
+      // Verify real hip-mounted geometry, not only a stored coordinate.
+      const priorLook=await page.evaluate(()=>({...worldFixture.animatedAvatar.getLook()}));
+      await page.evaluate(look=>worldFixture.animatedAvatar.setLook({...look,archetype:'hero-sword-0',accessory:'helmet'}),priorLook);
+      await page.waitForFunction(()=>{
+        const {scene}=worldFixture,w=scene.getMeshByName('Hand equipment');
+        return w?.parent?.name==='Right hip scabbard socket';
+      },undefined,{timeout:30000});
+      const hipMount=await page.evaluate(()=>{
+        const {scene}=worldFixture;
+        const w=scene.getMeshByName('Hand equipment'),scabbard=scene.getMeshByName('Sword scabbard — right hip');
+        const hanger=scene.getMeshByName('Right hip leather belt hanger');
+        const torso=scene.getMeshByName('Explorer • robe and harness');
+        return {sameSocket:w.parent===scabbard.parent,bodyMount:w.parent.parent.parent===torso,
+          leather:hanger.parent===torso&&hanger.getTotalVertices()>50,
+          right:w.parent.parent.position.x<0,inside:w.position.length()<1e-5};
+      });
+      assert.ok(Object.values(hipMount).every(Boolean),JSON.stringify(hipMount));
+      assert.equal(await page.evaluate(()=>worldFixture.animatedAvatar.playAction('attack')),true);
+      await page.waitForFunction(()=>{
+        const w=worldFixture.scene.getMeshByName('Hand equipment');
+        return w?.parent?.name==='Starweaver'&&w.position.z>-.20;
+      },undefined,{timeout:30000});
+      await page.waitForFunction(()=>{
+        const w=worldFixture.scene.getMeshByName('Hand equipment');
+        return w?.parent?.name==='Right hip scabbard socket'&&w.position.length()<1e-5;
+      },undefined,{timeout:60000});
+      console.log('PASS real sword on right hip, belt/scabbard attachment, draw and return');
+      await page.evaluate(look=>worldFixture.animatedAvatar.setLook(look),priorLook);
+      await page.waitForFunction(()=>worldFixture.scene.getMeshByName('Hand equipment')?.position.z<-.38);
+
+
       // Exercise the real selection UI in this isolated browser profile.
       const petButton = page.locator('[data-shortcut="pet"]');
       const recall = page.locator('[data-shortcut="recall"]');

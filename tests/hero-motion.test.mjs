@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HeroSecondaryMotion, heroArmPose, equipmentPose, equipmentBackPose, equipmentDrawBlend, actionPulse, mountGait } from '../src/hero-motion.ts';
+import { HeroSecondaryMotion, heroArmPose, equipmentPose, equipmentBackPose, equipmentDrawBlend, swordHipPose, freeArmPose, actionPulse, mountGait } from '../src/hero-motion.ts';
 
 test('secondary motion follows actual speed, acceleration and turning at 20–120 FPS',()=>{
   const runs=[20,30,60,120].map(hz=>{
@@ -118,7 +118,7 @@ test('boarding, swimming or leaping cancels equipment draw even during a combat 
   }
 });
 test('class-specific back sockets keep gear above ground and behind the body',()=>{
-  for(const role of ['wizard','archer','sword','king','prince','ninja'])
+  for(const role of ['wizard','archer','king','prince','ninja'])
     for(const female of [false,true])for(const side of [-1,1])for(const trail of [0,.2,.46]){
       const b=equipmentBackPose(role,side,female,trail);
       assert.ok(b.z<-.28&&b.y>=1 && b.y<=1.3 && Math.sign(b.x)===side);
@@ -132,4 +132,24 @@ test('class-specific back sockets keep gear above ground and behind the body',()
   assert.equal(equipmentDrawBlend(0),0);
   assert.equal(equipmentDrawBlend(.5),.5);
   assert.equal(equipmentDrawBlend(1),1);
+});
+
+test('male and female sword hip mounts stay on the anatomical right and clear the floor',()=>{
+  for(const female of [false,true]){
+    const hip=swordHipPose(female);
+    assert.ok(hip.x<-.20&&hip.x>-.30,'right hip, not a left-side or behind-body socket');
+    assert.ok(hip.y>1.1&&hip.y<1.22&&Math.abs(hip.z)<.10);
+    assert.ok(hip.y-.89*Math.cos(hip.pitch)*Math.cos(hip.roll)>.35);
+  }
+  const {x:male}=swordHipPose(false),{x:female}=swordHipPose(true);
+  assert.ok(male<female,'female belt follows the narrower waist');
+});
+test('elbows flex naturally with running speed, without becoming stiff or sharply folded',()=>{
+  for(const side of [-1,1])for(const swing of [-1,0,1]){
+    const walk=freeArmPose(3/8.5,swing,0,side),run=freeArmPose(1,swing,0,side);
+    assert.ok(walk.bend>.30&&walk.bend<.5);
+    assert.ok(run.bend>walk.bend+.20&&run.bend<1);
+    assert.ok(Math.sign(run.x)===side&&Math.abs(run.z)<1.2);
+  }
+  assert.ok(freeArmPose(0,0,0,1).bend<.2);
 });
