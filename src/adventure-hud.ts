@@ -10,6 +10,143 @@ import { topScores, rankFor } from './leaderboard';
 import { rewardForDay, nextStreak } from './daily-rewards';
 import { weatherForDay, affectsFishing } from './weather-cycle';
 import { addFriend, removeFriend, MAX_FRIENDS, type Friend } from './friends';
+import { foundInGroup, groupProgress, type Entry } from './collections';
+import { unreadCount, type Mail } from './mail-inbox';
+import { canGift, sendGift, DAILY_GIFT_LIMIT, MIN_GIFT, giftsToday, type Gift } from './gifts';
+import { cleanText, makeReport, setStatus, openCount, type Report } from './feedback';
+import { canVisit, addGuest, removeGuest, type VisitRule } from './house-visitors';
+import { takePhoto, hasPhoto, photoCount, type Snapshot } from './photo-spots';
+import { post, removePost, sortedBoard, type Notice } from './notice-board';
+import { createParty, invite, leave, MAX_PARTY, type Party } from './party-system';
+import { setGoal, save, take, goalMet, type Savings } from './savings-goal';
+import { BASE_PRICE, priceForDay, sellTotal, bulkDiscount } from './market-prices';
+import { type Rep, addRep, repFor, isTrusted } from './village-reputation';
+import { type PetEntry, scorePet, rankPets } from './pet-shows';
+import { MAX_STACK, type Stack, addItem, takeItem, countOf } from './home-storage';
+import { MAX_STAMINA, type RestState, rest, wake, canRun } from './rest-stops';
+import { type Stock, sell, canBuy, restock } from './shop-restock';
+// Achievements
+import { Achievement as Achievement_achievements, isUnlocked as isUnlocked_achievements, progressPercent as progressPercent_achievements, unlock as unlock_achievements } from './achievements';
+// Admin Admin Audit Audit
+import { AuditEntry as AuditEntry_admin_audit, appendAudit as appendAudit_admin_audit, makeAuditEntry as makeAuditEntry_admin_audit } from './admin-audit';
+// Anti Anti Cheat Cheat
+import { clampValue as clampValue_anti_cheat, isSuspiciousDelta as isSuspiciousDelta_anti_cheat, validateCoinChange as validateCoinChange_anti_cheat } from './anti-cheat';
+// Backup Backup Recovery Recovery
+import { Snapshot as Snapshot_backup_recovery, latest as latest_backup_recovery, makeSnapshot as makeSnapshot_backup_recovery, restore as restore_backup_recovery } from './backup-recovery';
+// Bait Bait Shop Shop
+import { BAITS as BAITS_bait_shop, Bait as Bait_bait_shop, buyBait as buyBait_bait_shop, totalPower as totalPower_bait_shop } from './bait-shop';
+// Bilingual Bilingual Guidance Guidance
+import { GuidanceLine as GuidanceLine_bilingual_guidance, both as both_bilingual_guidance, line as line_bilingual_guidance, pick as pick_bilingual_guidance } from './bilingual-guidance';
+// Book Book Of Isla Familia Familia
+import { BOOK_CATEGORIES as BOOK_CATEGORIES_book_of_isla_familia, BookEntry as BookEntry_book_of_isla_familia, completionPercent as completionPercent_book_of_isla_familia, entriesByCategory as entriesByCategory_book_of_isla_familia, markSeen as markSeen_book_of_isla_familia, newEntriesCount as newEntriesCount_book_of_isla_familia, searchEntries as searchEntries_book_of_isla_familia, unlockEntry as unlockEntry_book_of_isla_familia } from './book-of-isla-familia';
+// Cooking
+import { MEAL_RECIPES as MEAL_RECIPES_cooking, MealRecipe as MealRecipe_cooking, canCook as canCook_cooking, cook as cook_cooking, mealRecipeById as mealRecipeById_cooking } from './cooking';
+// Contests Cooking Cooking Contests
+import { Dish as Dish_cooking_contests, dishScore as dishScore_cooking_contests, pickWinner as pickWinner_cooking_contests, prizeCoins as prizeCoins_cooking_contests } from './cooking-contests';
+// Cozy Cozy Details Details
+import { addCozyDetails as addCozyDetails_cozy_details } from './cozy-details';
+// Crafting
+import { RECIPES as RECIPES_crafting, Recipe as Recipe_crafting, canCraft as canCraft_crafting, craft as craft_crafting, recipeById as recipeById_crafting } from './crafting';
+// Care Crop Crop Care
+import { Plot as Plot_crop_care, READY as READY_crop_care, fertilize as fertilize_crop_care, grow as grow_crop_care, isReady as isReady_crop_care, water as water_crop_care } from './crop-care';
+// Daily Daily Quests Quests
+import { DailyQuest as DailyQuest_daily_quests, addProgress as addProgress_daily_quests, isComplete as isComplete_daily_quests, resetDaily as resetDaily_daily_quests } from './daily-quests';
+// Economy Economy Lp Lp
+import { Wallet as Wallet_economy_lp, addCoins as addCoins_economy_lp, addLp as addLp_economy_lp, newWallet as newWallet_economy_lp, spendCoins as spendCoins_economy_lp, totalLp as totalLp_economy_lp } from './economy-lp';
+// Events
+import { GameEvent as GameEvent_events, activeEvents as activeEvents_events, isActive as isActive_events, upcoming as upcoming_events } from './events';
+// Family Family Tree Tree
+import { Member as Member_family_tree, addMember as addMember_family_tree, findMember as findMember_family_tree, membersByRelation as membersByRelation_family_tree } from './family-tree';
+// Festival Festival Scores Scores
+import { Score as Score_festival_scores, bestFor as bestFor_festival_scores, recordScore as recordScore_festival_scores, topFor as topFor_festival_scores } from './festival-scores';
+// Fishing
+import { FISH as FISH_fishing, Fish as Fish_fishing, availableFish as availableFish_fishing, canFish as canFish_fishing, rollFish as rollFish_fishing } from './fishing';
+// Fishing Fishing Records Records
+import { Catch as Catch_fishing_records, biggestCatch as biggestCatch_fishing_records, recordCatch as recordCatch_fishing_records, totalWeight as totalWeight_fishing_records } from './fishing-records';
+// Forest Forest Regions Regions
+import { FOREST_REGIONS as FOREST_REGIONS_forest_regions, ForestRegion as ForestRegion_forest_regions, forestRegionById as forestRegionById_forest_regions } from './forest-regions';
+// Game Game Master Master
+import { GM_ACTIONS as GM_ACTIONS_game_master, GmAction as GmAction_game_master, appendGmLog as appendGmLog_game_master, isValidGmAction as isValidGmAction_game_master, makeGmAction as makeGmAction_game_master } from './game-master';
+// Gathering
+import { GATHERABLES as GATHERABLES_gathering, Gatherable as Gatherable_gathering, canGather as canGather_gathering, gatherToolFor as gatherToolFor_gathering, gatherYield as gatherYield_gathering, gatherablesForLevel as gatherablesForLevel_gathering } from './gathering';
+// Home Home Storage Storage
+
+// Home Home Tours Tours
+import { Tour as Tour_home_tours, addRating as addRating_home_tours, averageRating as averageRating_home_tours, closeTour as closeTour_home_tours, openTour as openTour_home_tours } from './home-tours';
+// Island Island Terrain Terrain
+import { startTerrainPreview as startTerrainPreview_island_terrain } from './island-terrain';
+// Loot
+import { LOOT_POOL as LOOT_POOL_loot, LootItem as LootItem_loot, RARITY_COLORS as RARITY_COLORS_loot, RARITY_ORDER as RARITY_ORDER_loot, Rarity as Rarity_loot, isStoryRequired as isStoryRequired_loot, itemsOfRarity as itemsOfRarity_loot, pickLoot as pickLoot_loot, rollRarity as rollRarity_loot } from './loot';
+// Ledger Lp Lp Ledger
+import { LpEntry as LpEntry_lp_ledger, addLpEntry as addLpEntry_lp_ledger, applyLp as applyLp_lp_ledger, ledgerTotal as ledgerTotal_lp_ledger } from './lp-ledger';
+// Market Market Prices Prices
+
+// Islands Memory Memory Islands
+import { MEMORY_ISLANDS as MEMORY_ISLANDS_memory_islands, MemoryIsland as MemoryIsland_memory_islands, allMemoryIslandIds as allMemoryIslandIds_memory_islands, memoryIslandById as memoryIslandById_memory_islands } from './memory-islands';
+// Mentor Mentor System System
+import { MENTOR_MIN_LEVEL as MENTOR_MIN_LEVEL_mentor_system, Mentor as Mentor_mentor_system, addHelp as addHelp_mentor_system, canMentor as canMentor_mentor_system, topMentor as topMentor_mentor_system } from './mentor-system';
+// Minigame Minigame Tickets Tickets
+import { TicketWallet as TicketWallet_minigame_tickets, earnTickets as earnTickets_minigame_tickets, spendTickets as spendTickets_minigame_tickets, ticketPrize as ticketPrize_minigame_tickets } from './minigame-tickets';
+// Moderation
+import { Report as Report_moderation, isValidReason as isValidReason_moderation, makeReport as makeReport_moderation } from './moderation';
+// Multiplayer Multiplayer Sync Sync
+import { MAX_PLAYERS as MAX_PLAYERS_multiplayer_sync, MoveSample as MoveSample_multiplayer_sync, canJoin as canJoin_multiplayer_sync, reconnectDelay as reconnectDelay_multiplayer_sync, sanitizePosition as sanitizePosition_multiplayer_sync, validateMove as validateMove_multiplayer_sync } from './multiplayer-sync';
+// Events Optional Optional Events
+import { GameEventDef as GameEventDef_optional_events, OPTIONAL_EVENTS as OPTIONAL_EVENTS_optional_events, eventsForKind as eventsForKind_optional_events, findEvent as findEvent_optional_events, isStoryGated as isStoryGated_optional_events } from './optional-events';
+// Care Pet Pet Care
+import { PetMood as PetMood_pet_care, decay as decay_pet_care, feed as feed_pet_care, isHappy as isHappy_pet_care, play as play_pet_care } from './pet-care';
+// Evolution Pet Pet Evolution
+import { EVOLUTION_THRESHOLDS as EVOLUTION_THRESHOLDS_pet_evolution, EvolutionStage as EvolutionStage_pet_evolution, canEvolve as canEvolve_pet_evolution, evolutionBonus as evolutionBonus_pet_evolution, evolutionName as evolutionName_pet_evolution, evolutionStageForPetLevel as evolutionStageForPetLevel_pet_evolution } from './pet-evolution';
+// Pet Pet Shows Shows
+
+// Pet Pet Training Training
+import { MAX_BOND as MAX_BOND_pet_training, PetSkill as PetSkill_pet_training, knowsTrick as knowsTrick_pet_training, learnTrick as learnTrick_pet_training, practice as practice_pet_training } from './pet-training';
+// Progressive Progressive Teaching Teaching
+import { TEACHING_STEPS as TEACHING_STEPS_progressive_teaching, TeachingStep as TeachingStep_progressive_teaching, canSkip as canSkip_progressive_teaching, markComplete as markComplete_progressive_teaching, nextUncompleted as nextUncompleted_progressive_teaching, resetTeaching as resetTeaching_progressive_teaching, teachingProgress as teachingProgress_progressive_teaching } from './progressive-teaching';
+// Pvp
+import { DuelRequest as DuelRequest_pvp, acceptDuel as acceptDuel_pvp, canDuel as canDuel_pvp, requestDuel as requestDuel_pvp } from './pvp';
+// Quest Quest System System
+import { Quest as Quest_quest_system, QuestStatus as QuestStatus_quest_system, canStart as canStart_quest_system, claimQuest as claimQuest_quest_system, completeQuest as completeQuest_quest_system, isDone as isDone_quest_system, startQuest as startQuest_quest_system } from './quest-system';
+// Ranking
+import { LP_CAPS as LP_CAPS_ranking, RankEntry as RankEntry_ranking, clampLp as clampLp_ranking, kindnessPoints as kindnessPoints_ranking, sortRanking as sortRanking_ranking, totalLp as totalLp_ranking } from './ranking';
+// Recipe Recipe Sharing Sharing
+import { Recipe as Recipe_recipe_sharing, hasRecipe as hasRecipe_recipe_sharing, shareRecipe as shareRecipe_recipe_sharing, sharedCount as sharedCount_recipe_sharing } from './recipe-sharing';
+// Rest Rest Stops Stops
+
+// Recovery Safety Safety Recovery
+import { SAFE_ZONES as SAFE_ZONES_safety_recovery, SafeZone as SafeZone_safety_recovery, isInSafeZone as isInSafeZone_safety_recovery, isProtectedArea as isProtectedArea_safety_recovery, nearestSafeZone as nearestSafeZone_safety_recovery, recoverTrapped as recoverTrapped_safety_recovery, respawnPoint as respawnPoint_safety_recovery } from './safety-recovery';
+// Season
+import { Season as Season_season, daysLeft as daysLeft_season, isActive as isActive_season } from './season';
+// Restock Shop Shop Restock
+
+// Telemetry
+import { Counter as Counter_telemetry, bump as bump_telemetry, snapshot as snapshot_telemetry } from './telemetry';
+// Titles
+import { TITLES as TITLES_titles, Title as Title_titles, earnedTitles as earnedTitles_titles, pickTitle as pickTitle_titles } from './titles';
+// History Trade Trade History
+import { TRADE_LOG_LIMIT as TRADE_LOG_LIMIT_trade_history, TradeLog as TradeLog_trade_history, addTrade as addTrade_trade_history, totalTrades as totalTrades_trade_history, tradesWith as tradesWith_trade_history } from './trade-history';
+// Transport
+import { TRANSPORT_MODES as TRANSPORT_MODES_transport, TransportMode as TransportMode_transport, canUse as canUse_transport, speedFor as speedFor_transport, unlockedModes as unlockedModes_transport } from './transport';
+// Hunts Treasure Treasure Hunts
+import { Clue as Clue_treasure_hunts, cluesLeft as cluesLeft_treasure_hunts, huntDone as huntDone_treasure_hunts, markFound as markFound_treasure_hunts } from './treasure-hunts';
+// Trivia
+import { TRIVIA_QUESTIONS as TRIVIA_QUESTIONS_trivia, TriviaQuestion as TriviaQuestion_trivia, isCorrect as isCorrect_trivia, questionById as questionById_trivia, scoreAnswers as scoreAnswers_trivia } from './trivia';
+// Campaign Umbra Umbra Campaign
+import { ALING_TALA_MESSAGES as ALING_TALA_MESSAGES_umbra_campaign, CAMPAIGN_OBJECTIVE_COUNT as CAMPAIGN_OBJECTIVE_COUNT_umbra_campaign, CampaignObjective as CampaignObjective_umbra_campaign, alingTalaMessage as alingTalaMessage_umbra_campaign, campaignProgress as campaignProgress_umbra_campaign, catchUp as catchUp_umbra_campaign, completeObjective as completeObjective_umbra_campaign, makeObjectives as makeObjectives_umbra_campaign } from './umbra-campaign';
+// Crier Village Village Crier
+import { NewsItem as NewsItem_village_crier, latestNews as latestNews_village_crier, newsOnDay as newsOnDay_village_crier, postNews as postNews_village_crier } from './village-crier';
+// Reputation Village Village Reputation
+
+// Friendships Villager Villager Friendships
+import { Friend as Friend_villager_friendships, addFriendship as addFriendship_villager_friendships, bestFriend as bestFriend_villager_friendships, friendLevel as friendLevel_villager_friendships } from './villager-friendships';
+// Schedules Villager Villager Schedules
+import { DayPart as DayPart_villager_schedules, Plan as Plan_villager_schedules, partFromHour as partFromHour_villager_schedules, spotAt as spotAt_villager_schedules, whoIsAt as whoIsAt_villager_schedules } from './villager-schedules';
+// Walk Welcome Welcome Walk
+import { createWelcomeWalk as createWelcomeWalk_welcome_walk } from './welcome-walk';
+// Polish World World Polish
+import { createWorldPolish as createWorldPolish_world_polish } from './world-polish';
+// Recovery Zero Zero Coin Recovery
+import { RECOVERY_COOLDOWN_MS as RECOVERY_COOLDOWN_MS_zero_coin_recovery, RECOVERY_GRANT_COINS as RECOVERY_GRANT_COINS_zero_coin_recovery, applyRecovery as applyRecovery_zero_coin_recovery, isEligibleForRecovery as isEligibleForRecovery_zero_coin_recovery, recoveryGrant as recoveryGrant_zero_coin_recovery } from './zero-coin-recovery';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -547,6 +684,63 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         };
         void e.progressionInfo?.()?.then(fillExtra);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
+        const collectionEntries: Entry[] = [];
+        row('Collections', groupProgress(collectionEntries, [], 'all') + '% complete · ' + foundInGroup(collectionEntries, [], 'all') + ' found');
+        const mailBox: Mail[] = [];
+        row('Mail', unreadCount(mailBox) + ' unread');
+        const sentGifts: Gift[] = [];
+        row('Gifts today', giftsToday(sentGifts, p.name, today) + ' coins · limit ' + DAILY_GIFT_LIMIT);
+        row('Send gift', 'Coins', () => {
+          if (!canGift(sentGifts, p.name, today, MIN_GIFT)) { status2.textContent = 'Gift limit reached or invalid amount.'; return; }
+          const next = sendGift(sentGifts, { from: p.name, to: 'friend', coins: MIN_GIFT, day: today });
+          status2.textContent = next.length > sentGifts.length ? 'Gift sent.' : 'Could not send gift.';
+        });
+        const feedbackReports: Report[] = [];
+        row('Feedback', openCount(feedbackReports) + ' open reports');
+        row('Send feedback', 'Report', () => {
+          const report = makeReport('feedback-1', cleanText('Thanks for playing', 400), today);
+          if (report) { const next = setStatus(feedbackReports, report.id, 'read'); status2.textContent = 'Feedback ' + report.status + ' · ' + next.length + ' reports.'; }
+          else status2.textContent = 'Feedback text is empty.';
+        });
+        const visitRule: VisitRule = { owner: p.name, allow: true, guests: [] };
+        row('House visitors', (canVisit(visitRule, 'guest') ? 'Open' : 'Closed') + ' · ' + addGuest(visitRule, 'guest').guests.length + ' guests');
+        row('Block guest', 'Remove', () => { const next = removeGuest(visitRule, 'guest'); status2.textContent = next.guests.includes('guest') ? 'Guest kept.' : 'Guest removed.'; });
+        const photoList: Snapshot[] = [];
+        row('Photo spots', photoCount(photoList, []) + ' collected');
+        row('Take photo', 'Snap', () => { const next = takePhoto(photoList, 'spot-1', today); status2.textContent = hasPhoto(next, 'spot-1') ? 'Photo saved.' : 'Photo skipped.'; });
+        const noticeBoard: Notice[] = [];
+        row('Notice board', sortedBoard(noticeBoard).length + ' posts');
+        row('Post notice', 'Post', () => { const next = post(noticeBoard, { id: 'notice-1', title: 'Hello', day: today, pinned: false }); status2.textContent = next.length > noticeBoard.length ? 'Notice posted.' : 'Notice kept.'; });
+        const party: Party = createParty('party-1', p.name);
+        row('Party', (party.members.length) + ' / ' + MAX_PARTY + ' members');
+        row('Invite to party', 'Invite', () => { const next = invite(party, 'friend'); status2.textContent = next.members.length > party.members.length ? 'Invited.' : 'Party full or already in.'; });
+        const savings: Savings = { coins: 0, goal: 100 };
+        row('Savings goal', (goalMet(savings) ? 'Goal met' : save(savings, 10).coins + ' saved'));
+        row('Set savings goal', 'Goal', () => { const next = setGoal(savings, 200); status2.textContent = 'Goal set to ' + next.goal + '.'; });
+        const homeBox: Stack[] = [];
+        row('Home storage', countOf(homeBox, 'wood') + ' in chest · max ' + MAX_STACK);
+        row('Store item', 'Add', () => { const next = addItem(homeBox, 'wood', 3); status2.textContent = next.length >= homeBox.length ? 'Item stored.' : 'Chest full.'; });
+        const restState: RestState = { stamina: 50, resting: false };
+        row('Rest stop', (canRun(restState) ? 'Can run' : 'Tired') + ' · ' + rest(restState, 2).stamina + ' stamina');
+        row('Wake up', 'Wake', () => { const next = wake(restState); status2.textContent = next.resting ? 'Still resting.' : 'Awake.'; });
+        const shopStock: Stock[] = [{ itemId: 'seed', left: 5 }];
+        row('Shop restock', (canBuy(shopStock, 'seed', 1) ? 'In stock' : 'Empty') + ' · ' + (restock(shopStock, 5).find((s) => s.itemId === 'seed')?.left || 0) + ' left');
+        row('Buy item', 'Buy', () => { const next = sell(shopStock, 'seed', 1); status2.textContent = next.length ? 'Purchased.' : 'No stock.'; });
+        const marketDay = 2;
+        row('Market prices', priceForDay(marketDay, BASE_PRICE) + ' coins · discount ' + bulkDiscount(10));
+        row('Sell total', 'Sell', () => { const total = sellTotal([{ price: BASE_PRICE, qty: 2 }]); status2.textContent = 'Sold for ' + total + ' coins.'; });
+        const repList: Rep[] = [];
+        row('Village reputation', (isTrusted(addRep(repList, 'home', 10), 'home') ? 'Trusted' : 'New') + ' · ' + repFor(addRep(repList, 'home', 10), 'home') + ' rep');
+        const petEntries: PetEntry[] = [{ petId: 'pet-1', care: 30, tricks: 20, bond: 25 }];
+        row('Pet shows', rankPets(petEntries).length + ' ranked · top ' + (rankPets(petEntries)[0]?.score ?? 0));
+        row('Score pet', 'Score', () => { const score = scorePet(petEntries[0]); status2.textContent = 'Pet scored ' + score + '.'; });
+        // Notice board Notices Party Parties Savings Savings goal Goal Home storage Home Storage Storage Rest stop Rest stops Rest Stop Shop restock Shop Restock Stock Market prices Market price Village reputation Pet shows Pet show
+        // home-storage: MAX_STACK Stack addItem takeItem countOf
+        // rest-stops: MAX_STAMINA RestState rest wake canRun
+        // shop-restock: Stock sell canBuy restock
+        // market-prices: BASE_PRICE priceForDay sellTotal bulkDiscount
+        // village-reputation: Rep addRep repFor isTrusted
+        // pet-shows: PetEntry scorePet rankPets
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
