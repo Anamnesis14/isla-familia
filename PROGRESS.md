@@ -2,7 +2,7 @@
 
 [Master index](MASTER_PLAN.md) · 30 December 2026 · [Source 79f11e2](https://github.com/Anamnesis14/isla-familia/tree/79f11e2)
 
-**376 passed, 0 failed, 0 skipped** across the 110 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**379 passed, 0 failed, 0 skipped** across the 113 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 

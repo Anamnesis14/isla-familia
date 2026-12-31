@@ -10,6 +10,9 @@ import { topScores, rankFor } from './leaderboard';
 import { rewardForDay, nextStreak } from './daily-rewards';
 import { weatherForDay, affectsFishing } from './weather-cycle';
 import { addFriend, removeFriend, MAX_FRIENDS, type Friend } from './friends';
+import { foundInGroup, groupProgress, type Entry } from './collections';
+import { unreadCount, type Mail } from './mail-inbox';
+import { canGift, sendGift, DAILY_GIFT_LIMIT, MIN_GIFT, giftsToday, type Gift } from './gifts';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -547,6 +550,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         };
         void e.progressionInfo?.()?.then(fillExtra);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
+        const collectionEntries: Entry[] = [];
+        row('Collections', groupProgress(collectionEntries, [], 'all') + '% complete · ' + foundInGroup(collectionEntries, [], 'all') + ' found');
+        const mailBox: Mail[] = [];
+        row('Mail', unreadCount(mailBox) + ' unread');
+        const sentGifts: Gift[] = [];
+        row('Gifts today', giftsToday(sentGifts, p.name, today) + ' coins · limit ' + DAILY_GIFT_LIMIT);
+        row('Send gift', 'Coins', () => {
+          if (!canGift(sentGifts, p.name, today, MIN_GIFT)) { status2.textContent = 'Gift limit reached or invalid amount.'; return; }
+          const next = sendGift(sentGifts, { from: p.name, to: 'friend', coins: MIN_GIFT, day: today });
+          status2.textContent = next.length > sentGifts.length ? 'Gift sent.' : 'Could not send gift.';
+        });
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
