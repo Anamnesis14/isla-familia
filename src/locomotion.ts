@@ -1,7 +1,54 @@
 /** Cruise speeds in metres per second, shared by input and animation. */
-export const WALK_SPEED = 2.4;
+export const WALK_SPEED = 3;
 export const RUN_SPEED = 8.5;
 export const DASH_SPEED = 12;
+
+/** Dimensions of the sculpted fantasy hero, in metres. Never scale limb bones. */
+export const HERO_HIP_HEIGHT = .811;
+export const HERO_ANKLE_HEIGHT = .145;
+export const HERO_LEG_LENGTH = HERO_HIP_HEIGHT-HERO_ANKLE_HEIGHT;
+export const HERO_HALF_STANCE = .173;
+export const HERO_REACH = .37;
+
+/** Rotation about the contacting heel/toe, not about the centre of the boot.
+ * Keep the lowest edge on the ground as the ankle rolls through a step. */
+export function ankleOffset(pitch: number) {
+  const edge = pitch >= 0 ? .235 : -.12;
+  const sin = Math.sin(pitch), cos = Math.cos(pitch);
+  return {y:HERO_ANKLE_HEIGHT*cos+edge*sin,
+    z:HERO_ANKLE_HEIGHT*sin+edge*(1-cos)};
+}
+/** Correct the tiny remaining reach error after the actual torso banks. */
+export function hipReachCorrection(x:number,y:number,z:number,sole:Sole) {
+  const a=ankleOffset(sole.pitch);
+  const horizontal=Math.hypot(sole.x+Math.sin(sole.yaw)*a.z-x,
+    sole.z+Math.cos(sole.yaw)*a.z-z);
+  const allowed=Math.sqrt(Math.max(0,(HERO_LEG_LENGTH-.002)**2-horizontal*horizontal));
+  return Math.min(0,sole.y+a.y+allowed-y);
+}
+export function fixedLegDistance(distance:number) {
+  return Math.max(.012, Math.min(HERO_LEG_LENGTH, distance));
+}
+/** The same speed mapping drives movement and the gait. Walk reaches its
+ * brisk cruise before the rim, then run is proportional to outside travel. */
+export function groundCruise(runIntensity:number) {
+  return WALK_SPEED+(RUN_SPEED-WALK_SPEED)*Math.max(0,Math.min(1,runIntensity));
+}
+export function gaitProfile(pace:number) {
+  const speed=Math.max(0,Math.min(RUN_SPEED,pace*RUN_SPEED));
+  const walk=Math.min(1,speed/WALK_SPEED);
+  const run=Math.max(0,(speed-WALK_SPEED)/(RUN_SPEED-WALK_SPEED));
+  // Longer, less frantic steps for a fast run; keep contact excursion inside
+  // the fixed-leg envelope instead of stretching limbs or shuffling.
+  const step=.46+.15*walk+1.21*run;
+  const stance=run===0?.55-.045*walk:Math.min(.505-.32*run,.335/step);
+  const lift=.025+.01*walk+.075*run;
+  return {step,stance,lift};
+}
+export function stancePitch(t:number) {
+  return t < .22 ? -.15*(1-smooth(t/.22)) :
+    t>.68 ? .24*smooth((t-.68)/.32) : 0;
+}
 
 /** World coordinates are in metres. The avatar and its collision capsule share one jump. */
 export class Leap {
@@ -73,29 +120,38 @@ export class Sole {
   planted = false;
   private fromX = 0; private fromY = 0; private fromZ = 0;
   private fromYaw = 0;
+  private fromPitch = 0;
+  recovery = 0;
   constructor(side: number) { this.side = side; }
   set(x: number, y: number, z: number, yaw: number, planted: boolean) {
     this.x = this.fromX = x; this.y = this.fromY = y; this.z = this.fromZ = z;
     this.yaw = this.fromYaw = yaw;
-    this.pitch = 0;
+    this.pitch = this.fromPitch = 0;
     this.planted = planted;
+    this.recovery = 0;
   }
-  swing(x: number, y: number, z: number, yaw: number, t: number, lift: number) {
-    this.planted = false;
+  release() {
+    this.fromX=this.x; this.fromY=this.y; this.fromZ=this.z;
+    this.fromYaw=this.yaw; this.fromPitch=this.pitch;
+    this.planted=false;
+  }
+  swing(x: number, y: number, z: number, yaw: number, t: number, lift: number, landingPitch=-.15) {
+    if(this.planted)this.release();
     const u = smooth(t), arch = Math.sin(Math.PI*t);
     this.x = this.fromX + (x-this.fromX)*u;
     this.y = this.fromY + (y-this.fromY)*u + lift*arch*arch;
     this.z = this.fromZ + (z-this.fromZ)*u;
     this.yaw = this.fromYaw + arc(yaw-this.fromYaw)*u;
-    this.pitch = Math.min(.26,lift*2) * Math.sin(2*Math.PI*t)*arch*arch;
+    this.pitch = this.fromPitch+(landingPitch-this.fromPitch)*smooth(t);
   }
 }
 
 /** Track the planted ankle in world space. Each swing predicts its next contact from
- * the actual post-collision travel vector. Terrain queries run at touchdown only. */
+ * the actual post-collision travel vector. Ground height is verified at each contact. */
 export class GroundMotion {
   readonly feet = [new Sole(-1), new Sole(1)];
   phase = 0; pace = 0; air = 0; turn = 0;
+  bodyOffset = 0;
   enabled = false;
   private lastX = NaN; private lastZ = NaN;
   private moving = false;
@@ -117,12 +173,9 @@ export class GroundMotion {
     const moving = !reset && enabled && d > Math.max(.0001, .12*dt);
     const speed = moving ? d/dt : 0;
     this.pace += (Math.min(1,speed/RUN_SPEED)-this.pace)*(1-Math.exp(-15*dt));
-    // Longer steps and a calmer cadence read as a real stride. The planted
-    // foot stays within reach of the hip, so the boot rests on the ground.
-    // A walk stays grounded. A run adds a flight phase for a bigger stride.
-    const flight = Math.max(0, Math.min(1, (this.pace - .35) / .65));
-    const step = .68 + .85*this.pace + .15*flight;
-    const stance = .5 - .22*flight;
+    // Ground travel drives cadence; contact span is bounded by leg length.
+    // Walk has double support; sprint has a short flight interval.
+    const {step,stance,lift} = gaitProfile(this.pace);
     if (!enabled || reset || height) this.phase = 0;
     else if (moving) {
       // From rest the support foot starts under the hip, halfway through stance.
@@ -135,7 +188,7 @@ export class GroundMotion {
     else if (this.moving && !moving) this.settle = 0;
     this.settle = Math.min(1,this.settle+dt/.135);
     for (const foot of this.feet) {
-      const bx = x + foot.side*.173*fz, bz = z - foot.side*.173*fx;
+      const bx = x + foot.side*HERO_HALF_STANCE*fz, bz = z - foot.side*HERO_HALF_STANCE*fx;
       const t = (this.phase+(foot.side<0 ? .5 : 0))%1;
       const reach = Math.hypot(foot.x-bx,foot.z-bz);
       if (height > 0) {
@@ -146,28 +199,71 @@ export class GroundMotion {
         foot.set(bx,enabled?this.ground(bx,bz,base):base,bz,yaw,true);
         if (landed && enabled && !reset) contact=foot;
       } else if (!moving) {
-        if (this.moving) foot.set(foot.x,foot.y,foot.z,foot.yaw,false);
-        if (this.settle<1) foot.swing(bx,base,bz,yaw,this.settle,Math.min(.075,reach*.31));
-        else if (!foot.planted || reach>.001 || Math.abs(foot.y-base)>.29)
+        if (this.moving){foot.release();foot.recovery=0;}
+        if (this.settle<1) {
+          foot.swing(bx,this.ground(bx,bz,base),bz,yaw,this.settle,Math.min(.043,reach*.23),0);
+        } else if(foot.recovery>0) {
+          foot.recovery=Math.min(1,foot.recovery+dt/.14);
+          const py=this.ground(bx,bz,base);
+          if(foot.recovery>=1)foot.set(bx,py,bz,yaw,true);
+          else foot.swing(bx,py,bz,yaw,foot.recovery,.035,0);
+        } else if(!foot.planted) {
           foot.set(bx,this.ground(bx,bz,base),bz,yaw,true);
+        } else if ((reach>.035 || Math.abs(arc(yaw-foot.yaw))>.20 || Math.abs(foot.y-base)>.29)
+          &&this.feet[foot.side<0?1:0].planted) {
+          // A stationary pivot steps one boot at a time instead of spinning
+          // both planted soles over the pavement.
+          foot.release();foot.recovery=.001;
+        }
+      } else if (foot.recovery>0) {
+        // A sharp turn can make a planted foot unreachable. Lift/replant it
+        // rather than teleporting or dragging a still-planted foot.
+        foot.recovery=Math.min(1,foot.recovery+dt/.105);
+        const lead=Math.min(.14,step*stance*.5);
+        const px=bx+dx/d*lead,pz=bz+dz/d*lead;
+        const py=this.ground(px,pz,base);
+        if(foot.recovery>=1){
+          foot.set(px,py,pz,yaw,true);
+          foot.pitch=-.08;contact=foot;
+        }else foot.swing(px,py,pz,yaw,foot.recovery,lift,-.08);
       } else if (t < stance) {
-        if (!foot.planted || reach > .60 || Math.abs(foot.y-base)>.31) {
-          const advance = (stance-2*t)*step/d;
-          const px = bx + dx*advance, pz = bz + dz*advance;
-          if (!foot.planted) contact = foot;
-          foot.set(px,this.ground(px,pz,base),pz,yaw,true);
+        if (foot.planted && (reach>HERO_REACH || Math.abs(foot.y-base)>.29)) {
+          foot.release();foot.recovery=.001;
+        } else {
+          if (!foot.planted) {
+            const advance = (stance-2*t)*step/d;
+            const px = bx + dx*advance, pz = bz + dz*advance;
+            contact=foot;
+            foot.set(px,this.ground(px,pz,base),pz,yaw,true);
+          }
+          foot.pitch=stancePitch(t/stance);
         }
       } else {
-        if (!this.moving) foot.set(bx,base,bz,yaw,false);
         const lead = (1-t+stance*.5)*2*step/d;
-        foot.swing(bx+dx*lead,base,bz+dz*lead,yaw,(t-stance)/(1-stance),.09+.2*this.pace);
-        // During sudden direction changes, keep the swinging leg within reach.
+        const px=bx+dx*lead,pz=bz+dz*lead;
+        foot.swing(px,this.ground(px,pz,base),pz,yaw,(t-stance)/(1-stance),lift);
+        // Keep the swing inside the leg's envelope even during reversals.
         const reach = Math.hypot(foot.x-bx, foot.z-bz);
-        if (reach>.52) {
-          foot.x = bx+(foot.x-bx)*.52/reach;
-          foot.z = bz+(foot.z-bz)*.52/reach;
+        if (reach>HERO_REACH) {
+          foot.x = bx+(foot.x-bx)*HERO_REACH/reach;
+          foot.z = bz+(foot.z-bz)*HERO_REACH/reach;
         }
       }
+    }
+    // Only lower the pelvis as far as the current feet require. At midstance
+    // and at rest it returns to full height; there is no permanent crouch.
+    this.bodyOffset=0;
+    if(enabled && height===0){
+      const length=HERO_LEG_LENGTH-.004;
+      for(const foot of this.feet){
+        const bx=x+foot.side*HERO_HALF_STANCE*fz,bz=z-foot.side*HERO_HALF_STANCE*fx;
+        const ankle=ankleOffset(foot.pitch);
+        const reach=Math.hypot(foot.x+Math.sin(foot.yaw)*ankle.z-bx,
+          foot.z+Math.cos(foot.yaw)*ankle.z-bz);
+        const allowed=Math.sqrt(Math.max(0,length*length-reach*reach));
+        this.bodyOffset=Math.min(this.bodyOffset,foot.y+ankle.y+allowed-base-HERO_HIP_HEIGHT);
+      }
+      this.bodyOffset=Math.max(-.12,this.bodyOffset);
     }
     this.moving = moving;
     return contact;

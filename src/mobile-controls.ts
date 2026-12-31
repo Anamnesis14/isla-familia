@@ -1,10 +1,11 @@
 import { resolveStick } from './joystick-math';
 
-/** One-pointer, two-ring mobile stick. Inner ring walks; outer ring runs. */
+/** One-pointer, two-ring mobile stick. Inside walks; beyond the outer rim runs. */
 export class MobileControls {
   private axisX = 0;
   private axisY = 0;
   private running = false;
+  private runIntensity = 0;
   private activePointer: number | null = null;
   private readonly knob: HTMLElement;
   private readonly base: HTMLElement;
@@ -13,7 +14,7 @@ export class MobileControls {
     const root = document.createElement('div');
     root.className = 'mobile-ui';
     root.innerHTML = [
-      '<div class="stick-base" aria-label="Move inside the inner ring; push into the outer ring to run">',
+      '<div class="stick-base" aria-label="Walk inside the circle; push beyond the outer rim to run">',
       '<div class="stick-run-ring" aria-hidden="true"><span>RUN</span></div>',
       '<div class="stick-move-zone" aria-hidden="true"></div>',
       '<div class="stick-knob"></div>',
@@ -35,6 +36,7 @@ export class MobileControls {
       this.axisX = state.x;
       this.axisY = state.y;
       this.running = state.running;
+      this.runIntensity = state.runIntensity;
       base.classList.toggle('running', this.running);
       this.knob.style.transform = 'translate(' + state.knobX + 'px,' + state.knobY + 'px)';
     };
@@ -62,11 +64,13 @@ export class MobileControls {
 
   getMovement(): { x: number; y: number } { return { x: this.axisX, y: this.axisY }; }
   isRunning(): boolean { return this.running; }
+  getRunIntensity(): number { return this.runIntensity; }
 
   reset(): void {
     this.axisX = 0;
     this.axisY = 0;
     this.running = false;
+    this.runIntensity = 0;
     this.activePointer = null;
     this.knob.style.transform = 'translate(0px,0px)';
     this.base.classList.remove('running');
