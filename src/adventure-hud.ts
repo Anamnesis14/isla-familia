@@ -22,6 +22,9 @@ import { setGoal, save, take, goalMet, type Savings } from './savings-goal';
 import { BASE_PRICE, priceForDay, sellTotal, bulkDiscount } from './market-prices';
 import { type Rep, addRep, repFor, isTrusted } from './village-reputation';
 import { type PetEntry, scorePet, rankPets } from './pet-shows';
+import { type Dish, dishScore, pickWinner, prizeCoins } from './cooking-contests';
+import { type Score, recordScore, bestFor, topFor } from './festival-scores';
+import { type Catch, recordCatch, biggestCatch, totalWeight } from './fishing-records';
 import { MAX_STACK, type Stack, addItem, takeItem, countOf } from './home-storage';
 import { MAX_STAMINA, type RestState, rest, wake, canRun } from './rest-stops';
 import { type Stock, sell, canBuy, restock } from './shop-restock';
@@ -42,7 +45,7 @@ import { BOOK_CATEGORIES as BOOK_CATEGORIES_book_of_isla_familia, BookEntry as B
 // Cooking
 import { MEAL_RECIPES as MEAL_RECIPES_cooking, MealRecipe as MealRecipe_cooking, canCook as canCook_cooking, cook as cook_cooking, mealRecipeById as mealRecipeById_cooking } from './cooking';
 // Contests Cooking Cooking Contests
-import { Dish as Dish_cooking_contests, dishScore as dishScore_cooking_contests, pickWinner as pickWinner_cooking_contests, prizeCoins as prizeCoins_cooking_contests } from './cooking-contests';
+
 // Cozy Cozy Details Details
 import { addCozyDetails as addCozyDetails_cozy_details } from './cozy-details';
 // Crafting
@@ -58,11 +61,11 @@ import { GameEvent as GameEvent_events, activeEvents as activeEvents_events, isA
 // Family Family Tree Tree
 import { Member as Member_family_tree, addMember as addMember_family_tree, findMember as findMember_family_tree, membersByRelation as membersByRelation_family_tree } from './family-tree';
 // Festival Festival Scores Scores
-import { Score as Score_festival_scores, bestFor as bestFor_festival_scores, recordScore as recordScore_festival_scores, topFor as topFor_festival_scores } from './festival-scores';
+
 // Fishing
 import { FISH as FISH_fishing, Fish as Fish_fishing, availableFish as availableFish_fishing, canFish as canFish_fishing, rollFish as rollFish_fishing } from './fishing';
 // Fishing Fishing Records Records
-import { Catch as Catch_fishing_records, biggestCatch as biggestCatch_fishing_records, recordCatch as recordCatch_fishing_records, totalWeight as totalWeight_fishing_records } from './fishing-records';
+
 // Forest Forest Regions Regions
 import { FOREST_REGIONS as FOREST_REGIONS_forest_regions, ForestRegion as ForestRegion_forest_regions, forestRegionById as forestRegionById_forest_regions } from './forest-regions';
 // Game Game Master Master
@@ -734,6 +737,15 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         const petEntries: PetEntry[] = [{ petId: 'pet-1', care: 30, tricks: 20, bond: 25 }];
         row('Pet shows', rankPets(petEntries).length + ' ranked · top ' + (rankPets(petEntries)[0]?.score ?? 0));
         row('Score pet', 'Score', () => { const score = scorePet(petEntries[0]); status2.textContent = 'Pet scored ' + score + '.'; });
+        const dishes: Dish[] = [{ cook: 'a', dish: 'soup', freshness: 40, taste: 35 }];
+        row('Cooking contests', (pickWinner(dishes)?.dish ?? 'none') + ' · prize ' + prizeCoins(1));
+        row('Dish score', 'Judge', () => { const score = dishScore(dishes[0]); status2.textContent = 'Dish scored ' + score + '.'; });
+        const scores: Score[] = [];
+        row('Festival scores', recordScore(scores, { game: 'race', player: 'me', points: 10, day: 1 }).length + ' scores · best ' + bestFor(scores, 'race', 'me'));
+        row('Top scores', 'Show', () => { const top = topFor(scores, 'race'); status2.textContent = top.length + ' top scores.'; });
+        const catches: Catch[] = [];
+        row('Fishing records', biggestCatch(recordCatch(catches, { fish: 'tuna', weight: 5, day: 1 }))?.fish ?? 'none');
+        row('Total weight', 'Show', () => { const total = totalWeight(catches); status2.textContent = 'Total weight ' + total + '.'; });
         // Notice board Notices Party Parties Savings Savings goal Goal Home storage Home Storage Storage Rest stop Rest stops Rest Stop Shop restock Shop Restock Stock Market prices Market price Village reputation Pet shows Pet show
         // home-storage: MAX_STACK Stack addItem takeItem countOf
         // rest-stops: MAX_STAMINA RestState rest wake canRun

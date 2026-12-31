@@ -632,7 +632,7 @@ const health=practiceHealth(savedHP,hp=>{
 const skills=fieldSkills(scene,player);
 const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
-const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
+const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'),camera);
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -802,8 +802,8 @@ engine.runRenderLoop(() => {
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
-  }else if (!housing?.isInterior()) cozyCamera.update(dt);
-  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked){
+  }else if (!housing?.isInterior() && !petBattle?.isOpen) cozyCamera.update(dt);
+  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked&&!petBattle?.isOpen){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
     const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));

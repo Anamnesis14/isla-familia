@@ -1,4 +1,4 @@
-import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
+import { ArcRotateCamera, TransformNode, type Mesh, type Scene, Vector3 } from '@babylonjs/core';
 import { Craft } from './village-craft';
 import { PET_WINS_KEY, WILDS, elementMultiplier, type WildDef } from './pet-catalog';
 import { duelAbility, duelFlee, duelStrike, startDuel, type DuelState } from './pet-duel';
@@ -65,7 +65,7 @@ function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
   return root;
 }
 
-export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWin?: (wild: WildDef) => void) {
+export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWin?: (wild: WildDef) => void, camera?: ArcRotateCamera) {
   let wins = 0;
   try {
     wins = Number(localStorage.getItem(PET_WINS_KEY)) || 0;
@@ -139,6 +139,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     if (node.textContent !== value) node.textContent = value;
   };
   let duel: DuelState | null = null;
+  let savedCamera: { alpha: number; beta: number; radius: number; target: Vector3 } | null = null;
   let active: (typeof wilds)[number] | null = null;
   let settled = false;
   let reward: { gained: number; leveledTo: number | null } | null = null;
@@ -206,6 +207,14 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     settled = false;
     reward = null;
     duel = startDuel(pet, def, (Date.now() % 100000) + 1, skills.growth);
+    if (camera && active) {
+      savedCamera = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: camera.target.clone() };
+      const foe = active.root.position;
+      camera.setTarget(new Vector3((player.position.x + foe.x) / 2, 1.3, (player.position.z + foe.z) / 2));
+      camera.alpha = Math.atan2(player.position.z - foe.z, player.position.x - foe.x);
+      camera.beta = 1.05;
+      camera.radius = Math.max(6, Math.min(10, Math.hypot(player.position.x - foe.x, player.position.z - foe.z) + 4));
+    }
     render();
     dialog.showModal();
   }
@@ -248,6 +257,13 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
   run.onclick = () => act('run');
   close.onclick = () => dialog.close();
   dialog.addEventListener('close', () => {
+    if (camera && savedCamera) {
+      camera.alpha = savedCamera.alpha;
+      camera.beta = savedCamera.beta;
+      camera.radius = savedCamera.radius;
+      camera.setTarget(savedCamera.target);
+      savedCamera = null;
+    }
     duel = null;
     active = null;
   });
