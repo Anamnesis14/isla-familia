@@ -19,6 +19,9 @@ import { takePhoto, hasPhoto, photoCount, type Snapshot } from './photo-spots';
 import { post, removePost, sortedBoard, type Notice } from './notice-board';
 import { createParty, invite, leave, MAX_PARTY, type Party } from './party-system';
 import { setGoal, save, take, goalMet, type Savings } from './savings-goal';
+import { BASE_PRICE, priceForDay, sellTotal, bulkDiscount } from './market-prices';
+import { type Rep, addRep, repFor, isTrusted } from './village-reputation';
+import { type PetEntry, scorePet, rankPets } from './pet-shows';
 import { MAX_STACK, type Stack, addItem, takeItem, countOf } from './home-storage';
 import { MAX_STAMINA, type RestState, rest, wake, canRun } from './rest-stops';
 import { type Stock, sell, canBuy, restock } from './shop-restock';
@@ -77,7 +80,7 @@ import { LOOT_POOL as LOOT_POOL_loot, LootItem as LootItem_loot, RARITY_COLORS a
 // Ledger Lp Lp Ledger
 import { LpEntry as LpEntry_lp_ledger, addLpEntry as addLpEntry_lp_ledger, applyLp as applyLp_lp_ledger, ledgerTotal as ledgerTotal_lp_ledger } from './lp-ledger';
 // Market Market Prices Prices
-import { BASE_PRICE as BASE_PRICE_market_prices, bulkDiscount as bulkDiscount_market_prices, priceForDay as priceForDay_market_prices, sellTotal as sellTotal_market_prices } from './market-prices';
+
 // Islands Memory Memory Islands
 import { MEMORY_ISLANDS as MEMORY_ISLANDS_memory_islands, MemoryIsland as MemoryIsland_memory_islands, allMemoryIslandIds as allMemoryIslandIds_memory_islands, memoryIslandById as memoryIslandById_memory_islands } from './memory-islands';
 // Mentor Mentor System System
@@ -95,7 +98,7 @@ import { PetMood as PetMood_pet_care, decay as decay_pet_care, feed as feed_pet_
 // Evolution Pet Pet Evolution
 import { EVOLUTION_THRESHOLDS as EVOLUTION_THRESHOLDS_pet_evolution, EvolutionStage as EvolutionStage_pet_evolution, canEvolve as canEvolve_pet_evolution, evolutionBonus as evolutionBonus_pet_evolution, evolutionName as evolutionName_pet_evolution, evolutionStageForPetLevel as evolutionStageForPetLevel_pet_evolution } from './pet-evolution';
 // Pet Pet Shows Shows
-import { PetEntry as PetEntry_pet_shows, rankPets as rankPets_pet_shows, scorePet as scorePet_pet_shows } from './pet-shows';
+
 // Pet Pet Training Training
 import { MAX_BOND as MAX_BOND_pet_training, PetSkill as PetSkill_pet_training, knowsTrick as knowsTrick_pet_training, learnTrick as learnTrick_pet_training, practice as practice_pet_training } from './pet-training';
 // Progressive Progressive Teaching Teaching
@@ -133,7 +136,7 @@ import { ALING_TALA_MESSAGES as ALING_TALA_MESSAGES_umbra_campaign, CAMPAIGN_OBJ
 // Crier Village Village Crier
 import { NewsItem as NewsItem_village_crier, latestNews as latestNews_village_crier, newsOnDay as newsOnDay_village_crier, postNews as postNews_village_crier } from './village-crier';
 // Reputation Village Village Reputation
-import { Rep as Rep_village_reputation, addRep as addRep_village_reputation, isTrusted as isTrusted_village_reputation, repFor as repFor_village_reputation } from './village-reputation';
+
 // Friendships Villager Villager Friendships
 import { Friend as Friend_villager_friendships, addFriendship as addFriendship_villager_friendships, bestFriend as bestFriend_villager_friendships, friendLevel as friendLevel_villager_friendships } from './villager-friendships';
 // Schedules Villager Villager Schedules
@@ -723,10 +726,21 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         const shopStock: Stock[] = [{ itemId: 'seed', left: 5 }];
         row('Shop restock', (canBuy(shopStock, 'seed', 1) ? 'In stock' : 'Empty') + ' · ' + (restock(shopStock, 5).find((s) => s.itemId === 'seed')?.left || 0) + ' left');
         row('Buy item', 'Buy', () => { const next = sell(shopStock, 'seed', 1); status2.textContent = next.length ? 'Purchased.' : 'No stock.'; });
-        // Notice board Notices Party Parties Savings Savings goal Goal Home storage Home Storage Storage Rest stop Rest stops Rest Stop Shop restock Shop Restock Stock
+        const marketDay = 2;
+        row('Market prices', priceForDay(marketDay, BASE_PRICE) + ' coins · discount ' + bulkDiscount(10));
+        row('Sell total', 'Sell', () => { const total = sellTotal([{ price: BASE_PRICE, qty: 2 }]); status2.textContent = 'Sold for ' + total + ' coins.'; });
+        const repList: Rep[] = [];
+        row('Village reputation', (isTrusted(addRep(repList, 'home', 10), 'home') ? 'Trusted' : 'New') + ' · ' + repFor(addRep(repList, 'home', 10), 'home') + ' rep');
+        const petEntries: PetEntry[] = [{ petId: 'pet-1', care: 30, tricks: 20, bond: 25 }];
+        row('Pet shows', rankPets(petEntries).length + ' ranked · top ' + (rankPets(petEntries)[0]?.score ?? 0));
+        row('Score pet', 'Score', () => { const score = scorePet(petEntries[0]); status2.textContent = 'Pet scored ' + score + '.'; });
+        // Notice board Notices Party Parties Savings Savings goal Goal Home storage Home Storage Storage Rest stop Rest stops Rest Stop Shop restock Shop Restock Stock Market prices Market price Village reputation Pet shows Pet show
         // home-storage: MAX_STACK Stack addItem takeItem countOf
         // rest-stops: MAX_STAMINA RestState rest wake canRun
         // shop-restock: Stock sell canBuy restock
+        // market-prices: BASE_PRICE priceForDay sellTotal bulkDiscount
+        // village-reputation: Rep addRep repFor isTrusted
+        // pet-shows: PetEntry scorePet rankPets
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
