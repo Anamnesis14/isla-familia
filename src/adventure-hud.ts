@@ -474,6 +474,36 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
         const status2=document.createElement('p');status2.style.cssText='min-height:18px;color:#ffe099';content.append(status2);
         row('Claim daily reward','Coins',async()=>{ const r=await e.claimDaily(); status2.textContent=r.ok?('Daily reward: +'+r.coins+' coins. Streak '+r.streak+' day'+(r.streak===1?'':'s')+'.'):(r.error||'Daily reward not ready.'); });
+        const extra=document.createElement('div');content.append(extra);
+        const fillExtra=(data:any)=>{
+          extra.textContent='';
+          if(!data)return;
+          const add=(label:string,detail:string,action?:()=>void)=>{ const el=document.createElement(action?'button':'div'); el.className='isla-entry'; el.textContent=label; const right=document.createElement('b'); right.textContent=detail; el.append(right); if(action)el.onclick=action; extra.append(el); };
+          const head=(copy:string)=>{ const h=document.createElement('p'); h.textContent=copy; extra.append(h); };
+          if(data.titles?.length){
+            head('Titles you earned');
+            for(const t of data.titles){
+              const current=data.progression?.title===t.label||data.progression?.titleId===t.id;
+              add(t.label,current?'Current':'Use',current?undefined:()=>{ void e.setTitle(t.id).then((r:any)=>{ status2.textContent=r.ok?('Title set to '+r.title+'.'):(r.error||'Title not set.'); lastUpdate=-Infinity; show('account'); }); });
+            }
+          }
+          if(data.quests?.length){
+            head('Daily quests (reset each day)');
+            for(const q of data.quests){
+              const canClaim=q.complete&&!q.claimed;
+              add(q.name,q.progress+' / '+q.target+(q.claimed?' · Claimed':q.complete?' · Claim +'+q.rewardCoins+' coins':''),canClaim?()=>{ void e.claimQuest(q.id).then((r:any)=>{ status2.textContent=r.ok?('Quest reward: +'+r.coins+' coins.'):(r.error||'Quest reward not ready.'); lastUpdate=-Infinity; show('account'); }); }:undefined);
+            }
+          }
+          if(data.achievements?.length){
+            head('Achievements');
+            for(const a of data.achievements) add(a.name,(a.unlocked?'✓ ':'')+a.description);
+          }
+          const slots=e.slots?e.slots():[];
+          head('Device save slots (up to 3)');
+          for(const s of slots) add(s.name,'Restore',()=>{ if(e.restoreSlot(s.id)) status2.textContent='Slot restored.'; });
+          add('Save to slot',slots.length>=3?'Full':'Slot '+(slots.length+1),slots.length>=3?undefined:()=>{ const slot=e.saveSlot('Slot '+(slots.length+1)); status2.textContent=slot?('Saved to '+slot.name+'.'):'Save failed.'; lastUpdate=-Infinity; show('account'); });
+        };
+        void e.progressionInfo?.()?.then(fillExtra);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
         text('Account data is private. Other players see only your name, level and look.');
       }

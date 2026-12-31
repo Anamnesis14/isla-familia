@@ -1,5 +1,5 @@
 import { reserveBoat } from "./harbor.js";
-import { awardXp, claimDaily, progressionView } from "./progression.js";
+import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
 import {
   ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, EARNINGS, ENABLED_CURRENCIES,
@@ -51,7 +51,8 @@ function defaultPlayer(id, name, character, look) {
     x: 0, z: 18, lot: null, house: null, ownedHouses: [],
     furniture: [], friends: [], invites: [], visitor: "public",
     lastErrands: {}, lastHarvestAt: 0,
-    dailyStreak: 0, lastDailyDay: -1, lastXp: {}
+    dailyStreak: 0, lastDailyDay: -1, lastXp: {}, title: "",
+    dailyQuests: { day: -1, counts: {}, claimed: [] }
   };
 }
 
@@ -349,22 +350,38 @@ export class WorldRoom extends DurableObject {
       }
     }
 
-    // progression: server decides XP, level and the daily reward
+    // progression: server decides XP, level, titles, achievements, daily quests and the daily reward
     if (url.pathname === "/api/progression" && request.method === "GET") {
-      return json({ progression: progressionView(player), player });
+      const unlocked = syncAchievements(player);
+      if (unlocked.length) this.savePlayer(player);
+      return json({ progression: progressionView(player), player, titles: earnedTitles(player.level), achievements: achievementsView(player), quests: dailyQuestsView(player, now()) });
     }
     if (url.pathname === "/api/progression/earn" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const result = awardXp(player, String(body?.source || ""), body?.key, now());
       if (!result.ok) return result.retry ? json({ error: result.error }, 429) : err(result.error, 409);
       this.savePlayer(player);
-      return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, progression: progressionView(player), player });
+      return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, unlocked: result.unlocked || [], progression: progressionView(player), quests: dailyQuestsView(player, now()), achievements: achievementsView(player), player });
     }
     if (url.pathname === "/api/progression/daily" && request.method === "POST") {
       const result = claimDaily(player, now());
       if (!result.ok) return err(result.error, 409);
       this.savePlayer(player);
-      return json({ ok: true, coins: result.coins, streak: result.streak, wallet: { coins: player.coins, currencies: player.currencies }, player });
+      return json({ ok: true, coins: result.coins, streak: result.streak, wallet: { coins: player.coins, currencies: player.currencies }, progression: progressionView(player), player });
+    }
+    if (url.pathname === "/api/progression/title" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const result = chooseTitle(player, String(body?.titleId || ""));
+      if (!result.ok) return err(result.error, 409);
+      this.savePlayer(player);
+      return json({ ok: true, title: result.title, progression: progressionView(player), player });
+    }
+    if (url.pathname === "/api/progression/quests/claim" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const result = claimQuest(player, String(body?.id || ""), now());
+      if (!result.ok) return err(result.error, 409);
+      this.savePlayer(player);
+      return json({ ok: true, coins: result.coins, wallet: { coins: player.coins, currencies: player.currencies }, quests: dailyQuestsView(player, now()), progression: progressionView(player), player });
     }
 
     // economy buy

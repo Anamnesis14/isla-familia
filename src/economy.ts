@@ -1,4 +1,5 @@
 import { ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, validateExplorerName, validatePassword, normalizeQuantity, nameKey, type ItemDef, type HouseDesign } from './item-catalog';
+import { addSlot, touchSlot, type Slot } from './save-slots';
 
 export type Wallet = { coins: number; currencies: Record<string, number> };
 export type Equipment = { weapon?: string; armor?: string; tool?: string; accessory?: string };
@@ -11,7 +12,9 @@ export type PlayerProfile = {
   furniture?: Array<{ id: string; item: string; x: number; z: number; rot: number }>;
   friends?: string[]; invites?: string[]; guest?: boolean;
   dailyStreak?: number; lastDailyDay?: number; lastXp?: Record<string, number>;
+  title?: string; dailyQuests?: { day: number; counts: Record<string, number>; claimed: string[] };
 };
+type StoredSlot = Slot & { snapshot: { session: Session | null; wallet: Wallet; inventory: Inventory } };
 
 export type Session = { token: string; player: PlayerProfile };
 export type Inventory = Record<string, number>;
@@ -23,6 +26,7 @@ export type EconomyState = {
 const SESSION_KEY = 'isla-familia:session-v1';
 const WALLET_KEY = 'isla-familia:wallet-v1';
 const INVENTORY_KEY = 'isla-familia:inventory-v1';
+const SLOTS_KEY = 'isla-familia:save-slots-v1';
 
 function readJson<T>(key: string, fallback: T): T {
   try { const raw = localStorage.getItem(key); return raw ? JSON.parse(raw) as T : fallback; } catch { return fallback; }
@@ -211,6 +215,79 @@ export function createEconomy() {
         const data = (error as { data?: { error?: string } }).data;
         return { ok: false, coins: 0, streak: state.session.player.dailyStreak || 0, error: data?.error || (error instanceof Error ? error.message : 'Daily reward not ready.') };
       }
+    },
+    // Server progression summary: chosen title, earned titles, achievements and daily quests.
+    async progressionInfo(): Promise<{ progression: { level: number; xp: number; title: string; titleId?: string; nextXp: number; streak: number }; titles: Array<{ id: string; label: string; needLevel: number }>; achievements: Array<{ id: string; name: string; description: string; rewardCoins: number; rewardXp: number; unlocked: boolean }>; quests: Array<{ id: string; name: string; progress: number; target: number; rewardCoins: number; complete: boolean; claimed: boolean }> } | null> {
+      if (!state.session) return null;
+      try {
+        const data = await api<{ progression: any; player: PlayerProfile; titles?: any[]; achievements?: any[]; quests?: any[] }>('/api/progression', 'GET', undefined, state.session.token);
+        if (data.player) state.session.player = data.player;
+        persist(); notify();
+        return { progression: data.progression, titles: data.titles || [], achievements: data.achievements || [], quests: data.quests || [] };
+      } catch { return null; }
+    },
+    async setTitle(titleId: string): Promise<{ ok: boolean; title?: string; error?: string }> {
+      if (!state.session) return { ok: false, error: 'Not signed in.' };
+      try {
+        const data = await api<{ title: string; player: PlayerProfile }>('/api/progression/title', 'POST', { titleId }, state.session.token);
+        if (data.player) state.session.player = data.player;
+        persist(); notify();
+        return { ok: true, title: data.title };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, error: data?.error || (error instanceof Error ? error.message : 'Title not set.') };
+      }
+    },
+    async claimQuest(id: string): Promise<{ ok: boolean; coins: number; error?: string }> {
+      if (!state.session) return { ok: false, coins: 0, error: 'Not signed in.' };
+      try {
+        const data = await api<{ coins: number; wallet: Wallet; player: PlayerProfile }>('/api/progression/quests/claim', 'POST', { id }, state.session.token);
+        if (data.player) state.session.player = data.player;
+        if (data.wallet) state.wallet = data.wallet;
+        persist(); notify();
+        return { ok: true, coins: data.coins || 0 };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, coins: 0, error: data?.error || (error instanceof Error ? error.message : 'Quest reward not ready.') };
+      }
+    },
+    // Device save slots: up to 3 local profile snapshots on this browser.
+    slots(): Slot[] {
+      return readJson<StoredSlot[]>(SLOTS_KEY, []).map(({ id, name, updatedDay }) => ({ id, name, updatedDay }));
+    },
+    saveSlot(name: string): Slot | null {
+      const clean = String(name || '').trim().slice(0, 24) || 'Slot';
+      const stored = readJson<StoredSlot[]>(SLOTS_KEY, []);
+      const today = Math.floor(Date.now() / 86400000);
+      const snapshot = { session: state.session, wallet: state.wallet, inventory: state.inventory };
+      const existing = stored.find((s) => s.name.toLowerCase() === clean.toLowerCase());
+      if (existing) {
+        const touched = touchSlot([{ id: existing.id, name: existing.name, updatedDay: existing.updatedDay }], existing.id, today)[0];
+        const slot: StoredSlot = { ...touched, snapshot };
+        writeJson(SLOTS_KEY, stored.map((s) => (s.id === existing.id ? slot : s)));
+        return touched;
+      }
+      const id = globalThis.crypto?.randomUUID?.() || String(Date.now());
+      const base: Slot = { id, name: clean, updatedDay: today };
+      const slots = addSlot(stored, base);
+      if (!slots.some((s) => s.id === id)) return null;
+      writeJson(SLOTS_KEY, [...stored, { ...base, snapshot }]);
+      return base;
+    },
+    restoreSlot(id: string): boolean {
+      const stored = readJson<StoredSlot[]>(SLOTS_KEY, []);
+      const slot = stored.find((s) => s.id === id);
+      if (!slot) return false;
+      writeJson(SESSION_KEY, slot.snapshot?.session ?? null);
+      writeJson(WALLET_KEY, slot.snapshot?.wallet ?? { coins: 0, currencies: { coins: 0 } });
+      writeJson(INVENTORY_KEY, slot.snapshot?.inventory ?? {});
+      state.session = slot.snapshot?.session ?? null;
+      state.wallet = slot.snapshot?.wallet ?? { coins: 0, currencies: { coins: 0 } };
+      state.inventory = slot.snapshot?.inventory ?? {};
+      state.equipment = {};
+      notify();
+      try { if (typeof location !== 'undefined' && typeof location.reload === 'function') location.reload(); } catch { /* ignore */ }
+      return true;
     },
     async buy(itemId: string, qty = 1): Promise<boolean> {
       const def = ITEM_BY_ID[itemId]; if (!def) return false;

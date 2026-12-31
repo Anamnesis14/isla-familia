@@ -49,17 +49,117 @@ export function nextLevelXp(xp) {
   return next ? XP_THRESHOLDS[next[0]] : 0;
 }
 
+export const TITLE_CHOICES = TITLES.map(([needLevel, label]) => ({
+  id: label.toLowerCase().replace(/[^a-z0-9]+/g, "-"),
+  label,
+  needLevel
+}));
+
+export function earnedTitles(level) {
+  const lv = Math.max(1, Math.floor(Number(level) || 1));
+  return TITLE_CHOICES.filter((t) => t.needLevel <= lv);
+}
+
+// Pick one title the player has earned. Mutates the player.
+export function chooseTitle(player, id) {
+  const level = Math.max(1, Math.floor(Number(player.level) || 1));
+  const match = earnedTitles(level).find((t) => t.id === id);
+  if (!match) return { ok: false, error: "That title is not earned yet." };
+  player.title = match.id;
+  return { ok: true, title: match.label };
+}
+
 export function progressionView(player) {
   const xp = Math.max(0, Math.floor(Number(player.xp) || 0));
   const level = Math.max(levelForXp(xp), Math.floor(Number(player.level) || 1));
+  const chosen = earnedTitles(level).find((t) => t.id === player.title);
   return {
     level,
     xp,
-    title: titleForLevel(level),
+    title: chosen ? chosen.label : titleForLevel(level),
+    titleId: chosen ? chosen.id : "",
     nextXp: nextLevelXp(xp),
     streak: Math.max(0, Math.floor(Number(player.dailyStreak) || 0)),
     lastDailyDay: Number.isFinite(player.lastDailyDay) ? player.lastDailyDay : -1
   };
+}
+
+// Server-owned achievements. The server checks the player and pays rewards.
+export const ACHIEVEMENTS = [
+  { id: "first-steps", name: "First Steps", description: "Reach level 2.", rewardCoins: 20, rewardXp: 10, check: (p) => Math.max(1, Math.floor(Number(p.level) || 1)) >= 2 },
+  { id: "village-walker", name: "Village Walker", description: "Reach level 5.", rewardCoins: 40, rewardXp: 20, check: (p) => Math.max(1, Math.floor(Number(p.level) || 1)) >= 5 },
+  { id: "island-explorer", name: "Island Explorer", description: "Reach level 10.", rewardCoins: 80, rewardXp: 40, check: (p) => Math.max(1, Math.floor(Number(p.level) || 1)) >= 10 },
+  { id: "seven-villages", name: "Seven Villages", description: "Discover 7 places.", rewardCoins: 50, rewardXp: 25, check: (p) => Array.isArray(p.discovered) && p.discovered.length >= 7 },
+  { id: "home-owner", name: "Home Owner", description: "Claim a home plot.", rewardCoins: 50, rewardXp: 25, check: (p) => p.lot !== null && p.lot !== undefined },
+  { id: "first-friend", name: "First Friend", description: "Add a friend.", rewardCoins: 30, rewardXp: 15, check: (p) => Array.isArray(p.friends) && p.friends.length >= 1 }
+];
+
+// Unlock any new achievements and pay their rewards. Mutates the player.
+export function syncAchievements(player) {
+  if (!Array.isArray(player.achievements)) player.achievements = [];
+  const unlocked = [];
+  for (const a of ACHIEVEMENTS) {
+    if (player.achievements.includes(a.id)) continue;
+    if (!a.check(player)) continue;
+    player.achievements.push(a.id);
+    player.coins = Math.max(0, Math.floor(Number(player.coins) || 0)) + a.rewardCoins;
+    if (player.currencies) player.currencies.coins = player.coins;
+    player.xp = Math.max(0, Math.floor(Number(player.xp) || 0)) + a.rewardXp;
+    player.level = Math.min(MAX_LEVEL, Math.max(1, Math.floor(Number(player.level) || 1), levelForXp(player.xp)));
+    unlocked.push(a.id);
+  }
+  return unlocked;
+}
+
+export function achievementsView(player) {
+  const got = Array.isArray(player.achievements) ? player.achievements : [];
+  return ACHIEVEMENTS.map((a) => ({
+    id: a.id, name: a.name, description: a.description,
+    rewardCoins: a.rewardCoins, rewardXp: a.rewardXp, unlocked: got.includes(a.id)
+  }));
+}
+
+// Daily quests. Progress counts XP sources for the UTC day. Rewards are coins.
+export const DAILY_QUESTS = [
+  { id: "harvest-3", name: "Harvest 3 crops", source: "garden-harvest", target: 3, rewardCoins: 20 },
+  { id: "fish-2", name: "Catch 2 fish", source: "fishing-catch", target: 2, rewardCoins: 25 },
+  { id: "errands-2", name: "Finish 2 errands", source: "errand-vendor", target: 2, rewardCoins: 30 }
+];
+
+function questDay(player, at) {
+  const day = Math.floor(at / DAY_MS);
+  if (!player.dailyQuests || player.dailyQuests.day !== day) player.dailyQuests = { day, counts: {}, claimed: [] };
+  if (!player.dailyQuests.counts) player.dailyQuests.counts = {};
+  if (!Array.isArray(player.dailyQuests.claimed)) player.dailyQuests.claimed = [];
+  return player.dailyQuests;
+}
+
+export function recordDailyQuest(player, source, at) {
+  const q = questDay(player, at);
+  q.counts[source] = Math.max(0, Math.floor(Number(q.counts[source]) || 0)) + 1;
+}
+
+export function dailyQuestsView(player, at) {
+  const q = questDay(player, at);
+  return DAILY_QUESTS.map((dq) => {
+    const progress = Math.min(dq.target, Math.max(0, Math.floor(Number(q.counts[dq.source]) || 0)));
+    return {
+      id: dq.id, name: dq.name, progress, target: dq.target, rewardCoins: dq.rewardCoins,
+      complete: progress >= dq.target, claimed: q.claimed.includes(dq.id)
+    };
+  });
+}
+
+// Claim a finished daily quest once. Mutates the player.
+export function claimQuest(player, id, at) {
+  const quest = dailyQuestsView(player, at).find((q) => q.id === id);
+  if (!quest) return { ok: false, error: "Unknown quest." };
+  if (!quest.complete) return { ok: false, error: "Quest is not complete yet." };
+  if (quest.claimed) return { ok: false, error: "Quest reward already claimed." };
+  questDay(player, at).claimed.push(id);
+  player.coins = Math.max(0, Math.floor(Number(player.coins) || 0)) + quest.rewardCoins;
+  if (player.currencies) player.currencies.coins = player.coins;
+  return { ok: true, coins: quest.rewardCoins };
 }
 
 // Add XP for one known source. Mutates the player. Returns a result object.
@@ -81,7 +181,9 @@ export function awardXp(player, source, key, at) {
   const before = Math.max(1, Math.floor(Number(player.level) || 1));
   player.xp = Math.max(0, Math.floor(Number(player.xp) || 0)) + rule.xp;
   player.level = Math.min(MAX_LEVEL, Math.max(before, levelForXp(player.xp)));
-  return { ok: true, xp: rule.xp, level: player.level, leveledUp: player.level > before };
+  recordDailyQuest(player, source, at);
+  const unlocked = syncAchievements(player);
+  return { ok: true, xp: rule.xp, level: player.level, leveledUp: player.level > before, unlocked };
 }
 
 // Claim the daily reward. One claim per UTC day. Mutates the player.
