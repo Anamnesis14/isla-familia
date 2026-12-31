@@ -790,7 +790,7 @@ engine.runRenderLoop(() => {
   trail?.update(dt);
   petBattle?.update(dt,player.position);
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
-  animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0);
+  animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;
@@ -877,3 +877,4 @@ engine.runRenderLoop(() => {
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
+

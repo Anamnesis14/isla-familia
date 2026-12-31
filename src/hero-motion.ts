@@ -5,6 +5,7 @@ export type MotionAction={kind:string;progress:number};
 export type MotionInput={speed:number;turn:number;air:number;seat:number;phase:number;mode:MotionMode;action?:MotionAction};
 export type HeroMotionFrame=MotionInput & {
   pace:number; trail:number; sway:number; hairPitch:number; hairRoll:number;
+  equipment:number; equipmentActive:boolean;
 };
 const clamp=(v:number,lo:number,hi:number)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):0;
 export const actionPulse=(t:number)=>Math.sin(Math.PI*clamp(t,0,1));
@@ -24,9 +25,10 @@ class Spring {
   }
 }
 export class HeroSecondaryMotion {
-  readonly frame:HeroMotionFrame={speed:0,turn:0,air:0,seat:0,phase:0,mode:'land',pace:0,trail:0,sway:0,hairPitch:0,hairRoll:0};
+  readonly frame:HeroMotionFrame={speed:0,turn:0,air:0,seat:0,phase:0,mode:'land',pace:0,trail:0,sway:0,hairPitch:0,hairRoll:0,equipment:0,equipmentActive:false};
   private trail=new Spring();private sway=new Spring();
   private hairPitch=new Spring();private hairRoll=new Spring();
+  private equipmentHold=0;
   update(delta:number,input:MotionInput){
     const dt=clamp(delta,0,.1),f=this.frame;
     const speed=clamp(input.speed,0,12),turn=clamp(input.turn,-6,6);
@@ -43,6 +45,13 @@ export class HeroSecondaryMotion {
     f.hairRoll=this.hairRoll.advance(dt,-turn*.043,78,13,-.28,.28);
     f.speed=speed;f.turn=turn;f.air=air;f.seat=seat;
     f.phase=Number.isFinite(input.phase)?input.phase:0;f.mode=input.mode;f.action=input.action;
+    // Combat draws equipment; noncombat emotes and movement never do.
+    // A brief recovery keeps consecutive attacks from repeatedly holstering.
+    const available=input.mode==='land' && air<.18;
+    const wants=available && ['attack','defend','cast'].includes(input.action?.kind??'');
+    this.equipmentHold=wants?.20:available?Math.max(0,this.equipmentHold-dt):0;
+    f.equipmentActive=available && (wants||this.equipmentHold>0);
+    f.equipment=clamp(f.equipment+(f.equipmentActive?dt/.13:-dt/(available?.24:.12)),0,1);
     return f;
   }
 }
@@ -70,11 +79,28 @@ export function heroArmPose(role:string,side:number,held:boolean,f:HeroMotionFra
   }
   return null;
 }
+/** Local back sockets: the long gear lies diagonally, above the knees,
+ * outside of the mantle. Quivers remain mounted separately. Twin ninja
+ * blades cross, with a shallow depth stagger so their meshes cannot overlap. */
+export function equipmentBackPose(role:string,side:number,female:boolean,trail=0){
+  const s=side<0?-1:1;
+  const cloth=clamp(trail,0,.46);
+  if(role==='ninja')return {x:s*.07,y:1.10,z:-.31-(s>0?.055:0),pitch:0,yaw:0,roll:-s*.86};
+  if(role==='sword')return {x:s*.075,y:1.26,z:-.47-cloth*.40,pitch:.06,yaw:0,roll:-s*.78};
+  if(role==='archer')return {x:s*.13,y:1.06,z:-.49-cloth*.38,pitch:.03,yaw:0,roll:-s*.94};
+  if(role==='prince'||role==='king'&&female)
+    return {x:s*.13,y:1.10,z:-.43-cloth*.35,pitch:.05,yaw:0,roll:-s*.45};
+  return {x:s*.11,y:1.07,z:-.48-cloth*.41,pitch:.04,yaw:0,roll:-s*1.0};
+}
+export function equipmentDrawBlend(progress:number){
+  const t=clamp(progress,0,1);
+  return t*t*(3-2*t);
+}
 /** Grip location follows the rig; rotation remains limited to a plausible wrist
  * range. Long downward tips cant outwards when the hand approaches the floor. */
 export function equipmentPose(role:string,side:number,f:HeroMotionFrame,gripHeight:number){
   const kind=f.action?.kind,t=clamp(f.action?.progress??0,0,1),e=actionPulse(t);
-  const length=role==='sword'?.87:role==='archer'?.87:role==='wizard'||role==='king'?.86:.24;
+  const length=role==='sword'?.87:role==='ninja'?.78:role==='archer'?.87:role==='wizard'||role==='king'?.86:.24;
   const stride=Math.sin(f.phase*Math.PI*2);
   const floorPitch=Math.acos(clamp((gripHeight-.025)/length,0,1));
   let pitch=.05+f.pace*.18+f.air*.14,roll=side*(.07+.10*f.pace),yaw=side*(.08+f.pace*.06*stride);
@@ -100,3 +126,4 @@ export function mountGait(weight:number,speed:number,delta:number){
   if(Math.abs(target-blend)<.001)blend=target;
   return {blend,ratio:v<.12?0:clamp(.55+v*.19,.6,1.9)};
 }
+

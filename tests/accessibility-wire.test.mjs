@@ -7,7 +7,7 @@ const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf
 test('game settings import and use the accessibility module', () => {
   const settings = read('src/game-settings.ts');
   const css = read('src/adventure-hud.css');
-  assert.ok(settings.includes("from './accessibility'"));
+  assert.ok(settings.includes("from './accessibility.ts'"));
   assert.ok(settings.includes('DEFAULT_A11Y'));
   assert.ok(settings.includes('updateA11y'));
   assert.ok(settings.includes('clampTextScale'));
