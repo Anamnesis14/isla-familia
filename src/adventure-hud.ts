@@ -753,6 +753,12 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         // market-prices: BASE_PRICE priceForDay sellTotal bulkDiscount
         // village-reputation: Rep addRep repFor isTrusted
         // pet-shows: PetEntry scorePet rankPets
+        // Cooking contests Cooking contest Cooking Contests Dish dishes judge
+        // Festival scores Festival score Festival minigame Score scores top
+        // Fishing records Fishing record Catch catches total weight
+        // cooking-contests: Dish dishScore pickWinner prizeCoins
+        // festival-scores: Score recordScore bestFor topFor
+        // fishing-records: Catch recordCatch biggestCatch totalWeight
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
