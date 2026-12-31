@@ -1,5 +1,5 @@
 /** Cruise speeds in metres per second, shared by input and animation. */
-export const WALK_SPEED = 2.4;
+export const WALK_SPEED = 3;
 export const RUN_SPEED = 8.5;
 export const DASH_SPEED = 12;
 
@@ -18,12 +18,32 @@ export function ankleOffset(pitch: number) {
   return {y:HERO_ANKLE_HEIGHT*cos+edge*sin,
     z:HERO_ANKLE_HEIGHT*sin+edge*(1-cos)};
 }
+/** Correct the tiny remaining reach error after the actual torso banks. */
+export function hipReachCorrection(x:number,y:number,z:number,sole:Sole) {
+  const a=ankleOffset(sole.pitch);
+  const horizontal=Math.hypot(sole.x+Math.sin(sole.yaw)*a.z-x,
+    sole.z+Math.cos(sole.yaw)*a.z-z);
+  const allowed=Math.sqrt(Math.max(0,(HERO_LEG_LENGTH-.002)**2-horizontal*horizontal));
+  return Math.min(0,sole.y+a.y+allowed-y);
+}
 export function fixedLegDistance(distance:number) {
   return Math.max(.012, Math.min(HERO_LEG_LENGTH, distance));
 }
+/** The same speed mapping drives movement and the gait. Walk reaches its
+ * brisk cruise before the rim, then run is proportional to outside travel. */
+export function groundCruise(runIntensity:number) {
+  return WALK_SPEED+(RUN_SPEED-WALK_SPEED)*Math.max(0,Math.min(1,runIntensity));
+}
 export function gaitProfile(pace:number) {
-  const run = Math.max(0, Math.min(1,(pace-.30)/.70));
-  return {step:.57+.78*run, stance:.54-.31*run, lift:.035+.093*run};
+  const speed=Math.max(0,Math.min(RUN_SPEED,pace*RUN_SPEED));
+  const walk=Math.min(1,speed/WALK_SPEED);
+  const run=Math.max(0,(speed-WALK_SPEED)/(RUN_SPEED-WALK_SPEED));
+  // Longer, less frantic steps for a fast run; keep contact excursion inside
+  // the fixed-leg envelope instead of stretching limbs or shuffling.
+  const step=.46+.15*walk+1.21*run;
+  const stance=run===0?.55-.045*walk:Math.min(.505-.32*run,.335/step);
+  const lift=.025+.01*walk+.075*run;
+  return {step,stance,lift};
 }
 export function stancePitch(t:number) {
   return t < .22 ? -.15*(1-smooth(t/.22)) :
