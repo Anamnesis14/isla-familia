@@ -527,12 +527,12 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       const floor = pose==='land' ? gait.sample(at.x,at.z,at.y-1.01-leap.height) : at.y-1.01;
       const foot = gait.advance(dt,at.x,floor,at.z,player.rotation.y,
         free && !flying,leap.height,turnNow);
-      const stride = free ? .15*gait.pace : 0;
+      const stride = free ? .075*gait.pace : 0;
       const cycle = gait.phase*2*Math.PI;
-      const sway = free ? Math.sin(cycle)*.03*gait.pace : 0;
-      // A light crouch keeps the knees bent, so the planted boots reach the
-      // full stride length instead of floating. It bobs twice per cycle.
-      const bounce = free ? -(.085+.02*Math.cos(2*cycle))*Math.min(1,gait.pace*6) : 0;
+      const sway = free ? Math.sin(cycle)*.016*gait.pace : 0;
+      // Fixed leg lengths and reach-based pelvis height, not a forced crouch.
+      const groundedGait=free&&gait.enabled&&leap.height===0;
+      const bounce = groundedGait ? gait.bodyOffset : 0;
       if (foot && groundShadow) {
         stepCount++;
         const surface = surfaceProbe?.(foot.x,foot.y,foot.z) ?? 'grass';
@@ -541,7 +541,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
         puffDust(foot.x,foot.y+.05,foot.z,size,motion==='run'?.52:.34,surface);
       }
       // Bank into turns and settle with a small dip when a step stops.
-      const bank=free?Math.max(-.2,Math.min(.2,-turnNow*(motion==='run'?.03:motion==='walk'?.045:0))):0;
+      const bank=free?Math.max(-.09,Math.min(.09,-turnNow*(motion==='run'?.02:motion==='walk'?.018:0))):0;
       const free2=pose==='land'&&!actionGroup&&!procAction;
       const grounded=pose==='land';
       const brake=brakeHold>0&&free2&&grounded?-Math.sin((1-brakeHold/.22)*Math.PI)*.16*brakeK:0;
@@ -550,7 +550,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       pivot.rotation.z+=(moodZ+sway+bank+seatedMotion.roll-pivot.rotation.z)*(1-Math.exp(-7*dt));
       // Wings lift the feet off the ground, with a slow bob while hovering.
       const lift=flying?(hovering?.17+.03*Math.sin(time*2.1):.05):0;
-      pivot.position.y=(swimming?.08*Math.sin(time*4):lift)-.42*seatedMotion.seat+seatedMotion.bob+moodY+bounce-leap.compression+Math.max(-.085,Math.min(.06,dip));
+      pivot.position.y=(swimming?.08*Math.sin(time*4):lift)-.42*seatedMotion.seat+seatedMotion.bob+(groundedGait?0:moodY)+bounce-leap.compression+(groundedGait?0:Math.max(-.085,Math.min(.06,dip)));
       if(groundShadow){
         const grounded=pose==='land';
         // Rides carry their own contact point; a passenger shadow floating

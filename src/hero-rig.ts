@@ -1,8 +1,8 @@
 import { Bone, Matrix, Mesh, Quaternion, Skeleton, TransformNode, Vector3, VertexBuffer } from '@babylonjs/core';
 import { hipHeight } from './hero-tailoring';
-import type { Sole } from './locomotion';
+import { ankleOffset, fixedLegDistance, HERO_ANKLE_HEIGHT, type Sole } from './locomotion';
 
-const ankle = .145;
+const ankle = HERO_ANKLE_HEIGHT;
 const down = Vector3.Down();
 const identity = Quaternion.Identity();
 
@@ -30,8 +30,10 @@ export function bindLimb(mesh: Mesh, arm: boolean, rig: Skeleton) {
   for (let i=0;i<count;i++) {
     const depth = -positions[3*i+1];
     const boot = !arm && depth > .49;
-    const region = boot ? .56 : half;
-    const spread = arm ? .059 : boot ? .066 : .109;
+    // Shin armour follows the shin; only the ankle seam blends into
+    // the boot. Previously the ankle animated half of the shin guard.
+    const region = boot ? hipHeight-ankle : half;
+    const spread = arm ? .059 : boot ? .048 : .076;
     const t = Math.max(0,Math.min(1,.5+(depth-region)/(2*spread)));
     const w = t*t*(3-2*t);
     indices[i*4] = offset + Number(boot);
@@ -69,17 +71,21 @@ export function bindLimb(mesh: Mesh, arm: boolean, rig: Skeleton) {
   }
   function plant(sole: Sole, inverse: Matrix, inverseRotation: Quaternion) {
     if (!foot) return;
-    end.set(sole.x,sole.y+ankle,sole.z);
+    const offset=ankleOffset(sole.pitch);
+    end.set(sole.x+Math.sin(sole.yaw)*offset.z,sole.y+offset.y,
+      sole.z+Math.cos(sole.yaw)*offset.z);
     Vector3.TransformCoordinatesToRef(end,inverse,end);
     end.subtractInPlace(mesh.position);
     end.x -= pivot;
-    const distance = Math.max(.001,end.length());
-    end.scaleToRef(1/distance,axis);
+    const requested = end.length();
+    if(requested<1e-6)axis.copyFrom(down);
+    else end.scaleToRef(1/requested,axis);
+    const distance=fixedLegDistance(requested);
+    axis.scaleToRef(distance,end);
     // Analytic two-link IK. Project the forward knee pole into the bend plane.
     knee.set(-axis.x*axis.z,-axis.y*axis.z,1-axis.z*axis.z);
     if (knee.lengthSquared()<1e-6) knee.set(0,1,0);
-    const length = Math.max(half+.002,distance*.5);
-    const rise = Math.sqrt(Math.max(0,length*length-.25*distance*distance));
+    const rise = Math.sqrt(Math.max(0,half*half-.25*distance*distance));
     knee.normalize().scaleInPlace(rise);
     end.scaleToRef(.5,axis);
     knee.addInPlace(axis);
@@ -87,7 +93,7 @@ export function bindLimb(mesh: Mesh, arm: boolean, rig: Skeleton) {
     Quaternion.FromUnitVectorsToRef(down,knee.normalize(),a);
     Quaternion.FromUnitVectorsToRef(down,end.normalize(),b);
     upper.setRotationQuaternion(a);
-    lower.setPosition(link.set(0,-length,0));
+    lower.setPosition(link.set(0,-half,0));
     a.conjugateToRef(delta);
     delta.multiplyToRef(b,local);
     lower.setRotationQuaternion(local);
