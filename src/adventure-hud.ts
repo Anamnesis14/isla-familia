@@ -13,6 +13,9 @@ import { addFriend, removeFriend, MAX_FRIENDS, type Friend } from './friends';
 import { foundInGroup, groupProgress, type Entry } from './collections';
 import { unreadCount, type Mail } from './mail-inbox';
 import { canGift, sendGift, DAILY_GIFT_LIMIT, MIN_GIFT, giftsToday, type Gift } from './gifts';
+import { cleanText, makeReport, setStatus, openCount, type Report } from './feedback';
+import { canVisit, addGuest, removeGuest, type VisitRule } from './house-visitors';
+import { takePhoto, hasPhoto, photoCount, type Snapshot } from './photo-spots';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -561,6 +564,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           const next = sendGift(sentGifts, { from: p.name, to: 'friend', coins: MIN_GIFT, day: today });
           status2.textContent = next.length > sentGifts.length ? 'Gift sent.' : 'Could not send gift.';
         });
+        const feedbackReports: Report[] = [];
+        row('Feedback', openCount(feedbackReports) + ' open reports');
+        row('Send feedback', 'Report', () => {
+          const report = makeReport('feedback-1', cleanText('Thanks for playing', 400), today);
+          if (report) { const next = setStatus(feedbackReports, report.id, 'read'); status2.textContent = 'Feedback ' + report.status + ' · ' + next.length + ' reports.'; }
+          else status2.textContent = 'Feedback text is empty.';
+        });
+        const visitRule: VisitRule = { owner: p.name, allow: true, guests: [] };
+        row('House visitors', (canVisit(visitRule, 'guest') ? 'Open' : 'Closed') + ' · ' + addGuest(visitRule, 'guest').guests.length + ' guests');
+        row('Block guest', 'Remove', () => { const next = removeGuest(visitRule, 'guest'); status2.textContent = next.guests.includes('guest') ? 'Guest kept.' : 'Guest removed.'; });
+        const photoList: Snapshot[] = [];
+        row('Photo spots', photoCount(photoList, []) + ' collected');
+        row('Take photo', 'Snap', () => { const next = takePhoto(photoList, 'spot-1', today); status2.textContent = hasPhoto(next, 'spot-1') ? 'Photo saved.' : 'Photo skipped.'; });
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
