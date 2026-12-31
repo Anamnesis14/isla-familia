@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { HeroSecondaryMotion, heroArmPose, equipmentPose, actionPulse, mountGait } from '../src/hero-motion.ts';
+import { HeroSecondaryMotion, heroArmPose, equipmentPose, equipmentBackPose, equipmentDrawBlend, swordHipPose, freeArmPose, actionPulse, mountGait } from '../src/hero-motion.ts';
 
 test('secondary motion follows actual speed, acceleration and turning at 20–120 FPS',()=>{
   const runs=[20,30,60,120].map(hz=>{
@@ -79,4 +79,77 @@ test('the live avatar feeds actual carrier motion into the grip and cloth, and d
   assert.match(read('src/expedition.ts'),/farmHorse\.settle\(dt\)/);
   assert.match(read('src/mount-controller.ts'),/if\(ready&&!mounted&&gaitBlend>0\)animate\(dt\)/);
   assert.doesNotMatch(read('src/wizard.ts'),/weapon\.rotation\.y=et\*9/);
+});
+
+
+test('equipment remains on the back through exploration, running, emotes and transit',()=>{
+  for(const mode of ['land','ride','swim','dive']) {
+    const m=new HeroSecondaryMotion();
+    for(let i=0;i<90;i++) {
+      const frame=m.update(1/30,{mode,speed:8.5,turn:2,air:0,seat:Number(mode==='ride'),phase:i/30,
+        action:{kind:['wave','dance','interact','fish','celebrate'][i%5],progress:.5}});
+      assert.equal(frame.equipment,0);
+      assert.equal(frame.equipmentActive,false);
+    }
+  }
+});
+test('combat draws, repeated attacks hold, and recovery smoothly stows at any frame rate',()=>{
+  for(const hz of [20,30,60,120]){
+    const m=new HeroSecondaryMotion(),base={mode:'land',speed:0,turn:0,air:0,seat:0,phase:0};
+    for(const kind of ['attack','defend','cast']){
+      for(let i=0;i<Math.ceil(hz*.16);i++)m.update(1/hz,{...base,action:{kind,progress:.5}});
+      assert.equal(m.frame.equipment,1);
+      // Neither brief gaps between consecutive blows nor turning drop the weapon.
+      for(let i=0;i<Math.floor(hz*.12);i++)m.update(1/hz,base);
+      assert.equal(m.frame.equipment,1);
+      for(let i=0;i<Math.ceil(hz*.5);i++)m.update(1/hz,base);
+      assert.equal(m.frame.equipment,0);
+      assert.equal(m.frame.equipmentActive,false);
+    }
+  }
+});
+test('boarding, swimming or leaping cancels equipment draw even during a combat action',()=>{
+  for(const mode of ['ride','swim','dive','land']){
+    const m=new HeroSecondaryMotion(),base={mode:'land',speed:0,turn:0,air:0,seat:0,phase:0,action:{kind:'attack',progress:.5}};
+    for(let i=0;i<12;i++)m.update(1/60,base);
+    assert.equal(m.frame.equipment,1);
+    for(let i=0;i<12;i++)m.update(1/60,{...base,mode,air:mode==='land'?1:0});
+    assert.equal(m.frame.equipment,0);
+  }
+});
+test('class-specific back sockets keep gear above ground and behind the body',()=>{
+  for(const role of ['wizard','archer','king','prince','ninja'])
+    for(const female of [false,true])for(const side of [-1,1])for(const trail of [0,.2,.46]){
+      const b=equipmentBackPose(role,side,female,trail);
+      assert.ok(b.z<-.28&&b.y>=1 && b.y<=1.3 && Math.sign(b.x)===side);
+      assert.ok(Object.values(b).every(Number.isFinite));
+      const length=role==='prince'||role==='king'&&female?.35:role==='ninja'?.77:role==='archer'||role==='sword'?.88:1;
+      assert.ok(b.y-length*Math.abs(Math.cos(b.roll))>.25,'long equipment cannot reach the ground');
+      assert.ok(Math.abs(b.roll)<=1.05);
+    }
+  const l=equipmentBackPose('ninja',-1,false),r=equipmentBackPose('ninja',1,false);
+  assert.ok(l.roll*r.roll<0 && Math.abs(l.z-r.z)>.05);
+  assert.equal(equipmentDrawBlend(0),0);
+  assert.equal(equipmentDrawBlend(.5),.5);
+  assert.equal(equipmentDrawBlend(1),1);
+});
+
+test('male and female sword hip mounts stay on the anatomical right and clear the floor',()=>{
+  for(const female of [false,true]){
+    const hip=swordHipPose(female);
+    assert.ok(hip.x<-.20&&hip.x>-.30,'right hip, not a left-side or behind-body socket');
+    assert.ok(hip.y>1.1&&hip.y<1.22&&Math.abs(hip.z)<.10);
+    assert.ok(hip.y-.89*Math.cos(hip.pitch)*Math.cos(hip.roll)>.35);
+  }
+  const {x:male}=swordHipPose(false),{x:female}=swordHipPose(true);
+  assert.ok(male<female,'female belt follows the narrower waist');
+});
+test('elbows flex naturally with running speed, without becoming stiff or sharply folded',()=>{
+  for(const side of [-1,1])for(const swing of [-1,0,1]){
+    const walk=freeArmPose(3/8.5,swing,0,side),run=freeArmPose(1,swing,0,side);
+    assert.ok(walk.bend>.30&&walk.bend<.5);
+    assert.ok(run.bend>walk.bend+.20&&run.bend<1);
+    assert.ok(Math.sign(run.x)===side&&Math.abs(run.z)<1.2);
+  }
+  assert.ok(freeArmPose(0,0,0,1).bend<.2);
 });

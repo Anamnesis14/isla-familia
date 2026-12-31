@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 test('auto resolution respects saved quality and resets on pauses', () => {
 const elements=new Map();
 const el=id=>{
- if (!elements.has(id)) elements.set(id,{dataset:{},classList:{toggle(){}},appendChild(){},addEventListener(event,fn){this[event]=fn},querySelector:el});
+ if (!elements.has(id)) elements.set(id,{dataset:{},style:{setProperty(){}},classList:{toggle(){}},appendChild(){},addEventListener(event,fn){this[event]=fn},querySelector:el});
  return elements.get(id)
 };
 let saved,now=100;
@@ -37,3 +37,4 @@ choice.value='balanced';choice.change();
 seconds(10,4);game.resetSampling();now+=30000;seconds(10,4);
 assert.equal(game.getQuality(),'balanced');
 });
+

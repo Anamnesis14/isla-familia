@@ -85,7 +85,7 @@ export const CHARACTER_OPTIONS: CharacterOption[] = [
  */
 export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):{
   gait: GroundMotion;
-  update:(motion:Motion,dt:number,speed?:number,turn?:number)=>void; setPose:(next:TravelPose,strike:number)=>void;
+  update:(motion:Motion,dt:number,speed?:number,turn?:number)=>void; setPose:(next:TravelPose,strike:number,guarding?:boolean)=>void;
   setCharacter:(key:string)=>void; getCharacter:()=>AvatarChoice; ready:()=>Promise<void>;
   setLook:(next:unknown)=>void; getLook:()=>CharacterLook; playAction:(name:CharacterAction)=>boolean;
   setStepHandler:(fn:(surface:FootSurface,running:boolean)=>void)=>void;
@@ -133,7 +133,7 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
   const groundShadow=contactShadow(scene,'look contact shadow',1.44,.95);
   groundShadow.parent=player;
   groundShadow.position.y=-1;
-  let pose:TravelPose='land',time=0,strike=0;
+  let pose:TravelPose='land',time=0,strike=0,guarding=false;
   // Ground speed in metres per second, eased so the walk and run clips keep
   // pace with the real displacement instead of sliding on the ground.
   const gait = new GroundMotion();
@@ -457,8 +457,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     playAction,
     getCharacter:()=>choice,
     ready:()=>latestLoad,
-    setPose(next,hit){
-      pose=next;
+    setPose(next,hit,guard=false){
+      pose=next;guarding=guard;
       if(hit>strike)strikeDuration=hit;
       strike=hit;
       if(!hit)strikeDuration=0;
@@ -582,7 +582,8 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       previousMotion=motion;
       motionDrive.speed=speedNow;motionDrive.turn=turnNow;
       const action:MotionAction|undefined=strike>0?{kind:'attack',progress:1-strike/Math.max(strikeDuration,.001)}:
-        heroAction?{kind:heroAction.kind,progress:heroAction.t/heroAction.duration}:undefined;
+        heroAction?{kind:heroAction.kind,progress:heroAction.t/heroAction.duration}:
+        guarding&&pose==='land'?{kind:'defend',progress:.5}:undefined;
       const frame=secondary.update(dt,{mode:pose,speed,turn,air:gait.air,seat:seatedMotion.seat,
         phase:gait.phase,action});
       for(const item of attachments)item.animate(time,motion!=='idle'||(pose==='ride'&&paceNow>.8),
@@ -608,3 +609,4 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
     }
   };
 }
+
