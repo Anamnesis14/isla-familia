@@ -1,7 +1,8 @@
-import { TransformNode, type Mesh, type Scene } from '@babylonjs/core';
+import { TransformNode, Vector3, Ray, type Mesh, type Scene } from '@babylonjs/core';
 import { Craft } from './village-craft';
 import { PET_WINS_KEY, WILDS, elementMultiplier, type WildDef } from './pet-catalog';
-import { duelAbility, duelFlee, duelStrike, startDuel, type DuelState } from './pet-duel';
+import { duelAbility, duelFlee, duelStrike, duelHeroStrike, duelHeroGuard, startDuel, type DuelState } from './pet-duel';
+import { CONTACT_TIME, COUNTER_TIME, TURN_TIME, pulse, type FieldAction, type HeroProfile, type HeroAction } from './field-combat';
 import './pet-battle.css';
 
 type Offer = (title: string, caption: string, perform: () => void, priority?: number) => void;
@@ -65,7 +66,11 @@ function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
   return root;
 }
 
-export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWin?: (wild: WildDef) => void) {
+type BattleHooks = {
+  hero:()=>HeroProfile; canFight:()=>boolean; action:(name:HeroAction)=>boolean;
+  damage:(amount:number)=>void; reset:()=>void;
+};
+export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hooks: BattleHooks, onWin?: (wild: WildDef) => void) {
   let wins = 0;
   try {
     wins = Number(localStorage.getItem(PET_WINS_KEY)) || 0;
@@ -78,6 +83,26 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     root.setEnabled(false);
     return { def, root, x: def.x, z: def.z, r: def.r, phase: i * 1.37, dead: false, respawn: 0 };
   });
+  const line=new Ray(Vector3.Zero(),Vector3.Forward(),1);
+  function clearTo(x:number,z:number){
+    line.origin.set(player.position.x,player.position.y-.38,player.position.z);
+    line.direction.set(x-player.position.x,0,z-player.position.z);
+    line.length=line.direction.length();
+    if(line.length<.01)return true;
+    line.direction.normalize();
+    return !scene.pickWithRay(line,m=>m!==player&&m.checkCollisions&&m.isEnabled(),true)?.hit;
+  }
+  // Reuse two tiny visual meshes instead of allocating particles on each turn.
+  const bolt=new TransformNode('Field spell projectile',scene);
+  const spell=new Craft();
+  spell.oval('#d8c4ff',0,0,0,.20,.20,.34);
+  spell.oval('#fff4af',0,0,.12,.10,.10,.13);
+  spell.finish(bolt,'Spell mote',true);bolt.setEnabled(false);
+  const arrow=new TransformNode('Field arrow projectile',scene);
+  const shaft=new Craft();
+  shaft.pole('#e8c18d',{x:0,y:0,z:-.29},{x:0,y:0,z:.25},.027);
+  shaft.oval('#b4e7ff',0,0,.25,.08,.08,.15);
+  shaft.finish(arrow,'Arrow flight',true);arrow.setEnabled(false);
   const toast = document.createElement('output');
   toast.className = 'isla-toast';
   toast.hidden = true;
@@ -100,7 +125,12 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
         <div class="isla-duel-hp"><i data-foe-hp></i></div>
         <span data-foe-hp-text></span>
       </div>
-      <span class="isla-duel-vs">VS</span>
+      <div class="isla-duel-side">
+        <small class="isla-duel-element">Explorer</small>
+        <strong>You</strong>
+        <div class="isla-duel-hp hero"><i data-hero-hp></i></div>
+        <span data-hero-hp-text></span>
+      </div>
       <div class="isla-duel-side">
         <small class="isla-duel-element" data-pet-element></small>
         <strong data-pet-name></strong>
@@ -111,9 +141,11 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     <p class="isla-duel-tip" data-tip></p>
     <div class="isla-duel-log" aria-live="polite" data-log></div>
     <div class="isla-duel-actions">
-      <button type="button" data-act="strike">Strike</button>
+      <button type="button" data-act="hero">Attack</button>
+      <button type="button" data-act="guard">Guard</button>
+      <button type="button" data-act="strike">Companion strike</button>
       <button type="button" data-act="ability"></button>
-      <button type="button" data-act="run">Run</button>
+      <button type="button" data-act="run">Retreat</button>
     </div>
     <p class="isla-duel-result" hidden data-result></p>
     <button type="button" class="isla-duel-close" hidden data-close>Close</button>`;
@@ -123,6 +155,10 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     foeElement = q('[data-foe-element]'),
     foeHp = q('[data-foe-hp]'),
     foeHpText = q('[data-foe-hp-text]'),
+    heroHp = q('[data-hero-hp]'),
+    heroHpText = q('[data-hero-hp-text]'),
+    hero = q<HTMLButtonElement>('[data-act="hero"]'),
+    guard = q<HTMLButtonElement>('[data-act="guard"]'),
     petName = q('[data-pet-name]'),
     petElement = q('[data-pet-element]'),
     petHp = q('[data-pet-hp]'),
@@ -141,6 +177,8 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
   let duel: DuelState | null = null;
   let active: (typeof wilds)[number] | null = null;
   let settled = false;
+  let anchor:Vector3|null=null;
+  let pending:{kind:FieldAction;t:number;resolved:boolean;countered:boolean;damage:number;hit:boolean}|null=null;
   let reward: { gained: number; leveledTo: number | null } | null = null;
 
   function render() {
@@ -148,8 +186,13 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     const d = duel;
     put(foeName, d.foe.name);
     put(petName, d.pet.name);
+    if(d.hero){
+      heroHp.style.width=d.hero.hp/d.hero.maxHp*100+'%';
+      put(heroHpText,'HP '+d.hero.hp+' / '+d.hero.maxHp);
+      put(hero,d.hero.label);
+    }
     put(foeElement, d.foe.element);
-    put(petElement, d.pet.element + ' · Lv ' + d.pet.level + ' · your Amikin');
+    put(petElement, d.pet.element + ' · Lv ' + d.pet.level);
     foeHp.style.width = (d.foe.hp / d.foe.maxHp) * 100 + '%';
     petHp.style.width = (d.pet.hp / d.pet.maxHp) * 100 + '%';
     put(foeHpText, 'HP ' + d.foe.hp + ' / ' + d.foe.maxHp);
@@ -160,7 +203,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     copy += theirs > 1 ? ` ${d.foe.name} is strong against ${d.pet.element} (+50% damage to you).` : theirs < 1 ? ` ${d.foe.name} is weak against ${d.pet.element}.` : '';
     put(tip, copy);
     log.replaceChildren(
-      ...d.log.slice(-4).map((line) => {
+      ...d.log.slice(-2).map((line) => {
         const p = document.createElement('p');
         p.textContent = line;
         return p;
@@ -169,12 +212,13 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     log.scrollTop = log.scrollHeight;
     const ready = d.cooldown > 0 ? 'ready in ' + d.cooldown : 'ready';
     put(ability, `${d.pet.abilityName} (${ready})`);
-    ability.disabled = d.cooldown > 0 || !!d.over;
-    strike.disabled = !!d.over;
-    run.disabled = !!d.over;
-    if (d.over) {
+    ability.disabled = d.cooldown > 0 || !!d.over || !!pending || d.pet.hp<=0;
+    strike.disabled = !!d.over || !!pending || d.pet.hp<=0;
+    hero.disabled = guard.disabled = !!d.over || !!pending || !d.hero || d.hero.hp<=0;
+    run.disabled = !!d.over || !!pending;
+    if (d.over && !pending) {
       result.hidden = false;
-      let winCopy = `Victory! ${d.pet.name} drove ${d.foe.name} away from the farm animals.`;
+      let winCopy = `Victory! You and ${d.pet.name} drove ${d.foe.name} away.`;
       if (d.over === 'win' && reward) {
         winCopy += ` +${reward.gained} XP.`;
         if (reward.leveledTo) winCopy += ` Level up! ${d.pet.name} is now level ${reward.leveledTo}.`;
@@ -184,8 +228,8 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
         d.over === 'win'
           ? winCopy
           : d.over === 'fled'
-            ? 'You stepped away. Your Amikin is safe.'
-            : `${d.pet.name} needs rest. You retreat together.`,
+            ? 'You and your companion stepped away safely.'
+            : 'You are exhausted. Rest before another battle.',
       );
       actions.hidden = true;
       close.hidden = false;
@@ -202,19 +246,56 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
       notify('Choose one Amikin partner from the Amikin menu first.');
       return;
     }
-    active = wilds.find((w) => w.def === def) ?? null;
+    const profile=hooks.hero();
+    if(dialog.open || !hooks.canFight())return;
+    if(profile.hp<=0){notify('Rest or eat before another battle.');return;}
+    active = wilds.find((w) => w.def === def && !w.dead) ?? null;
+    if(!active)return;
+    const dx=active.root.position.x-player.position.x,dz=active.root.position.z-player.position.z;
+    const distance=Math.max(.001,Math.hypot(dx,dz));
+    if(distance>2.8 || !clearTo(active.root.position.x,active.root.position.z)){notify('Move closer to the animal.');active=null;return;}
+    const reach=Math.min(distance,1.55);
+    anchor=new Vector3(player.position.x+dx/distance*reach,active.root.position.y,player.position.z+dz/distance*reach);
+    player.rotation.y=Math.atan2(dx,dz);
+    pending=null;
+    hooks.reset();
+    skills.beginEncounter(anchor);
     settled = false;
     reward = null;
-    duel = startDuel(pet, def, (Date.now() % 100000) + 1, skills.growth);
+    duel = startDuel(pet, def, (Date.now() % 100000) + 1, skills.growth, profile);
     render();
     dialog.showModal();
   }
 
-  function act(kind: string) {
-    if (!duel || duel.over) return;
-    if (kind === 'strike') duelStrike(duel);
-    else if (kind === 'ability') duelAbility(duel);
-    else duelFlee(duel);
+  function act(kind: FieldAction) {
+    if (!duel || duel.over || pending) return;
+    if(kind==='run'){duelFlee(duel);finishTurn();return;}
+    if((kind==='strike'||kind==='ability') && (duel.pet.hp<=0 || (kind==='ability'&&duel.cooldown>0)))return;
+    if(kind==='hero'||kind==='guard'){
+      if(!duel.hero || duel.hero.hp<=0 || !hooks.action(kind==='guard'?'defend':duel.hero.action))return;
+      if(kind==='guard')skills.combatMove('guard');
+    }else{
+      const defensive=kind==='ability' && ['guard','heal'].includes(duel.pet.abilityEffect);
+      skills.combatMove(defensive?'guard':kind);
+    }
+    pending={kind,t:0,resolved:false,countered:false,damage:0,hit:false};
+    render();
+  }
+  function resolveTurn(){
+    if(!duel||!pending||pending.resolved)return;
+    pending.resolved=true;
+    const hp=duel.hero?.hp??0,foeHp=duel.foe.hp;
+    if(pending.kind==='strike')duelStrike(duel);
+    else if(pending.kind==='ability')duelAbility(duel);
+    else if(pending.kind==='hero')duelHeroStrike(duel);
+    else duelHeroGuard(duel);
+    pending.damage=hp-(duel.hero?.hp??0);
+    pending.hit=duel.foe.hp<foeHp;
+    // Persist damage immediately so closing/reloading cannot evade the outcome.
+    if(pending.damage>0)hooks.damage(pending.damage);
+  }
+  function finishTurn(){
+    if(!duel)return;
     if (duel.over && !settled) {
       settled = true;
       if (duel.over === 'win' && active) {
@@ -243,14 +324,26 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     }
     render();
   }
+  hero.onclick=()=>act('hero');
+  guard.onclick=()=>act('guard');
   strike.onclick = () => act('strike');
   ability.onclick = () => act('ability');
   run.onclick = () => act('run');
   close.onclick = () => dialog.close();
-  dialog.addEventListener('close', () => {
-    duel = null;
-    active = null;
+  function cleanup(){
+    if(pending){resolveTurn();pending=null;finishTurn();}
+    bolt.setEnabled(false);arrow.setEnabled(false);
+    skills.endEncounter();
+    if(active){active.root.scaling.setAll(1);active.root.rotation.x=0;}
+    duel=null;active=null;anchor=null;
+  }
+  dialog.addEventListener('cancel',event=>{
+    event.preventDefault();
+    if(pending)return;
+    if(duel&&!duel.over)act('run');
+    else dialog.close();
   });
+  dialog.addEventListener('close',cleanup);
 
   return {
     get isOpen() {
@@ -259,6 +352,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     update(dt: number, p: { x: number; z: number }) {
       for (const w of wilds) {
         if (w.dead) {
+          if(w===active&&dialog.open)continue;
           w.respawn -= dt;
           if (w.respawn <= 0) {
             w.dead = false;
@@ -269,23 +363,74 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
         const near = Math.hypot(p.x - w.x, p.z - w.z) < 105;
         if (w.root.isEnabled() !== near) w.root.setEnabled(near);
         if (!near) continue;
+        if(w===active && anchor && dialog.open){
+          let x=anchor.x,z=anchor.z;
+          const dx=player.position.x-x,dz=player.position.z-z;
+          const d=Math.max(.001,Math.hypot(dx,dz));
+          let hit=0,counter=0;
+          if(pending){
+            pending.t+=dt;
+            const casting=pending.kind==='hero'&&duel?.hero?.action==='cast';
+            const flyingArrow=casting&&duel?.hero?.label==='Shoot arrow';
+            const projectile=flyingArrow?arrow:bolt;
+            const airborne=!!casting&&pending.t>=.20&&pending.t<CONTACT_TIME;
+            bolt.setEnabled(airborne&&!flyingArrow);
+            arrow.setEnabled(airborne&&flyingArrow);
+            if(airborne){
+              const k=(pending.t-.20)/(CONTACT_TIME-.20);
+              projectile.position.set(player.position.x+(anchor.x-player.position.x)*k,
+                player.position.y+.35+(anchor.y+.42-player.position.y-.35)*k,
+                player.position.z+(anchor.z-player.position.z)*k);
+              projectile.rotation.y=Math.atan2(anchor.x-player.position.x,anchor.z-player.position.z);
+            }
+            if(pending.t>=CONTACT_TIME)resolveTurn();
+            if(pending.resolved && pending.hit)hit=pulse(pending.t-CONTACT_TIME,.34);
+            if(pending.t>=COUNTER_TIME && duel?.counter){
+              if(!pending.countered){
+                pending.countered=true;
+                if(duel.counter==='pet')skills.combatMove('hurt');
+              }
+              counter=pulse(pending.t-COUNTER_TIME,.34);
+              const target=duel.counter==='pet'?skills.combatPosition:player.position;
+              const vx=(target?.x??player.position.x)-x,vz=(target?.z??player.position.z)-z;
+              const range=Math.max(.001,Math.hypot(vx,vz));
+              x+=vx/range*.52*counter;z+=vz/range*.52*counter;
+            }
+            if(pending.t>=TURN_TIME){
+              pending=null;finishTurn();
+              if(w.dead)continue;
+            }
+          }
+          x-=dx/d*.14*hit;z-=dz/d*.14*hit;
+          const ease=1-Math.exp(-11*dt);
+          w.root.position.x+=(x-w.root.position.x)*ease;
+          w.root.position.z+=(z-w.root.position.z)*ease;
+          w.root.position.y=anchor.y+.08*counter;
+          w.root.rotation.y=Math.atan2(dx,dz);
+          w.root.rotation.x=-.16*hit+.19*counter;
+          w.root.scaling.setAll(1-.07*hit+.045*counter);
+          continue;
+        }
+        w.root.scaling.setAll(1);
+        w.root.rotation.x=0;
         w.phase += dt * (0.26 + 0.05 * Math.cos(w.phase * 2));
         const u = Math.sin(w.phase),
           v = Math.cos(w.phase);
+        const roamEase=1-Math.exp(-6*dt);
         w.root.position.set(
-          w.x + w.r * u,
+          w.root.position.x+(w.x+w.r*u-w.root.position.x)*roamEase,
           0.12 + (w.def.shape === 'crow' ? 0.5 + 0.12 * Math.sin(w.phase * 2) : 0.04 * Math.abs(Math.sin(w.phase * 4))),
-          w.z + w.r * 0.62 * v,
+          w.root.position.z+(w.z+w.r*.62*v-w.root.position.z)*roamEase,
         );
         w.root.rotation.y = Math.atan2(-v * 0.62, u);
       }
     },
     offers(offer: Offer) {
-      if (dialog.open) return;
+      if (dialog.open || !hooks.canFight()) return;
       for (const w of wilds) {
         if (w.dead) continue;
         const d = Math.hypot(player.position.x - w.root.position.x, player.position.z - w.root.position.z);
-        if (d > 3.7) continue;
+        if (d > 2.8 || !clearTo(w.root.position.x,w.root.position.z)) continue;
         if (skills.pet)
           offer('Battle', w.def.name + ' · ' + w.def.element, () => open(w.def), 4.6 - d * 0.1);
         else
@@ -299,3 +444,4 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, onWi
     },
   };
 }
+

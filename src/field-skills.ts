@@ -1,5 +1,6 @@
 import { contactShadow } from './contact-shadow';
 import { buildGuardian } from './guardian';
+import { pulse, TURN_TIME } from './field-combat';
 import { CompanionPath } from './companion-path';
 import { walkingSurface } from './footsteps';
 import { RUN_SPEED } from './locomotion';
@@ -193,6 +194,15 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     return !scene.pickWithRay(corridor,mesh=>mesh!==player&&mesh.checkCollisions&&mesh.isEnabled(),true)?.hit;
   }
   let following = false;
+  let encounter: {x:number;z:number}|null=null;
+  let encounterMove:'strike'|'ability'|'guard'|'hurt'|null=null;
+  let encounterTime=0, previouslyFollowing=false;
+  // Combat keeps the companion on the same collision-tested ground/flight path.
+  function endEncounter(){
+    if(!encounter)return;
+    encounter=null;encounterMove=null;encounterTime=0;
+    following=previouslyFollowing;stillTime=0;
+  }
   let guard = 0,
     dash = 0,
     recharge = 0,
@@ -305,6 +315,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     /** Keep one active model. Remember progress even when switching offline. */
     choose(id: string) {
       if (chosenId===id || !Object.hasOwn(PET_BY_ID,id)) return false;
+      endEncounter();
       const next=buildPetModel(scene,PET_BY_ID[id]);
       remember();
       chosenId = id;
@@ -326,6 +337,17 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       model.root.setEnabled(land || !!PET_BY_ID[id].species);
       return true;
     },
+    beginEncounter(target:{x:number;z:number}){
+      if(encounter)endEncounter();
+      previouslyFollowing=following;
+      following=true;encounter=target;encounterMove=null;encounterTime=0;
+      stillTime=0;
+    },
+    combatMove(kind:'strike'|'ability'|'guard'|'hurt'){
+      if(encounter){encounterMove=kind;encounterTime=0;}
+    },
+    get combatPosition(){return encounter&&model?model.root.position:null;},
+    endEncounter,
     guard() {
       if (land) guard = 3;
     },
@@ -369,7 +391,23 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const pace=Math.min(1,speed/RUN_SPEED);
       const spread=guardian==='fox' || guardian==='koi' ? .35 : model.groundPet ? 0 : .52;
       path.update(dt,p.x,p.z,rot,pace,warp,clear,spread);
-      const dx=path.x-pos.x, dz=path.z-pos.z;
+      let tx=path.x,tz=path.z;
+      if(encounter && ground && !warp){
+        encounterTime+=dt;
+        if(encounterTime>=TURN_TIME){encounterMove=null;encounterTime=0;}
+        const vx=encounter.x-p.x,vz=encounter.z-p.z,d=Math.max(.001,Math.hypot(vx,vz));
+        const nx=vx/d,nz=vz/d;
+        // Shoulder position stays out of the hero's weapon path.
+        const bx=p.x+nx*.35+nz*.95,bz=p.z+nz*.35-nx*.95;
+        const attacking=encounterMove==='strike'||encounterMove==='ability';
+        const impact=attacking?pulse(encounterTime,.90):0;
+        const t=impact*.72;
+        const aimX=bx+(encounter.x-bx)*t,aimZ=bz+(encounter.z-bz)*t;
+        if(clear(pos.x,pos.z,aimX,aimZ)){tx=aimX;tz=aimZ;}
+        else if(clear(pos.x,pos.z,bx,bz)){tx=bx;tz=bz;}
+        else{tx=pos.x;tz=pos.z;}
+      }
+      const dx=tx-pos.x, dz=tz-pos.z;
       const gap=Math.hypot(dx,dz);
       const blend=warp ? 1 : 1-Math.exp(-dt*(7+4*pace+Math.min(6,2*gap)));
       const travel=warp?0:gap*blend;
@@ -380,16 +418,19 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       shadow.position.set(pos.x,groundY+.012,pos.z);
       const walking=ground&&model.groundPet;
       const flying=!model.groundPet;
-      const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65) : .12;
+      const attackLift=encounter&&flying&&(encounterMove==='strike'||encounterMove==='ability')
+        ?.23*pulse(encounterTime,.9):0;
+      const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65)+attackLift : .12;
       const targetY=groundY+(walking?-model.sole:lift);
       shadow.scaling.setAll(flying?.62-.09*pace:1);
       pos.y+=(targetY-pos.y)*(warp||walking?1:blend);
       snap=false;
       stillTime=warp||gap>.16?0:stillTime+dt;
-      const idleTurn=guardian?Math.min(1,Math.max(0,(stillTime-.55)/.7)):0;
+      const idleTurn=!encounter&&guardian?Math.min(1,Math.max(0,(stillTime-.55)/.7)):0;
       const heading=gap>.16 && !warp ? Math.atan2(dx,dz) : rot;
       const faceOwner=Math.atan2(p.x-pos.x,p.z-pos.z)-heading;
-      const yaw=heading+idleTurn*Math.atan2(Math.sin(faceOwner),Math.cos(faceOwner));
+      const yaw=encounter?Math.atan2(encounter.x-pos.x,encounter.z-pos.z):
+        heading+idleTurn*Math.atan2(Math.sin(faceOwner),Math.cos(faceOwner));
       const delta=yaw-model.root.rotation.y;
       const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
       model.root.rotation.y+=turn*(warp?1:1-Math.exp(-10*dt));
@@ -399,6 +440,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         model.root.rotation.x=.14*pace+.043*Math.sin(time*2.65);
       }
       model.flap(time,travel,petSpeed,ground);
+      if(encounter && encounterMove==='hurt')model.root.rotation.x=-.12*pulse(encounterTime,.36);
+      else if(!flying)model.root.rotation.x=0;
       if (pendingLevel) {
         const level = pendingLevel;
         pendingLevel = 0;
@@ -429,3 +472,4 @@ export function fieldSkills(scene: Scene, player: Mesh) {
 }
 
 export { GUIDE };
+

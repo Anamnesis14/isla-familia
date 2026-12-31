@@ -1,3 +1,4 @@
+import { heroProfile } from './field-combat';
 import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
@@ -632,7 +633,13 @@ const health=practiceHealth(savedHP,hp=>{
 const skills=fieldSkills(scene,player);
 const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
-const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
+const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
+  hero:()=>heroProfile(animatedAvatar.getLook().archetype,health.hp),
+  canFight:()=>!leap.active && (!expedition || (expedition.pose==='land' && !expedition.carried)),
+  action:name=>{const played=animatedAvatar.playAction(name);if(played)audio.action(name);return played;},
+  damage:amount=>health.battleDamage(amount),
+  reset:()=>{controls.reset();keys.clear();}
+},(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -730,7 +737,7 @@ engine.runRenderLoop(() => {
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
     !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
   const blocked=!controlsActive;
-  skills.update(dt,!blocked && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
+  skills.update(dt,(!blocked || !!petBattle?.isOpen) && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
   const keyboardRun = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -789,7 +796,7 @@ engine.runRenderLoop(() => {
   skills.follow(dt,expedition?.pose??'land',speed,leap.height);
   trail?.update(dt);
   petBattle?.update(dt,player.position);
-  health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
+  health.recover(dt,!petBattle?.isOpen && !moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
@@ -877,4 +884,5 @@ engine.runRenderLoop(() => {
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
+
 

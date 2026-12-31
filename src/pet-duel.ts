@@ -1,4 +1,5 @@
-import { elementMultiplier, type AbilityEffect, type PetDef, type PetElement, type WildDef } from './pet-catalog';
+import { elementMultiplier, type AbilityEffect, type PetDef, type PetElement, type WildDef } from './pet-catalog.ts';
+import type { HeroProfile } from './field-combat';
 import type { PetGrowth } from './pet-progress';
 
 export type DuelFighter = {
@@ -11,6 +12,9 @@ export type DuelFighter = {
   speed: number;
 };
 export type DuelState = {
+  hero: HeroProfile | null;
+  heroGuard: boolean;
+  counter: 'hero'|'pet'|null;
   pet: DuelFighter & { abilityName: string; abilityDetail: string; abilityEffect: AbilityEffect; abilityPower: number; abilityTier: number; abilityCooldown: number; level: number };
   foe: DuelFighter & { intro: string };
   round: number;
@@ -26,9 +30,10 @@ export type DuelState = {
   over: 'win' | 'lose' | 'fled' | null;
 };
 
-export function startDuel(pet: PetDef, wild: WildDef, seed = 20261225, growth?: PetGrowth | null): DuelState {
+export function startDuel(pet: PetDef, wild: WildDef, seed = 20261225, growth?: PetGrowth | null, hero?: HeroProfile): DuelState {
   const stats = growth?.stats ?? pet.stats;
   return {
+    hero: hero ? {...hero} : null, heroGuard:false, counter:null,
     pet: {
       name: pet.name,
       element: pet.element,
@@ -99,6 +104,7 @@ function win(s: DuelState, text?: string) {
 }
 
 function endRound(s: DuelState) {
+  s.counter=null;
   // Burn and poison hurt the foe at the end of the round.
   for (const kind of ['burn', 'poison'] as const) {
     const turns = s[kind];
@@ -117,23 +123,38 @@ function endRound(s: DuelState) {
     s.stun--;
     s.log.push(`${s.foe.name} is dazed and cannot move.`);
   } else {
-    const mult = elementMultiplier(s.foe.element, s.pet.element);
-    if (s.shield) {
-      s.shield = false;
-      s.log.push(`${s.pet.name} blocks the hit.`);
-    } else {
-      const atk = s.foe.atk * (s.atkDown > 0 ? 0.75 : 1);
-      const dmg = hitDamage(s, atk, s.pet.def, mult, 1);
-      s.pet.hp = Math.max(0, s.pet.hp - dmg);
-      const tag = mult > 1 ? ' Strong!' : mult < 1 ? ' Weak.' : '';
-      s.log.push(`${s.foe.name} hits ${s.pet.name} for ${dmg}.${tag}`);
-      if (s.pet.hp <= 0) {
-        s.over = 'lose';
-        s.log.push(`${s.pet.name} is tired and must rest. You retreat.`);
+    const heroTarget=!!s.hero && (s.heroGuard || s.pet.hp<=0 || s.round%2===1);
+    const atk=s.foe.atk*(s.atkDown>0?.75:1);
+    s.counter=heroTarget?'hero':'pet';
+    if(s.shield || s.heroGuard){
+      s.shield=false;
+      s.log.push(heroTarget?'You block the hit.':s.pet.name+' blocks the hit.');
+    }else if(heroTarget && s.hero){
+      const dmg=hitDamage(s,atk,s.hero.def,1,1);
+      s.hero.hp=Math.max(0,s.hero.hp-dmg);
+      s.log.push(s.foe.name+' hits you for '+dmg+'.');
+      if(s.hero.hp<=0){
+        s.over='lose';
+        s.log.push('You are exhausted. Retreat and rest.');
         return;
+      }
+    }else{
+      const mult=elementMultiplier(s.foe.element,s.pet.element);
+      const dmg=hitDamage(s,atk,s.pet.def,mult,1);
+      s.pet.hp=Math.max(0,s.pet.hp-dmg);
+      const tag=mult>1?' Strong!':mult<1?' Weak.':'';
+      s.log.push(s.foe.name+' hits '+s.pet.name+' for '+dmg+'.'+tag);
+      if(s.pet.hp<=0){
+        if(!s.hero){
+          s.over='lose';
+          s.log.push(s.pet.name+' is tired and must rest. You retreat.');
+          return;
+        }
+        s.log.push(s.pet.name+' needs rest. You can still defend them.');
       }
     }
   }
+  s.heroGuard=false;
   if (s.atkDown > 0) s.atkDown--;
   if (s.defDown > 0) s.defDown--;
   if (s.cooldown > 0) s.cooldown--;
@@ -201,7 +222,8 @@ function useAbility(s: DuelState) {
 }
 
 export function duelStrike(s: DuelState): DuelState {
-  if (s.over) return s;
+  if (s.over || s.pet.hp<=0) return s;
+  s.counter=null;
   rollPetHit(s, 1);
   if (s.foe.hp <= 0) {
     win(s);
@@ -212,7 +234,8 @@ export function duelStrike(s: DuelState): DuelState {
 }
 
 export function duelAbility(s: DuelState): DuelState {
-  if (s.over || s.cooldown > 0) return s;
+  if (s.over || s.cooldown > 0 || s.pet.hp<=0) return s;
+  s.counter=null;
   useAbility(s);
   if (s.foe.hp <= 0) {
     win(s, `${s.foe.name} is driven away. You win!`);
@@ -226,5 +249,25 @@ export function duelFlee(s: DuelState): DuelState {
   if (s.over) return s;
   s.over = 'fled';
   s.log.push('You call your Amikin back and step away.');
+  return s;
+}
+
+
+/** The hero uses the actual chosen archetype; a companion can tire without resetting hero HP. */
+export function duelHeroStrike(s:DuelState):DuelState {
+  if(s.over || !s.hero || s.hero.hp<=0)return s;
+  s.counter=null;
+  const dmg=hitDamage(s,s.hero.atk,foeDefense(s),1,1);
+  s.foe.hp=Math.max(0,s.foe.hp-dmg);
+  s.log.push('You use '+s.hero.label.toLowerCase()+' for '+dmg+' damage.');
+  if(s.foe.hp<=0)win(s);
+  else endRound(s);
+  return s;
+}
+export function duelHeroGuard(s:DuelState):DuelState {
+  if(s.over || !s.hero || s.hero.hp<=0)return s;
+  s.heroGuard=true;
+  s.log.push('You guard your companion.');
+  endRound(s);
   return s;
 }
