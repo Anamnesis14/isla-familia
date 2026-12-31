@@ -1,5 +1,5 @@
 import type { ArcRotateCamera, ArcRotateCameraPointersInput, Engine } from '@babylonjs/core';
-import { DEFAULT_A11Y, updateA11y, clampTextScale, type A11ySettings } from './accessibility';
+import { DEFAULT_A11Y, updateA11y, clampTextScale, type A11ySettings } from './accessibility.ts';
 
 export type Quality = 'battery' | 'balanced' | 'sharp';
 export type CameraMode = 'world' | 'follow';
@@ -257,3 +257,4 @@ export function createGameSettings(engine: Engine, camera: ArcRotateCamera): {
     })
   };
 }
+
