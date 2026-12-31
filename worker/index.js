@@ -1,4 +1,5 @@
 import { reserveBoat } from "./harbor.js";
+import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
 import {
@@ -316,6 +317,16 @@ export class WorldRoom extends DurableObject {
       this.sql().exec("UPDATE guest_codes SET used=1 WHERE code_hash=?", codeHash);
       const newToken = await this.createSession(restoredPlayer.id);
       return json({ token: newToken, player: restoredPlayer });
+    }
+
+    // Public leaderboard: top explorers by XP. Names, levels and XP only.
+    if (url.pathname === "/api/leaderboard" && request.method === "GET") {
+      const rows = [...this.sql().exec("SELECT data FROM players")];
+      const list = [];
+      for (const r of rows) {
+        try { list.push(JSON.parse(r.data)); } catch { /* skip bad row */ }
+      }
+      return json({ entries: leaderboardEntries(list) });
     }
 
     const { token, player } = await this.authFromRequest(request);

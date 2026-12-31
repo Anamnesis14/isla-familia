@@ -1,5 +1,6 @@
 import { ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, validateExplorerName, validatePassword, normalizeQuantity, nameKey, type ItemDef, type HouseDesign } from './item-catalog';
 import { addSlot, touchSlot, type Slot } from './save-slots';
+import type { ScoreEntry } from './leaderboard';
 
 export type Wallet = { coins: number; currencies: Record<string, number> };
 export type Equipment = { weapon?: string; armor?: string; tool?: string; accessory?: string };
@@ -455,6 +456,13 @@ export function createEconomy() {
       if (!state.session) return [];
       try { const data = await api<{ history: unknown[] }>('/api/trades/history', 'GET', undefined, state.session.token); return data.history; }
       catch { return []; }
+    },
+    // Public leaderboard entries: playerId, name, score (XP) and at (level).
+    async leaderboard(): Promise<ScoreEntry[]> {
+      try {
+        const data = await api<{ entries: ScoreEntry[] }>('/api/leaderboard', 'GET', undefined, state.session?.token ?? null);
+        return Array.isArray(data?.entries) ? data.entries : [];
+      } catch { return []; }
     },
     nameKey,
   };

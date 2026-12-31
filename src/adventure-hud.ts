@@ -6,6 +6,8 @@ import { MARKET_PRODUCTS, type createMarketVendors } from './market-vendors';
 import { bearing, meals, type Meal, type practiceHealth } from './explorer-state';
 import { icon } from './hud-art';
 import { titleForLevel, xpForNextPlayerLevel } from './player-levels';
+import { topScores, rankFor } from './leaderboard';
+import { rewardForDay, nextStreak } from './daily-rewards';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
 import './adventure-hud.css';
@@ -413,6 +415,17 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       row('Find a shop','Market  ›',()=>show('market'));
     }else if(page==='account'){
       const e=economy;
+      const addBoard=()=>{
+        const box=document.createElement('div');content.append(box);
+        const h=document.createElement('p');h.textContent='Top explorers';box.append(h);
+        void e?.leaderboard?.()?.then?.((entries:any[])=>{
+          if(!Array.isArray(entries)||entries.length===0)return;
+          const meId=e.state?.session?.player?.id||'';
+          for(const row of topScores(entries,10)){ const el=document.createElement('div'); el.className='isla-entry'; el.textContent=row.name; const b=document.createElement('b'); b.textContent='Level '+row.at+' · '+row.score+' XP'; el.append(b); box.append(el); }
+          const myRank=rankFor(entries,meId);
+          if(myRank>0){ const p=document.createElement('p'); p.textContent='Your rank: #'+myRank+' of '+entries.length+'.'; box.append(p); }
+        });
+      };
       if(!e||!e.isSignedIn()){
         text('Sign in or create an account to save progress on any device.');
         const form=document.createElement('div');
@@ -458,6 +471,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           content.append(codeStatus);
           text('Use this save code on another device to restore your guest profile.');
           text('No sign-in needed. Your home, coins and items stay on this device.');
+          addBoard();
           return;
         }
         row('Signed in as',p.name);
@@ -466,7 +480,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         row('Level',String(lv));
         row('Title',titleForLevel(lv));
         row('XP',xpInfo.next>0 ? xpInfo.into+' / '+xpInfo.next+' to next level' : 'Max level');
-        row('Daily streak',String(p.dailyStreak||0)+' day'+(p.dailyStreak===1?'':'s'));
+        const today=Math.floor(Date.now()/86400000);
+        const nextDay=nextStreak(p.dailyStreak||0,Number.isFinite(p.lastDailyDay)?Number(p.lastDailyDay):-1,today);
+        row('Daily streak',String(p.dailyStreak||0)+' day'+(p.dailyStreak===1?'':'s')+' · next reward '+rewardForDay(nextDay)+' coins');
         row('Coins',(e.wallet().coins??0)+' coins');
         row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
@@ -505,6 +521,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         };
         void e.progressionInfo?.()?.then(fillExtra);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
+        addBoard();
         text('Account data is private. Other players see only your name, level and look.');
       }
     }else if(page==='trade'){
