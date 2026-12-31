@@ -1,10 +1,11 @@
 import { Color3 } from '@babylonjs/core';
 import type { CharacterLook } from './character-look';
 import { Part } from './sculpt';
+import { HERO_HIP_HEIGHT } from './locomotion';
 
 // Heights are measured from the sole. Keep the embroidery, the raised
 // metalwork and the garment itself together when the silhouette changes.
-export const hipHeight=.811;
+export const hipHeight=HERO_HIP_HEIGHT;
 export function fittedHeight(y:number,fullLength:boolean){
   const upper=1.405+.838*(y-1.345);
   return fullLength&&y<.85 ? upper-(.85-y)*.283 : upper;
@@ -168,8 +169,8 @@ export function breechesAndBoots(part:Part,look:CharacterLook,side:number,female
       [y(.287),.104,.102],[y(.307),.096,.094],[y(.301),.061,.067]],20,0,bootX);
     if(ninja||boxer||royal||knight) {
       const trim=ninja?look.top:'#f7bc5f';
-      part.shape(ninja?'#262235':knight?'#b4bfce':leather,[[y(.193),.105,.113],[y(.306),.105,.111],[y(.416),.127,.131]],18,0,bootX);
-      part.shape(trim,[[y(.395),.129,.135],[y(.416),.13,.133]],18,0,bootX);
+      part.shape(ninja?'#262235':knight?'#b4bfce':leather,[[y(.193),.109,.117],[y(.306),.116,.117],[y(.416),.132,.136]],18,0,bootX);
+      part.shape(trim,[[y(.395),.134,.139],[y(.416),.135,.139]],18,0,bootX);
       if(knight||royal)part.oval(trim,bootX,y(.324),.119,.031,.037,.012);
       else for(let i=0;i<4;i++)part.oval(trim,bootX,y(.161+i*.045),.12,.079,.007,.01,side*(i%2?.34:-.34),8);
     }
