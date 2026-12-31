@@ -2,7 +2,7 @@ import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
 import { fieldSkills } from './field-skills';
-import { DASH_SPEED, Drive, Leap, RUN_SPEED, WALK_SPEED, arc } from './locomotion';
+import { DASH_SPEED, Drive, Leap, WALK_SPEED, arc, groundCruise } from './locomotion';
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
@@ -420,7 +420,7 @@ document.body.appendChild(islandLink);
 const help = document.createElement('div');
 help.className = 'isla-controls-hint';
 help.style.cssText = 'position:fixed;left:16px;bottom:16px;color:white;background:#153c4baa;padding:10px 12px;border-radius:12px;font:13px system-ui;pointer-events:none';
-help.textContent = 'Move: joystick inner ring  •  Run: outer ring  •  Look: swipe';
+help.textContent = 'Walk: inside joystick circle  •  Run: beyond the rim  •  Look: swipe';
 document.body.appendChild(help);
 // The tutorial bar covered the landscape-phone movement joystick.
 // Desktop retains keyboard instructions; mobile already has joystick labels.
@@ -733,8 +733,9 @@ engine.runRenderLoop(() => {
   skills.update(dt,!blocked && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
-  const running = controls.isRunning() || keys.has('ShiftLeft') || keys.has('ShiftRight');
-  const cruise = skills.dashing ? DASH_SPEED : (running ? RUN_SPEED : WALK_SPEED);
+  const keyboardRun = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const running = controls.isRunning() || keyboardRun;
+  const cruise = skills.dashing ? DASH_SPEED : groundCruise(keyboardRun?1:controls.getRunIntensity());
   const strength = skills.dashing ? 1 : Math.min(1, direction.length());
   let pivotScale = 1;
   if (moving) {
@@ -743,7 +744,7 @@ engine.runRenderLoop(() => {
     const delta = heading - player.rotation.y;
     const diff = Math.atan2(Math.sin(delta), Math.cos(delta));
     const pivot = Math.max(0, Math.min(1, (Math.abs(diff) - 0.35) / 1.2));
-    pivotScale = 1 - 0.96 * pivot;
+    pivotScale = 1 - (running?.76:.70) * pivot;
     if (pivot > 0.5) animatedAvatar.pivotDust?.();
   }
   const targetSpeed = moving ? (expedition?.speed || cruise)*strength*pivotScale : 0;
@@ -773,7 +774,7 @@ engine.runRenderLoop(() => {
     const rate = leap.height ? 7 : Math.max(4, 12 - 4 * pivot);
     player.rotation.y += arc(heading-player.rotation.y)*(1-Math.exp(-rate*dt));
     // Sharp reversals bleed a little speed while the body pivots around.
-    if (Math.abs(diff) > 2.1) { drive.vx *= 0.6; drive.vz *= 0.6; }
+    if (Math.abs(diff) > 2.1) { const brake=Math.exp(-8*dt); drive.vx*=brake; drive.vz*=brake; }
   }
   // Turn rate feeds character lean and cloth swing.
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
@@ -797,7 +798,7 @@ engine.runRenderLoop(() => {
   // The on-foot movement speed is zero on a carrier; use actual seat motion.
   const avatarSpeed=expedition?.carried?expedition.rideSpeed:speed;
   const avatarSpin=expedition?.carried?expedition.rideTurn:avatarTurn;
-  animatedAvatar.update(speed > (WALK_SPEED+RUN_SPEED)/2 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, avatarSpeed, avatarSpin);
+  animatedAvatar.update(speed > WALK_SPEED*1.15 ? 'run' : speed > .12 ? 'walk' : 'idle', dt, avatarSpeed, avatarSpin);
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;

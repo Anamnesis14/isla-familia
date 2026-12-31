@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Drive, GroundMotion, Leap, arc, WALK_SPEED, RUN_SPEED, HERO_LEG_LENGTH, HERO_HIP_HEIGHT, HERO_HALF_STANCE, ankleOffset, gaitProfile, fixedLegDistance } from '../src/locomotion.ts';
+import { Drive, GroundMotion, Leap, arc, WALK_SPEED, RUN_SPEED, HERO_LEG_LENGTH, HERO_HIP_HEIGHT, HERO_HALF_STANCE, ankleOffset, gaitProfile, fixedLegDistance, hipReachCorrection } from '../src/locomotion.ts';
 import { CompanionPath } from '../src/companion-path.ts';
 
 test('acceleration, braking and peak jump height are consistent across frame rates',()=>{
@@ -209,6 +209,41 @@ test('Babylon rig keeps actual femur/shin lengths fixed and tracks grounded ankl
           assert.ok(Vector3.Distance(bones[2].getAbsolutePosition(mesh),target)<.002,`actual ankle follows world target: frame ${i} side ${j} target ${target.toString()} actual ${bones[2].getAbsolutePosition(mesh).toString()} offset ${g.bodyOffset}`);
         });
       }
+      // The in-game pivot leans about the player's centre. Check the final
+      // skinned sole vertices, not just bone/foot target positions.
+      const player=new TransformNode('player',scene),pivot=new TransformNode('pivot',scene);
+      pivot.parent=player;root.parent=pivot;root.position.set(0,-1.01,0);root.rotation.setAll(0);
+      for(const speed of [WALK_SPEED,RUN_SPEED]){
+        const motion=new GroundMotion();
+        for(let i=0;i<150;i++){
+          player.position.set(0,1.01,i*speed/60);
+          motion.advance(1/60,0,0,player.position.z,0,true,0,0);
+          pivot.position.y=motion.bodyOffset;
+          pivot.rotation.x=.075*motion.pace;
+          pivot.rotation.z=Math.sin(motion.phase*2*Math.PI)*.016*motion.pace;
+          const world=pivot.computeWorldMatrix(true);
+          let correction=0;
+          for(const f of motion.feet){
+            const a=Vector3.TransformCoordinates(new Vector3(f.side*HERO_HALF_STANCE,HERO_HIP_HEIGHT-1.01,0),world);
+            correction=Math.min(correction,hipReachCorrection(a.x,a.y,a.z,f));
+          }
+          pivot.position.y+=Math.max(-.035,correction);
+          root.computeWorldMatrix(true).invertToRef(inverse);
+          root.absoluteRotationQuaternion.conjugateToRef(rotation);
+          limbs.forEach(({mesh,limb},j)=>{
+            limb.plant(motion.feet[j],inverse,rotation);mesh.computeWorldMatrix(true);
+          });
+          rig.prepare(true);
+          limbs.forEach(({mesh},j)=>{
+            const foot=motion.feet[j];
+            if(!foot.planted)return;
+            const v=mesh.getPositionData(true,true),m=mesh.getWorldMatrix().m;
+            let low=Infinity;
+            for(let k=0;k<v.length;k+=3)low=Math.min(low,v[k]*m[1]+v[k+1]*m[5]+v[k+2]*m[9]+m[13]);
+            assert.ok(Math.abs(low-foot.y)<.003,'skinned soles touch terrain while walking and sprinting');
+          });
+        }
+      }
       // Force an unreachable sole target: solve to full extension, never stretch.
       g.feet[0].set(100,-3,100,0,true);
       limbs[0].limb.plant(g.feet[0],inverse,rotation);
@@ -232,4 +267,26 @@ test('turning in place lifts one foot while the other remains fixed',()=>{
     });
   }
   assert.ok(steps>=2 && g.feet.every(f=>f.planted));
+});
+
+test('full walk moves 25% faster and full sprint covers the same distance with fewer steps',()=>{
+  assert.equal(WALK_SPEED,3);
+  assert.equal(RUN_SPEED,8.5);
+  const walk=gaitProfile(WALK_SPEED/RUN_SPEED),run=gaitProfile(1);
+  assert.ok(walk.stance>.5);
+  assert.ok(run.stance<.5);
+  assert.ok(run.step>=1.8 && run.lift<=.12);
+  assert.ok(RUN_SPEED/run.step<4.8,'sprint cadence reduced from 6.3 steps per second');
+  for(const fps of [20,30,60,120]){
+    for(const speed of [WALK_SPEED,RUN_SPEED]){
+      const gait=new GroundMotion(),drive=new Drive();
+      let z=0,contacts=0;
+      for(let i=0;i<5*fps;i++){
+        drive.advance(1/fps,0,speed,false);z+=drive.dz;
+        if(gait.advance(1/fps,0,0,z,0,true,0,0)&&i>=fps)contacts++;
+      }
+      assert.ok(z>speed*4.75);
+      if(speed===RUN_SPEED)assert.ok(contacts/4<5.25,'measured sprint contact frequency');
+    }
+  }
 });

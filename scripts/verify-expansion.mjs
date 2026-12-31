@@ -526,6 +526,26 @@ for (const village of (
       await capture('guardian-follow');
       console.log('PASS 12 distinct guardian portraits, confirmation, cancellation, switching, flight, recall and summon');
 
+      // Use the real mobile UI: pointer capture must keep receiving movement
+      // after crossing the visible circle. The run light may only activate there.
+      await goto(0,6.9,0,1.34,6);
+      const stick=page.locator('.stick-base');
+      const box=await stick.boundingBox();
+      assert.ok(box&&box.width>100,'responsive mobile joystick visible');
+      const cx=box.x+box.width/2,cy=box.y+box.height/2;
+      await page.mouse.move(cx,cy);
+      await page.mouse.down();
+      try{
+        await page.mouse.move(cx-box.width*.46,cy,{steps:3});
+        assert.equal(await stick.evaluate(e=>e.classList.contains('running')),false,'inside rim walks');
+        await page.mouse.move(cx-box.width*.58,cy,{steps:3});
+        assert.equal(await stick.evaluate(e=>e.classList.contains('running')),true,'outside rim runs');
+        await page.mouse.move(cx-box.width*.43,cy,{steps:3});
+        assert.equal(await stick.evaluate(e=>e.classList.contains('running')),false,'returning inside walks');
+      }finally{await page.mouse.up();}
+      assert.equal(await stick.evaluate(e=>e.classList.contains('running')),false,'release resets running');
+      console.log('PASS actual mobile joystick: inside walk, outside run and release');
+
       // Test the final skinned geometry, not the undeformed mesh bounds.
       await goto(0,6.9,0,1.34,6);
       const motion = await page.evaluate(async()=>{
