@@ -60,7 +60,7 @@ export function combatReward(player, enemyId, token, at) {
   const key = id + ':' + cleanToken(token);
   if (player.combatKills[key]) return { ok: false, error: 'Reward already claimed.' };
   const last = Number(player.combatLastKill?.[id] || 0);
-  if (last && at - last < COMBAT_LIMITS.minKillGapMs) return { ok: false, error: 'Enemy is not ready.' };
+  if (last && at - last < Math.max(COMBAT_LIMITS.minKillGapMs, def.respawn * 1000)) return { ok: false, error: 'Enemy is not ready.' };
   if (!player.combatWindow || at - player.combatWindow.start > COMBAT_LIMITS.windowMs) {
     player.combatWindow = { start: at, count: 0 };
   }
@@ -103,7 +103,8 @@ export function createPvpDuelState(id, a, b, at, safeZone) {
 export function acceptPvpDuelState(duel, by, at) {
   if (!duel) return { ok: false, error: 'Unknown duel.' };
   if (at - duel.createdAt > COMBAT_LIMITS.pvpDuelTtlMs) return { ok: false, error: 'Duel request expired.' };
-  if (by !== duel.a && by !== duel.b) return { ok: false, error: 'Not your duel.' };
+  if (by !== duel.b) return { ok: false, error: 'Only the invited player can accept.' };
+  if(duel.over||duel.safeZone) return {ok:false,error:'This duel cannot be accepted.'};
   duel.accepted = true;
   return { ok: true, duel };
 }

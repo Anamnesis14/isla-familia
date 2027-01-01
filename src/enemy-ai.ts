@@ -199,13 +199,14 @@ export function stepEnemy(ai: EnemyAI, ctx: EnemyContext, dt: number): EnemyEven
         remaining, radius: ai.def.attackRange + 0.8,
       });
     }
-    if (gap > ai.def.attackRange * 1.8 || ai.stateTime > ai.def.windUp + 0.8) {
+    if (!playerAllowed || inSafe || gap > ai.def.attackRange * 1.8 || ai.stateTime > ai.def.windUp + 0.8) {
       ai.state = 'recover';
       ai.stateTime = 0;
       ai.cooldown = 0.7;
       return events;
     }
     if (ai.stateTime >= ai.def.windUp) {
+      if (gap > ai.def.attackRange + .45) { ai.state = 'recover'; ai.stateTime = 0; ai.cooldown = .7; return events; }
       if (!ai.def.boss || !ctx.bossPatternAttack) {
         const damage = Math.max(1, Math.round(ai.damage * (ctx.guarding ? 0.3 : 1)));
         ai.recentHits.push(ctx.now);

@@ -29,7 +29,7 @@ test('server combat rewards pay once, respect cooldown and cap spam', () => {
   assert.match(dupe.error, /already/i);
   const tooSoon = combatReward(player, 'lunti', 'lunti:2000', 12000);
   assert.equal(tooSoon.ok, false);
-  const later = combatReward(player, 'lunti', 'lunti:3000', 20000);
+  const later = combatReward(player, 'lunti', 'lunti:3000', 85000);
   assert.equal(later.ok, true);
   assert.equal(combatReward(player, 'unknown-enemy', 'unknown-enemy:1', 90000).ok, false);
   assert.equal(combatReward(player, 'lunti', 'wrong:1', 90000).ok, false);
@@ -64,7 +64,8 @@ test('PvP needs consent, rejects safe areas, fast hits and huge damage', () => {
   assert.equal(validatePvpHit(msg, { ...base, maxDamage: 10 }).ok, false);
   assert.equal(validatePvpHit(msg, { ...base, now: 1100, lastHitAt: 1000 }).ok, false);
   const safe = createPvpRequest('d2', 'a', 'b', 1000, true);
-  assert.equal(acceptPvp(safe, 'a').accepted, true);
+  assert.equal(acceptPvp(safe, 'a').accepted, false);
+  assert.equal(acceptPvp(duel, 'a').accepted,false);
   assert.equal(canDuelPvp(acceptPvp(safe, 'a'), 'a', 'b', 1100).ok, false);
   assert.equal(buildPvpHit(createPvpRequest('d3', 'a', 'b', 1000, false), 'a', 'b', 20, 1000).error !== undefined, true);
 });
@@ -72,6 +73,7 @@ test('PvP needs consent, rejects safe areas, fast hits and huge damage', () => {
 test('server PvP duel state enforces the same rules and ends at zero health', () => {
   const duel = createPvpDuelState('s1', 'a', 'b', 1000, false);
   assert.equal(applyPvpHit(duel, 'a', 'b', 10, 2000).ok, false, 'needs acceptance');
+  assert.equal(acceptPvpDuelState(duel, 'a', 1100).ok,false);
   assert.equal(acceptPvpDuelState(duel, 'b', 1100).ok, true);
   const first = applyPvpHit(duel, 'a', 'b', 20, 2000);
   assert.equal(first.ok, true);

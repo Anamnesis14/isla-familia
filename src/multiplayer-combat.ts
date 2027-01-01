@@ -15,7 +15,7 @@ export function createPvpRequest(duelId: string, a: string, b: string, now: numb
 }
 
 export function acceptPvp(duel: CombatPvpDuel, by: string): CombatPvpDuel {
-  if (by !== duel.b && by !== duel.a) return duel;
+  if (by !== duel.b || duel.safeZone) return duel;
   return { ...duel, accepted: true };
 }
 

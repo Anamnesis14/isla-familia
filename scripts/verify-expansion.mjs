@@ -451,6 +451,8 @@ for (const village of (
       await goto(0,179);
       await setHour(22);
       await frames(6);
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.stats().night),true,'Both enemy systems must use the island clock');
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.status.available),false,'Protected station must suppress field combat');
       assert.equal(await page.evaluate(()=>worldFixture.petBattle.isOpen),false,'Station must be safe');
       assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false,'Far encounter must stay culled');
       await goto(0,201);
@@ -462,6 +464,7 @@ for (const village of (
       await goto(afterRoam[0],afterRoam[2]-2.3,Math.PI/2,1.31,7);
       await page.waitForFunction(()=>worldFixture.petBattle.isOpen,undefined,{timeout:45000});
       assert.equal(await battle.locator('[data-foe-name]').textContent(),'Anino ng Bukid');
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.cameraEngaged),false,'Only the active encounter may own the camera');
       assert.ok(await page.evaluate(()=>worldFixture.scene.getMeshByName('Anino ng Bukid luminous eyes')?.isEnabled()),'Original night model must be rendered');
       await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='hero',undefined,{timeout:45000});
       await capture('farm-night-encounter',true);
@@ -471,7 +474,38 @@ for (const village of (
       assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false);
       assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
       await setHour(12);
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.stats().night),false,'New field enemies must follow dawn');
       console.log('PASS night creature culling, protected station, roaming, autonomous encounter and sunrise cancellation');
+      await page.evaluate(()=>worldFixture.skills.recall());
+      await goto(0,179);
+      const checkpoint=await page.evaluate(()=>({...worldFixture.combatSafe}));
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.stats().total),22,'Every roster enemy must have a playable spawn anchor');
+      const foe=await page.evaluate(()=>worldFixture.enemyWorld.snapshots().find(e=>e.id==='uod-bundok'));
+      assert.ok(foe,'Field grub exists');
+      let ready=false;
+      for(const [dx,dz] of [[0,-1.6],[-1.6,0],[0,1.6],[1.6,0]]){
+        if(!await page.evaluate(([x,z])=>worldFixture.canExploreArchipelago(x,z),[foe.x+dx,foe.z+dz]))continue;
+        await goto(foe.x+dx,foe.z+dz);
+        await frames(8);
+        ready=await page.evaluate(()=>worldFixture.enemyWorld.status.available);
+        if(ready)break;
+      }
+      assert.ok(ready,'New field enemy is reachable from land');
+      await page.locator('[data-shortcut="slash"].isla-field-action').waitFor({state:'visible',timeout:30000});
+      const beforeField=await page.evaluate(()=>({hp:worldFixture.enemyWorld.status.hp,stamina:worldFixture.enemyWorld.combat.stamina,mana:worldFixture.enemyWorld.combat.mana}));
+      await page.locator('[data-shortcut="slash"].isla-field-action').tap();
+      await page.waitForFunction(b=>worldFixture.enemyWorld.combat.stamina<b.stamina||worldFixture.enemyWorld.combat.mana<b.mana,beforeField,{timeout:15000});
+      await page.locator('[data-shortcut="guard"].isla-field-action').tap();
+      await page.waitForFunction(()=>worldFixture.enemyWorld.combat.guarding,undefined,{timeout:15000});
+      await page.locator('[data-shortcut="dash"].isla-field-action').tap();
+      await page.waitForFunction(()=>worldFixture.enemyWorld.combat.dodgeReadyAt>0,undefined,{timeout:15000});
+      assert.deepEqual(await page.evaluate(()=>({...worldFixture.combatSafe})),checkpoint,'Wilderness must not overwrite a protected recovery point');
+      await goto(0,179);
+      await frames(5);
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.cameraEngaged),false);
+      assert.equal(await page.evaluate(()=>worldFixture.enemyWorld.status.available),false);
+      console.log('PASS field combat touch attack, guard, dodge, protected checkpoint and release of camera');
+
       await page.evaluate(()=>{
         localStorage.removeItem('isla-familia:pet-v1');
         localStorage.removeItem('isla-familia:practice-hp-v1');

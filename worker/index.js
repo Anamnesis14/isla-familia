@@ -364,6 +364,7 @@ export class WorldRoom extends DurableObject {
       }
       const duel = this.duels.get(String(body?.duelId || ""));
       if (!duel) return err("Unknown duel.", 404);
+      if (player.id !== duel.a && player.id !== duel.b) return err("Not your duel.",403);
       if (action === "accept") {
         const res = acceptPvpDuelState(duel, player.id, now());
         if (!res.ok) return err(res.error, 409);

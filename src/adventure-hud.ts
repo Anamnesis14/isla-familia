@@ -168,6 +168,7 @@ type Services = {
   look?:()=>unknown;
   position?:()=>{x:number;z:number};
   action?:(name:string)=>void;
+  fieldCombat?:ReturnType<typeof import('./enemy-world').createEnemyWorld>|null;
   parols?:Destination[];
   economy?:any;
   multiplayer?:any;
@@ -215,6 +216,9 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
       <button data-shortcut="emote">${icon('use')}Emote</button>
       <button data-shortcut="activities">${icon('use')}Actions</button>
       <button type="button" class="isla-hud-interact" disabled aria-label="Interact with nearby activity">${icon('use')}<small>Use</small></button>
+    </div>
+    <div class="isla-field-status" hidden aria-label="Field combat status">
+      <strong></strong><small class="isla-field-bars"></small>
     </div>
     <nav class="isla-hud-menu" aria-label="Quick game menu">
       <button data-shortcut="slash">${icon('slash')}<small>Slash</small></button>
@@ -816,7 +820,13 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     dialog.scrollTop=page==='pet'&&!preview&&(!skills.pet||browsing)?shelfScroll:0;
     close.focus({preventScroll:true});
   }
+  const fieldStatus=select('.isla-field-status');
+  const fieldActions={slash:'attack',cleave:'skill',guard:'guard',dash:'dodge'} as const;
   function shortcut(action:string){
+    const field=services.fieldCombat;
+    if(field?.status.available && action in fieldActions){
+      field.strike(fieldActions[action as keyof typeof fieldActions]);lastUpdate=-Infinity;return;
+    }
     if(action==='pet'||action==='catch'||action==='catcher'){show('pet');return;}
     if(action==='recall'){if(skills.following)skills.recall();else if(!skills.summon())show('pet');lastUpdate=-Infinity;return;}
     if(action==='grinder'){
@@ -896,8 +906,20 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     for(const [id,on] of Object.entries({guard:skills.guarding,pet:skills.following})){
       select('[data-shortcut="'+id+'"]').setAttribute('aria-pressed',String(on));
     }
-    select<HTMLButtonElement>('[data-shortcut="dash"]').disabled=skills.cooldown>0||!skills.ready;
-    select<HTMLButtonElement>('[data-shortcut="guard"]').disabled=!skills.ready;
+    const field=services.fieldCombat?.status;
+    const fighting=!!field?.available;
+    fieldStatus.hidden=!fighting;
+    if(field&&fighting){
+      put(select('.isla-field-status strong'),field.target+' · '+Math.ceil(field.hp)+' / '+field.maxHp+' HP');
+      put(select('.isla-field-bars'),'MP '+Math.floor(field.mana)+' / '+field.maxMana+'  •  SP '+Math.floor(field.stamina)+' / '+field.maxStamina);
+    }
+    for(const [id,label] of Object.entries(fighting?{slash:'Attack',cleave:'Skill',guard:'Guard',dash:'Dodge'}:{slash:'Slash',cleave:'Cleave',guard:'Guard',dash:'Dash'})){
+      const btn=select<HTMLButtonElement>('[data-shortcut="'+id+'"]');
+      put(btn.querySelector('small')!,label);
+      btn.setAttribute('aria-label',fighting&&field?(id==='slash'?field.attack:id==='cleave'?field.skill:label):label);
+      btn.classList.toggle('isla-field-action',fighting);
+      btn.disabled=fighting&&field?(id==='slash'?!field.attackReady:id==='cleave'?!field.skillReady:id==='guard'?field.guarding:!field.dodgeReady):(id==='dash'?skills.cooldown>0||!skills.ready:id==='guard'?!skills.ready:false);
+    }
     put(select('[data-shortcut="recall"] span'),!skills.pet?'Pets':skills.following?'Recall':'Summon');
     const visited=discoveries();
     put(name,services.playerName?.()||avatar?.selectedOptions[0]?.textContent?.split(' · ')[0]||'Explorer');

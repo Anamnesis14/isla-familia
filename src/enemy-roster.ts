@@ -55,10 +55,14 @@ export const PROTECTED_ZONES: readonly ProtectedZone[] = [
   ...STOPS.map((s) => ({ name: s.name + ' station', x: s.x, z: s.z, r: 14 })),
 ];
 
+export function isProtectedPlace(x: number, z: number): boolean {
+  return Number.isFinite(x) && Number.isFinite(z) && PROTECTED_ZONES.some(zone => Math.hypot(x-zone.x,z-zone.z) <= zone.r);
+}
+
 export function canSpawnAt(x: number, z: number): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
   if (Math.max(Math.abs(x), Math.abs(z)) > 260) return false;
-  return PROTECTED_ZONES.every((zone) => Math.hypot(x - zone.x, z - zone.z) > zone.r);
+  return !isProtectedPlace(x,z);
 }
 
 export function nearestIsland(x: number, z: number): StopId {

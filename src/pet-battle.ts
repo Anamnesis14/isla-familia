@@ -217,7 +217,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
     const pet=skills.pet;
     if(!pet){notify('Choose one Amikin partner from the Amikin menu first.');return;}
     const profile=hooks.hero();
-    if(!panel.hidden||!hooks.canFight())return;
+    if(!panel.hidden||!nightAllowed||!hooks.canFight())return;
     if(profile.hp<=0){notify('Rest or eat before another battle.');return;}
     active=wilds.find(w=>w.def===def&&!w.dead&&w.root.isEnabled())??null;
     if(!active)return;
@@ -423,7 +423,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
       }
     },
     offers(offer:Offer){
-      if(!panel.hidden||!hooks.canFight())return;
+      if(!panel.hidden||!nightAllowed||!hooks.canFight())return;
       for(const w of wilds){
         if(w.dead||!w.root.isEnabled()||w.site&&!night)continue;
         if(w.site&&(!nightAllowed||nightGrace>0||!nightTerritory(w.site,player.position)))continue;
