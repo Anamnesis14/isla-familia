@@ -387,27 +387,53 @@ for (const village of (
       }
       assert.ok(foundBattle,'Could not approach wild boar on foot');
       await tap('Battle');
-      const battle=page.locator('.isla-duel[open]');
+      const battle=page.locator('.isla-duel:not([hidden])');
       await battle.waitFor();
       assert.equal(await battle.locator('[data-foe-name]').textContent(),'Baboy-damo');
       assert.equal(await battle.locator('[data-pet-name]').textContent(),'Solarius');
+      assert.equal(await battle.evaluate(e=>e.tagName),'SECTION','Battle must not be a modal dialog');
       const textHp=async key=>Number((await battle.locator('[data-'+key+'-hp-text]').textContent()).match(/HP (\d+)/)[1]);
       const heroBefore=await textHp('hero'),foeBefore=await textHp('foe');
-      const turn=async action=>{
-        await battle.locator('[data-act="'+action+'"]').tap();
-        await page.waitForFunction(()=>!document.querySelector('.isla-duel [data-act="run"]')?.disabled ||
-          !document.querySelector('.isla-duel [data-close]')?.hidden,undefined,{timeout:45000});
-      };
-      await turn('guard');
-      assert.equal(await textHp('hero'),heroBefore,'Guard should block incoming damage');
-      await turn('hero');
-      assert.ok(await textHp('foe')<foeBefore,'Hero attack must damage the actual enemy');
+      const waitReady=action=>battle.locator('[data-act="'+action+'"]:not(:disabled)').waitFor({timeout:45000});
+      const waitHp=(key,before)=>page.waitForFunction(([key,before])=>{
+        const n=document.querySelector('.isla-duel [data-'+key+'-hp-text]')?.textContent?.match(/HP (\d+)/);
+        return n&&Number(n[1])<before;
+      },[key,before],{timeout:45000});
+      // The creature winds up independently of any player action.
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='hero',undefined,{timeout:45000});
+      await battle.locator('[data-act="guard"]').tap();
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='',undefined,{timeout:45000});
+      assert.equal(await textHp('hero'),heroBefore,'Timed guard should block the telegraphed hit');
+      await waitReady('hero');
+      await battle.locator('[data-act="hero"]').tap();
+      await waitHp('foe',foeBefore);
       const afterHero=await textHp('foe');
-      await turn('strike');
-      assert.ok(await textHp('foe')<afterHero,'Companion strike must also damage the enemy');
-      assert.ok(await textHp('hero')<heroBefore,'Enemy retaliates against explorer with saved HP');
+      await waitReady('strike');
+      await battle.locator('[data-act="strike"]').tap();
+      await waitHp('foe',afterHero);
       assert.ok(await page.evaluate(()=>worldFixture.skills.combatPosition!==null),'Companion must enter the encounter');
+      await waitReady('hero');
+      // Drag the real visible joystick during an ongoing battle, not a test teleport.
+      const combatStick=page.locator('.stick-base');
+      await combatStick.waitFor({state:'visible'});
+      const cb=await combatStick.boundingBox();
+      const beforeMove=await position();
+      const away=await page.evaluate(()=>{
+        const {player,camera,petBattle}=worldFixture;
+        const f=camera.target.subtract(camera.position);f.y=0;f.normalize();
+        const dx=player.position.x-petBattle.focus.x,dz=player.position.z-petBattle.focus.z,d=Math.hypot(dx,dz)||1;
+        return {x:(-f.z*dx+f.x*dz)/d,y:-(f.x*dx+f.z*dz)/d};
+      });
+      await page.mouse.move(cb.x+cb.width/2,cb.y+cb.height/2);await page.mouse.down();
+      try{
+        await page.mouse.move(cb.x+cb.width/2+away.x*cb.width*.40,cb.y+cb.height/2+away.y*cb.height*.40,{steps:3});
+        await frames(12);
+      }finally{await page.mouse.up();}
+      const afterMove=await position();
+      assert.ok(Math.hypot(afterMove[0]-beforeMove[0],afterMove[2]-beforeMove[2])>.08,'Joystick must move the explorer during real-time combat');
       await capture('farm-field-encounter',true);
+      // Autonomous attacks continue with no button press; no turn is required.
+      await waitHp('hero',heroBefore);
       await battle.locator('[data-act="run"]').tap();
       await battle.locator('[data-close]').tap();
       await frames(3);
@@ -417,7 +443,7 @@ for (const village of (
         localStorage.removeItem('isla-familia:pet-v1');
         localStorage.removeItem('isla-familia:practice-hp-v1');
       });
-      console.log('PASS hero guard, hero attack, companion strike, counter damage and return to exploration');
+      console.log('PASS real-time enemy windup, timed guard, hero and companion damage, live combat joystick and retreat');
 
     }
     if (village === 'fighting') {
@@ -896,5 +922,6 @@ try {
   await browser.close();
 }
 if (errors) process.exitCode = 1;
+
 
 

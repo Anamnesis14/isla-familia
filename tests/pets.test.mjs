@@ -41,7 +41,7 @@ test('one active Amikin can be swapped while retaining independent progression',
   assert.match(hud, /skills\.choose\(pet\.id\)/);
   assert.match(battle, /startDuel\(pet, def/);
   assert.match(battle, /offer\('Battle'/);
-  assert.match(battle, /duelAbility\(duel\)/);
+  assert.match(battle, /createRealtimeCombat\(duel\)/);
   assert.match(expedition, /extraOffer\?\.\(offer\)/);
   assert.match(main, /createPetBattle\(scene, ?player, ?skills/);
   assert.match(main, /!petBattle\?\.isOpen/);
@@ -87,4 +87,5 @@ test('a level up shows a toast and a brief effect on the pet beside the player',
   assert.match(css, /\.isla-levelup/);
   assert.match(css, /@keyframes isla-levelup-pop/);
 });
+
 

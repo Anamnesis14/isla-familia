@@ -271,3 +271,56 @@ export function duelHeroGuard(s:DuelState):DuelState {
   endRound(s);
   return s;
 }
+
+
+/** Real-time contacts reuse the same damage, element and companion ability rules,
+ * but never invoke an enemy turn. The field clock owns retaliation and cooldowns. */
+export function fieldHeroHit(s:DuelState){
+  if(s.over || !s.hero || s.hero.hp<=0)return;
+  const dmg=hitDamage(s,s.hero.atk,foeDefense(s),1,1);
+  s.foe.hp=Math.max(0,s.foe.hp-dmg);
+  s.log.push('You use '+s.hero.label.toLowerCase()+' for '+dmg+' damage.');
+  if(s.foe.hp<=0)win(s);
+}
+export function fieldPetHit(s:DuelState,ability:boolean,hit:boolean){
+  if(s.over || s.pet.hp<=0)return;
+  if(ability){
+    if(hit)useAbility(s);
+    else s.log.push(s.pet.name+' misses.');
+    s.cooldown=Math.max(4,s.pet.abilityCooldown*2.2);
+    if(s.stun>0)s.stun=Math.max(s.stun,1.4);
+  }else if(hit)rollPetHit(s,1);
+  else s.log.push(s.pet.name+' misses.');
+  if(s.foe.hp<=0)win(s);
+}
+export function fieldEnemyHit(s:DuelState,target:'hero'|'pet',guarding:boolean){
+  if(s.over)return;
+  if(target==='pet'&&s.pet.hp<=0)target='hero';
+  s.counter=target;
+  if(s.shield||guarding){
+    s.shield=false;s.log.push(target==='hero'?'You block the hit.':s.pet.name+' blocks the hit.');
+    return;
+  }
+  const atk=s.foe.atk*(s.atkDown>0?.75:1);
+  if(target==='hero'&&s.hero){
+    const dmg=hitDamage(s,atk,s.hero.def,1,1);
+    s.hero.hp=Math.max(0,s.hero.hp-dmg);s.log.push(s.foe.name+' hits you for '+dmg+'.');
+    if(!s.hero.hp){s.over='lose';s.log.push('You are exhausted. Retreat and rest.');}
+  }else{
+    const dmg=hitDamage(s,atk,s.pet.def,elementMultiplier(s.foe.element,s.pet.element),1);
+    s.pet.hp=Math.max(0,s.pet.hp-dmg);s.log.push(s.foe.name+' hits '+s.pet.name+' for '+dmg+'.');
+    if(!s.pet.hp)s.log.push(s.pet.name+' needs rest.');
+  }
+}
+export function fieldStatusTick(s:DuelState){
+  if(s.over)return;
+  for(const kind of ['burn','poison'] as const){
+    if(s[kind]<=0)continue;
+    s[kind]--;
+    const dmg=Math.max(2,Math.round(s.foe.maxHp*.06));
+    s.foe.hp=Math.max(0,s.foe.hp-dmg);s.log.push(s.foe.name+' loses '+dmg+' HP from '+kind+'.');
+    if(!s.foe.hp){win(s);return;}
+  }
+  if(s.atkDown>0)s.atkDown--;
+  if(s.defDown>0)s.defDown--;
+}
