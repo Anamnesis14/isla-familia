@@ -3,19 +3,24 @@ import {
   TransformNode, Vector3
 } from '@babylonjs/core';
 import { buildRemoteFigure, type RemoteFigure } from './remote-avatar';
+import { normalizeWorldPoint,worldPosition,type WorldMode,type WorldPoint } from './world-protocol';
 
-type PlayerState = { id: string; name: string; x: number; z: number; rot: number; level?: number; character?: string; look?: unknown };
-type Remote = { root: TransformNode; target: Vector3; yaw: number; figure: RemoteFigure; time: number };
+type PlayerState = { id: string; name: string; x: number; y?:number;z: number; rot: number; mode?:WorldMode;hidden?:boolean;level?: number; character?: string; look?: unknown };
+type Remote = { root: TransformNode; target: Vector3; yaw: number; figure: RemoteFigure; time: number; hidden:boolean };
 type Packet =
-  | { t: 'welcome'; id: string; limit: number; players: PlayerState[] }
+  | { t: 'welcome'; id: string; limit: number; players: PlayerState[];self?:PlayerState;authenticated?:boolean;discovered?:string[] }
   | { t: 'join'; player: PlayerState }
-  | { t: 'move'; id: string; x: number; z: number; rot: number }
+  | ({ t: 'move';teleport?:boolean } & PlayerState)
+  | ({t:'position'|'correction';teleport?:boolean;reason?:string;discovered?:string[]} & PlayerState)
+  | ({t:'combat-result';id:string} & FieldHitResult)
   | { t: 'leave'; id: string }
   | { t: 'profile'; player: any }
   | { t: 'anim'; id: string; name: string }
   | { t: 'time'; now: number }
   | { t: 'trade'; [key: string]: any };
 
+export type FieldHitIntent={enemyId:string;action:'attack'|'skill'|'companion'|'companion-skill';x:number;z:number;petId?:string;petX?:number;petZ?:number};
+export type FieldHitResult={ok:boolean;error?:string;enemyId?:string;hp?:number;maxHp?:number;damage?:number;respawnMs?:number;reward?:{xp:number;coins:number;reason?:string};wallet?:any;player?:any};
 export function getGuestName(): string {
   const key = 'isla-familia:guest-v0.2';
   let value = '';
@@ -38,6 +43,17 @@ export class MultiplayerWorld {
   private lastToken = '';
   private localId = '';
   private connected = false;
+  private authenticated=false;
+  private lastMode:WorldMode='land';
+  private lastY=NaN;
+  private correction:WorldPoint|null=null;
+  private pendingHits=new Map<string,{resolve:(value:FieldHitResult|null)=>void;timer:number}>();
+  private hitCounter=0;
+  private hitPrefix=Math.random().toString(36).slice(2,12);
+  private mode:WorldMode='land';
+  private onlineLimit=30;
+  private unlocked:string[]=['bayanihan'];
+  private welcomeSeen=false;
   private lastSentAt = 0;
   private lastX = NaN;
   private lastZ = NaN;
@@ -51,9 +67,10 @@ export class MultiplayerWorld {
     this.name = economy?.state?.session?.player?.name || getGuestName();
     this.status = document.createElement('div');
     this.status.className = 'online-hud';
-    this.status.textContent = 'CONNECTING · Guest preview';
+    this.status.textContent = 'CONNECTING · Isla Familia';
     this.status.setAttribute('aria-live', 'polite');
     document.body.appendChild(this.status);
+    this.lastToken=this.economy?.state?.session?.token||'';
     this.connect();
     // Reconnect with the device profile as soon as it is ready.
     this.economy?.onChange?.(() => {
@@ -86,16 +103,15 @@ export class MultiplayerWorld {
     const token = this.economy?.state?.session?.token || '';
     const ws = new WebSocket(protocol + '//' + location.host + '/api/world?name=' + encodeURIComponent(this.name) + (token ? '&token=' + encodeURIComponent(token) : ''));
     this.socket = ws;
-    this.show('CONNECTING · Guest preview');
+    this.show('CONNECTING · Isla Familia');
 
     ws.addEventListener('open', () => {
       if (this.socket !== ws) return;
-      this.connected = true;
+      this.connected = true;this.welcomeSeen=false;this.authenticated=false;
       this.retryMs = 1000;
       this.lastSentAt = 0;
       this.lastX = NaN;
-      this.sendPosition(true);
-      this.show('CONNECTED · Guest preview');
+      this.show('CONNECTED · Joining world');
     });
 
     ws.addEventListener('message', event => {
@@ -107,11 +123,30 @@ export class MultiplayerWorld {
       switch (packet.t) {
         case 'welcome':
           this.localId = packet.id;
+          this.welcomeSeen=true;this.authenticated=!!packet.authenticated;this.onlineLimit=packet.limit;
+          this.unlocked=packet.discovered??['bayanihan'];
+          if(packet.self&&this.authenticated)this.correction=normalizeWorldPoint(packet.self.x,packet.self.y??1.12,packet.self.z,packet.self.rot);
+          this.lastMode='land';this.lastSentAt=0;this.lastX=NaN;
           this.removeEveryone();
           this.onlinePlayers.clear();
           if (Array.isArray(packet.players)) packet.players.forEach(p => { this.add(p); this.onlinePlayers.set(p.id, p.name); });
           this.setOnlineCount(packet.limit);
           break;
+        case 'correction':
+        case 'position': {
+          if(packet.discovered)this.unlocked=packet.discovered;
+          if((packet.t==='correction'||packet.teleport)&&!packet.hidden){
+            this.correction=normalizeWorldPoint(packet.x,packet.y??1.12,packet.z,packet.rot);
+            this.lastSentAt=performance.now();
+          }
+          break;
+        }
+        case 'combat-result': {
+          const pending=this.pendingHits.get(packet.id);
+          if(pending){window.clearTimeout(pending.timer);this.pendingHits.delete(packet.id);pending.resolve(packet);}
+          if(packet.reward&&packet.player)this.economy?.applyCombatResult?.(packet);
+          break;
+        }
         case 'profile':
           // handled by caller via onTrade? store latest
           break;
@@ -129,6 +164,7 @@ export class MultiplayerWorld {
           this.onTrade?.(packet);
           break;
         case 'join':
+          const old=this.others.get(packet.player.id);if(old){old.root.dispose();this.others.delete(packet.player.id);}
           this.add(packet.player);
           this.onlinePlayers.set(packet.player.id, packet.player.name);
           this.setOnlineCount();
@@ -136,8 +172,12 @@ export class MultiplayerWorld {
         case 'move': {
           const person = this.others.get(packet.id);
           if (person && [packet.x, packet.z, packet.rot].every(Number.isFinite)) {
-            person.target.set(packet.x, 0, packet.z);
-            person.yaw = packet.rot;
+            const point=normalizeWorldPoint(packet.x,packet.y??1.12,packet.z,packet.rot);
+            if(!point)break;
+            person.target.set(point.x,point.y-1.01,point.z);
+            person.hidden=!!packet.hidden;
+            if(packet.teleport||Vector3.Distance(person.root.position,person.target)>18)person.root.position.copyFrom(person.target);
+            person.yaw=point.rot;
           }
           break;
         }
@@ -156,7 +196,7 @@ export class MultiplayerWorld {
     ws.addEventListener('close', () => {
       if (this.socket !== ws) return;
       this.socket = null;
-      this.connected = false;
+      this.connected = false;this.authenticated=false;this.welcomeSeen=false;this.resolvePending();
       this.removeEveryone();
       this.show('OFFLINE · Reconnecting');
       if (navigator.onLine && !document.hidden) {
@@ -171,7 +211,7 @@ export class MultiplayerWorld {
 
   private disconnect() {
     window.clearTimeout(this.retryTimer);
-    this.connected = false;
+    this.connected = false;this.authenticated=false;this.welcomeSeen=false;this.resolvePending();
     const previous = this.socket;
     this.socket = null;
     if (previous) previous.close(1000, 'Game backgrounded');
@@ -179,20 +219,23 @@ export class MultiplayerWorld {
     this.show('OFFLINE · Return to reconnect');
   }
 
-  private setOnlineCount(limit = 30) {
+  private setOnlineCount(limit = this.onlineLimit) {
     this.show('ONLINE ' + (this.others.size + 1) + '/' + limit);
   }
 
   private removeEveryone() {
     this.others.forEach(other => other.root.dispose());
     this.others.clear();
+    this.onlinePlayers.clear();
+    for(const e of this.emoteLabels.values()){try{e.plane.dispose();e.texture.dispose();e.mat.dispose();}catch{}}this.emoteLabels.clear();
   }
 
   private add(p: PlayerState) {
     if (!p || typeof p.id !== 'string' || p.id === this.localId || this.others.has(p.id) ||
-      typeof p.name !== 'string' || ![p.x, p.z, p.rot].every(Number.isFinite)) return;
+      typeof p.name !== 'string' || !normalizeWorldPoint(p.x,p.y??1.12,p.z,p.rot)) return;
     const root = new TransformNode('Guest ' + p.id, this.scene);
-    root.position.set(p.x, 0, p.z);
+    root.position.set(p.x,(p.y??1.12)-1.01,p.z);
+    root.setEnabled(!p.hidden);
     root.rotation.y = p.rot;
     const figure = buildRemoteFigure(this.scene, root, p.character || 'skater', p.look);
 
@@ -209,7 +252,7 @@ export class MultiplayerWorld {
     label.billboardMode = 7;
     label.material = labelMaterial;
     root.onDisposeObservable.add(() => { labelMaterial.dispose(); texture.dispose(); });
-    this.others.set(p.id, { root, target: new Vector3(p.x, 0, p.z), yaw: p.rot, figure, time: Math.random() * 10 });
+    this.others.set(p.id, { root, target: new Vector3(p.x,(p.y??1.12)-1.01,p.z), yaw:p.rot,figure,time:Math.random()*10,hidden:!!p.hidden });
   }
 
   private emoteLabels = new Map<string, { plane: any; texture: any; mat: any; expires: number }>();
@@ -235,21 +278,36 @@ export class MultiplayerWorld {
   }
 
   private sendPosition(force: boolean) {
-    const ws = this.socket;
-    if (!this.connected || !ws || ws.readyState !== WebSocket.OPEN) return;
-    const now = performance.now();
-    if (!force && now - this.lastSentAt < 250) return;
-    const p = this.player.position;
-    // Home interiors sit far outside the island grid. Do not send those as world moves.
-    if (Math.abs(p.x) > 85 || Math.abs(p.z) > 85) return;
-    const yaw = this.player.rotation.y;
-    if (!force && Math.hypot(p.x - this.lastX, p.z - this.lastZ) < .06 &&
-      Math.abs(yaw - this.lastYaw) < .035) return;
-    ws.send(JSON.stringify({ t: 'move', x: p.x, z: p.z, rot: yaw }));
-    this.lastX = p.x;
-    this.lastZ = p.z;
-    this.lastYaw = yaw;
-    this.lastSentAt = now;
+    const ws=this.socket;
+    if(!this.connected||!this.welcomeSeen||!ws||ws.readyState!==WebSocket.OPEN)return;
+    const now=performance.now(),mode=this.mode;
+    if(!force&&now-this.lastSentAt<250&&mode===this.lastMode)return;
+    const p=this.player.position,yaw=this.player.rotation.y;
+    if(mode==='interior'){
+      if(mode!==this.lastMode||now-this.lastSentAt>1000)ws.send(JSON.stringify({t:'move',mode}));
+    }else{
+      if(!worldPosition(p.x,p.z))return;
+      if(!force&&mode===this.lastMode&&now-this.lastSentAt<1100&&Math.hypot(p.x-this.lastX,p.z-this.lastZ)<.06&&Math.abs(p.y-this.lastY)<.05&&Math.abs(yaw-this.lastYaw)<.035)return;
+      ws.send(JSON.stringify({t:'move',x:p.x,y:p.y,z:p.z,rot:yaw,mode}));
+      this.lastX=p.x;this.lastZ=p.z;this.lastY=p.y;this.lastYaw=yaw;
+    }
+    this.lastMode=mode;this.lastSentAt=now;
+  }
+
+  get verifiedCombat(){return this.connected&&this.welcomeSeen&&this.authenticated;}
+  get discoveredStops(){return [...this.unlocked];}
+  travel(destination:string){if(!this.welcomeSeen)return;this.sendPacket({t:'travel',destination});this.lastSentAt=performance.now();}
+  recover(){if(!this.welcomeSeen)return;this.sendPacket({t:'recover'});this.lastSentAt=performance.now();}
+  private resolvePending(){for(const v of this.pendingHits.values()){window.clearTimeout(v.timer);v.resolve(null);}this.pendingHits.clear();}
+  hit(intent:FieldHitIntent):Promise<FieldHitResult|null>{
+    if(!this.verifiedCombat||this.pendingHits.size>=8)return Promise.resolve(null);
+    const id=this.hitPrefix+'-'+(++this.hitCounter);
+    return new Promise(resolve=>{
+      const timer=window.setTimeout(()=>{this.pendingHits.delete(id);resolve(null);},6000);
+      this.pendingHits.set(id,{resolve,timer});
+      this.sendPosition(false);
+      this.sendPacket({t:'combat-hit',id,...intent});
+    });
   }
 
   getOnlinePlayers() { return [...this.onlinePlayers.entries()].map(([id,name])=>({id,name})).filter(p=>p.id!==this.localId); }
@@ -268,8 +326,14 @@ export class MultiplayerWorld {
   cancelTrade(tradeId: string) { this.sendPacket({ t:'trade', a:'cancel', tradeId }); }
   sendAnim(name: string) { this.sendPacket({ t:'anim', name }); }
 
-  update(dt: number) {
-    this.sendPosition(false);
+  update(dt:number,mode:WorldMode='land',active=true,applyCorrection?:(p:WorldPoint)=>void) {
+    this.mode=mode;
+    if(active&&mode!=='interior'&&this.correction&&applyCorrection){
+      const point=this.correction;this.correction=null;
+      if(Math.hypot(point.x-this.player.position.x,point.z-this.player.position.z)>.8)applyCorrection(point);
+      this.lastX=NaN;
+    }
+    if(active)this.sendPosition(false);
     const now = Date.now();
     for (const [id, e] of this.emoteLabels) {
       if (now > e.expires) {
@@ -279,6 +343,9 @@ export class MultiplayerWorld {
     }
     const amount = Math.min(1, dt * 8);
     for (const other of this.others.values()) {
+      const nearby=!other.hidden&&Math.hypot(other.target.x-this.player.position.x,other.target.z-this.player.position.z)<100;
+      if(other.root.isEnabled()!==nearby)other.root.setEnabled(nearby);
+      if(!nearby){other.root.position.copyFrom(other.target);continue;}
       const moving = Vector3.Distance(other.root.position, other.target) > 0.12;
       other.root.position.copyFrom(Vector3.Lerp(other.root.position, other.target, amount));
       const yawDelta = other.yaw - other.root.rotation.y;

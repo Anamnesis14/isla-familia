@@ -14,6 +14,7 @@ import { addUniqueReward, killToken } from './multiplayer-combat';
 import { shoreline } from './sea-travel';
 import { canExploreArchipelago } from './outer-islands';
 import { walkingSurface } from './footsteps';
+import type { FieldHitIntent, FieldHitResult } from './multiplayer';
 import { compatibleMedium, contactInRange, type CombatMedium, type CombatActionKind } from './combat-coordination';
 
 export type EnemyWorldOptions = {
@@ -24,7 +25,10 @@ export type EnemyWorldOptions = {
   getPet: () => PetDef | null;
   safePoint: () => { x: number; z: number };
   teleport: (x: number, z: number) => void;
-  onReward: (def: EnemyDef, reward: { xp: number; coins: number }, token: string) => void;
+  onReward: (def: EnemyDef, reward: { xp: number; coins: number;reason?:string } | null, token: string) => void;
+  verifiedCombat:()=>boolean;
+  onHit:(intent:FieldHitIntent)=>Promise<FieldHitResult|null>;
+  onCompanionAction?:(kind:'strike'|'ability'|'guard'|'hurt')=>void;
   onMessage: (text: string) => void;
   onAction: (kind: CombatActionKind, attack?: AttackDef) => void;
 };
@@ -52,7 +56,7 @@ type ActiveEnemy = {
   visible: boolean;
 };
 
-type Shot = { proj: Projectile; mesh: Mesh; target: ActiveEnemy; damage: number };
+type Shot = { proj: Projectile; mesh: Mesh; target: ActiveEnemy; damage: number;kind:'attack'|'skill' };
 
 const STREAM_RADIUS = 72;
 const UPDATE_RADIUS = 58;
@@ -217,7 +221,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   let cameraEngaged = false;
   let medium: CombatMedium = null;
   let night = false;
-  let pending: {target:ActiveEnemy; attack:AttackDef; damage:number; at:number} | null = null;
+  let pending: {target:ActiveEnemy; attack:AttackDef; damage:number; at:number;kind:'attack'|'skill'} | null = null;
   let rng = 1337;
 
   const boltMat = new StandardMaterial('combat bolt light', scene);
@@ -302,9 +306,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     };
   }
 
-  function awardKill(e: ActiveEnemy): void {
-    const stats = enemyStats(e.def, levelNow());
-    const reward = e.bossFight ? bossReward(e.bossFight) : { xp: stats.xp, coins: stats.coins };
+  function awardKill(e: ActiveEnemy,reward:NonNullable<FieldHitResult['reward']>|null=null): void {
     const token = killToken(e.def.id, e.spawnKey);
     if (!addUniqueReward(claimed, token)) return;
     e.deadAt = clock;
@@ -315,8 +317,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     options.onReward(e.def, reward, token);
   }
 
-  function applyEnemyDamage(e: ActiveEnemy, raw: number): boolean {
-    const res = damageEnemy(e.ai, raw, clock);
+  function applyVisualDamage(e: ActiveEnemy,raw:number,reward:NonNullable<FieldHitResult['reward']>|null=null,verifiedHp?:number): boolean {
+    const res=damageEnemy(e.ai,raw,clock);
+    if(verifiedHp!==undefined){
+      e.ai.hp=verifiedHp;res.dead=verifiedHp<=0;
+      if(res.dead)e.ai.state='dead';
+      else if(e.ai.state==='dead'){e.ai.state='chase';e.ai.stateTime=0;}
+    }
     if (e.bossFight) {
       const boss = BOSS_BY_ENEMY[e.def.id];
       if (boss) {
@@ -329,11 +336,36 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     if (lockedTarget !== e) lockedTarget = e;
     if (res.dead) {
       if (e.bossFight) e.bossFight.hp = 0;
-      awardKill(e);
+      awardKill(e,reward);
     } else if (res.retreat) {
       options.onMessage(e.def.name + ' is hurt and backs away.');
     }
     return res.dead;
+  }
+
+  function applyEnemyDamage(e:ActiveEnemy,raw:number,kind:FieldHitIntent['action'],pet?:PetDef){
+    if(!alive(e))return;
+    if(!options.verifiedCombat()){applyVisualDamage(e,raw);return;}
+    const life=e.spawnKey;
+    const intent:FieldHitIntent={enemyId:e.def.id,action:kind,x:e.ai.x,z:e.ai.z};
+    if(pet&&companion){intent.petId=pet.id;intent.petX=companion.x;intent.petZ=companion.z;}
+    void options.onHit(intent).then(result=>{
+      if(e.spawnKey!==life||!result||!alive(e))return;
+      if(!result.ok){
+        if(result.hp===0&&result.respawnMs){
+          e.ai.hp=0;e.ai.state='dead';e.deadAt=clock-Math.max(0,e.def.respawn-result.respawnMs/1000);
+          e.visible=false;e.model?.root.setEnabled(false);if(lockedTarget===e)lockedTarget=null;
+        }
+        return;
+      }
+      if(!Number.isFinite(result.hp)||!Number.isFinite(result.damage)||!result.maxHp)return;
+      // The animation and collision are local, but the worker is the source of enemy HP and coins.
+      const hp=result.hp!,damage=result.damage!;
+      e.ai.maxHp=result.maxHp;
+      e.ai.hp=Math.max(1,hp+damage);
+      const reconstructed=damage*(100+e.ai.defense*2)/100;
+      applyVisualDamage(e,reconstructed,result.reward??null,hp);
+    }).catch(()=>{/* No verified result, no persistent reward. */});
   }
 
   function hurtPlayer(amount: number, guarded: boolean): void {
@@ -411,13 +443,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       const boss=BOSS_BY_ENEMY[target.def.id];
       if(boss)target.bossFight=createBossFight(boss,levelNow());
     }
-    pending={target,attack:atk,damage,at:clock+atk.windUp};
+    pending={target,attack:atk,damage,at:clock+atk.windUp,kind:kind==='skill'?'skill':'attack'};
     return { ok: true };
   }
 
   function releaseAttack() {
     if(!pending || clock<pending.at)return;
-    const {target,attack,damage}=pending;pending=null;
+    const {target,attack,damage,kind}=pending;pending=null;
     const p=player.position;
     if(!contactInRange(Math.hypot(target.ai.x-p.x,target.ai.z-p.z),attack.range,!blockedByScene(p.x,p.z,target.ai.x,target.ai.z),eligible(target)))return;
     if(attack.projectile){
@@ -428,8 +460,8 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       proj.vy=(aimY-from.y)/flight-.5*proj.gravity*flight;
       const mesh=MeshBuilder.CreateSphere('Combat bolt',{diameter:attack.projectile.radius*1.6,segments:6},scene);
       mesh.material=boltMat;mesh.isPickable=false;mesh.position.set(proj.x,proj.y,proj.z);
-      shots.push({proj,mesh,target,damage});
-    }else applyEnemyDamage(target,damage);
+      shots.push({proj,mesh,target,damage,kind});
+    }else applyEnemyDamage(target,damage,kind);
   }
 
   function respawn(e: ActiveEnemy): void {
@@ -456,7 +488,14 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     root.rotation.y = e.ai.yaw;
     root.rotation.x = 0;
     root.rotation.z = 0;
-    if (e.ai.state === 'windup') {
+    const boss=e.bossFight,pattern=boss&&BOSS_BY_ENEMY[e.def.id]?.patterns[boss.patternIndex];
+    if(boss&&pattern&&(boss.state==='warn'||boss.state==='recover')){
+      const t=boss.state==='warn'?.45*Math.min(1,boss.timer/(pattern.windUp*(boss.enraged?.76:1))):.45+.55*Math.min(1,boss.timer/Math.max(.2,pattern.recover));
+      const pose=attackPose(t);
+      root.rotation.x=-pose.forward*.72;
+      root.rotation.z=pose.twist*(pattern.kind==='charge'?.12:.3);
+      root.position.y+=pose.lift*.65;
+    }else if (e.ai.state === 'windup') {
       const pattern = e.bossFight ? null : e.def;
       const t = pattern ? e.ai.stateTime / Math.max(0.1, e.def.windUp) : 0;
       const lunge = attackPose(t);
@@ -581,7 +620,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       const clear=!blockedByScene(oldX,oldZ,s.proj.x,s.proj.z);
       const hit = clear && eligible(t) && projectileHits(s.proj, { x: t.ai.x, y: (t.model?.root.position.y??.12)+(t.def.boss?1.1:.65), z: t.ai.z, radius: t.def.boss?1.3:1.05 });
       if (hit) {
-        applyEnemyDamage(t, s.damage);
+        applyEnemyDamage(t,s.damage,s.kind);
         s.mesh.dispose();
         shots.splice(i, 1);
       } else if (!clear || !eligible(t) || s.proj.life <= 0 || !Number.isFinite(s.proj.x)) {
@@ -601,11 +640,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       }, step);
       for (const ev of events) {
         if (ev.type === 'strike') {
+          options.onCompanionAction?.(ev.skill?'ability':'strike');
           const t = enemies.find((e) => e.def.id === ev.targetId);
-          if (t && eligible(t)) applyEnemyDamage(t, ev.damage);
+          if (t && eligible(t)) applyEnemyDamage(t,ev.damage,ev.skill?'companion-skill':'companion',pet);
         } else if (ev.type === 'heal') {
           if (options.health.heal(ev.amount)) options.onMessage(pet.name + ' heals you for ' + ev.amount + ' HP.');
         } else if (ev.type === 'guard') {
+          options.onCompanionAction?.('guard');
           companionGuard = Math.max(companionGuard, ev.duration);
           options.onMessage(pet.name + ' guards you.');
         } else if (ev.type === 'support') {
@@ -710,6 +751,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     get combat() {
       return combat;
     },
+    companionTarget():{x:number;z:number}|null {const target=medium==='land'?pickTarget(15,true):null;return target?{x:target.ai.x,z:target.ai.z}:null;},
     companionPoint(): { x: number; z: number } | null {
       if (!companion || medium!=='land' || !cameraEngaged) return null;
       const target = pickTarget(15, true);

@@ -41,6 +41,7 @@ import { createHousing } from './housing';
 import { createFamilyGarden } from './garden-gameplay';
 import { createCoinRewards } from './coin-rewards';
 import { MultiplayerWorld, getGuestName } from './multiplayer';
+import { worldPosition } from './world-protocol';
 import { createEconomy } from './economy';
 import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
@@ -549,7 +550,7 @@ const opening = skipOpening ? null : createOpening({
     if (profile.look) animatedAvatar.setLook(profile.look);
     camera.lowerRadiusLimit = 7;
     camera.radius = openingView.radius;
-    if (profile.x !== undefined && profile.z !== undefined && Math.abs(profile.x) <= 85 && Math.abs(profile.z) <= 85) player.position.set(profile.x, 1.12, profile.z);
+    if (profile.x !== undefined && profile.z !== undefined && worldPosition(profile.x,profile.z)&&canExploreArchipelago(profile.x,profile.z)) player.position.set(profile.x, 1.12, profile.z);
     cozyCamera.snap();
     if (economy.isSignedIn()) void economy.sync({name:profile.name,character:profile.character,look:profile.look,preferences:{},x:player.position.x,z:player.position.z});
   }
@@ -601,6 +602,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   // Arrival points are on village approach roads; snap the camera to avoid reset.
   expedition?.leave();
   player.position.set(x, 1.12, z);
+  const stop=STOPS.find(s=>Math.hypot(s.x-x,s.z-z)<1);if(stop)multiplayer?.travel(stop.id);
   cozyCamera.snap();
 }, (x, z) => {
   // The whole 3D village is staged while the map's jeepney animation runs.
@@ -653,15 +655,19 @@ const enemyWorld=safeMode?null:createEnemyWorld(scene,player,camera,{
   health,
   getPet:()=>skills.following?skills.pet:null,
   safePoint:()=>({...combatSafe}),
-  teleport:(x,z)=>{expedition?.leave();controls.reset();keys.clear();drive.reset();leap.reset();player.position.set(x,walkingSurface(x,z,.12)+1,z);cozyCamera.snap();},
+  teleport:(x,z)=>{expedition?.leave();controls.reset();keys.clear();drive.reset();leap.reset();player.position.set(x,walkingSurface(x,z,.12)+1,z);multiplayer?.recover();cozyCamera.snap();},
+  verifiedCombat:()=>!!multiplayer?.verifiedCombat,
+  onHit:intent=>multiplayer?.hit(intent)??Promise.resolve(null),
+  onCompanionAction:kind=>skills.combatMove(kind),
   onAction:(kind,attack)=>{
     if(kind==='dodge')return;
     const anim=kind==='guard'?'defend':attack?.projectile?'cast':'attack';
     if(animatedAvatar.playAction(anim)){audio.action(anim);multiplayer?.sendAnim?.(anim);}
   },
-  onReward:(enemy,reward,token)=>{
-    coinRewards.note('Victory! '+enemy.name+' was driven away. +'+reward.xp+' XP, +'+reward.coins+' coins.');
-    void economy.claimCombatReward(enemy.id,token).then(r=>{if(!r.ok&&r.error)coinRewards.note('Reward runs on this device until you sign in.');});
+  onReward:(enemy,reward)=>{
+    const text='Victory! '+enemy.name+' was driven away.';
+    if(reward&&reward.xp>0)coinRewards.note(text+' +'+reward.xp+' XP, +'+reward.coins+' coins.');
+    else coinRewards.note(text+(reward?.reason?' '+reward.reason:' Practice only — connect to earn rewards.'));
   },
   onMessage:text=>coinRewards.note(text),
 });
@@ -834,7 +840,7 @@ engine.runRenderLoop(() => {
   const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);
   petBattle?.update(dt,player.position,medium==='land' && owner!=='field',sharedNight);
   enemyWorld?.update(dt,blocked || !!petBattle?.isOpen,sharedNight,medium);
-  skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null);
+  skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null,enemyWorld?.companionTarget()??null);
   if(recoveryEligible(medium,isProtectedPlace(player.position.x,player.position.z),
     canExploreArchipelago(player.position.x,player.position.z)&&shoreline(player.position)!==null,
     player.position.y<2&&player.position.y>.65)&&!petBattle?.isOpen){
@@ -874,12 +880,16 @@ engine.runRenderLoop(() => {
   villageArt?.update(player.position.x,player.position.z);
   }
   housing?.update(dt);
-  multiplayer?.update(dt);
+  multiplayer?.update(dt,housing?.isInterior()||expedition?.state.mode==='room'?'interior':expedition?.state.mode??'land',!opening?.isBlocking(),point=>{
+    expedition?.leave();controls.reset();keys.clear();drive.reset();leap.reset();
+    player.position.set(point.x,point.y,point.z);player.rotation.y=point.rot;cozyCamera.snap();
+  });
   sceneryLod?.update(player.position.x,player.position.z);
   outdoorArt.update(dt);
   sceneArt.update(dt);
   atmosphere.update(dt);
   shadows.update(dt);
+  if(multiplayer?.verifiedCombat)jeepneyMap.mergeServerDiscoveries(multiplayer.discoveredStops);
   jeepneyMap.update(dt);
   adventureHud.update(player.position.x, player.position.z);
   guide.update(dt);

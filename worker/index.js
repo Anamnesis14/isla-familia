@@ -1,5 +1,8 @@
 import { reserveBoat } from "./harbor.js";
-import { combatReward, createPvpDuelState, acceptPvpDuelState, applyPvpHit } from "./combat.js";
+import { createPvpDuelState, acceptPvpDuelState, applyPvpHit } from "./combat.js";
+import { initialPresence, movePresence, travelPresence, duelRange, MAX_PLAYERS, ORIGIN } from "../src/world-protocol.ts";
+import { CLASS_KITS, roleFromArchetype } from "../src/combat-system.ts";
+import { fieldCombatHit } from "./field-combat.js";
 import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
@@ -9,7 +12,7 @@ import {
   canClaimLot, canBuyHouse, canPlaceHouse, canTrade, exchangeTrade
 } from "./catalog.js";
 
-const CAPACITY = 30;
+const CAPACITY = MAX_PLAYERS;
 const MAX_UPDATE_LENGTH = 300;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 
@@ -50,7 +53,7 @@ function defaultPlayer(id, name, character, look) {
     coins: 0, currencies: { coins: 0, pearls: 0 },
     inventory: {}, equipment: {}, companions: [], rides: [],
     quests: {}, achievements: [], discovered: [], preferences: {},
-    x: 0, z: 18, lot: null, house: null, ownedHouses: [],
+    x: ORIGIN.x, y: ORIGIN.y, z: ORIGIN.z, lot: null, house: null, ownedHouses: [],
     furniture: [], friends: [], invites: [], visitor: "public",
     lastErrands: {}, lastHarvestAt: 0,
     dailyStreak: 0, lastDailyDay: -1, lastXp: {}, title: "",
@@ -67,6 +70,7 @@ export class WorldRoom extends DurableObject {
     this.trades = new Map();
     this.duels = new Map();
     this.ensureSchema();
+    for(const {ws,player} of this.active())if(!player.guest)this.players.set(player.id,{ws,profile:player,name:player.name});
     this.timeTimer = setInterval(() => {
       try { this.broadcast({ t: "time", now: Date.now() }); } catch { /* ignore */ }
     }, 30000);
@@ -97,6 +101,27 @@ export class WorldRoom extends DurableObject {
       .filter(item => item.player);
   }
 
+  presenceView(p) {
+    return {id:p.id,name:p.name,x:p.x,y:p.y??1.12,z:p.z,rot:p.rot,mode:p.mode??"land",hidden:!!p.hidden,level:p.level,character:p.character,look:p.look};
+  }
+  online(id){return this.active().find(item=>item.player.id===id);}
+  savePresence(p,force=false){
+    if(p.guest)return;
+    if(!force&&Date.now()-(p.lastSaved||0)<4000)return;
+    const record=this.getPlayer(p.id);
+    if(!record)return;
+    Object.assign(record,{x:p.x,y:p.y,z:p.z,rot:p.rot,worldDiscovered:p.discovered,worldSafe:p.safe});
+    p.lastSaved=Date.now();this.savePlayer(record);
+  }
+  acceptPresence(ws,prior,state,force=false,teleport=false){
+    const next={...prior,...state};
+    const newDiscovery=(next.discovered?.length??0)!==(prior.discovered?.length??0);
+    this.savePresence(next,force||newDiscovery);
+    ws.serializeAttachment(next);
+    if(!next.guest)this.players.set(next.id,{ws,profile:next,name:next.name});
+    this.broadcast({t:"move",id:next.id,x:next.x,y:next.y,z:next.z,rot:next.rot,mode:next.mode,hidden:!!next.hidden,teleport},ws);
+    if(teleport||newDiscovery)this.send(ws,{t:"position",...this.presenceView(next),discovered:next.discovered,teleport});
+  }
   send(ws, data) {
     if (ws.readyState === 1) ws.send(JSON.stringify(data));
   }
@@ -162,7 +187,7 @@ export class WorldRoom extends DurableObject {
 
   sanitizePlayerPatch(player, patch) {
     // level and xp are server-owned; /api/me POST cannot set them.
-    const allowed = ["character", "look", "health", "energy", "companions", "rides", "quests", "achievements", "discovered", "preferences", "x", "z"];
+    const allowed = ["character", "look", "health", "energy", "companions", "rides", "quests", "achievements", "discovered", "preferences"];
     for (const key of allowed) {
       if (Object.prototype.hasOwnProperty.call(patch, key)) {
         let v = patch[key];
@@ -170,7 +195,6 @@ export class WorldRoom extends DurableObject {
         if (key === "xp") v = Math.max(0, Math.min(1e9, Math.floor(Number(v) || 0)));
         if (key === "health") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
         if (key === "energy") v = Math.max(0, Math.min(100, Math.floor(Number(v) || 0)));
-        if (key === "x" || key === "z") v = Number.isFinite(v) ? Math.max(-85, Math.min(85, Math.round(v * 100) / 100)) : player[key];
         if (key === "character" && typeof v !== "string") v = player.character;
         if (key === "look" && (v === null || typeof v === "object")) v = v;
         player[key] = v;
@@ -221,24 +245,34 @@ export class WorldRoom extends DurableObject {
     if (url.pathname === "/api/world") {
       if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket")
         return new Response("WebSocket upgrade required", { status: 426 });
-      const existing = this.active();
-      if (existing.length >= CAPACITY) return new Response("Island is full (30 players)", { status: 503 });
       const token = url.searchParams.get("token") || "";
-      const { player } = await this.authFromRequest(new Request(request.url, { headers: { authorization: token ? "Bearer " + token : "" } }));
-      let identity;
-      if (player) {
-        identity = { id: player.id, name: player.name, x: player.x ?? 0, z: player.z ?? 18, rot: 0, level: player.level, character: player.character, look: player.look, guest: false };
-      } else {
-        const name = (url.searchParams.get("name") || "Guest").replace(/[^a-zA-Z0-9 _-]/g, "").trim().slice(0, 18) || "Guest";
-        identity = { id: crypto.randomUUID(), name, x: 0, z: 18, rot: 0, level: 1, character: "skater", look: null, guest: true };
+      const { player } = await this.authFromRequest(new Request(request.url, {headers:{authorization:token?"Bearer "+token:""}}));
+      if(token&&!player)return new Response("Session expired",{status:401});
+      // Reconnect replaces a previous socket for the same identity, not a second slot.
+      const current=this.active(),prior=player?current.find(item=>item.player.id===player.id):null;
+      const existing=current.filter(item=>item.player.id!==player?.id);
+      if(existing.length>=CAPACITY)return new Response("Island is full (30 players)",{status:503});
+      if(prior){
+        this.savePresence(prior.player,true);
+        try{prior.ws.close(1000,"Reconnected on another tab");}catch{}
       }
-      const pair = new WebSocketPair();
-      const [client, server] = Object.values(pair);
+      const record=player?(this.getPlayer(player.id)??player):null;
+      let identity;
+      if(record){
+        identity={...initialPresence(record),id:record.id,name:record.name,level:record.level,character:record.character,look:record.look,guest:false};
+      }else{
+        const name=(url.searchParams.get("name")||"Guest").replace(/[^a-zA-Z0-9 _-]/g,"").trim().slice(0,18)||"Guest";
+        identity={...initialPresence(null),id:crypto.randomUUID(),name,level:1,character:"skater",look:null,guest:true};
+      }
+      const pair=new WebSocketPair();
+      const [client,server]=Object.values(pair);
       this.ctx.acceptWebSocket(server);
+      this.savePresence(identity,true);
       server.serializeAttachment(identity);
-      if (!identity.guest) this.players.set(identity.id, { ws: server, profile: identity, name: identity.name });
-      this.send(server, { t: "welcome", id: identity.id, limit: CAPACITY, players: existing.map(({ player: p }) => ({ id: p.id, name: p.name, x: p.x, z: p.z, rot: p.rot, level: p.level, character: p.character, look: p.look })), serverTime: Date.now() });
-      this.broadcast({ t: "join", player: { id: identity.id, name: identity.name, x: identity.x, z: identity.z, rot: 0, level: identity.level, character: identity.character, look: identity.look } }, server);
+      if(!identity.guest)this.players.set(identity.id,{ws:server,profile:identity,name:identity.name});
+      this.send(server,{t:"welcome",id:identity.id,authenticated:!identity.guest,limit:CAPACITY,
+        self:this.presenceView(identity),discovered:identity.discovered,players:existing.map(({player:p})=>this.presenceView(p)),serverTime:Date.now()});
+      this.broadcast({t:"join",player:this.presenceView(identity)},server);
       return new Response(null, { status: 101, webSocket: client });
     }
 
@@ -340,24 +374,20 @@ export class WorldRoom extends DurableObject {
       return err("Sign in required.", 401);
     }
 
-    // Combat rewards: the server checks the enemy, the token and the cooldowns.
-    if (url.pathname === "/api/combat/reward" && request.method === "POST") {
-      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
-      const result = combatReward(player, body?.enemyId, body?.token, now());
-      if (!result.ok) return err(result.error, 409);
-      this.savePlayer(player);
-      return json({ ok: true, xp: result.xp, coins: result.coins, boss: result.boss, leveledUp: result.leveledUp, unlocked: result.unlocked, wallet: { coins: player.coins, currencies: player.currencies }, progression: progressionView(player), player });
-    }
+    // Rewards are now issued by the verified socket encounter, not by client victory claims.
+    if(url.pathname==="/api/combat/reward"&&request.method==="POST")return err("Combat rewards require a verified live encounter. Refresh the game.",409);
     // Optional PvP: both players must accept. Safe areas block PvP.
     if (url.pathname === "/api/combat/pvp" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const action = String(body?.action || "");
       if (action === "request") {
         const targetId = String(body?.targetId || "");
-        const target = this.players.get(targetId);
+        const target = this.online(targetId);
+        const self=this.online(player.id);
         if (!target || targetId === player.id) return err("Player is not online.", 409);
         const id = crypto.randomUUID();
-        const duel = createPvpDuelState(id, player.id, targetId, now(), !!body?.safeZone);
+        if(!duelRange(self?.player??null,target.player))return err("Duels require both explorers nearby, outside safe areas.",409);
+        const duel = createPvpDuelState(id, player.id, targetId, now(), false);
         this.duels.set(id, duel);
         this.send(target.ws, { t: "combat-pvp", action: "request", duelId: id, from: { id: player.id, name: player.name } });
         return json({ ok: true, duelId: id, safeZone: duel.safeZone });
@@ -365,6 +395,9 @@ export class WorldRoom extends DurableObject {
       const duel = this.duels.get(String(body?.duelId || ""));
       if (!duel) return err("Unknown duel.", 404);
       if (player.id !== duel.a && player.id !== duel.b) return err("Not your duel.",403);
+      if (action==="accept"||action==="hit"){
+        if(!duelRange(this.online(duel.a)?.player??null,this.online(duel.b)?.player??null))return err("Duel participants must stay nearby outside safe areas.",409);
+      }
       if (action === "accept") {
         const res = acceptPvpDuelState(duel, player.id, now());
         if (!res.ok) return err(res.error, 409);
@@ -375,7 +408,9 @@ export class WorldRoom extends DurableObject {
         return json({ ok: true, duelId: duel.id });
       }
       if (action === "hit") {
-        const res = applyPvpHit(duel, player.id, String(body?.targetId || ""), Number(body?.damage), now());
+        const kit=CLASS_KITS[roleFromArchetype(player.look?.archetype||player.character)];
+        if(now()-(duel.lastHitAt[player.id]||0)<kit.attack.cooldown*1000)return err("Attack is on cooldown.",409);
+        const res = applyPvpHit(duel, player.id, String(body?.targetId || ""), kit.attack.damage, now());
         if (!res.ok) return err(res.error, 409);
         const otherId = duel.a === player.id ? duel.b : duel.a;
         const other = this.players.get(otherId);
@@ -763,25 +798,25 @@ export class WorldRoom extends DurableObject {
     let data; try { data = JSON.parse(message); } catch { return; }
     if (!data || typeof data !== "object") return;
 
-    if (data.t === "move") {
-      const { x, z, rot } = data;
-      if (![x, z, rot].every(n => typeof n === "number" && Number.isFinite(n))) return;
-      if (Math.abs(x) > 85 || Math.abs(z) > 85 || Math.abs(rot) > 100) return;
-      const nowt = Date.now();
-      if (nowt - (player.last || 0) < 180) return;
-      const elapsed = Math.max(.18, Math.min(1.5, (nowt - (player.last || nowt)) / 1000));
-      const distance = Math.hypot(x - (player.x || 0), z - (player.z || 0));
-      if (player.last && distance > elapsed * 8.5 + 1) return;
-      player.x = Math.round(x * 100) / 100;
-      player.z = Math.round(z * 100) / 100;
-      player.rot = Math.round(rot * 1000) / 1000;
-      player.last = nowt;
-      ws.serializeAttachment(player);
-      if (!player.guest) {
-        const p = this.getPlayer(player.id);
-        if (p) { p.x = player.x; p.z = player.z; this.savePlayer(p); }
-      }
-      this.broadcast({ t: "move", id: player.id, x: player.x, z: player.z, rot: player.rot }, ws);
+    if(!player.guest && this.players.get(player.id)?.ws!==ws)return;
+    if(data.t==="move"){
+      const change=movePresence(player,data,Date.now());
+      if(change.ok)this.acceptPresence(ws,player,change.state);
+      else if(change.reason!=="Rate limited")this.send(ws,{t:"correction",...this.presenceView(player),reason:change.reason});
+      return;
+    }
+    if(data.t==="travel"||data.t==="recover"){
+      const change=travelPresence(player,data.destination,Date.now(),data.t==="recover");
+      if(change.ok)this.acceptPresence(ws,player,change.state,true,true);
+      else this.send(ws,{t:"correction",...this.presenceView(player),reason:change.reason});
+      return;
+    }
+    if(data.t==="combat-hit"){
+      const id=String(data.id||"").slice(0,48),record=player.guest?null:this.getPlayer(player.id);
+      if(!record){this.send(ws,{t:"combat-result",id,ok:false,error:"Sign in to earn combat rewards."});return;}
+      const result=fieldCombatHit(record,player,data,Date.now(),Number(this.env.ISLAND_DAY_MINUTES)||40);
+      if(result.ok)this.savePlayer(record);
+      this.send(ws,{t:"combat-result",id,...result,...(result.reward?{wallet:{coins:record.coins,currencies:record.currencies},player:record}: {})});
       return;
     }
     if (data.t === "anim") {
@@ -911,6 +946,8 @@ export class WorldRoom extends DurableObject {
     const player = ws.deserializeAttachment();
     try { ws.close(code, reason); } catch { /* already closed */ }
     if (player) {
+      if(!player.guest&&this.players.get(player.id)?.ws!==ws)return;
+      this.savePresence(player,true);
       this.broadcast({ t: "leave", id: player.id }, ws);
       if (!player.guest) this.players.delete(player.id);
     }
@@ -919,6 +956,8 @@ export class WorldRoom extends DurableObject {
     const player = ws.deserializeAttachment();
     try { ws.close(1011, "Connection error"); } catch { /* already closed */ }
     if (player) {
+      if(!player.guest&&this.players.get(player.id)?.ws!==ws)return;
+      this.savePresence(player,true);
       this.broadcast({ t: "leave", id: player.id }, ws);
       if (!player.guest) this.players.delete(player.id);
     }

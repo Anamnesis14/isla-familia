@@ -197,6 +197,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   let encounter: {x:number;z:number}|null=null;
   let encounterMove:'strike'|'ability'|'guard'|'hurt'|null=null;
   let encounterTime=0, previouslyFollowing=false;
+  let fieldMove:typeof encounterMove=null,fieldTime=0;
   // Combat keeps the companion on the same collision-tested ground/flight path.
   function endEncounter(){
     if(!encounter)return;
@@ -344,7 +345,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       stillTime=0;
     },
     combatMove(kind:'strike'|'ability'|'guard'|'hurt'){
-      if(encounter){encounterMove=kind;encounterTime=0;}
+      if(encounter){encounterMove=kind;encounterTime=0;}else{fieldMove=kind;fieldTime=0;}
     },
     get combatPosition(){return encounter&&model?model.root.position:null;},
     endEncounter,
@@ -372,7 +373,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       guard = Math.max(0, guard - dt);
       recharge = Math.max(0, recharge - dt);
     },
-    follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number,combatPoint?:{x:number;z:number}|null){
+    follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number,combatPoint?:{x:number;z:number}|null,fieldTarget?:{x:number;z:number}|null){
       if (!model) return;
       const guardian = chosenId ? PET_BY_ID[chosenId].species : undefined;
       const visible = (land || !!guardian) && !!chosenId && following;
@@ -395,6 +396,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const goalZ = combatPoint && !encounter ? combatPoint.z : p.z;
       path.update(dt,goalX,goalZ,rot,combatPoint && !encounter ? 1 : pace,warp,clear,spread);
       let tx=path.x,tz=path.z;
+      if(combatPoint&&!encounter&&ground){
+        if(clear(pos.x,pos.z,combatPoint.x,combatPoint.z)){tx=combatPoint.x;tz=combatPoint.z;}
+        fieldTime+=dt;if(fieldTime>=.62){fieldMove=null;fieldTime=0;}
+      }else{fieldMove=null;fieldTime=0;}
       if(encounter && ground && !warp){
         encounterTime+=dt;
         if(encounterTime>=TURN_TIME){encounterMove=null;encounterTime=0;}
@@ -421,8 +426,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       shadow.position.set(pos.x,groundY+.012,pos.z);
       const walking=ground&&model.groundPet;
       const flying=!model.groundPet;
-      const attackLift=encounter&&flying&&(encounterMove==='strike'||encounterMove==='ability')
-        ?.23*pulse(encounterTime,.9):0;
+      const attackLift=flying?encounter&&(encounterMove==='strike'||encounterMove==='ability')
+        ?.23*pulse(encounterTime,.9):fieldMove==='strike'||fieldMove==='ability'?.18*pulse(fieldTime,.62):0:0;
       const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65)+attackLift : .12;
       const targetY=groundY+(walking?-model.sole:lift);
       shadow.scaling.setAll(flying?.62-.09*pace:1);
@@ -432,7 +437,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const idleTurn=!encounter&&guardian?Math.min(1,Math.max(0,(stillTime-.55)/.7)):0;
       const heading=gap>.16 && !warp ? Math.atan2(dx,dz) : rot;
       const faceOwner=Math.atan2(p.x-pos.x,p.z-pos.z)-heading;
-      const yaw=encounter?Math.atan2(encounter.x-pos.x,encounter.z-pos.z):
+      const yaw=encounter?Math.atan2(encounter.x-pos.x,encounter.z-pos.z):fieldTarget&&combatPoint?Math.atan2(fieldTarget.x-pos.x,fieldTarget.z-pos.z):
         heading+idleTurn*Math.atan2(Math.sin(faceOwner),Math.cos(faceOwner));
       const delta=yaw-model.root.rotation.y;
       const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
@@ -445,6 +450,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       model.flap(time,travel,petSpeed,ground);
       if(encounter && encounterMove==='hurt')model.root.rotation.x=-.12*pulse(encounterTime,.36);
       else if(!flying)model.root.rotation.x=0;
+      if(!encounter&&combatPoint&&fieldMove){const impact=pulse(fieldTime,.62);model.root.rotation.x+=(fieldMove==='guard'?.08:-.20)*impact;}
       if (pendingLevel) {
         const level = pendingLevel;
         pendingLevel = 0;
