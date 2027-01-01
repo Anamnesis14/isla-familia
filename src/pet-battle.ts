@@ -10,11 +10,19 @@ import './pet-battle.css';
 type Offer = (title: string, caption: string, perform: () => void, priority?: number) => void;
 type Skills = ReturnType<typeof import('./field-skills').fieldSkills>;
 
-function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
+function buildWildModel(scene: Scene, wild: WildDef) {
   const root = new TransformNode('Wild animal ' + wild.name, scene);
   const { color, accent } = wild;
   const ink = '#241f2b';
   const c = new Craft();
+  const legs:{pivot:TransformNode;phase:number}[]=[];
+  const wings:{pivot:TransformNode;side:number}[]=[];
+  function leg(x:number,hip:number,z:number,width:number,height:number,phase:number){
+    const pivot=new TransformNode(wild.name+' leg joint',scene);pivot.parent=root;pivot.position.set(x,hip,z);
+    const part=new Craft();part.block(color,0,-height*.42,0,width,height*.84,width*1.08);
+    part.block(wild.shape==='boar'?ink:accent,0,-height*.86,width*.12,width*1.08,height*.22,width*1.25);
+    part.finish(pivot,wild.name+' articulated paw',true);legs.push({pivot,phase});
+  }
   if (wild.shape === 'rat') {
     c.oval(color, 0, 0.3, 0, 0.42, 0.34, 0.62);
     c.oval(color, 0, 0.34, 0.34, 0.34, 0.3, 0.36);
@@ -24,8 +32,8 @@ function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
     c.oval(ink, -0.09, 0.4, 0.48, 0.07, 0.09, 0.06);
     c.oval(accent, 0, 0.28, 0.54, 0.12, 0.1, 0.08);
     c.pole(accent, { x: 0, y: 0.26, z: -0.3 }, { x: 0.28, y: 0.3, z: -0.92 }, 0.06);
-    for (const side of [-1, 1])
-      c.oval(accent, side * 0.16, 0.15, 0.2, 0.14, 0.1, 0.18);
+    for(const side of [-1,1])for(const end of [-1,1])
+      leg(side*.15,.23,end*.20,.115,.23,side===end?0:Math.PI);
   } else if (wild.shape === 'crow') {
     c.oval(color, 0, 0.56, 0, 0.52, 0.46, 0.86);
     c.oval(color, 0, 0.9, 0.36, 0.36, 0.34, 0.38);
@@ -34,7 +42,9 @@ function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
     c.oval(accent, -0.12, 0.97, 0.5, 0.07, 0.08, 0.06);
     c.block(color, 0, 0.54, -0.56, 0.3, 0.1, 0.5, 0, -0.3, 0);
     for (const side of [-1, 1]) {
-      c.block(color, side * 0.34, 0.58, -0.06, 0.46, 0.08, 0.5, 0, 0, side * 0.32);
+      const pivot=new TransformNode(wild.name+' wing joint',scene);pivot.parent=root;pivot.position.set(side*.18,.58,-.06);
+      const wing=new Craft();wing.block(color,side*.19,0,0,.46,.08,.5);
+      wing.finish(pivot,wild.name+' wing',true);wings.push({pivot,side});
       c.oval(accent, side * 0.12, 0.08, 0.04, 0.06, 0.2, 0.06);
     }
   } else if (wild.shape === 'snake') {
@@ -57,15 +67,21 @@ function buildWildModel(scene: Scene, wild: WildDef): TransformNode {
     for (const side of [-1, 1]) {
       c.round(accent, side * 0.18, 0.52, 0.94, 0.1, 0.32, 0.1);
       c.oval(color, side * 0.32, 0.86, 0.54, 0.2, 0.26, 0.14, 0, side * 0.3);
-      c.block(color, side * 0.3, 0.24, 0.38, 0.24, 0.48, 0.26);
-      c.block(color, side * 0.3, 0.24, -0.38, 0.24, 0.48, 0.26);
-      c.block(ink, side * 0.3, 0.05, 0.38, 0.26, 0.12, 0.28);
-      c.block(ink, side * 0.3, 0.05, -0.38, 0.26, 0.12, 0.28);
+      for(const end of [-1,1])leg(side*.30,.49,end*.38,.24,.49,side===end?0:Math.PI);
     }
     c.pole(color, { x: 0, y: 0.7, z: -0.62 }, { x: 0.1, y: 0.84, z: -0.92 }, 0.08);
   }
   c.finish(root, wild.name + ' body');
-  return root;
+  let stride=0,amplitude=0,flight=0;
+  return {root,animate(dt:number,travel:number){
+    // Distance-driven diagonal foot cycle: no leg cycling while stationary.
+    stride+=travel*(wild.shape==='rat'?10:6.5);
+    const speed=travel/Math.max(dt,.001);
+    amplitude+=(Math.min(.46,speed*.26)-amplitude)*(1-Math.exp(-12*dt));
+    for(const leg of legs)leg.pivot.rotation.x=Math.sin(stride+leg.phase)*amplitude;
+    flight+=dt*8;
+    for(const wing of wings)wing.pivot.rotation.z=wing.side*(.17+Math.sin(flight)*.63);
+  }};
 }
 
 type BattleHooks = {
@@ -76,9 +92,9 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
   let wins=0;
   try{wins=Number(localStorage.getItem(PET_WINS_KEY))||0;}catch{}
   const wilds=WILDS.map((def,i)=>{
-    const root=buildWildModel(scene,def);
+    const model=buildWildModel(scene,def),root=model.root;
     root.position.set(def.x,.12,def.z);root.setEnabled(false);
-    return {def,root,x:def.x,z:def.z,r:def.r,phase:i*1.37,dead:false,respawn:0};
+    return {def,root,animate:model.animate,x:def.x,z:def.z,r:def.r,phase:i*1.37,dead:false,respawn:0};
   });
   const line=new Ray(Vector3.Zero(),Vector3.Forward(),1);
   function clearBetween(x:number,y:number,z:number,tx:number,tz:number,margin=0){
@@ -245,7 +261,8 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
     if(!allowed||skills.pet?.id!==petId||Math.hypot(heroPos.x-original.x,heroPos.z-original.z)>COMBAT_LEASH+2){
       combat.request('run');finish();return;
     }
-    chase(w,dt);
+    const priorX=p.x,priorZ=p.z;chase(w,dt);
+    w.animate(dt,Math.hypot(p.x-priorX,p.z-priorZ));
     const ground=walkingSurface(p.x,p.z,.12);
     p.y=ground+(w.def.shape==='crow'?.52:0);
     const petPos=skills.combatPosition;
@@ -297,10 +314,12 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
         w.root.scaling.setAll(1);w.root.rotation.x=0;
         w.phase+=dt*(.26+.05*Math.cos(w.phase*2));
         const u=Math.sin(w.phase),v=Math.cos(w.phase),ease=1-Math.exp(-6*dt);
+        const oldX=w.root.position.x,oldZ=w.root.position.z;
         w.root.position.set(w.root.position.x+(w.x+w.r*u-w.root.position.x)*ease,
           .12+(w.def.shape==='crow'?.5+.12*Math.sin(w.phase*2):.04*Math.abs(Math.sin(w.phase*4))),
           w.root.position.z+(w.z+w.r*.62*v-w.root.position.z)*ease);
         w.root.rotation.y=Math.atan2(-v*.62,u);
+        w.animate(dt,Math.hypot(w.root.position.x-oldX,w.root.position.z-oldZ));
       }
     },
     offers(offer:Offer){
