@@ -197,7 +197,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
   let encounter: {x:number;z:number}|null=null;
   let encounterMove:'strike'|'ability'|'guard'|'hurt'|null=null;
   let encounterTime=0, previouslyFollowing=false;
-  let fieldMove:typeof encounterMove=null,fieldTime=0;
+  let fieldMove:'strike'|'ability'|'guard'|'hurt'|null=null,fieldTime=0;
   // Combat keeps the companion on the same collision-tested ground/flight path.
   function endEncounter(){
     if(!encounter)return;
@@ -426,8 +426,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       shadow.position.set(pos.x,groundY+.012,pos.z);
       const walking=ground&&model.groundPet;
       const flying=!model.groundPet;
-      const attackLift=flying?encounter&&(encounterMove==='strike'||encounterMove==='ability')
-        ?.23*pulse(encounterTime,.9):fieldMove==='strike'||fieldMove==='ability'?.18*pulse(fieldTime,.62):0:0;
+      const fieldPulse=(fieldMove==='strike'||fieldMove==='ability') ? .18*pulse(fieldTime,.62) : 0;
+      const attackLift=flying ? (encounter&&(encounterMove==='strike'||encounterMove==='ability') ? .23*pulse(encounterTime,.9) : fieldPulse) : 0;
       const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65)+attackLift : .12;
       const targetY=groundY+(walking?-model.sole:lift);
       shadow.scaling.setAll(flying?.62-.09*pace:1);

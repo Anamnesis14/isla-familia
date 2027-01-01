@@ -205,7 +205,7 @@ export function createEconomy() {
       }
     },
     applyCombatResult(result:{wallet?:Wallet;player?:PlayerProfile}) {
-      if(!state.session||result.player?.id!==state.session.player.id)return;
+      if(!state.session||!result.player||result.player.id!==state.session.player.id)return;
       if(result.wallet)state.wallet=result.wallet;
       state.session.player=result.player;
       persist();notify();
