@@ -5,6 +5,7 @@ import { startDuel, type DuelState } from './pet-duel';
 import { pulse, type FieldAction, type HeroProfile, type HeroAction } from './field-combat';
 import { createRealtimeCombat, HERO_CONTACT, COMBAT_LEASH } from './realtime-combat';
 import { walkingSurface } from './footsteps';
+import { NIGHT_SITES, nightDisposition, nightEncounterAllowed, nightTerritory, type NightSite } from './night-world';
 import './pet-battle.css';
 
 type Offer = (title: string, caption: string, perform: () => void, priority?: number) => void;
@@ -17,13 +18,35 @@ function buildWildModel(scene: Scene, wild: WildDef) {
   const c = new Craft();
   const legs:{pivot:TransformNode;phase:number}[]=[];
   const wings:{pivot:TransformNode;side:number}[]=[];
+  const arms:{pivot:TransformNode;side:number}[]=[];
   function leg(x:number,hip:number,z:number,width:number,height:number,phase:number){
     const pivot=new TransformNode(wild.name+' leg joint',scene);pivot.parent=root;pivot.position.set(x,hip,z);
     const part=new Craft();part.block(color,0,-height*.42,0,width,height*.84,width*1.08);
     part.block(wild.shape==='boar'?ink:accent,0,-height*.86,width*.12,width*1.08,height*.22,width*1.25);
-    part.finish(pivot,wild.name+' articulated paw',true);legs.push({pivot,phase});
+    part.finish(pivot,wild.name+' articulated paw',wild.shape!=='wraith');legs.push({pivot,phase});
   }
-  if (wild.shape === 'rat') {
+  if(wild.shape==='wraith'){
+    // Original, non-gory shadow wanderer. Hood, glowing pupil masks, a
+    // layered torn mantle and articulated arms/boots use the existing craft atlas.
+    c.oval(wild.color,0,1.12,-.04,.64,.85,.43,0,-.08);
+    c.oval('#242b40',0,1.70,.02,.76,.74,.64);
+    c.oval(ink,0,1.69,.27,.57,.51,.16);
+    const light=new Craft();
+    for(const side of [-1,1]){
+      light.oval(accent,side*.13,1.73,.36,.13,.075,.045,0,side*.20);
+      c.oval('#30384d',side*.27,1.37,-.02,.37,.26,.39);
+      c.oval(wild.color,side*.21,.94,-.23,.26,.69,.21,0,side*.25);
+      leg(side*.17,.72,0,.18,.72,side===1?0:Math.PI);
+      const arm=new TransformNode(wild.name+' shoulder',scene);arm.parent=root;arm.position.set(side*.35,1.40,0);
+      const limb=new Craft();
+      limb.oval(color,0,-.21,0,.22,.45,.23);
+      limb.oval('#293446',0,-.51,.10,.18,.32,.20,0,side*.07);
+      limb.oval(accent,0,-.69,.15,.19,.15,.15);
+      limb.finish(arm,wild.name+' sleeve');arms.push({pivot:arm,side});
+    }
+    c.oval('#20283e',0,.81,.05,.48,.16,.39);
+    light.finish(root,wild.name+' luminous eyes',true);
+  } else if (wild.shape === 'rat') {
     c.oval(color, 0, 0.3, 0, 0.42, 0.34, 0.62);
     c.oval(color, 0, 0.34, 0.34, 0.34, 0.3, 0.36);
     c.oval(accent, 0.14, 0.54, 0.28, 0.22, 0.24, 0.1);
@@ -75,10 +98,11 @@ function buildWildModel(scene: Scene, wild: WildDef) {
   let stride=0,amplitude=0,flight=0;
   return {root,animate(dt:number,travel:number){
     // Distance-driven diagonal foot cycle: no leg cycling while stationary.
-    stride+=travel*(wild.shape==='rat'?10:6.5);
+    stride+=travel*(wild.shape==='rat'?10:wild.shape==='wraith'?4.6:6.5);
     const speed=travel/Math.max(dt,.001);
     amplitude+=(Math.min(.46,speed*.26)-amplitude)*(1-Math.exp(-12*dt));
     for(const leg of legs)leg.pivot.rotation.x=Math.sin(stride+leg.phase)*amplitude;
+    for(const arm of arms){arm.pivot.rotation.x=-.33+Math.sin(stride+(arm.side===1?Math.PI:0))*amplitude*.8;arm.pivot.rotation.z=arm.side*.13;}
     flight+=dt*8;
     for(const wing of wings)wing.pivot.rotation.z=wing.side*(.17+Math.sin(flight)*.63);
   }};
@@ -87,15 +111,24 @@ function buildWildModel(scene: Scene, wild: WildDef) {
 type BattleHooks = {
   hero:()=>HeroProfile; canFight:()=>boolean; action:(name:HeroAction)=>boolean;
   damage:(amount:number)=>void; reset:()=>void; walkable:(x:number,z:number)=>boolean;
+  nightWalkable:(x:number,z:number)=>boolean;
 };
 export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hooks: BattleHooks, onWin?: (wild: WildDef) => void) {
   let wins=0;
   try{wins=Number(localStorage.getItem(PET_WINS_KEY))||0;}catch{}
-  const wilds=WILDS.map((def,i)=>{
+  function createWild(def:WildDef,i:number,site?:NightSite){
     const model=buildWildModel(scene,def),root=model.root;
     root.position.set(def.x,.12,def.z);root.setEnabled(false);
-    return {def,root,animate:model.animate,x:def.x,z:def.z,r:def.r,phase:i*1.37,dead:false,respawn:0};
-  });
+    return {def,root,animate:model.animate,x:def.x,z:def.z,r:def.r,phase:i*1.37,dead:false,respawn:0,site,alert:0};
+  }
+  const wilds=WILDS.map((def,i)=>createWild(def,i));
+  let night=false,nightGrace=0,nightAllowed=false;
+  function nightContext(clear=true){
+    const p=player.position;
+    return {night,allowed:nightAllowed&&hooks.canFight()&&panel.hidden,hasPartner:!!skills.pet,
+      heroHp:hooks.hero().hp,clear,grounded:p.y<1.94&&p.y>.65&&hooks.nightWalkable(p.x,p.z),
+      grace:nightGrace};
+  }
   const line=new Ray(Vector3.Zero(),Vector3.Forward(),1);
   function clearBetween(x:number,y:number,z:number,tx:number,tz:number,margin=0){
     line.origin.set(x,y,z);line.direction.set(tx-x,0,tz-z);line.length=line.direction.length()+margin;
@@ -180,19 +213,20 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
       put(result,copy);
     }
   }
-  function open(def:WildDef){
+  function open(def:WildDef,automatic=false){
     const pet=skills.pet;
     if(!pet){notify('Choose one Amikin partner from the Amikin menu first.');return;}
     const profile=hooks.hero();
     if(!panel.hidden||!hooks.canFight())return;
     if(profile.hp<=0){notify('Rest or eat before another battle.');return;}
-    active=wilds.find(w=>w.def===def&&!w.dead)??null;
+    active=wilds.find(w=>w.def===def&&!w.dead&&w.root.isEnabled())??null;
     if(!active)return;
+    if(active.site&&(!nightEncounterAllowed(active.site,player.position,nightContext())||nightGrace>0)){active=null;return;}
     const dx=active.root.position.x-player.position.x,dz=active.root.position.z-player.position.z;
     if(Math.hypot(dx,dz)>2.8||!clearTo(active.root.position.x,active.root.position.z)){notify('Move closer to the animal.');active=null;return;}
-    original=active.root.position.clone();player.rotation.y=Math.atan2(dx,dz);
+    original=active.root.position.clone();if(!automatic)player.rotation.y=Math.atan2(dx,dz);
     settled=false;reward=null;shotStart=null;hitAge=swingAge=10;renderClock=0;petId=pet.id;
-    hooks.reset();skills.beginEncounter(active.root.position);
+    if(!automatic)hooks.reset();skills.beginEncounter(active.root.position);
     duel=startDuel(pet, def, (Date.now() % 100000) + 1, skills.growth, profile);
     combat=createRealtimeCombat(duel);
     panel.hidden=false;document.body.classList.add('isla-fighting');render();
@@ -205,6 +239,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
   function finish(){
     if(!duel?.over||settled)return;
     settled=true;endVisuals();
+    if(active?.site)nightGrace=Math.max(nightGrace,15);
     if(duel.over==='win'&&active){
       wins++;try{localStorage.setItem(PET_WINS_KEY,String(wins));}catch{}
       const gain=skills.gainWin(active.def);
@@ -233,6 +268,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
   hero.onclick=()=>act('hero');guard.onclick=()=>act('guard');strike.onclick=()=>act('strike');
   ability.onclick=()=>act('ability');run.onclick=()=>act('run');
   function cleanup(){
+    if(active?.site){nightGrace=Math.max(nightGrace,15);active.alert=0;}
     endVisuals();panel.hidden=true;document.body.classList.remove('isla-fighting');
     duel=null;combat=null;active=null;original=null;shotStart=null;
   }
@@ -251,6 +287,7 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
     for(const offset of [0,.65,-.65]){
       const x=p.x+Math.sin(heading+offset)*step,z=p.z+Math.cos(heading+offset)*step;
       if(!original||Math.hypot(x-original.x,z-original.z)>COMBAT_LEASH||!hooks.walkable(x,z))continue;
+      if(w.site&&(!nightTerritory(w.site,{x,z})||!hooks.nightWalkable(x,z)))continue;
       if(!clearBetween(p.x,walkingSurface(p.x,p.z,.12)+.53,p.z,x,z,.42))continue;
       p.x=x;p.z=z;break;
     }
@@ -258,6 +295,11 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
   function updateActive(w:NonNullable<typeof active>,dt:number,allowed:boolean){
     if(!duel||!combat||!original||duel.over)return;
     const p=w.root.position,heroPos=player.position;
+    // Leaving a night territory (or dawn, teleport, swimming or an interior)
+    // cancels combat *before* any pending enemy hit can land.
+    if(w.site&&!nightEncounterAllowed(w.site,heroPos,{...nightContext(),allowed:allowed&&hooks.canFight()})){
+      combat.request('run');cleanup();return;
+    }
     if(!allowed||skills.pet?.id!==petId||Math.hypot(heroPos.x-original.x,heroPos.z-original.z)>COMBAT_LEASH+2){
       combat.request('run');finish();return;
     }
@@ -300,13 +342,71 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
     }
     renderClock+=dt;if(events.length||renderClock>.12){renderClock=0;render();}
   }
+  function nightStep(w:(typeof wilds)[number],tx:number,tz:number,dt:number,speed:number){
+    const p=w.root.position,dx=tx-p.x,dz=tz-p.z,d=Math.hypot(dx,dz);
+    if(d<.035||!w.site)return;
+    const bearing=Math.atan2(dx,dz),step=Math.min(d,dt*speed);
+    for(const offset of [0,.85,-.85]){
+      const x=p.x+Math.sin(bearing+offset)*step,z=p.z+Math.cos(bearing+offset)*step;
+      if(!nightTerritory(w.site,{x,z})||!hooks.nightWalkable(x,z))continue;
+      if(!clearBetween(p.x,walkingSurface(p.x,p.z,.12)+.56,p.z,x,z,.48))continue;
+      p.x=x;p.z=z;
+      const delta=bearing+offset-w.root.rotation.y;
+      w.root.rotation.y+=Math.atan2(Math.sin(delta),Math.cos(delta))*(1-Math.exp(-10*dt));
+      break;
+    }
+  }
+  function updateNight(w:(typeof wilds)[number],dt:number,p:{x:number;z:number}){
+    const site=w.site!;const near=night&&Math.hypot(p.x-site.x,p.z-site.z)<36;
+    // One or two local, lazily created models. Never tick distant AI.
+    if(!near){w.root.setEnabled(false);w.alert=0;return;}
+    if(w.dead){w.root.setEnabled(false);return;}
+    if(!w.root.isEnabled())w.root.setEnabled(true);
+    const pos=w.root.position,oldX=pos.x,oldZ=pos.z;
+    // Distance gating avoids scene ray queries until an explorer is close enough.
+    const close=Math.hypot(p.x-pos.x,p.z-pos.z)<=7;
+    const intent=nightDisposition(site,pos,p,nightContext(close&&clearTo(pos.x,pos.z)));
+    if(intent==='approach'||intent==='engage'){
+      if(w.alert===0)notify(w.def.name+' senses you. Leave the area to avoid combat.');
+      w.alert+=dt;
+      if(intent==='approach')nightStep(w,p.x,p.z,dt,1.32);
+      else if(w.alert>=1.0)open(w.def,true);
+    }else{
+      w.alert=0;
+      w.phase+=dt*.38;
+      nightStep(w,w.x+w.r*Math.sin(w.phase),w.z+w.r*.7*Math.cos(w.phase),dt,.88);
+    }
+    pos.y=walkingSurface(pos.x,pos.z,.12)+(w.def.shape==='crow'?.52:0);
+    w.animate(dt,Math.hypot(pos.x-oldX,pos.z-oldZ));
+  }
   return {
     get isOpen(){return !panel.hidden;},
     get movementLocked(){return !!combat?.movementLocked&&!duel?.over;},
     get focus(){return active&&!duel?.over?active.root.position:null;},
-    update(dt:number,p:{x:number;z:number},allowed=true){
+    update(dt:number,p:{x:number;z:number},allowed=true,isNight=false){
+      night=isNight;nightAllowed=allowed;nightGrace=Math.max(0,nightGrace-dt);
+      if(!night){
+        if(active?.site)cleanup();
+        for(const w of wilds)if(w.site){
+          w.root.setEnabled(false);w.alert=0;
+          w.root.position.set(w.x,.12,w.z);
+        }
+      }else{
+        for(const site of NIGHT_SITES){
+          if(Math.hypot(p.x-site.x,p.z-site.z)>=32||wilds.some(w=>w.site===site))continue;
+          if(!hooks.nightWalkable(site.x,site.z))continue;
+          // The scene is streamed before the player reaches an encounter.
+          // Only allocate a model when its actual site is nearby at night.
+          wilds.push(createWild(site,wilds.length,site));
+        }
+      }
       for(const w of wilds){
-        if(w.dead){w.respawn-=dt;if(w.respawn<=0){w.dead=false;w.root.setEnabled(true);}continue;}
+        if(w.dead){w.respawn-=dt;if(w.respawn<=0){w.dead=false;}else {w.root.setEnabled(false);continue;}}
+        if(w.site){
+          if(!night)continue;
+          if(w===active&&!panel.hidden&&!duel?.over){updateActive(w,dt,allowed);continue;}
+          updateNight(w,dt,p);continue;
+        }
         const near=Math.hypot(p.x-w.x,p.z-w.z)<105;
         if(w.root.isEnabled()!==near)w.root.setEnabled(near);
         if(w===active&&!panel.hidden&&!duel?.over){updateActive(w,dt,allowed&&near);continue;}
@@ -325,11 +425,12 @@ export function createPetBattle(scene: Scene, player: Mesh, skills: Skills, hook
     offers(offer:Offer){
       if(!panel.hidden||!hooks.canFight())return;
       for(const w of wilds){
-        if(w.dead)continue;
+        if(w.dead||!w.root.isEnabled()||w.site&&!night)continue;
+        if(w.site&&(!nightAllowed||nightGrace>0||!nightTerritory(w.site,player.position)))continue;
         const d=Math.hypot(player.position.x-w.root.position.x,player.position.z-w.root.position.z);
         if(d>2.8||!clearTo(w.root.position.x,w.root.position.z))continue;
-        if(skills.pet)offer('Battle',w.def.name+' · '+w.def.element,()=>open(w.def),4.6-d*.1);
-        else offer('Wild animal',w.def.name,()=>notify('Choose one Amikin partner from the Amikin menu first.'),4.4-d*.1);
+        if(skills.pet)offer('Battle',w.def.name+' · '+w.def.element,()=>open(w.def),w.site?5.4-d*.1:4.6-d*.1);
+        else offer(w.site?'Night creature':'Wild animal',w.def.name,()=>notify('Choose one Amikin partner from the Amikin menu first.'),4.4-d*.1);
       }
     }
   };
