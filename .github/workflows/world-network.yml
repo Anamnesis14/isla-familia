@@ -23,8 +23,8 @@ jobs:
           server=$!
           trap 'kill "$server" || true; tail -80 /tmp/isla-worker.log' EXIT
           for attempt in {1..90}; do
-            if curl -fsS http://127.0.0.1:8787/api/clock >/dev/null 2>&1; then break; fi
+            if curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock >/dev/null 2>&1; then break; fi
             sleep 1
           done
-          curl -fsS http://127.0.0.1:8787/api/clock
-          node scripts/verify-world-network.mjs
+          curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock
+          timeout 120s node scripts/verify-world-network.mjs

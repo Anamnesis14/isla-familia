@@ -79,6 +79,12 @@ try{
   const safe=await replacement.wait(m=>m.t==='position'&&m.teleport);
   assert.ok(safe.z>=175&&safe.z<=225);
   console.log('PASS authenticated reconnect, persisted location, private interiors and safe recovery');
+}catch(error){
+  console.error(error);process.exitCode=1;
 }finally{
   for(const c of clients)try{c.socket.close();}catch{}
 }
+// Node's built-in WebSocket may retain a handle after a rejected upgrade or forced reconnect.
+// The checks above are awaited; flush output before an explicit deterministic exit.
+await Promise.all([new Promise(r=>process.stdout.write('',r)),new Promise(r=>process.stderr.write('',r))]);
+process.exit(process.exitCode??0);
