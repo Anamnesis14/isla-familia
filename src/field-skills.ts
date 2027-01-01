@@ -350,7 +350,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       guard = Math.max(0, guard - dt);
       recharge = Math.max(0, recharge - dt);
     },
-    follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number){
+    follow(dt:number,pose:'land'|'swim'|'dive'|'ride',speed:number,jumpHeight:number,combatPoint?:{x:number;z:number}|null){
       if (!model) return;
       const guardian = chosenId ? PET_BY_ID[chosenId].species : undefined;
       const visible = (land || !!guardian) && !!chosenId && following;
@@ -368,7 +368,10 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const warp=snap || Math.hypot(p.x-pos.x,p.z-pos.z)>12 || Math.abs(p.y-pos.y)>5;
       const pace=Math.min(1,speed/RUN_SPEED);
       const spread=guardian==='fox' || guardian==='koi' ? .35 : model.groundPet ? 0 : .52;
-      path.update(dt,p.x,p.z,rot,pace,warp,clear,spread);
+      // In combat the companion may leave the trail and head for its own target.
+      const goalX = combatPoint ? combatPoint.x : p.x;
+      const goalZ = combatPoint ? combatPoint.z : p.z;
+      path.update(dt,goalX,goalZ,rot,combatPoint ? 1 : pace,warp,clear,spread);
       const dx=path.x-pos.x, dz=path.z-pos.z;
       const gap=Math.hypot(dx,dz);
       const blend=warp ? 1 : 1-Math.exp(-dt*(7+4*pace+Math.min(6,2*gap)));

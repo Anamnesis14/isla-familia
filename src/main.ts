@@ -6,6 +6,8 @@ import { DASH_SPEED, Drive, Leap, WALK_SPEED, arc, groundCruise } from './locomo
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
+import { createEnemyWorld } from './enemy-world';
+import { canSpawnAt } from './enemy-roster';
 import {oceanEdge} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
@@ -633,6 +635,21 @@ const skills=fieldSkills(scene,player);
 const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'),camera);
+const combatSafe={x:openingView.x,z:openingView.z};
+const enemyWorld=safeMode?null:createEnemyWorld(scene,player,camera,{
+  role:()=>animatedAvatar.getLook().archetype,
+  level:()=>economy.state.session?.player.level??1,
+  guarding:()=>skills.guarding,
+  health,
+  getPet:()=>skills.pet,
+  safePoint:()=>({...combatSafe}),
+  teleport:(x,z)=>{controls.reset();keys.clear();player.position.set(x,1.12,z);cozyCamera.snap();},
+  onReward:(enemy,reward,token)=>{
+    coinRewards.note('Victory! '+enemy.name+' was driven away. +'+reward.xp+' XP, +'+reward.coins+' coins.');
+    void economy.claimCombatReward(enemy.id,token).then(r=>{if(!r.ok&&r.error)coinRewards.note('Reward runs on this device until you sign in.');});
+  },
+  onMessage:text=>coinRewards.note(text),
+});
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -657,7 +674,7 @@ const adventureHud = createAdventureHud(() => {
   currentCharacter:()=>animatedAvatar.getCharacter(),
   look:()=>animatedAvatar.getLook(),
   position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
-  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0])&&audio.action(name);}
+  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0])&&audio.action(name);if(name==='attack')enemyWorld?.strike('attack');else if(name==='defend')enemyWorld?.strike('guard');else if(name==='cast')enemyWorld?.strike('skill');}
 });
 openAccount = () => adventureHud.open('account');
 // A camera mode change in Settings updates the existing HUD toggle state.
@@ -676,7 +693,7 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
-  offer => {petBattle?.offers(offer);trail?.offers(offer);},leap);
+  offer => {petBattle?.offers(offer);trail?.offers(offer);enemyWorld?.offers(offer);},leap);
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -686,6 +703,12 @@ window.addEventListener('keydown', event => {
   if (event.target instanceof HTMLElement && event.target.matches('input, textarea, [contenteditable]')) return;
   if (event.code==='Space' && !event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
     if (animatedAvatar.playAction('jump')) audio.action('jump');
+  }
+  if (!event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
+    if (event.code==='KeyF') enemyWorld?.strike('attack');
+    if (event.code==='KeyG') enemyWorld?.strike('skill');
+    if (event.code==='KeyH') enemyWorld?.strike('guard');
+    if (event.code==='KeyV') enemyWorld?.strike('dodge');
   }
   keys.add(event.code);
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(event.code)) event.preventDefault();
@@ -697,7 +720,7 @@ let avatarYaw = player.rotation.y, avatarTurn = 0;
 const drive = new Drive();
 const deltaMove = Vector3.Zero();
 let lastStrike = 0;
-if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Space: jump • Drag: camera';
+if (matchMedia('(pointer: fine)').matches) help.textContent = 'WASD: move • Shift: run • Space: jump • F: attack • G: skill • H: guard • V: dodge • Drag: camera';
 const clamp = (n: number) => Math.max(-oceanEdge, Math.min(oceanEdge, n));
 engine.runRenderLoop(() => {
   const perfCpuStart=perfMeter?performance.now():0;
@@ -786,9 +809,11 @@ engine.runRenderLoop(() => {
     leap.step(dt);
     player.position.y += leap.height;
   }
-  skills.follow(dt,expedition?.pose??'land',speed,leap.height);
+  skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null);
   trail?.update(dt);
   petBattle?.update(dt,player.position);
+  enemyWorld?.update(dt,blocked || !!housing?.isInterior());
+  if(!blocked && player.position.y < 2 && canSpawnAt(player.position.x,player.position.z)){combatSafe.x=player.position.x;combatSafe.z=player.position.z;}
   health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
   const strikeNow = expedition?.striking ?? 0;
@@ -802,8 +827,8 @@ engine.runRenderLoop(() => {
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
-  }else if (!housing?.isInterior() && !petBattle?.isOpen) cozyCamera.update(dt);
-  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked&&!petBattle?.isOpen){
+  }else if (!housing?.isInterior() && !petBattle?.isOpen && !enemyWorld?.cameraEngaged) cozyCamera.update(dt);
+  if(!creating&&!openWorldCamera&&!expedition?.cameraLocked&&!petBattle?.isOpen&&!enemyWorld?.cameraEngaged){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
     const desiredAlpha=Math.atan2(-Math.cos(player.rotation.y),-Math.sin(player.rotation.y));

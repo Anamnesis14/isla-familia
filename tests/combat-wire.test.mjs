@@ -1,0 +1,59 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+
+test('enemy world is wired into the live game loop', () => {
+  const main = read('src/main.ts');
+  const world = read('src/enemy-world.ts');
+  assert.ok(main.includes("from './enemy-world'"));
+  assert.ok(main.includes('createEnemyWorld(scene,player,camera'));
+  assert.ok(main.includes('enemyWorld?.offers(offer)'));
+  assert.ok(main.includes('enemyWorld?.update(dt,blocked'));
+  assert.ok(main.includes("enemyWorld?.strike('attack')"));
+  assert.ok(main.includes("event.code==='KeyF'"));
+  assert.ok(main.includes("event.code==='KeyG'"));
+  assert.ok(main.includes("event.code==='KeyH'"));
+  assert.ok(main.includes("event.code==='KeyV'"));
+  assert.ok(main.includes('enemyWorld?.companionPoint()'));
+  assert.ok(main.includes('!enemyWorld?.cameraEngaged'));
+  assert.ok(main.includes('economy.claimCombatReward(enemy.id,token)'));
+  assert.ok(world.includes('stepEnemy'));
+  assert.ok(world.includes('stepBossFight'));
+  assert.ok(world.includes('stepCompanion'));
+  assert.ok(world.includes('combatView'));
+  assert.ok(world.includes('createProjectile'));
+  assert.ok(world.includes('MAX_AI_UPDATES'));
+  assert.ok(world.includes('STREAM_RADIUS'));
+  assert.ok(world.includes('buildEnemyModel'));
+});
+
+test('server validates combat rewards and optional PvP', () => {
+  const worker = read('worker/index.js');
+  const combat = read('worker/combat.js');
+  const economy = read('src/economy.ts');
+  assert.ok(worker.includes('from "./combat.js"'));
+  assert.ok(worker.includes('/api/combat/reward'));
+  assert.ok(worker.includes('/api/combat/pvp'));
+  assert.ok(worker.includes('combatReward(player'));
+  assert.ok(worker.includes('applyPvpHit('));
+  assert.ok(combat.includes('COMBAT_ENEMIES'));
+  assert.ok(combat.includes('export function combatReward'));
+  assert.ok(combat.includes('maxKillsPerWindow'));
+  assert.ok(combat.includes('pvpSafeZoneBlocked'));
+  assert.ok(economy.includes('claimCombatReward'));
+});
+
+test('sword hip mount and smooth draw/stow stay intact', () => {
+  const motion = read('src/hero-motion.ts');
+  const wizard = read('src/wizard.ts');
+  const combatMotion = read('src/combat-motion.ts');
+  assert.ok(motion.includes('export function swordHipPose'));
+  assert.ok(motion.includes('export function equipmentDrawBlend'));
+  assert.ok(wizard.includes('Right hip scabbard socket'));
+  assert.ok(wizard.includes('swordHipPose(female)'));
+  assert.ok(combatMotion.includes('export function weaponDraw'));
+  assert.ok(combatMotion.includes('export function trailStrength'));
+  assert.ok(read('src/explorer-state.ts').includes('hurt(amount:number, guarded=false)'));
+});

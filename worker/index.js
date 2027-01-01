@@ -1,4 +1,5 @@
 import { reserveBoat } from "./harbor.js";
+import { combatReward, createPvpDuelState, acceptPvpDuelState, applyPvpHit } from "./combat.js";
 import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
@@ -64,6 +65,7 @@ export class WorldRoom extends DurableObject {
     this.env = env;
     this.players = new Map(); // playerId -> { ws, profile, name, publicProfile }
     this.trades = new Map();
+    this.duels = new Map();
     this.ensureSchema();
     this.timeTimer = setInterval(() => {
       try { this.broadcast({ t: "time", now: Date.now() }); } catch { /* ignore */ }
@@ -336,6 +338,55 @@ export class WorldRoom extends DurableObject {
         return json({ plots: this.listLots(null) });
       }
       return err("Sign in required.", 401);
+    }
+
+    // Combat rewards: the server checks the enemy, the token and the cooldowns.
+    if (url.pathname === "/api/combat/reward" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const result = combatReward(player, body?.enemyId, body?.token, now());
+      if (!result.ok) return err(result.error, 409);
+      this.savePlayer(player);
+      return json({ ok: true, xp: result.xp, coins: result.coins, boss: result.boss, leveledUp: result.leveledUp, unlocked: result.unlocked, wallet: { coins: player.coins, currencies: player.currencies }, progression: progressionView(player), player });
+    }
+    // Optional PvP: both players must accept. Safe areas block PvP.
+    if (url.pathname === "/api/combat/pvp" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const action = String(body?.action || "");
+      if (action === "request") {
+        const targetId = String(body?.targetId || "");
+        const target = this.players.get(targetId);
+        if (!target || targetId === player.id) return err("Player is not online.", 409);
+        const id = crypto.randomUUID();
+        const duel = createPvpDuelState(id, player.id, targetId, now(), !!body?.safeZone);
+        this.duels.set(id, duel);
+        this.send(target.ws, { t: "combat-pvp", action: "request", duelId: id, from: { id: player.id, name: player.name } });
+        return json({ ok: true, duelId: id, safeZone: duel.safeZone });
+      }
+      const duel = this.duels.get(String(body?.duelId || ""));
+      if (!duel) return err("Unknown duel.", 404);
+      if (action === "accept") {
+        const res = acceptPvpDuelState(duel, player.id, now());
+        if (!res.ok) return err(res.error, 409);
+        for (const pid of [duel.a, duel.b]) {
+          const p = this.players.get(pid);
+          if (p) this.send(p.ws, { t: "combat-pvp", action: "accepted", duelId: duel.id, hp: duel.hp });
+        }
+        return json({ ok: true, duelId: duel.id });
+      }
+      if (action === "hit") {
+        const res = applyPvpHit(duel, player.id, String(body?.targetId || ""), Number(body?.damage), now());
+        if (!res.ok) return err(res.error, 409);
+        const otherId = duel.a === player.id ? duel.b : duel.a;
+        const other = this.players.get(otherId);
+        if (other) this.send(other.ws, { t: "combat-pvp", action: "hit", duelId: duel.id, from: { id: player.id, name: player.name }, damage: res.damage, hp: res.targetHp, over: res.over });
+        if (res.over) this.duels.delete(duel.id);
+        return json({ ok: true, damage: res.damage, targetHp: res.targetHp, over: res.over });
+      }
+      if (action === "end") {
+        this.duels.delete(duel.id);
+        return json({ ok: true });
+      }
+      return err("Unknown action.");
     }
 
     // One-time save code for a guest profile (authed, guest only).

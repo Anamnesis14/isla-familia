@@ -1,4 +1,4 @@
-import { MYSTIC_PETS } from './mystic-pets';
+import { MYSTIC_PETS } from './mystic-pets.ts';
 
 /** Original Amikin companions plus twelve freely selectable mystical animals. */
 export type PetElement = 'Light' | 'Shadow' | 'Fire' | 'Water' | 'Earth' | 'Wind';
