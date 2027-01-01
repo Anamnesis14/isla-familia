@@ -400,8 +400,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         // Shoulder position stays out of the hero's weapon path.
         const bx=p.x+nx*.35+nz*.95,bz=p.z+nz*.35-nx*.95;
         const attacking=encounterMove==='strike'||encounterMove==='ability';
-        const impact=attacking?pulse(encounterTime,.90):0;
-        const t=impact*.72;
+        const impact=attacking?pulse(encounterTime,1.08):0;
+        const t=impact*.88;
         const aimX=bx+(encounter.x-bx)*t,aimZ=bz+(encounter.z-bz)*t;
         if(clear(pos.x,pos.z,aimX,aimZ)){tx=aimX;tz=aimZ;}
         else if(clear(pos.x,pos.z,bx,bz)){tx=bx;tz=bz;}
@@ -472,4 +472,5 @@ export function fieldSkills(scene: Scene, player: Mesh) {
 }
 
 export { GUIDE };
+
 
