@@ -1,3 +1,4 @@
+import { heroProfile } from './field-combat';
 import { createParolTrail } from './parol-trail';
 import {createStudio} from './studio';
 import {heroVisual} from './character-look';
@@ -8,7 +9,7 @@ import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
 import { createEnemyWorld } from './enemy-world';
 import { canSpawnAt } from './enemy-roster';
-import {oceanEdge} from './sea-travel';
+import {oceanEdge,shoreline} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
@@ -492,7 +493,7 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
     if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
     canvas.dispatchEvent(new CustomEvent('isla-qa-frame',{
-      detail:{player,animatedAvatar,leap,skills,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
+      detail:{player,animatedAvatar,leap,skills,petBattle,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
     }));
     scene.onAfterRenderObservable.remove(capture);
   });
@@ -634,7 +635,15 @@ const health=practiceHealth(savedHP,hp=>{
 const skills=fieldSkills(scene,player);
 const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
-const petBattle=safeMode?null:createPetBattle(scene,player,skills,(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'),camera);
+const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
+  hero:()=>heroProfile(animatedAvatar.getLook().archetype,health.hp),
+  canFight:()=>!leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
+  action:name=>{const played=animatedAvatar.playAction(name);if(played)audio.action(name);return played;},
+  damage:amount=>health.battleDamage(amount),
+  reset:()=>{controls.reset();keys.clear();},
+  walkable:(x,z)=>canExploreArchipelago(x,z),
+  nightWalkable:(x,z)=>canExploreArchipelago(x,z)&&shoreline({x,z})!==null
+},(wild)=>coinRewards.note('Victory! '+wild.name+' was driven away.'));
 const combatSafe={x:openingView.x,z:openingView.z};
 const enemyWorld=safeMode?null:createEnemyWorld(scene,player,camera,{
   role:()=>animatedAvatar.getLook().archetype,
@@ -701,7 +710,7 @@ const sceneryLod=safeMode?null:createBayanihanDetailLod(scene);
 sceneryLod?.update(player.position.x,player.position.z);
 window.addEventListener('keydown', event => {
   if (event.target instanceof HTMLElement && event.target.matches('input, textarea, [contenteditable]')) return;
-  if (event.code==='Space' && !event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
+  if (event.code==='Space' && !event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen() && !petBattle?.isOpen) {
     if (animatedAvatar.playAction('jump')) audio.action('jump');
   }
   if (!event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
@@ -751,11 +760,12 @@ engine.runRenderLoop(() => {
   }
   if (opening?.isOpen()) { if(!creating)camera.alpha += dt * 0.06; controls.reset(); }
   const controlsActive = !opening?.isBlocking() && !residences.isOpen() && !jeepneyMap.isOpen() && !guide.isOpen() && !church.isPraying() &&
-    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior() && !petBattle?.isOpen;
+    !marketVendors?.isOpen() && !expedition?.isModal && !adventureHud.isOpen() && !housing?.isOpen() && !housing?.isInterior();
   const blocked=!controlsActive;
+  const battlePlant=!!petBattle?.movementLocked;
   skills.update(dt,!blocked && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
   if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
-  const moving = !blocked && !expedition?.carried && direction.lengthSquared() > 0.012;
+  const moving = !blocked && !battlePlant && !expedition?.carried && direction.lengthSquared() > 0.012;
   const keyboardRun = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const running = controls.isRunning() || keyboardRun;
   const cruise = skills.dashing ? DASH_SPEED : groundCruise(keyboardRun?1:controls.getRunIntensity());
@@ -771,7 +781,7 @@ engine.runRenderLoop(() => {
     if (pivot > 0.5) animatedAvatar.pivotDust?.();
   }
   const targetSpeed = moving ? (expedition?.speed || cruise)*strength*pivotScale : 0;
-  if (blocked || expedition?.carried) drive.reset();
+  if (blocked || battlePlant || expedition?.carried) drive.reset();
   else drive.advance(dt,direction.x*targetSpeed,direction.z*targetSpeed,leap.height>0);
   const oldX = player.position.x, oldZ = player.position.z;
   if (drive.dx || drive.dz) {
@@ -803,7 +813,7 @@ engine.runRenderLoop(() => {
   const yawStep = Math.atan2(Math.sin(player.rotation.y - avatarYaw), Math.cos(player.rotation.y - avatarYaw));
   avatarYaw = player.rotation.y;
   avatarTurn += (Math.max(-6, Math.min(6, yawStep / Math.max(dt, 0.001))) - avatarTurn) * (1 - Math.exp(-9 * dt));
-  expedition?.update(dt,blocked?Vector3.Zero():direction,blocked,running);
+  expedition?.update(dt,blocked||battlePlant?Vector3.Zero():direction,blocked,running);
   if (!expedition && leap.active) {
     player.position.y -= leap.height;
     leap.step(dt);
@@ -811,10 +821,10 @@ engine.runRenderLoop(() => {
   }
   skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null);
   trail?.update(dt);
-  petBattle?.update(dt,player.position);
+  petBattle?.update(dt,player.position,!blocked && !leap.active && (!expedition || expedition.state.mode==='land'),expedition?.night??false);
   enemyWorld?.update(dt,blocked || !!housing?.isInterior());
   if(!blocked && player.position.y < 2 && canSpawnAt(player.position.x,player.position.z)){combatSafe.x=player.position.x;combatSafe.z=player.position.z;}
-  health.recover(dt,!moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
+  health.recover(dt,!petBattle?.isOpen && !moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
@@ -827,7 +837,7 @@ engine.runRenderLoop(() => {
   if(creating){
     camera.setTarget(new Vector3(player.position.x,portraitRadius<3.5?1.64:1.30,player.position.z));
     camera.alpha=Math.PI/2;camera.beta=1.44;camera.radius=portraitRadius*1.08;
-  }else if (!housing?.isInterior() && !petBattle?.isOpen && !enemyWorld?.cameraEngaged) cozyCamera.update(dt);
+  }else if (!housing?.isInterior() && !enemyWorld?.cameraEngaged) cozyCamera.update(dt,petBattle?.focus);
   if(!creating&&!openWorldCamera&&!expedition?.cameraLocked&&!petBattle?.isOpen&&!enemyWorld?.cameraEngaged){
     // Follow: keep the view behind the character's current facing direction.
     // Shortest-arc easing avoids a snap when turning across 360 degrees.
@@ -902,4 +912,6 @@ engine.runRenderLoop(() => {
   } catch (error) { showRenderError(String(error)); engine.stopRenderLoop(); }
 });
 window.addEventListener('resize', gameSettings.updateResolution);
+
+
 

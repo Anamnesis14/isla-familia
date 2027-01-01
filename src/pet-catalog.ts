@@ -25,7 +25,7 @@ export type WildDef = {
   id: string;
   name: string;
   element: PetElement;
-  shape: 'rat' | 'crow' | 'snake' | 'boar';
+  shape: 'rat' | 'crow' | 'snake' | 'boar' | 'wraith';
   hp: number;
   attack: number;
   defense: number;
@@ -286,3 +286,4 @@ export const WILDS: readonly WildDef[] = [
     intro: 'A wild boar digs up the goat meadow.',
   },
 ];
+

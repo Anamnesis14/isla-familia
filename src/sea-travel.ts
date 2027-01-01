@@ -20,9 +20,10 @@ import {
   lakeSurface,
   point,
   reef,
-  solarTime,
   type Point,
 } from './expansion-layout';
+
+import {worldCycle,worldCycleAtHour} from './night-world';
 
 const phases = [0.62, 1.47, 2.53, 3.64, 4.52, 5.71];
 const coasts = ISLANDS.map((site, i) => ({
@@ -128,12 +129,13 @@ export function createLighting(scene: Scene, skyLight: HemisphericLight, sun: Di
   clock.className = 'isla-clock';
   document.querySelector('.isla-location-ribbon strong')?.after(clock);
   let offset = 0,
-    minutes = 60,
+    minutes = 40,
     previous = '',
     last = 0;
   const host = location.hostname,
     local = host === 'localhost' || host === '127.0.0.1';
-  const fixture = local ? new URLSearchParams(location.search).get('qaTime') : null;
+  // QA hour overrides remain local-only, and can be changed between rendered frames.
+  const fixtureHour=()=>local?new URLSearchParams(location.search).get('qaTime'):null;
   async function sync() {
     const start = Date.now();
     try {
@@ -151,28 +153,31 @@ export function createLighting(scene: Scene, skyLight: HemisphericLight, sun: Di
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) void sync();
   });
-  const skyNight = new Color3(0.17, 0.26, 0.56),
+  const skyNight = new Color3(0.24, 0.36, 0.66),
     skyDay = Color3.White(),
     blue = new Color3(0.81, 0.91, 0.94),
     depth = new Color3(0.059, 0.45, 0.55);
-  const night = new Color3(0.55, 0.67, 0.97),
+  const night = new Color3(0.70, 0.80, 1),
     daylight = new Color3(0.91, 0.99, 1),
     sunlight = new Color3(1, 0.91, 0.76);
-  let state = solarTime(Date.now());
+  let state = worldCycle(Date.now(),minutes);
   return (submerged: boolean) => {
     const now = Date.now() + offset;
     if (now - last >= 200 || now < last) {
       last = now;
-      state = solarTime(fixture === null ? now : ((Number(fixture) - 6) * minutes * 60000) / 24, minutes);
+      const fixture=fixtureHour();
+      state = fixture===null?worldCycle(now,minutes):worldCycleAtHour(Number(fixture));
       const h = Math.floor(state.hour),
         m = Math.floor((state.hour % 1) * 60);
-      const text = (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm');
+      const text = (h % 12 || 12) + ':' + String(m).padStart(2, '0') + (h < 12 ? ' am' : ' pm')+(state.hostile?' · Night':'');
+      clock.dataset.phase=state.phase;
+      clock.title=state.hostile?'Night creatures roam the Farm, Enchanted Forest and Fighting grounds. All stations and Bayanihan are safe.':state.phase;
       if (text !== previous) clock.textContent = previous = text;
     }
     const { day, sunset } = state;
-    skyLight.intensity = submerged ? 0.94 : 0.62 + 0.22 * day;
+    skyLight.intensity = submerged ? 0.94 : 0.72 + 0.12 * day;
     Color3.LerpToRef(night, daylight, day, skyLight.diffuse);
-    sun.intensity = 0.17 + 0.69 * day;
+    sun.intensity = 0.24 + 0.62 * day;
     sun.diffuse.set(sunlight.r, sunlight.g - 0.26 * sunset, sunlight.b - 0.32 * sunset);
     Color3.LerpToRef(skyNight, skyDay, day, sky.emissiveColor);
     sky.emissiveColor.r += sunset * 0.24;
@@ -191,3 +196,4 @@ export function createLighting(scene: Scene, skyLight: HemisphericLight, sun: Di
     return state;
   };
 }
+

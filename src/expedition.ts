@@ -58,6 +58,7 @@ export function createExpedition(
   extraOffer?: (offer: Offer) => void,
   jump = new Leap(),
 ) {
+  let night=false;
   const p = player.position,
     districts = createDistricts(scene),
     lighting = createLighting(scene, sky, sun);
@@ -301,7 +302,8 @@ export function createExpedition(
     const beforeSeat=p.clone(),beforeYaw=player.rotation.y;
     rideSpeed=rideTurn=0;
     best = null;
-    const { day } = lighting(mode === 'dive');
+    const { day,hostile } = lighting(mode === 'dive');
+    night=hostile;
     districts(p);
     if (mode !== 'land') jump.reset();
     const canAct = !blocked && !speech.open && !jump.active;
@@ -533,6 +535,7 @@ export function createExpedition(
     update,
     leave,
     pinGuide: life.pinGuide,
+    get night(){return night;},
     get activity() {
       return best;
     },

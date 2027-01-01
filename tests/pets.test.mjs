@@ -41,7 +41,7 @@ test('one active Amikin can be swapped while retaining independent progression',
   assert.match(hud, /skills\.choose\(pet\.id\)/);
   assert.match(battle, /startDuel\(pet, def/);
   assert.match(battle, /offer\('Battle'/);
-  assert.match(battle, /duelAbility\(duel\)/);
+  assert.match(battle, /createRealtimeCombat\(duel\)/);
   assert.match(expedition, /extraOffer\?\.\(offer\)/);
   assert.match(main, /createPetBattle\(scene, ?player, ?skills/);
   assert.match(main, /!petBattle\?\.isOpen/);
@@ -66,7 +66,7 @@ test('the chosen Amikin earns XP and levels from battle wins', () => {
   assert.match(field, /gainWin\(wild: WildDef\)/);
   assert.match(field, /localStorage\.setItem\(PET_XP_KEY, JSON\.stringify\(\{ pet: chosenId, xp \}\)\)/);
   assert.match(field, /chosenId===id \|\| !Object.hasOwn\(PET_BY_ID,id\)/);
-  assert.match(battle, /startDuel\(pet, def, \(Date\.now\(\) % 100000\) \+ 1, skills\.growth\)/);
+  assert.match(battle, /startDuel\(pet, def, \(Date\.now\(\) % 100000\) \+ 1, skills\.growth, profile\)/);
   assert.match(battle, /skills\.gainWin\(active\.def\)/);
   assert.match(battle, /Level up!/);
   assert.match(duel, /s\.cooldown = s\.pet\.abilityCooldown;/);
@@ -87,3 +87,5 @@ test('a level up shows a toast and a brief effect on the pet beside the player',
   assert.match(css, /\.isla-levelup/);
   assert.match(css, /@keyframes isla-levelup-pop/);
 });
+
+

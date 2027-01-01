@@ -373,6 +373,111 @@ for (const village of (
       },undefined,{timeout:30000});
       console.log('PASS horse idle weight fully restored after dismount');
       console.log('PASS farm mounted horse: load, seat, joystick-equivalent movement and dismount');
+      // Fight one wild animal with the selected hero and one actual 3D companion.
+      await page.evaluate(()=>worldFixture.skills.choose('zodiac-leo'));
+      const wild=await page.evaluate(()=>worldFixture.scene.getTransformNodeByName('Wild animal Baboy-damo')?.position.asArray());
+      assert.ok(wild,'Farm wild encounter missing');
+      let foundBattle=false;
+      for(const [dx,dz] of [[0,1.8],[1.8,0],[-1.8,0],[0,-1.8]]){
+        await goto(wild[0]+dx,wild[2]+dz,Math.atan2(dz,dx),1.31,7);
+        await frames(4);
+        if((await page.locator('.isla-hud-interact').getAttribute('aria-label'))?.startsWith('Battle')){
+          foundBattle=true;break;
+        }
+      }
+      assert.ok(foundBattle,'Could not approach wild boar on foot');
+      await tap('Battle');
+      const battle=page.locator('.isla-duel:not([hidden])');
+      await battle.waitFor();
+      assert.equal(await battle.locator('[data-foe-name]').textContent(),'Baboy-damo');
+      assert.equal(await battle.locator('[data-pet-name]').textContent(),'Solarius');
+      assert.equal(await battle.evaluate(e=>e.tagName),'SECTION','Battle must not be a modal dialog');
+      const textHp=async key=>Number((await battle.locator('[data-'+key+'-hp-text]').textContent()).match(/HP (\d+)/)[1]);
+      const heroBefore=await textHp('hero'),foeBefore=await textHp('foe');
+      const waitReady=action=>battle.locator('[data-act="'+action+'"]:not(:disabled)').waitFor({timeout:45000});
+      const waitHp=(key,before)=>page.waitForFunction(([key,before])=>{
+        const n=document.querySelector('.isla-duel [data-'+key+'-hp-text]')?.textContent?.match(/HP (\d+)/);
+        return n&&Number(n[1])<before;
+      },[key,before],{timeout:45000});
+      // The creature winds up independently of any player action.
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='hero',undefined,{timeout:45000});
+      await battle.locator('[data-act="guard"]').tap();
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='',undefined,{timeout:45000});
+      assert.equal(await textHp('hero'),heroBefore,'Timed guard should block the telegraphed hit');
+      await waitReady('hero');
+      await battle.locator('[data-act="hero"]').tap();
+      await waitHp('foe',foeBefore);
+      const afterHero=await textHp('foe');
+      await waitReady('strike');
+      await battle.locator('[data-act="strike"]').tap();
+      await waitHp('foe',afterHero);
+      assert.ok(await page.evaluate(()=>worldFixture.skills.combatPosition!==null),'Companion must enter the encounter');
+      await waitReady('hero');
+      // Drag the real visible joystick during an ongoing battle, not a test teleport.
+      const combatStick=page.locator('.stick-base');
+      await combatStick.waitFor({state:'visible'});
+      const cb=await combatStick.boundingBox();
+      const beforeMove=await position();
+      const away=await page.evaluate(()=>{
+        const {player,camera,petBattle}=worldFixture;
+        const f=camera.target.subtract(camera.position);f.y=0;f.normalize();
+        const dx=player.position.x-petBattle.focus.x,dz=player.position.z-petBattle.focus.z,d=Math.hypot(dx,dz)||1;
+        return {x:(-f.z*dx+f.x*dz)/d,y:-(f.x*dx+f.z*dz)/d};
+      });
+      await page.mouse.move(cb.x+cb.width/2,cb.y+cb.height/2);await page.mouse.down();
+      try{
+        await page.mouse.move(cb.x+cb.width/2+away.x*cb.width*.40,cb.y+cb.height/2+away.y*cb.height*.40,{steps:3});
+        await frames(12);
+      }finally{await page.mouse.up();}
+      const afterMove=await position();
+      assert.ok(Math.hypot(afterMove[0]-beforeMove[0],afterMove[2]-beforeMove[2])>.08,'Joystick must move the explorer during real-time combat');
+      await capture('farm-field-encounter',true);
+      // Autonomous attacks continue with no button press; no turn is required.
+      await waitHp('hero',heroBefore);
+      await battle.locator('[data-act="run"]').tap();
+      await battle.locator('[data-close]').tap();
+      await frames(3);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.following),true);
+      console.log('PASS real-time enemy windup, timed guard, hero and companion damage, live combat joystick and retreat');
+      // Exercise the shared clock, actual night model, passive warning,
+      // automatic field encounter, station protection and daylight cleanup.
+      const setHour=async hour=>{
+        await page.evaluate(h=>{const u=new URL(location.href);u.searchParams.set('qaTime',String(h));history.replaceState(null,'',u);},hour);
+        await page.waitForFunction(n=>worldFixture.expedition.night===n,hour>=19||hour<6,{timeout:30000});
+      };
+      const nightName='Wild animal Anino ng Bukid';
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false,'No daytime night enemy');
+      await goto(0,179);
+      await setHour(22);
+      await frames(6);
+      assert.equal(await page.evaluate(()=>worldFixture.petBattle.isOpen),false,'Station must be safe');
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false,'Far encounter must stay culled');
+      await goto(0,201);
+      await page.waitForFunction(n=>worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName,{timeout:30000});
+      const beforeRoam=await page.evaluate(n=>worldFixture.scene.getTransformNodeByName(n).position.asArray(),nightName);
+      await frames(18);
+      const afterRoam=await page.evaluate(n=>worldFixture.scene.getTransformNodeByName(n).position.asArray(),nightName);
+      assert.ok(Math.hypot(afterRoam[0]-beforeRoam[0],afterRoam[2]-beforeRoam[2])>.025,'Night creature must roam rather than stand still');
+      await goto(afterRoam[0],afterRoam[2]-2.3,Math.PI/2,1.31,7);
+      await page.waitForFunction(()=>worldFixture.petBattle.isOpen,undefined,{timeout:45000});
+      assert.equal(await battle.locator('[data-foe-name]').textContent(),'Anino ng Bukid');
+      assert.ok(await page.evaluate(()=>worldFixture.scene.getMeshByName('Anino ng Bukid luminous eyes')?.isEnabled()),'Original night model must be rendered');
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='hero',undefined,{timeout:45000});
+      await capture('farm-night-encounter',true);
+      // Dawn interrupts even an enemy already preparing an attack.
+      await setHour(7);
+      await page.waitForFunction(()=>!worldFixture.petBattle.isOpen,undefined,{timeout:30000});
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
+      await setHour(12);
+      console.log('PASS night creature culling, protected station, roaming, autonomous encounter and sunrise cancellation');
+      await page.evaluate(()=>{
+        localStorage.removeItem('isla-familia:pet-v1');
+        localStorage.removeItem('isla-familia:practice-hp-v1');
+      });
+
+
     }
     if (village === 'fighting') {
       await goto(-161, 83);
@@ -850,4 +955,6 @@ try {
   await browser.close();
 }
 if (errors) process.exitCode = 1;
+
+
 
