@@ -2,7 +2,8 @@ import { reserveBoat } from "./harbor.js";
 import { createPvpDuelState, acceptPvpDuelState, applyPvpHit } from "./combat.js";
 import { initialPresence, movePresence, travelPresence, duelRange, MAX_PLAYERS, ORIGIN } from "../src/world-protocol.ts";
 import { CLASS_KITS, roleFromArchetype } from "../src/combat-system.ts";
-import { fieldCombatHit } from "./field-combat.js";
+import { fieldHp } from "./field-combat.js";
+import { SharedFieldRoom } from "./shared-field-room.js";
 import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { DurableObject } from "cloudflare:workers";
@@ -70,7 +71,11 @@ export class WorldRoom extends DurableObject {
     this.trades = new Map();
     this.duels = new Map();
     this.ensureSchema();
-    for(const {ws,player} of this.active())if(!player.guest)this.players.set(player.id,{ws,profile:player,name:player.name});
+    const savedField=[...this.sql().exec("SELECT id,data FROM field_room")].flatMap(row=>{
+      try{return [{id:row.id,data:JSON.parse(row.data)}];}catch{return [];}
+    });
+    this.field=new SharedFieldRoom(savedField,Date.now());
+    for(const {ws,player} of this.active())if(!player.guest){this.players.set(player.id,{ws,profile:player,name:player.name});this.field.setHp(player.id,fieldHp(this.getPlayer(player.id)));}
     this.timeTimer = setInterval(() => {
       try { this.broadcast({ t: "time", now: Date.now() }); } catch { /* ignore */ }
     }, 30000);
@@ -85,6 +90,7 @@ export class WorldRoom extends DurableObject {
     sql.exec(`CREATE TABLE IF NOT EXISTS furniture (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, plot_id INTEGER NOT NULL, item_id TEXT NOT NULL, x REAL NOT NULL, z REAL NOT NULL, rot INTEGER NOT NULL, updated INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS trade_history (id TEXT PRIMARY KEY, a_id TEXT NOT NULL, a_name TEXT NOT NULL, b_id TEXT NOT NULL, b_name TEXT NOT NULL, data TEXT NOT NULL, at INTEGER NOT NULL)`);
     sql.exec(`CREATE TABLE IF NOT EXISTS guest_codes (code_hash TEXT PRIMARY KEY, player_id TEXT NOT NULL, created INTEGER NOT NULL, used INTEGER NOT NULL DEFAULT 0, expires INTEGER NOT NULL)`);
+    sql.exec(`CREATE TABLE IF NOT EXISTS field_room (id TEXT PRIMARY KEY, data TEXT NOT NULL)`);
     // seed lots
     const count = [...sql.exec("SELECT COUNT(*) AS c FROM lots")][0]?.c || 0;
     if (count === 0) {
@@ -93,6 +99,25 @@ export class WorldRoom extends DurableObject {
   }
 
   sql() { return this.ctx.storage.sql; }
+  get dayMinutes(){return Number(this.env.ISLAND_DAY_MINUTES)||40;}
+  persistField(e){this.sql().exec("INSERT INTO field_room (id,data) VALUES (?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data",e.ai.def.id,JSON.stringify(this.field.serialize(e)));}
+  advanceField(at=Date.now()){
+    if(at-this.field.lastTick<240)return;
+    this.field.advance(this.active(),at,this.dayMinutes,{
+      read:id=>this.getPlayer(id),write:record=>this.savePlayer(record),
+      persist:e=>this.persistField(e),
+      snapshot:(peer,view)=>this.send(peer.ws,view),
+      vital:(peer,vital)=>{
+        if(vital.defeated){
+          // The defeat is server-originated; bypass ordinary travel cooldown
+          // so the last protected checkpoint is restored immediately.
+          const recall=travelPresence({...peer.player,lastTravel:undefined},undefined,at,true);
+          if(recall.ok)this.acceptPresence(peer.ws,peer.player,recall.state,true,true);
+        }
+        this.send(peer.ws,{t:"field-vital",...vital});
+      },
+    });
+  }
 
   active() {
     return this.ctx.getWebSockets()
@@ -271,7 +296,8 @@ export class WorldRoom extends DurableObject {
       server.serializeAttachment(identity);
       if(!identity.guest)this.players.set(identity.id,{ws:server,profile:identity,name:identity.name});
       this.send(server,{t:"welcome",id:identity.id,authenticated:!identity.guest,limit:CAPACITY,
-        self:this.presenceView(identity),discovered:identity.discovered,players:existing.map(({player:p})=>this.presenceView(p)),serverTime:Date.now()});
+        self:this.presenceView(identity),discovered:identity.discovered,players:existing.map(({player:p})=>this.presenceView(p)),serverTime:Date.now(),fieldAuthority:!!record,fieldHp:fieldHp(record)});
+      if(record){this.field.setHp(record.id,fieldHp(record));this.send(server,this.field.view(identity,Date.now(),this.dayMinutes));}
       this.broadcast({t:"join",player:this.presenceView(identity)},server);
       return new Response(null, { status: 101, webSocket: client });
     }
@@ -800,24 +826,42 @@ export class WorldRoom extends DurableObject {
 
     if(!player.guest && this.players.get(player.id)?.ws!==ws)return;
     if(data.t==="move"){
-      const change=movePresence(player,data,Date.now());
-      if(change.ok)this.acceptPresence(ws,player,change.state);
+      const at=Date.now(),change=movePresence(player,data,at);
+      if(change.ok){this.acceptPresence(ws,player,change.state);this.advanceField(at);}
       else if(change.reason!=="Rate limited")this.send(ws,{t:"correction",...this.presenceView(player),reason:change.reason});
       return;
     }
+    if(data.t==="field-watch"){
+      if(!player.guest)this.advanceField();
+      return;
+    }
     if(data.t==="travel"||data.t==="recover"){
-      const change=travelPresence(player,data.destination,Date.now(),data.t==="recover");
-      if(change.ok)this.acceptPresence(ws,player,change.state,true,true);
+      const at=Date.now(),change=travelPresence(player,data.destination,at,data.t==="recover");
+      if(change.ok){this.acceptPresence(ws,player,change.state,true,true);this.advanceField(at);}
       else this.send(ws,{t:"correction",...this.presenceView(player),reason:change.reason});
       return;
+    }
+    if(data.t==="combat-defense"){
+      const record=player.guest?null:this.getPlayer(player.id);
+      if(!record)return;
+      const at=Date.now();
+      // Apply validated defense before the next simulation step, so a guard
+      // reaching the server on time protects the next strike.
+      const result=this.field.defend(record,player,data,at);
+      if(result.ok){this.savePlayer(record);const e=this.field.ownedBy(player.id);if(e)this.persistField(e);this.send(ws,{t:"field-vital",hp:result.hp});}
+      else if(data.action==="guard"||data.action==="dodge")this.send(ws,{t:"field-vital",hp:fieldHp(record),error:result.error});
+      this.advanceField(at);return;
     }
     if(data.t==="combat-hit"){
       const id=String(data.id||"").slice(0,48),record=player.guest?null:this.getPlayer(player.id);
       if(!record){this.send(ws,{t:"combat-result",id,ok:false,error:"Sign in to earn combat rewards."});return;}
-      const result=fieldCombatHit(record,player,data,Date.now(),Number(this.env.ISLAND_DAY_MINUTES)||40);
-      if(result.ok)this.savePlayer(record);
+      const at=Date.now(),result=this.field.hit(record,player,data,at,this.dayMinutes);
+      if(result.ok){
+        // Reward and shared life commit in the same durable transaction.
+        this.ctx.storage.transactionSync(()=>{this.savePlayer(record);this.persistField(this.field.enemies.get(data.enemyId));});
+      }
       this.send(ws,{t:"combat-result",id,...result,...(result.reward?{wallet:{coins:record.coins,currencies:record.currencies},player:record}: {})});
-      return;
+      this.advanceField(at);return;
     }
     if (data.t === "anim") {
       const name = String(data.name || "").slice(0, 32);
@@ -949,7 +993,7 @@ export class WorldRoom extends DurableObject {
       if(!player.guest&&this.players.get(player.id)?.ws!==ws)return;
       this.savePresence(player,true);
       this.broadcast({ t: "leave", id: player.id }, ws);
-      if (!player.guest) this.players.delete(player.id);
+      if (!player.guest) {this.players.delete(player.id);this.field.forget(player.id);}
     }
   }
   webSocketError(ws) {
@@ -959,7 +1003,7 @@ export class WorldRoom extends DurableObject {
       if(!player.guest&&this.players.get(player.id)?.ws!==ws)return;
       this.savePresence(player,true);
       this.broadcast({ t: "leave", id: player.id }, ws);
-      if (!player.guest) this.players.delete(player.id);
+      if (!player.guest) {this.players.delete(player.id);this.field.forget(player.id);}
     }
   }
 }

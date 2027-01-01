@@ -15,7 +15,7 @@ async function connect(token){
   }};
   const welcome=await client.wait(x=>x.t==='welcome');return {...client,welcome};
 }
-const clients=[];
+const clients=[];let heartbeat;
 try{
   const accounts=await Promise.all(Array.from({length:30},(_,i)=>json('/api/account/guest',{name:'QA explorer '+i,character:'hero-sword-0',look:{archetype:'hero-sword-0'}})));
   assert.ok(accounts.every(a=>a.status===200&&a.body.token));
@@ -47,26 +47,54 @@ try{
   await a.wait(m=>m.t==='position'&&m.teleport&&m.z===179);
   console.log('PASS cross-island broadcast, server discovery and round-trip jeepney travel');
   await sleep(300);
-  // Move toward the actual Farm enemy's playable region.
-  for(let z=182;z<=230;z+=3){sendMove(0,z);await sleep(270);}
-  for(let x=3;x<=36;x+=3){sendMove(x,230);await sleep(270);}
-  const illegal=await json('/api/combat/reward',{enemyId:'uod-bundok',token:'uod-bundok:1'},token);
+  // Both real WebSockets approach the same Farm creature; the observer
+  // stays just outside detection until the first explorer owns the battle.
+  const moveB=(x,z)=>observer.send({t:'move',x,y:1.12,z,rot:0,mode:'land'});
+  // The observer stayed at spawn; move towards Farm in verified strides.
+  for(let z=65;z<=179;z+=3){moveB(0,z);await sleep(270);}
+  for(let z=182;z<=230;z+=3){sendMove(0,z);moveB(0,z);await sleep(270);}
+  for(let x=3;x<=36;x+=3){sendMove(x,230);if(x<=24)moveB(x,230);await sleep(270);}
+  await sleep(300);sendMove(37,231);
+  let bX=24;
+  heartbeat=setInterval(()=>{try{sendMove(37,231);moveB(bX,230);a.send({t:'field-watch'});observer.send({t:'field-watch'});}catch{}},400);
+  const foe=m=>m.t==='field-state'&&m.enemies?.find(e=>e.id==='uod-bundok'&&e.owner===a.welcome.id&&Math.hypot(e.x-37,e.z-231)<3.6);
+  const observed=await a.wait(foe,15000);
+  const enemy=observed.enemies.find(e=>e.id==='uod-bundok');
+  const same=await observer.wait(m=>m.t==='field-state'&&m.at===observed.at);
+  assert.deepEqual(same.enemies.find(e=>e.id===enemy.id),enemy);
+  console.log('PASS two clients received the same authoritative solo enemy position and owner');
+  // Real incoming damage, then a guard action from the authenticated explorer.
+  const hurt=await a.wait(m=>m.t==='field-vital'&&m.damage>0,15000);
+  assert.ok(hurt.hp<100&&hurt.enemyId===enemy.id);
+  a.send({t:'combat-defense',id:'qa-guard',action:'guard'});
+  await a.wait(m=>m.t==='field-vital'&&m.hp<=hurt.hp&&!m.error);
+  // Attempt to claim the same enemy from another account: ownership wins over
+  // both forged enemy coordinates and any client-reported damage.
+  observer.send({t:'combat-hit',id:'steal',enemyId:enemy.id,life:enemy.life,action:'attack',x:24,z:230,damage:99999});
+  const stolen=await observer.wait(m=>m.t==='combat-result'&&m.id==='steal');
+  assert.equal(stolen.ok,false);assert.match(stolen.error,/solo encounter/);
+  const illegal=await json('/api/combat/reward',{enemyId:enemy.id,token:enemy.id+':1'},token);
   assert.equal(illegal.status,409);
   let result;
-  for(let i=0;i<30;i++){
+  for(let i=0;i<40;i++){
     const id='qa-'+i;
-    a.send({t:'combat-hit',id,enemyId:'uod-bundok',action:'attack',x:38,z:230,damage:99999});
+    a.send({t:'combat-hit',id,enemyId:enemy.id,life:enemy.life,action:'attack',x:999,z:-999,damage:99999});
     result=await a.wait(m=>m.t==='combat-result'&&m.id===id);
-    assert.equal(result.ok,true,JSON.stringify(result));
+    if(!result.ok){
+      assert.match(result.error,/range|cooldown|stamina/i);await sleep(750);continue;
+    }
     assert.ok(result.damage<40);
     if(result.hp===0)break;
     await sleep(750);
   }
   assert.equal(result.hp,0);
   assert.ok(result.reward?.coins>0&&result.reward?.xp>0);
-  a.send({t:'combat-hit',id:'qa-replay',enemyId:'uod-bundok',action:'attack',x:38,z:230});
+  const dead=await observer.wait(m=>m.t==='field-state'&&m.enemies?.some(e=>e.id===enemy.id&&e.hp===0));
+  assert.equal(dead.enemies.find(e=>e.id===enemy.id).life,enemy.life);
+  a.send({t:'combat-hit',id:'qa-replay',enemyId:enemy.id,life:enemy.life,action:'attack',x:38,z:230});
   assert.equal((await a.wait(m=>m.t==='combat-result'&&m.id==='qa-replay')).ok,false);
-  console.log('PASS server-owned enemy HP, verified reward and duplicate rejection');
+  clearInterval(heartbeat);
+  console.log('PASS server incoming damage, guard, solo ownership, shared death and one verified reward');
 
   const replacement=await connect(token);
   assert.equal(replacement.welcome.id,a.welcome.id);
@@ -82,6 +110,7 @@ try{
 }catch(error){
   console.error(error);process.exitCode=1;
 }finally{
+  clearInterval(heartbeat);
   for(const c of clients)try{c.socket.close();}catch{}
 }
 // Node's built-in WebSocket may retain a handle after a rejected upgrade or forced reconnect.

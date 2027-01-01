@@ -1,0 +1,37 @@
+name: Isla Familia online field browser
+on:
+  pull_request:
+  workflow_dispatch:
+jobs:
+  online-field:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build real game
+        run: npm ci && npm run build
+      - name: Install browser runtime
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Run authenticated touch browser against isolated Worker
+        shell: bash
+        run: |
+          npx --yes wrangler@4.177.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/isla-online-field > /tmp/isla-online-worker.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; tail -80 /tmp/isla-online-worker.log' EXIT
+          for attempt in {1..90}; do
+            if curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock
+          timeout 180s node scripts/verify-online-field-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: online-field-browser
+          path: artifacts/online-field/
+          if-no-files-found: ignore
