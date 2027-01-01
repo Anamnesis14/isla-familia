@@ -7,7 +7,7 @@ import { DASH_SPEED, Drive, Leap, WALK_SPEED, arc, groundCruise } from './locomo
 import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
-import {oceanEdge} from './sea-travel';
+import {oceanEdge,shoreline} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
 import { createGameSettings } from './game-settings';
@@ -635,12 +635,13 @@ const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
   hero:()=>heroProfile(animatedAvatar.getLook().archetype,health.hp),
-  canFight:()=>!leap.active && (!expedition || (expedition.pose==='land' && !expedition.carried)),
+  canFight:()=>!leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
   action:name=>{const played=animatedAvatar.playAction(name);if(played)audio.action(name);return played;},
   damage:amount=>health.battleDamage(amount),
   reset:()=>{controls.reset();keys.clear();},
-  walkable:(x,z)=>canExploreArchipelago(x,z)
-},(wild)=>coinRewards.note('Victory! '+wild.name+' ran away from the farm animals.'));
+  walkable:(x,z)=>canExploreArchipelago(x,z),
+  nightWalkable:(x,z)=>canExploreArchipelago(x,z)&&shoreline({x,z})!==null
+},(wild)=>coinRewards.note('Victory! '+wild.name+' was driven away.'));
 const adventureHud = createAdventureHud(() => {
   openWorldCamera = !openWorldCamera;
   if(openWorldCamera){
@@ -797,7 +798,7 @@ engine.runRenderLoop(() => {
   }
   skills.follow(dt,expedition?.pose??'land',speed,leap.height);
   trail?.update(dt);
-  petBattle?.update(dt,player.position,!blocked && (!expedition || (expedition.pose==='land' && !expedition.carried)));
+  petBattle?.update(dt,player.position,!blocked && !leap.active && (!expedition || expedition.state.mode==='land'),expedition?.night??false);
   health.recover(dt,!petBattle?.isOpen && !moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
   animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
   const strikeNow = expedition?.striking ?? 0;

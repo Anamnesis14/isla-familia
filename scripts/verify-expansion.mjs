@@ -439,11 +439,44 @@ for (const village of (
       await frames(3);
       assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
       assert.equal(await page.evaluate(()=>worldFixture.skills.following),true);
+      console.log('PASS real-time enemy windup, timed guard, hero and companion damage, live combat joystick and retreat');
+      // Exercise the shared clock, actual night model, passive warning,
+      // automatic field encounter, station protection and daylight cleanup.
+      const setHour=async hour=>{
+        await page.evaluate(h=>{const u=new URL(location.href);u.searchParams.set('qaTime',String(h));history.replaceState(null,'',u);},hour);
+        await page.waitForFunction(n=>worldFixture.expedition.night===n,hour>=19||hour<6,{timeout:30000});
+      };
+      const nightName='Wild animal Anino ng Bukid';
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false,'No daytime night enemy');
+      await goto(0,179);
+      await setHour(22);
+      await frames(6);
+      assert.equal(await page.evaluate(()=>worldFixture.petBattle.isOpen),false,'Station must be safe');
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false,'Far encounter must stay culled');
+      await goto(0,201);
+      await page.waitForFunction(n=>worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName,{timeout:30000});
+      const beforeRoam=await page.evaluate(n=>worldFixture.scene.getTransformNodeByName(n).position.asArray(),nightName);
+      await frames(18);
+      const afterRoam=await page.evaluate(n=>worldFixture.scene.getTransformNodeByName(n).position.asArray(),nightName);
+      assert.ok(Math.hypot(afterRoam[0]-beforeRoam[0],afterRoam[2]-beforeRoam[2])>.025,'Night creature must roam rather than stand still');
+      await goto(afterRoam[0],afterRoam[2]-2.3,Math.PI/2,1.31,7);
+      await page.waitForFunction(()=>worldFixture.petBattle.isOpen,undefined,{timeout:45000});
+      assert.equal(await battle.locator('[data-foe-name]').textContent(),'Anino ng Bukid');
+      assert.ok(await page.evaluate(()=>worldFixture.scene.getMeshByName('Anino ng Bukid luminous eyes')?.isEnabled()),'Original night model must be rendered');
+      await page.waitForFunction(()=>document.querySelector('.isla-duel')?.dataset.warning==='hero',undefined,{timeout:45000});
+      await capture('farm-night-encounter',true);
+      // Dawn interrupts even an enemy already preparing an attack.
+      await setHour(7);
+      await page.waitForFunction(()=>!worldFixture.petBattle.isOpen,undefined,{timeout:30000});
+      assert.equal(await page.evaluate(n=>!!worldFixture.scene.getTransformNodeByName(n)?.isEnabled(),nightName),false);
+      assert.equal(await page.evaluate(()=>worldFixture.skills.combatPosition),null);
+      await setHour(12);
+      console.log('PASS night creature culling, protected station, roaming, autonomous encounter and sunrise cancellation');
       await page.evaluate(()=>{
         localStorage.removeItem('isla-familia:pet-v1');
         localStorage.removeItem('isla-familia:practice-hp-v1');
       });
-      console.log('PASS real-time enemy windup, timed guard, hero and companion damage, live combat joystick and retreat');
+
 
     }
     if (village === 'fighting') {
