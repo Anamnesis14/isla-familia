@@ -39,7 +39,9 @@ test('server validates combat rewards and optional PvP', () => {
   assert.ok(worker.includes('from "./combat.js"'));
   assert.ok(worker.includes('/api/combat/reward'));
   assert.ok(worker.includes('/api/combat/pvp'));
-  assert.ok(worker.includes('fieldCombatHit(record,player,data'));
+  assert.ok(worker.includes('this.field.hit(record,player,data'));
+  assert.ok(read('worker/shared-field-room.js').includes('fieldCombatHit(record,presence,request'));
+  assert.ok(worker.includes('combat-defense'));
   assert.ok(worker.includes('applyPvpHit('));
   assert.ok(combat.includes('COMBAT_ENEMIES'));
   assert.ok(combat.includes('export function combatReward'));

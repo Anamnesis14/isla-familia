@@ -640,7 +640,7 @@ const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
   hero:()=>heroProfile(animatedAvatar.getLook().archetype,health.hp),
-  canFight:()=>!enemyWorld?.cameraEngaged && !leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
+  canFight:()=>!enemyWorld?.cameraEngaged && !enemyWorld?.sharedThreat && !leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
   action:name=>{const played=animatedAvatar.playAction(name);if(played)audio.action(name);return played;},
   damage:amount=>health.battleDamage(amount),
   reset:()=>{controls.reset();keys.clear();},
@@ -658,6 +658,11 @@ const enemyWorld=safeMode?null:createEnemyWorld(scene,player,camera,{
   teleport:(x,z)=>{expedition?.leave();controls.reset();keys.clear();drive.reset();leap.reset();player.position.set(x,walkingSurface(x,z,.12)+1,z);multiplayer?.recover();cozyCamera.snap();},
   verifiedCombat:()=>!!multiplayer?.verifiedCombat,
   onHit:intent=>multiplayer?.hit(intent)??Promise.resolve(null),
+  sharedField:()=>!!multiplayer?.sharedField,
+  sharedState:()=>multiplayer?.sharedFieldState??null,
+  localId:()=>multiplayer?.getLocalId()??'',
+  fieldVitals:()=>multiplayer?.takeFieldVitals()??[],
+  onDefense:(action,petId)=>multiplayer?.defend(action,petId),
   onCompanionAction:kind=>skills.combatMove(kind),
   onAction:(kind,attack)=>{
     if(kind==='dodge')return;

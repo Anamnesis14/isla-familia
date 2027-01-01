@@ -45,6 +45,11 @@ export function practiceHealth(initial: unknown, save: (hp:number) => void) {
       set(hp + add);
       return true;
     },
+    /** Server field health is absolute, not a client-reported delta. */
+    syncFieldHp(value:number) {
+      if(Number.isFinite(value)&&Math.round(value)!==hp){rest=0;set(Math.round(value));}
+      return hp;
+    },
     /** Safe recovery after defeat. Keeps more health if the player already has it. */
     revive(value=40) {
       set(Math.max(hp, Math.max(1, Math.min(100, Math.round(value)))));

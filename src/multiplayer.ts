@@ -3,24 +3,26 @@ import {
   TransformNode, Vector3
 } from '@babylonjs/core';
 import { buildRemoteFigure, type RemoteFigure } from './remote-avatar';
+import type { FieldSnapshot, FieldVital, FieldDefenseAction } from './shared-field';
 import { normalizeWorldPoint,worldPosition,type WorldMode,type WorldPoint } from './world-protocol';
 
 type PlayerState = { id: string; name: string; x: number; y?:number;z: number; rot: number; mode?:WorldMode;hidden?:boolean;level?: number; character?: string; look?: unknown };
 type Remote = { root: TransformNode; target: Vector3; yaw: number; figure: RemoteFigure; time: number; hidden:boolean };
 type Packet =
-  | { t: 'welcome'; id: string; limit: number; players: PlayerState[];self?:PlayerState;authenticated?:boolean;discovered?:string[] }
+  | { t: 'welcome'; id: string; limit: number; players: PlayerState[];self?:PlayerState;authenticated?:boolean;discovered?:string[];fieldAuthority?:boolean;fieldHp?:number }
   | { t: 'join'; player: PlayerState }
   | ({ t: 'move';teleport?:boolean } & PlayerState)
   | ({t:'position'|'correction';teleport?:boolean;reason?:string;discovered?:string[]} & PlayerState)
   | ({t:'combat-result';id:string} & FieldHitResult)
+  | FieldSnapshot | FieldVital
   | { t: 'leave'; id: string }
   | { t: 'profile'; player: any }
   | { t: 'anim'; id: string; name: string }
   | { t: 'time'; now: number }
   | { t: 'trade'; [key: string]: any };
 
-export type FieldHitIntent={enemyId:string;action:'attack'|'skill'|'companion'|'companion-skill';x:number;z:number;petId?:string;petX?:number;petZ?:number};
-export type FieldHitResult={ok:boolean;error?:string;enemyId?:string;hp?:number;maxHp?:number;damage?:number;respawnMs?:number;reward?:{xp:number;coins:number;reason?:string};wallet?:any;player?:any};
+export type FieldHitIntent={enemyId:string;life?:number;action:'attack'|'skill'|'companion'|'companion-skill';x:number;z:number;petId?:string;petX?:number;petZ?:number};
+export type FieldHitResult={ok:boolean;error?:string;enemyId?:string;life?:number;hp?:number;maxHp?:number;damage?:number;respawnMs?:number;reward?:{xp:number;coins:number;reason?:string};wallet?:any;player?:any};
 export function getGuestName(): string {
   const key = 'isla-familia:guest-v0.2';
   let value = '';
@@ -44,6 +46,10 @@ export class MultiplayerWorld {
   private localId = '';
   private connected = false;
   private authenticated=false;
+  private fieldAuthority=false;
+  private fieldFrame:FieldSnapshot|null=null;
+  private fieldVitals:FieldVital[]=[];
+  private fieldWatchAt=0;
   private lastMode:WorldMode='land';
   private lastY=NaN;
   private correction:WorldPoint|null=null;
@@ -124,6 +130,8 @@ export class MultiplayerWorld {
         case 'welcome':
           this.localId = packet.id;
           this.welcomeSeen=true;this.authenticated=!!packet.authenticated;this.onlineLimit=packet.limit;
+          this.fieldAuthority=!!packet.fieldAuthority;this.fieldFrame=null;this.fieldVitals=[];
+          if(this.fieldAuthority&&Number.isFinite(packet.fieldHp))this.fieldVitals.push({t:'field-vital',hp:packet.fieldHp!});
           this.unlocked=packet.discovered??['bayanihan'];
           if(packet.self&&this.authenticated)this.correction=normalizeWorldPoint(packet.self.x,packet.self.y??1.12,packet.self.z,packet.self.rot);
           this.lastMode='land';this.lastSentAt=0;this.lastX=NaN;
@@ -141,6 +149,12 @@ export class MultiplayerWorld {
           }
           break;
         }
+        case 'field-state':
+          if(this.fieldAuthority&&Array.isArray(packet.enemies)&&Number.isFinite(packet.at))this.fieldFrame=packet;
+          break;
+        case 'field-vital':
+          if(this.fieldAuthority&&Number.isFinite(packet.hp)){this.fieldVitals.push(packet);if(this.fieldVitals.length>32)this.fieldVitals.shift();}
+          break;
         case 'combat-result': {
           const pending=this.pendingHits.get(packet.id);
           if(pending){window.clearTimeout(pending.timer);this.pendingHits.delete(packet.id);pending.resolve(packet);}
@@ -196,7 +210,7 @@ export class MultiplayerWorld {
     ws.addEventListener('close', () => {
       if (this.socket !== ws) return;
       this.socket = null;
-      this.connected = false;this.authenticated=false;this.welcomeSeen=false;this.resolvePending();
+      this.connected = false;this.authenticated=false;this.fieldAuthority=false;this.fieldFrame=null;this.fieldVitals=[];this.welcomeSeen=false;this.resolvePending();
       this.removeEveryone();
       this.show('OFFLINE · Reconnecting');
       if (navigator.onLine && !document.hidden) {
@@ -211,7 +225,7 @@ export class MultiplayerWorld {
 
   private disconnect() {
     window.clearTimeout(this.retryTimer);
-    this.connected = false;this.authenticated=false;this.welcomeSeen=false;this.resolvePending();
+    this.connected = false;this.authenticated=false;this.fieldAuthority=false;this.fieldFrame=null;this.fieldVitals=[];this.welcomeSeen=false;this.resolvePending();
     const previous = this.socket;
     this.socket = null;
     if (previous) previous.close(1000, 'Game backgrounded');
@@ -295,6 +309,15 @@ export class MultiplayerWorld {
   }
 
   get verifiedCombat(){return this.connected&&this.welcomeSeen&&this.authenticated;}
+  get sharedField(){return this.verifiedCombat&&this.fieldAuthority;}
+  get sharedFieldState(){return this.sharedField?this.fieldFrame:null;}
+  takeFieldVitals(){return this.fieldVitals.splice(0);}
+  defend(action:FieldDefenseAction,petId?:string){
+    if(!this.sharedField)return;
+    const id=this.hitPrefix+'-'+(++this.hitCounter);
+    this.sendPosition(false);
+    this.sendPacket({t:'combat-defense',id,action,petId});
+  }
   get discoveredStops(){return [...this.unlocked];}
   travel(destination:string){if(!this.welcomeSeen)return;this.sendPacket({t:'travel',destination});this.lastSentAt=performance.now();}
   recover(){if(!this.welcomeSeen)return;this.sendPacket({t:'recover'});this.lastSentAt=performance.now();}
@@ -334,6 +357,10 @@ export class MultiplayerWorld {
       this.lastX=NaN;
     }
     if(active)this.sendPosition(false);
+    if(active&&this.sharedField&&mode!=='interior'&&this.fieldFrame?.enemies.some(e=>e.hp>0&&Math.hypot(e.x-this.player.position.x,e.z-this.player.position.z)<38)){
+      const at=performance.now();
+      if(at-this.fieldWatchAt>=250){this.fieldWatchAt=at;this.sendPacket({t:'field-watch'});}
+    }
     const now = Date.now();
     for (const [id, e] of this.emoteLabels) {
       if (now > e.expires) {
