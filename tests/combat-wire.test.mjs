@@ -21,7 +21,7 @@ test('enemy world is wired into the live game loop', () => {
   assert.ok(main.includes("event.code==='KeyV'"));
   assert.ok(main.includes('enemyWorld?.companionPoint()'));
   assert.ok(main.includes('!enemyWorld?.cameraEngaged'));
-  assert.ok(main.includes('economy.claimCombatReward(enemy.id,token)'));
+  assert.ok(main.includes('onHit:intent=>multiplayer?.hit(intent)'));
   assert.ok(world.includes('stepEnemy'));
   assert.ok(world.includes('stepBossFight'));
   assert.ok(world.includes('stepCompanion'));
@@ -39,13 +39,14 @@ test('server validates combat rewards and optional PvP', () => {
   assert.ok(worker.includes('from "./combat.js"'));
   assert.ok(worker.includes('/api/combat/reward'));
   assert.ok(worker.includes('/api/combat/pvp'));
-  assert.ok(worker.includes('combatReward(player'));
+  assert.ok(worker.includes('fieldCombatHit(record,player,data'));
   assert.ok(worker.includes('applyPvpHit('));
   assert.ok(combat.includes('COMBAT_ENEMIES'));
   assert.ok(combat.includes('export function combatReward'));
   assert.ok(combat.includes('maxKillsPerWindow'));
   assert.ok(combat.includes('pvpSafeZoneBlocked'));
-  assert.ok(economy.includes('claimCombatReward'));
+  assert.ok(economy.includes('applyCombatResult'));
+  assert.ok(worker.includes('Combat rewards require a verified live encounter'));
 });
 
 test('sword hip mount and smooth draw/stow stay intact', () => {

@@ -204,17 +204,11 @@ export function createEconomy() {
         return { ok: false, awarded: 0, level: state.session.player.level || 1, leveledUp: false, error: data?.error || (error instanceof Error ? error.message : 'XP not added.') };
       }
     },
-    async claimCombatReward(enemyId: string, token: string): Promise<{ ok: boolean; xp: number; coins: number; leveledUp: boolean; error?: string }> {
-      if (!state.session) return { ok: false, xp: 0, coins: 0, leveledUp: false };
-      try {
-        const data = await api<{ xp: number; coins: number; leveledUp: boolean; wallet?: Wallet; player?: PlayerProfile }>('/api/combat/reward', 'POST', { enemyId, token }, state.session.token);
-        if (data.wallet) state.wallet = data.wallet;
-        if (data.player) state.session.player = data.player;
-        persist(); notify();
-        return { ok: true, xp: data.xp || 0, coins: data.coins || 0, leveledUp: !!data.leveledUp };
-      } catch (error) {
-        return { ok: false, xp: 0, coins: 0, leveledUp: false, error: error instanceof Error ? error.message : 'Reward not saved.' };
-      }
+    applyCombatResult(result:{wallet?:Wallet;player?:PlayerProfile}) {
+      if(!state.session||!result.player||result.player.id!==state.session.player.id)return;
+      if(result.wallet)state.wallet=result.wallet;
+      state.session.player=result.player;
+      persist();notify();
     },
     async claimDaily(): Promise<{ ok: boolean; coins: number; streak: number; error?: string }> {
       if (!state.session) return { ok: false, coins: 0, streak: 0, error: 'Not signed in.' };

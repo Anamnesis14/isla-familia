@@ -107,7 +107,8 @@ test('trade settlement persists both sides and history atomically', () => {
 });
 
 test('worker persists accounts, sessions, economy, housing and furniture', () => {
-  assert.match(worker, /const CAPACITY = 30;/);
+  assert.match(worker, /const CAPACITY = MAX_PLAYERS;/);
+  assert.match(read('../src/world-protocol.ts'), /MAX_PLAYERS=30;/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS accounts/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS sessions/);
   assert.match(worker, /CREATE TABLE IF NOT EXISTS furniture/);
@@ -148,11 +149,13 @@ test('saved position never points inside a home interior', () => {
   const hud = read('../src/adventure-hud.ts');
   assert.match(housing, /savedPosition: \(\) => outdoorState \? \{ x: outdoorState\.x, z: outdoorState\.z \}/);
   assert.match(main, /if \(housing\?\.isInterior\(\)\) housing\.enterExterior\(\);/);
-  assert.match(main, /Math\.abs\(profile\.x\) <= 85 && Math\.abs\(profile\.z\) <= 85/);
+  assert.match(main, /worldPosition\(profile\.x,profile\.z\)&&canExploreArchipelago\(profile\.x,profile\.z\)/);
   assert.match(main, /position:\(\)=> housing \? housing\.savedPosition\(\)/);
   assert.match(hud, /const pos=services\.position\?\.\(\)\?\?\{x:player\.x,z:player\.z\}/);
-  assert.match(multiplayer, /if \(Math\.abs\(p\.x\) > 85 \|\| Math\.abs\(p\.z\) > 85\) return;/);
-  assert.match(worker, /Math\.max\(-85, Math\.min\(85, Math\.round\(v \* 100\) \/ 100\)\)/);
+  assert.match(multiplayer, /if\(mode==='interior'\)/);
+  assert.match(multiplayer, /if\(!worldPosition\(p\.x,p\.z\)\)return;/);
+  assert.match(worker, /movePresence\(player,/);
+  assert.match(read('../src/world-protocol.ts'), /if\(mode==='interior'\)return \{ok:true,state:\{\.\.\.prior,mode,hidden:true,last:at\}\}/);
 });
 
 test('play is open: the device gets a guest profile and can claim a lot without signing in', () => {

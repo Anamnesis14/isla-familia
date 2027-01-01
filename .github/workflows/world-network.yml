@@ -1,0 +1,30 @@
+name: Isla Familia multiplayer integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  world-network:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Start isolated local Worker and verify 30 connections
+        shell: bash
+        run: |
+          mkdir -p dist
+          printf '<!doctype html><title>Worker integration fixture</title>' > dist/index.html
+          npx --yes wrangler@4.177.0 dev --local --ip 127.0.0.1 --port 8787 --persist-to /tmp/isla-world-test > /tmp/isla-worker.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; tail -80 /tmp/isla-worker.log' EXIT
+          for attempt in {1..90}; do
+            if curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS --max-time 2 http://127.0.0.1:8787/api/clock
+          timeout 120s node scripts/verify-world-network.mjs
