@@ -151,7 +151,7 @@ export function tickCombat(state: CombatState, role: ClassId, dt: number, restin
   state.dodgeTime = Math.max(0, state.dodgeTime - step);
   state.invulnerable = Math.max(0, state.invulnerable - step);
   state.shield = Math.max(0, state.shield - step);
-  if (state.combo > 0 && state.action === 'idle' && state.lastActionAt > 0 && state.actionTime > 2) state.combo = 0;
+
 }
 
 export type TryResult = { ok: true; attack?: AttackDef; action: CombatAction } | { ok: false; reason: string };
@@ -198,6 +198,7 @@ export function tryPlayerAttack(
   if (state.stamina < attack.stamina) return { ok: false, reason: 'Not enough stamina.' };
   state.mana -= attack.mana;
   state.stamina -= attack.stamina;
+  if(now-state.lastActionAt>2)state.combo=0;
   if (skill) state.skillReadyAt = now + attack.cooldown;
   else state.attackReadyAt = now + attack.cooldown;
   state.action = skill ? 'skill' : 'attack';

@@ -11,6 +11,9 @@ test('enemy world is wired into the live game loop', () => {
   assert.ok(main.includes('createEnemyWorld(scene,player,camera'));
   assert.ok(main.includes('enemyWorld?.offers(offer)'));
   assert.ok(main.includes('enemyWorld?.update(dt,blocked'));
+  assert.ok(main.includes('sharedNight,medium'));
+  assert.ok(main.includes('fieldCombat:enemyWorld'));
+  assert.ok(read('src/adventure-hud.ts').includes('field.strike(fieldActions'));
   assert.ok(main.includes("enemyWorld?.strike('attack')"));
   assert.ok(main.includes("event.code==='KeyF'"));
   assert.ok(main.includes("event.code==='KeyG'"));

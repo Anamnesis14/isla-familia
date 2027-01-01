@@ -8,7 +8,8 @@ import { openingView } from './expansion-layout';
 import { createExpedition } from './expedition';
 import { createPetBattle } from './pet-battle';
 import { createEnemyWorld } from './enemy-world';
-import { canSpawnAt } from './enemy-roster';
+import { isProtectedPlace } from './enemy-roster';
+import { combatMedium, encounterOwner, recoveryEligible } from './combat-coordination';
 import {oceanEdge,shoreline} from './sea-travel';
 import { Engine, Scene, ArcRotateCamera, HemisphericLight, DirectionalLight, Vector3, Mesh, MeshBuilder, StandardMaterial, Color3, TransformNode, DynamicTexture } from '@babylonjs/core';
 import { MobileControls } from './mobile-controls';
@@ -493,7 +494,7 @@ if((location.hostname==='127.0.0.1'||location.hostname==='localhost')&&qaVillage
     if(group&&!scene.getTransformNodeByName(group)?.isEnabled())return;
     if(document.querySelector('.isla-character-curtain')||++readyFrames<6)return;
     canvas.dispatchEvent(new CustomEvent('isla-qa-frame',{
-      detail:{player,animatedAvatar,leap,skills,petBattle,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
+      detail:{player,animatedAvatar,leap,skills,petBattle,enemyWorld,combatSafe,canExploreArchipelago,expedition,scene,camera,cozyCamera,center:VILLAGE_CENTERS.find(v=>v.id===qaVillage)}
     }));
     scene.onAfterRenderObservable.remove(capture);
   });
@@ -637,7 +638,7 @@ const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
   hero:()=>heroProfile(animatedAvatar.getLook().archetype,health.hp),
-  canFight:()=>!leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
+  canFight:()=>!enemyWorld?.cameraEngaged && !leap.active && (!expedition || expedition.state.mode==='land') && !housing?.isInterior(),
   action:name=>{const played=animatedAvatar.playAction(name);if(played)audio.action(name);return played;},
   damage:amount=>health.battleDamage(amount),
   reset:()=>{controls.reset();keys.clear();},
@@ -650,9 +651,14 @@ const enemyWorld=safeMode?null:createEnemyWorld(scene,player,camera,{
   level:()=>economy.state.session?.player.level??1,
   guarding:()=>skills.guarding,
   health,
-  getPet:()=>skills.pet,
+  getPet:()=>skills.following?skills.pet:null,
   safePoint:()=>({...combatSafe}),
-  teleport:(x,z)=>{controls.reset();keys.clear();player.position.set(x,1.12,z);cozyCamera.snap();},
+  teleport:(x,z)=>{expedition?.leave();controls.reset();keys.clear();drive.reset();leap.reset();player.position.set(x,walkingSurface(x,z,.12)+1,z);cozyCamera.snap();},
+  onAction:(kind,attack)=>{
+    if(kind==='dodge')return;
+    const anim=kind==='guard'?'defend':attack?.projectile?'cast':'attack';
+    if(animatedAvatar.playAction(anim)){audio.action(anim);multiplayer?.sendAnim?.(anim);}
+  },
   onReward:(enemy,reward,token)=>{
     coinRewards.note('Victory! '+enemy.name+' was driven away. +'+reward.xp+' XP, +'+reward.coins+' coins.');
     void economy.claimCombatReward(enemy.id,token).then(r=>{if(!r.ok&&r.error)coinRewards.note('Reward runs on this device until you sign in.');});
@@ -683,7 +689,8 @@ const adventureHud = createAdventureHud(() => {
   currentCharacter:()=>animatedAvatar.getCharacter(),
   look:()=>animatedAvatar.getLook(),
   position:()=> housing ? housing.savedPosition() : { x: player.position.x, z: player.position.z },
-  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0])&&audio.action(name);if(name==='attack')enemyWorld?.strike('attack');else if(name==='defend')enemyWorld?.strike('guard');else if(name==='cast')enemyWorld?.strike('skill');}
+  fieldCombat:enemyWorld,
+  action:name=>{animatedAvatar.playAction(name as Parameters<typeof animatedAvatar.playAction>[0])&&audio.action(name);}
 });
 openAccount = () => adventureHud.open('account');
 // A camera mode change in Settings updates the existing HUD toggle state.
@@ -702,7 +709,7 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
-  offer => {petBattle?.offers(offer);trail?.offers(offer);enemyWorld?.offers(offer);},leap);
+  offer => {const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);if(owner!=='field')petBattle?.offers(offer);trail?.offers(offer);if(owner!=='classic')enemyWorld?.offers(offer);},leap);
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);
@@ -713,7 +720,7 @@ window.addEventListener('keydown', event => {
   if (event.code==='Space' && !event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen() && !petBattle?.isOpen) {
     if (animatedAvatar.playAction('jump')) audio.action('jump');
   }
-  if (!event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen()) {
+  if (!event.repeat && !document.querySelector('dialog[open]') && !opening?.isOpen() && !petBattle?.isOpen) {
     if (event.code==='KeyF') enemyWorld?.strike('attack');
     if (event.code==='KeyG') enemyWorld?.strike('skill');
     if (event.code==='KeyH') enemyWorld?.strike('guard');
@@ -764,12 +771,14 @@ engine.runRenderLoop(() => {
   const blocked=!controlsActive;
   const battlePlant=!!petBattle?.movementLocked;
   skills.update(dt,!blocked && (!expedition || (expedition.state.mode==='land' && !expedition.carried)));
-  if(skills.dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
+  const dodge=!!enemyWorld?.combat.dodgeTime&&!petBattle?.isOpen&&!blocked;
+  const dashing=skills.dashing||dodge;
+  if(dashing && direction.lengthSquared()<=.012)direction.copyFrom(forward);
   const moving = !blocked && !battlePlant && !expedition?.carried && direction.lengthSquared() > 0.012;
   const keyboardRun = keys.has('ShiftLeft') || keys.has('ShiftRight');
   const running = controls.isRunning() || keyboardRun;
-  const cruise = skills.dashing ? DASH_SPEED : groundCruise(keyboardRun?1:controls.getRunIntensity());
-  const strength = skills.dashing ? 1 : Math.min(1, direction.length());
+  const cruise = dashing ? DASH_SPEED : groundCruise(keyboardRun?1:controls.getRunIntensity());
+  const strength = dashing ? 1 : Math.min(1, direction.length());
   let pivotScale = 1;
   if (moving) {
     direction.normalize();
@@ -819,13 +828,20 @@ engine.runRenderLoop(() => {
     leap.step(dt);
     player.position.y += leap.height;
   }
-  skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null);
   trail?.update(dt);
-  petBattle?.update(dt,player.position,!blocked && !leap.active && (!expedition || expedition.state.mode==='land'),expedition?.night??false);
-  enemyWorld?.update(dt,blocked || !!housing?.isInterior());
-  if(!blocked && player.position.y < 2 && canSpawnAt(player.position.x,player.position.z)){combatSafe.x=player.position.x;combatSafe.z=player.position.z;}
-  health.recover(dt,!petBattle?.isOpen && !moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
-  animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding);
+  const medium=combatMedium(blocked,expedition?.state.mode??'land',leap.active);
+  const sharedNight=expedition?.night??false;
+  const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);
+  petBattle?.update(dt,player.position,medium==='land' && owner!=='field',sharedNight);
+  enemyWorld?.update(dt,blocked || !!petBattle?.isOpen,sharedNight,medium);
+  skills.follow(dt,expedition?.pose??'land',speed,leap.height,enemyWorld?.companionPoint()??null);
+  if(recoveryEligible(medium,isProtectedPlace(player.position.x,player.position.z),
+    canExploreArchipelago(player.position.x,player.position.z)&&shoreline(player.position)!==null,
+    player.position.y<2&&player.position.y>.65)&&!petBattle?.isOpen){
+    combatSafe.x=player.position.x;combatSafe.z=player.position.z;
+  }
+  health.recover(dt,!petBattle?.isOpen && !enemyWorld?.cameraEngaged && !moving && !expedition?.carried && !expedition?.striking && (!expedition || expedition.pose==='land'));
+  animatedAvatar.setPose(expedition?.pose??'land',expedition?.striking||0,skills.guarding||!!enemyWorld?.combat.guarding);
   const strikeNow = expedition?.striking ?? 0;
   if (strikeNow > lastStrike && strikeNow > 0.1) audio.strike();
   lastStrike = strikeNow;

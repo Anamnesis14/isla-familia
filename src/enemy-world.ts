@@ -2,9 +2,9 @@
  * Models are original low-poly meshes built on demand, only near the player. */
 import { ArcRotateCamera, Color3, Mesh, MeshBuilder, Ray, Scene, StandardMaterial, TransformNode, Vector3 } from '@babylonjs/core';
 import { Craft } from './village-craft';
-import { ENEMIES, canSpawnAt, enemyStats, isEnemyActive, isNightPhase, respawnLeft, type EnemyDef } from './enemy-roster';
+import { ENEMIES, canSpawnAt, enemyStats, isEnemyActive, respawnLeft, type EnemyDef } from './enemy-roster';
 import { createEnemyAI, damageEnemy, stepEnemy, type EnemyAI, type EnemyContext } from './enemy-ai';
-import { CLASS_KITS, createCombatState, createProjectile, enemyHitPlayer, playerAttackDamage, projectileHits, resolveDefeat, roleFromArchetype, stepProjectile, tickCombat, tryPlayerAttack, type CombatState, type Projectile } from './combat-system';
+import { CLASS_KITS, createCombatState, createProjectile, enemyHitPlayer, playerAttackDamage, projectileHits, resolveDefeat, roleFromArchetype, stepProjectile, tickCombat, tryPlayerAttack, type AttackDef, type CombatState, type Projectile } from './combat-system';
 import { blendCamera, combatView } from './combat-camera';
 import { advanceGait, attackPose, gaitPose } from './combat-motion';
 import { BOSS_BY_ENEMY, bossReward, checkBossEnrage, createBossFight, stepBossFight, type BossFight } from './boss-battles';
@@ -12,6 +12,9 @@ import { createCompanionCombat, stepCompanion, type CompanionCombat } from './my
 import { elementMultiplier, type PetDef } from './pet-catalog';
 import { addUniqueReward, killToken } from './multiplayer-combat';
 import { shoreline } from './sea-travel';
+import { canExploreArchipelago } from './outer-islands';
+import { walkingSurface } from './footsteps';
+import { compatibleMedium, contactInRange, type CombatMedium, type CombatActionKind } from './combat-coordination';
 
 export type EnemyWorldOptions = {
   role: () => string;
@@ -23,6 +26,7 @@ export type EnemyWorldOptions = {
   teleport: (x: number, z: number) => void;
   onReward: (def: EnemyDef, reward: { xp: number; coins: number }, token: string) => void;
   onMessage: (text: string) => void;
+  onAction: (kind: CombatActionKind, attack?: AttackDef) => void;
 };
 
 type EnemyModel = {
@@ -54,6 +58,8 @@ const STREAM_RADIUS = 72;
 const UPDATE_RADIUS = 58;
 const MAX_AI_UPDATES = 8;
 const FIXED_DT_CAP = 0.05;
+const isAquatic = (def: EnemyDef) => def.kind==='aquatic'||def.shape==='tide';
+
 
 function buildEnemyModel(scene: Scene, def: EnemyDef): EnemyModel {
   const root = new TransformNode('Enemy ' + def.name, scene);
@@ -166,25 +172,40 @@ function buildEnemyModel(scene: Scene, def: EnemyDef): EnemyModel {
 
 function canWalkAt(x: number, z: number, aquatic: boolean): boolean {
   if (!Number.isFinite(x) || !Number.isFinite(z)) return false;
-  if (Math.max(Math.abs(x), Math.abs(z)) > 250) return false;
+  if (Math.max(Math.abs(x), Math.abs(z)) > 260) return false;
   if (!canSpawnAt(x, z)) return false;
-  const water = shoreline({ x, z }, false) === null;
-  return aquatic ? water : !water;
+  const water = shoreline({ x, z }) === null;
+  return aquatic ? water : !water && canExploreArchipelago(x,z);
+}
+
+/** Choose the closest playable anchor, keeping the original island and enemy identity. */
+function spawnAnchor(def:EnemyDef) {
+  const aquatic=isAquatic(def);
+  if(canWalkAt(def.x,def.z,aquatic))return {x:def.x,z:def.z};
+  for(let r=2;r<=40;r+=2)for(let i=0;i<24;i++){
+    const a=i*Math.PI/12,x=def.x+Math.cos(a)*r,z=def.z+Math.sin(a)*r;
+    if(canWalkAt(x,z,aquatic))return {x,z};
+  }
+  return null;
+}
+function spawnAI(def:EnemyDef,x:number,z:number,clock:number,level:number){
+  const ai=createEnemyAI(def,x,z,clock,enemyStats(def,level));
+  ai.homeX=x;ai.homeZ=z;return ai;
 }
 
 export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCamera, options: EnemyWorldOptions) {
-  const enemies: ActiveEnemy[] = ENEMIES.map((def) => ({
+  const enemies: ActiveEnemy[] = ENEMIES.flatMap((def) => {const anchor=spawnAnchor(def);return anchor?[{
     def,
-    ai: createEnemyAI(def, def.x, def.z, 0, enemyStats(def, options.level())),
+    ai: spawnAI(def,anchor.x,anchor.z,0,options.level()),
     model: null,
-    spawnKey: 0,
+    spawnKey: Date.now(),
     deadAt: null,
     bossFight: null,
     supportUntil: 0,
     warned: '',
     phase: 0,
     visible: false,
-  }));
+  }]:[];});
   const claimed = new Set<string>();
   let clock = 0;
   let combat: CombatState = createCombatState(roleFromArchetype(options.role()));
@@ -194,6 +215,9 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   let lockedTarget: ActiveEnemy | null = null;
   let lockUntil = 0;
   let cameraEngaged = false;
+  let medium: CombatMedium = null;
+  let night = false;
+  let pending: {target:ActiveEnemy; attack:AttackDef; damage:number; at:number} | null = null;
   let rng = 1337;
 
   const boltMat = new StandardMaterial('combat bolt light', scene);
@@ -232,11 +256,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   }
 
   function hostile(e: ActiveEnemy, p: Vector3): boolean {
-    return e.visible && alive(e) && e.ai.state !== 'retreat' && Math.hypot(e.ai.x - p.x, e.ai.z - p.z) < 14;
+    return eligible(e) && (['chase','windup','recover'].includes(e.ai.state) || e === lockedTarget && clock < lockUntil)
+      && Math.hypot(e.ai.x - p.x, e.ai.z - p.z) < 23;
   }
 
   function blockedByScene(x: number, z: number, nx: number, nz: number): boolean {
-    ray.origin.set(x, 0.85, z);
+    if (Math.hypot(nx-x,nz-z)<.05) return false;
+    ray.origin.set(x, walkingSurface(x,z,.12)+.85, z);
     ray.direction.set(nx - x, 0, nz - z);
     ray.length = Math.hypot(nx - x, nz - z) + 0.28;
     ray.direction.normalize();
@@ -244,18 +270,34 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     return !!hit?.hit;
   }
 
-  function contextFor(e: ActiveEnemy, p: Vector3, paused: boolean, guarding: boolean): EnemyContext {
-    const aquatic = e.def.kind === 'aquatic';
-    const playerSafe = !canSpawnAt(p.x, p.z);
+  function aquaticEnemy(e: ActiveEnemy) { return isAquatic(e.def); }
+  function eligible(e: ActiveEnemy) {
+    const p = player.position;
+    return !!medium && canSpawnAt(p.x,p.z) && e.visible && alive(e) &&
+      compatibleMedium(medium,aquaticEnemy(e)) && Math.hypot(e.ai.x-p.x,e.ai.z-p.z)<30 && isEnemyActive(e.def,night) && !blockedByScene(p.x,p.z,e.ai.x,e.ai.z);
+  }
+  function discardActions() {
+    cameraEngaged=false;lockedTarget=null;lockUntil=0;pending=null;companionGuard=0;
+    combat.guarding=false;combat.guardTime=0;combat.dodgeTime=0;combat.action='idle';combat.actionTime=0;combat.actionDuration=0;
+    warnings.length=0;warningRing.setEnabled(false);
+    for(const shot of shots)shot.mesh.dispose();shots.length=0;
+    for(const e of enemies) if(alive(e)){
+      if(['chase','windup','recover'].includes(e.ai.state)){e.ai.state='idle';e.ai.stateTime=0;e.ai.cooldown=Math.max(e.ai.cooldown,1);}
+      e.bossFight=null;
+    }
+  }
+  function contextFor(e: ActiveEnemy, p: Vector3): EnemyContext {
+    const aquatic = aquaticEnemy(e);
+    const playerSafe = !eligible(e);
     return {
       now: clock,
       playerX: p.x,
       playerZ: p.z,
-      playerSafe: playerSafe || paused,
+      playerSafe,
       canWalk: (x, z) => canWalkAt(x, z, aquatic) && !blockedByScene(e.ai.x, e.ai.z, x, z),
       safeZone: (x, z) => !canSpawnAt(x, z),
-      night: isNightPhase(clock / 2400),
-      guarding,
+      night,
+      guarding: false,
       bossPatternAttack: !!e.bossFight,
     };
   }
@@ -263,9 +305,8 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   function awardKill(e: ActiveEnemy): void {
     const stats = enemyStats(e.def, levelNow());
     const reward = e.bossFight ? bossReward(e.bossFight) : { xp: stats.xp, coins: stats.coins };
-    const token = killToken(e.def.id, e.ai.spawnAt);
+    const token = killToken(e.def.id, e.spawnKey);
     if (!addUniqueReward(claimed, token)) return;
-    e.spawnKey++;
     e.deadAt = clock;
     e.visible = false;
     e.model?.root.setEnabled(false);
@@ -296,6 +337,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   }
 
   function hurtPlayer(amount: number, guarded: boolean): void {
+    if(!medium || !canSpawnAt(player.position.x,player.position.z)) return;
     const dmg = enemyHitPlayer(combat, amount, guarded);
     if (dmg <= 0) return;
     options.health.hurt(dmg, false);
@@ -306,6 +348,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       options.health.revive(defeat.hp);
       const safe = options.safePoint();
       options.teleport(safe.x, safe.z);
+      medium=null;discardActions();
       options.onMessage('You were defeated. You wake up safely with no lost items.');
       for (const other of enemies) {
         if (other.ai.state !== 'dead') {
@@ -322,7 +365,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   }
 
   function guardActive(): boolean {
-    return options.guarding() || companionGuard > 0;
+    return combat.guarding || options.guarding() || companionGuard > 0;
   }
 
   function pickTarget(range: number, requireHostile = false): ActiveEnemy | null {
@@ -330,7 +373,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     let best: ActiveEnemy | null = null;
     let bestGap = Infinity;
     for (const e of enemies) {
-      if (!e.visible || !alive(e)) continue;
+      if (!eligible(e)) continue;
       if (requireHostile && !hostile(e, p)) continue;
       const gap = Math.hypot(e.ai.x - p.x, e.ai.z - p.z);
       if (gap <= range && gap < bestGap) { best = e; bestGap = gap; }
@@ -338,18 +381,23 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     return best;
   }
 
-  function strike(kind: 'attack' | 'skill' | 'guard' | 'dodge'): { ok: boolean; reason?: string } {
+  function strike(kind: CombatActionKind): { ok: boolean; reason?: string } {
+    if (!medium || !canSpawnAt(player.position.x,player.position.z)) return {ok:false,reason:'Combat is unavailable here.'};
+    if(pending && (kind==='attack'||kind==='skill')) return {ok:false,reason:'Finish the current attack first.'};
     const role = roleFromArchetype(options.role());
-    if (role !== combat.role) combat = createCombatState(role);
+    if (role !== combat.role) {pending=null;combat = createCombatState(role);}
     const kit = CLASS_KITS[role];
     const attack = kind === 'skill' ? kit.skill : kit.attack;
     const reach = kind === 'guard' || kind === 'dodge' ? 0 : (attack?.kind === 'melee' || attack?.kind === 'dash' ? attack.range + 0.8 : attack?.range ?? 2.6) + 0.6;
-    const target = reach > 0 ? pickTarget(reach, kind === 'skill') : null;
+    const target = reach > 0 ? (lockedTarget && eligible(lockedTarget) && Math.hypot(lockedTarget.ai.x-player.position.x,lockedTarget.ai.z-player.position.z)<=reach ? lockedTarget : pickTarget(reach)) : null;
     const result = tryPlayerAttack(combat, role, kind, clock, !!target);
     if (!result.ok) {
       options.onMessage(result.reason);
       return { ok: false, reason: result.reason };
     }
+    if(target)player.rotation.y=Math.atan2(target.ai.x-player.position.x,target.ai.z-player.position.z);
+    if(kind==='guard'||kind==='dodge')pending=null;
+    options.onAction(kind,result.attack);
     if (kind === 'guard') { options.onMessage('Guard up. The next hit is softened.'); return { ok: true }; }
     if (kind === 'dodge') { options.onMessage('Dodge!'); return { ok: true }; }
     if (!target || !result.attack) return { ok: true };
@@ -359,34 +407,38 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     const damage = playerAttackDamage(combat, role, kind === 'skill' ? 'skill' : 'attack', target.ai.defense, mult, variance);
     lockUntil = clock + 5;
     lockedTarget = target;
-    if (atk.projectile) {
-      const from = { x: player.position.x, y: player.position.y + 0.2, z: player.position.z };
-      const proj = createProjectile(from, { x: target.ai.x, z: target.ai.z }, atk.projectile);
-      const mesh = MeshBuilder.CreateSphere('Combat bolt', { diameter: atk.projectile.radius * 1.6, segments: 6 }, scene);
-      mesh.material = boltMat;
-      mesh.isPickable = false;
-      mesh.position.set(proj.x, proj.y, proj.z);
-      shots.push({ proj, mesh, target, damage });
-    } else {
-      applyEnemyDamage(target, damage);
+    if(target.def.boss&&!target.bossFight){
+      const boss=BOSS_BY_ENEMY[target.def.id];
+      if(boss)target.bossFight=createBossFight(boss,levelNow());
     }
+    pending={target,attack:atk,damage,at:clock+atk.windUp};
     return { ok: true };
   }
 
+  function releaseAttack() {
+    if(!pending || clock<pending.at)return;
+    const {target,attack,damage}=pending;pending=null;
+    const p=player.position;
+    if(!contactInRange(Math.hypot(target.ai.x-p.x,target.ai.z-p.z),attack.range,!blockedByScene(p.x,p.z,target.ai.x,target.ai.z),eligible(target)))return;
+    if(attack.projectile){
+      const from={x:p.x,y:p.y+.2,z:p.z};
+      const aimY=(target.model?.root.position.y??.12)+(target.def.boss?1.1:.65);
+      const proj=createProjectile(from,{x:target.ai.x,z:target.ai.z},attack.projectile);
+      const flight=Math.max(.05,Math.hypot(target.ai.x-p.x,target.ai.z-p.z)/attack.projectile.speed);
+      proj.vy=(aimY-from.y)/flight-.5*proj.gravity*flight;
+      const mesh=MeshBuilder.CreateSphere('Combat bolt',{diameter:attack.projectile.radius*1.6,segments:6},scene);
+      mesh.material=boltMat;mesh.isPickable=false;mesh.position.set(proj.x,proj.y,proj.z);
+      shots.push({proj,mesh,target,damage});
+    }else applyEnemyDamage(target,damage);
+  }
+
   function respawn(e: ActiveEnemy): void {
-    const stats = enemyStats(e.def, levelNow());
-    e.ai = createEnemyAI(e.def, e.def.x, e.def.z, clock, stats);
+    e.ai = spawnAI(e.def,e.ai.homeX,e.ai.homeZ,clock,levelNow());
     e.deadAt = null;
-    e.spawnKey++;
+    e.spawnKey=Date.now();
     e.supportUntil = 0;
     e.warned = '';
-    const boss = BOSS_BY_ENEMY[e.def.id];
-    e.bossFight = boss ? createBossFight(boss, levelNow()) : null;
-    if (e.bossFight) {
-      e.bossFight.hp = e.ai.hp;
-      e.bossFight.maxHp = e.ai.maxHp;
-      e.bossFight.damage = e.ai.damage;
-    }
+    e.bossFight = null;
   }
 
   function updateModel(e: ActiveEnemy, dt: number): void {
@@ -400,7 +452,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     const pose = gaitPose(e.phase, pace);
     model.legs.forEach((leg, i) => { leg.rotation.x = i === 0 ? pose.leftLeg : pose.rightLeg; });
     const hover = e.def.kind === 'flying' || e.def.kind === 'aquatic' || e.def.shape === 'wisp' ? model.hover + Math.sin(clock * 2.4 + e.ai.spawnAt) * 0.09 : 0.12;
-    root.position.set(e.ai.x, hover + pose.bob * 0.4, e.ai.z);
+    root.position.set(e.ai.x, (aquaticEnemy(e)?-.28:walkingSurface(e.ai.x,e.ai.z,.12)-.12) + hover + pose.bob * 0.4, e.ai.z);
     root.rotation.y = e.ai.yaw;
     root.rotation.x = 0;
     root.rotation.z = 0;
@@ -420,19 +472,19 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     if (model.tail) model.tail.rotation.y = Math.sin(clock * 4 + e.ai.spawnAt) * 0.35;
   }
 
-  function update(dt: number, paused = false): void {
+  function update(dt: number, paused = false, sharedNight = false, layer: CombatMedium = null): void {
     const step = Math.max(0, Math.min(FIXED_DT_CAP, dt));
     clock += step;
-    if (paused) {
-      warningRing.setEnabled(false);
-      return;
-    }
+    night=sharedNight;
+    const nextMedium=paused||!canSpawnAt(player.position.x,player.position.z)?null:layer;
+    if (nextMedium!==medium || !nextMedium && cameraEngaged) discardActions();
+    medium=nextMedium;
     const role = roleFromArchetype(options.role());
     if (role !== combat.role) combat = createCombatState(role);
     tickCombat(combat, role, step, true);
     companionGuard = Math.max(0, companionGuard - step);
     const p = player.position;
-    const night = isNightPhase(clock / 2400);
+
 
     // Sync the companion state with the chosen Amikin.
     const pet = options.getPet();
@@ -461,31 +513,34 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       }
       visibleNow.push(e);
     }
+    if(!medium){for(const e of visibleNow.slice(0,MAX_AI_UPDATES))updateModel(e,step);return;}
     visibleNow.sort((a, b) => Math.hypot(a.ai.x - p.x, a.ai.z - p.z) - Math.hypot(b.ai.x - p.x, b.ai.z - p.z));
 
     for (let i = 0; i < visibleNow.length; i++) {
       const e = visibleNow[i];
+      if(!medium)break;
       if (i < MAX_AI_UPDATES) {
         const gap = Math.hypot(e.ai.x - p.x, e.ai.z - p.z);
         if (gap <= UPDATE_RADIUS) {
-          const ctx = contextFor(e, p, false, guardActive());
+          const ctx = contextFor(e, p);
           const events = stepEnemy(e.ai, ctx, step);
           for (const ev of events) {
-            if (ev.type === 'attack') {
+            if (ev.type === 'attack' && eligible(e)) {
               const softened = clock < e.supportUntil ? 0.65 : 1;
               options.onMessage(e.def.name + ' hits you for ' + Math.round(ev.damage * softened) + '.');
               hurtPlayer(ev.damage * softened, guardActive());
-            } else if (ev.type === 'warn' && !e.bossFight) {
+            } else if (ev.type === 'warn' && eligible(e) && !e.bossFight) {
               warnings.push({ x: ev.x, z: ev.z, radius: ev.radius, until: clock + ev.remaining + 0.15 });
             }
           }
           // Boss pattern cycles: warned attacks, then a strike with clear text.
           const boss = BOSS_BY_ENEMY[e.def.id];
-          if (boss && e.bossFight) {
+          if(boss && e.bossFight && !eligible(e))e.bossFight=null;
+          if (boss && e.bossFight && eligible(e)) {
             e.bossFight.hp = e.ai.hp;
             e.bossFight.maxHp = e.ai.maxHp;
             e.bossFight.damage = e.ai.damage;
-            const bossEvents = stepBossFight(e.bossFight, boss, step, { x: p.x, z: p.z, guarding: guardActive() }, { x: e.ai.x, z: e.ai.z });
+            const bossEvents = stepBossFight(e.bossFight, boss, step, { x: p.x, z: p.z, guarding: false }, { x: e.ai.x, z: e.ai.z });
             for (const bev of bossEvents) {
               if (bev.type === 'warn') {
                 warnings.push({ x: bev.x, z: bev.z, radius: bev.radius, until: clock + bev.remaining + 0.1 });
@@ -514,25 +569,29 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       }
     }
 
+    if(!medium)return;
+    releaseAttack();
     // Player projectiles: arc, gravity and hit radius.
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i];
+      const oldX=s.proj.x,oldZ=s.proj.z;
       stepProjectile(s.proj, step);
       s.mesh.position.set(s.proj.x, s.proj.y, s.proj.z);
       const t = s.target;
-      const hit = t.visible && t.ai.state !== 'dead' && projectileHits(s.proj, { x: t.ai.x, y: 0.9, z: t.ai.z, radius: 1.05 });
+      const clear=!blockedByScene(oldX,oldZ,s.proj.x,s.proj.z);
+      const hit = clear && eligible(t) && projectileHits(s.proj, { x: t.ai.x, y: (t.model?.root.position.y??.12)+(t.def.boss?1.1:.65), z: t.ai.z, radius: t.def.boss?1.3:1.05 });
       if (hit) {
         applyEnemyDamage(t, s.damage);
         s.mesh.dispose();
         shots.splice(i, 1);
-      } else if (s.proj.life <= 0 || !Number.isFinite(s.proj.x)) {
+      } else if (!clear || !eligible(t) || s.proj.life <= 0 || !Number.isFinite(s.proj.x)) {
         s.mesh.dispose();
         shots.splice(i, 1);
       }
     }
 
     // Companion combat: independent movement, strikes, healing, guards and support.
-    if (companion && pet) {
+    if (companion && pet && medium==='land') {
       const target = pickTarget(15, true);
       const events = stepCompanion(companion, pet, {
         now: clock, playerX: p.x, playerZ: p.z, playerHp: options.health.hp, playerMaxHp: 100,
@@ -543,7 +602,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       for (const ev of events) {
         if (ev.type === 'strike') {
           const t = enemies.find((e) => e.def.id === ev.targetId);
-          if (t && alive(t)) applyEnemyDamage(t, ev.damage);
+          if (t && eligible(t)) applyEnemyDamage(t, ev.damage);
         } else if (ev.type === 'heal') {
           if (options.health.heal(ev.amount)) options.onMessage(pet.name + ' heals you for ' + ev.amount + ' HP.');
         } else if (ev.type === 'guard') {
@@ -560,7 +619,7 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     }
 
     // Combat camera: keep both fighters in view, nudge only when the enemy blocks.
-    const engaged = pickTarget(12, true) ?? (lockedTarget && clock < lockUntil && lockedTarget.visible && alive(lockedTarget) ? lockedTarget : null);
+    const engaged = pickTarget(23, true);
     cameraEngaged = !!engaged;
     if (engaged) {
       const current = { alpha: camera.alpha, beta: camera.beta, radius: camera.radius, target: { x: camera.target.x, y: camera.target.y, z: camera.target.z } };
@@ -600,12 +659,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
   }
 
   function offers(offer: (title: string, caption: string, perform: () => void, priority?: number) => void): void {
-    if (cameraEngaged && lockedTarget && lockedTarget.visible && alive(lockedTarget)) {
+    if(!medium)return;
+    if (cameraEngaged && lockedTarget && eligible(lockedTarget)) {
       const gap = Math.hypot(lockedTarget.ai.x - player.position.x, lockedTarget.ai.z - player.position.z);
       offer('Attack', lockedTarget.def.name + ' · ' + Math.ceil(lockedTarget.ai.hp) + ' HP · ' + CLASS_KITS[combat.role].attack.name, () => strike('attack'), 6.2 - gap * 0.05);
     }
     for (const e of enemies) {
-      if (!e.visible || !alive(e)) continue;
+      if (!eligible(e)) continue;
       const gap = Math.hypot(e.ai.x - player.position.x, e.ai.z - player.position.z);
       const reach = e.def.boss ? 8 : 5;
       if (gap > reach) continue;
@@ -631,6 +691,13 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
     update,
     offers,
     strike,
+    get status(){
+      const kit=CLASS_KITS[combat.role];
+      const target=pickTarget(Math.max(kit.attack.range,kit.skill.range)+.6)??pickTarget(14,true);
+      return {available:!!target&&!!medium,engaged:cameraEngaged,target:target?.def.name??'',hp:target?.ai.hp??0,maxHp:target?.ai.maxHp??0,
+        mana:combat.mana,maxMana:combat.maxMana,stamina:combat.stamina,maxStamina:combat.maxStamina,
+        guarding:combat.guarding,attack:kit.attack.name,skill:kit.skill.name,attackReady:clock>=combat.attackReadyAt&&!pending,skillReady:clock>=combat.skillReadyAt&&!pending,dodgeReady:clock>=combat.dodgeReadyAt};
+    },
     get cameraEngaged() {
       return cameraEngaged;
     },
@@ -644,17 +711,18 @@ export function createEnemyWorld(scene: Scene, player: Mesh, camera: ArcRotateCa
       return combat;
     },
     companionPoint(): { x: number; z: number } | null {
-      if (!companion) return null;
+      if (!companion || medium!=='land' || !cameraEngaged) return null;
       const target = pickTarget(15, true);
       return target ? { x: companion.x, z: companion.z } : null;
     },
+    snapshots(){return enemies.map(e=>({id:e.def.id,name:e.def.name,kind:e.def.kind,x:e.ai.x,z:e.ai.z,homeX:e.ai.homeX,homeZ:e.ai.homeZ,hp:e.ai.hp,maxHp:e.ai.maxHp,visible:e.visible,state:e.ai.state}));},
     stats() {
       return {
         total: enemies.length,
         visible: enemies.filter((e) => e.visible).length,
         updated: Math.min(MAX_AI_UPDATES, enemies.filter((e) => e.visible).length),
         boss: enemies.filter((e) => e.def.boss).length,
-        night: isNightPhase(clock / 2400),
+        night,
       };
     },
   };
