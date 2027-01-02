@@ -585,27 +585,37 @@ for (const village of (
         const cloth=scene.getMeshByName('Woven wizard panels');
         const weapon=scene.getMeshByName('Hand equipment');
         const weights=cloth.getVerticesData('train');
-        const back=weapon.position.clone();
+        const root=scene.getTransformNodeByName('Starweaver');
+        const torso=scene.getMeshByName('Explorer • robe and harness');
+        const socket=weapon.parent;
+        const localGrip=()=>{
+          root.computeWorldMatrix(true);weapon.computeWorldMatrix(true);
+          const p=weapon.getAbsolutePosition(),m=root.getWorldMatrix().clone().invert().m;
+          return [p.x*m[0]+p.y*m[4]+p.z*m[8]+m[12],p.x*m[1]+p.y*m[5]+p.z*m[9]+m[13],p.x*m[2]+p.y*m[6]+p.z*m[10]+m[14]];
+        };
+        const back=localGrip(),mounted=socket?.name.startsWith('Gear back socket ')&&socket.parent?.parent===torso&&weapon.position.length()<1e-5;
+        let held=false;
         let yawMin=Infinity,yawMax=-Infinity,finite=true,maxDraw=0,maxZ=-Infinity;
         const started=animatedAvatar.playAction('cast');
         for(let i=0;i<18;i++){
           await new Promise(resolve=>scene.onAfterRenderObservable.addOnce(resolve));
           yawMin=Math.min(yawMin,weapon.rotation.y);yawMax=Math.max(yawMax,weapon.rotation.y);
-          const delta=weapon.position.subtract(back);
-          maxDraw=Math.max(maxDraw,delta.length());maxZ=Math.max(maxZ,weapon.position.z);
+          const grip=localGrip();
+          maxDraw=Math.max(maxDraw,Math.hypot(...grip.map((v,i)=>v-back[i])));maxZ=Math.max(maxZ,grip[2]);
+          held ||= weapon.parent===root;
           finite&&=weapon.position.asArray().every(Number.isFinite)&&
             weapon.rotation.asArray().every(Number.isFinite)&&Math.abs(weapon.rotation.y)<=1.25;
         }
-        return {started,finite,variation:yawMax-yawMin,back:back.asArray(),maxDraw,maxZ,
+        return {started,finite,variation:yawMax-yawMin,back,mounted,held,maxDraw,maxZ,
           train:weights?.some(w=>w===1),tunic:weights?.some(w=>w===0)};
       });
       assert.ok(cast.started&&cast.finite&&cast.train&&cast.tunic&&cast.variation>.015,JSON.stringify(cast));
       await capture('wizard-cast');
       console.log('PASS real wizard cloth shader, cape weights and bounded animated cast grip',cast);
-      assert.ok(cast.back[2]<-.38 && cast.maxDraw>.4 && cast.maxZ>-.1,'wizard staff starts on the back and draws into the actual grip');
+      assert.ok(cast.mounted && cast.held && cast.back[2]<-.30 && cast.maxDraw>.4 && cast.maxZ>-.1,'wizard staff starts on the back and draws into the actual grip');
       await page.waitForFunction(()=>{
         const w=worldFixture.scene.getMeshByName('Hand equipment');
-        return w && w.position.z<-.38 && Math.abs(w.position.y-1.07)<.04;
+        return w?.parent?.name.startsWith('Gear back socket ') && w.position.length()<1e-5;
       },undefined,{timeout:60000});
       console.log('PASS rendered wizard staff stows again after casting');
 
@@ -637,7 +647,7 @@ for (const village of (
       },undefined,{timeout:60000});
       console.log('PASS real sword on right hip, belt/scabbard attachment, draw and return');
       await page.evaluate(look=>worldFixture.animatedAvatar.setLook(look),priorLook);
-      await page.waitForFunction(()=>worldFixture.scene.getMeshByName('Hand equipment')?.position.z<-.38);
+      await page.waitForFunction(()=>{const w=worldFixture.scene.getMeshByName('Hand equipment');return w?.parent?.name.startsWith('Gear back socket ')&&w.position.length()<1e-5;});
 
 
       // Exercise the real selection UI in this isolated browser profile.
