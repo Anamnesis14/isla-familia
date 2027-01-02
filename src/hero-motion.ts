@@ -6,10 +6,11 @@ export type MotionInput={speed:number;turn:number;air:number;seat:number;phase:n
 export type HeroMotionFrame=MotionInput & {
   pace:number; trail:number; sway:number; hairPitch:number; hairRoll:number;
   equipment:number; equipmentActive:boolean;
+  torsoYaw:number; torsoRoll:number; headYaw:number; hairFlutter:number;
 };
 const clamp=(v:number,lo:number,hi:number)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,v)):0;
 export const actionPulse=(t:number)=>Math.sin(Math.PI*clamp(t,0,1));
-class Spring {
+export class MotionSpring {
   value=0;private velocity=0;
   advance(dt:number,target:number,stiffness:number,damping:number,lo:number,hi:number){
     // Substep the spring so a slow phone has the same settling behaviour.
@@ -25,10 +26,12 @@ class Spring {
   }
 }
 export class HeroSecondaryMotion {
-  readonly frame:HeroMotionFrame={speed:0,turn:0,air:0,seat:0,phase:0,mode:'land',pace:0,trail:0,sway:0,hairPitch:0,hairRoll:0,equipment:0,equipmentActive:false};
-  private trail=new Spring();private sway=new Spring();
-  private hairPitch=new Spring();private hairRoll=new Spring();
+  readonly frame:HeroMotionFrame={speed:0,turn:0,air:0,seat:0,phase:0,mode:'land',pace:0,trail:0,sway:0,hairPitch:0,hairRoll:0,equipment:0,equipmentActive:false,torsoYaw:0,torsoRoll:0,headYaw:0,hairFlutter:0};
+  private trail=new MotionSpring();private sway=new MotionSpring();
+  private hairPitch=new MotionSpring();private hairRoll=new MotionSpring();
   private equipmentHold=0;
+  private torsoYaw=new MotionSpring();private torsoRoll=new MotionSpring();
+  private headYaw=new MotionSpring();private hairFlutter=new MotionSpring();
   update(delta:number,input:MotionInput){
     const dt=clamp(delta,0,.1),f=this.frame;
     const speed=clamp(input.speed,0,12),turn=clamp(input.turn,-6,6);
@@ -43,6 +46,16 @@ export class HeroSecondaryMotion {
     f.sway=this.sway.advance(dt,-turn*.046,64,12,-.28,.28);
     f.hairPitch=this.hairPitch.advance(dt,.04+.23*f.pace+.10*air,90,15,0,.38);
     f.hairRoll=this.hairRoll.advance(dt,-turn*.043,78,13,-.28,.28);
+    // Counter-rotate shoulders against the planted-foot cycle. Fade it
+    // through starts/stops; turn look-ahead remains independent of walking.
+    const gait=input.mode==='land'&&air<.18 ? f.pace : 0;
+    const stride=Number.isFinite(input.phase)?input.phase*2*Math.PI:0;
+    const action=input.action;
+    const combat=action&&['attack','defend','cast'].includes(action.kind)?actionPulse(action.progress):0;
+    f.torsoYaw=this.torsoYaw.advance(dt,-Math.sin(stride)*(.045+.055*gait)*gait+turn*.014+combat*.095,110,19,-.23,.23);
+    f.torsoRoll=this.torsoRoll.advance(dt,Math.cos(stride)*.035*gait-turn*.013,95,17,-.13,.13);
+    f.headYaw=this.headYaw.advance(dt,turn*.028-f.torsoYaw*.32,105,19,-.20,.20);
+    f.hairFlutter=this.hairFlutter.advance(dt,Math.sin(stride*2-.6)*.075*gait+combat*.03,80,13,-.10,.10);
     f.speed=speed;f.turn=turn;f.air=air;f.seat=seat;
     f.phase=Number.isFinite(input.phase)?input.phase:0;f.mode=input.mode;f.action=input.action;
     // Combat draws equipment; noncombat emotes and movement never do.
@@ -62,7 +75,19 @@ export function heroArmPose(role:string,side:number,held:boolean,f:HeroMotionFra
   const kind=f.action?.kind, t=clamp(f.action?.progress??0,0,1), e=actionPulse(t);
   const blend=clamp(Math.min(t,1-t)*8,0,1);
   if(kind==='attack'){
-    if(held||role==='brawler'||(!['wizard','archer','sword','king'].includes(role)&&side===1))
+    // Distinct class silhouettes: aiming and bracing a bow, a staff sweep,
+    // diagonal twin blades, striking glove plus guarding glove, or sword.
+    if(role==='archer')return held
+      ?{x:side*.23,y:-.30+.19*e,z:.72+.40*e,bend:.26,blend}
+      :{x:side*.30,y:-.53+.28*e,z:.43-.16*e,bend:1.1+.30*e,blend};
+    if(role==='wizard'||role==='king')return held
+      ?{x:side*(.35+.12*e),y:-.65+.95*e,z:.30+.46*e,bend:.62,blend}
+      :{x:side*.45,y:-.74+.20*e,z:.25+.22*e,bend:.75,blend};
+    if(role==='brawler')return side===1
+      ?{x:side*.26,y:-.50+.36*e,z:.38+.85*e,bend:1.28-.95*e,blend}
+      :{x:side*.41,y:-.62,z:.53,bend:1.35,blend};
+    if(role==='ninja'&&held)return {x:side*(.33+.28*e),y:-.75+.52*e,z:.18+.82*e,bend:.9-.56*e,blend};
+    if(held||(!['wizard','archer','sword','king'].includes(role)&&side===1))
       return {x:side*(.26+.30*e),y:-.72+.55*e,z:.20+1.03*e,bend:.78-.45*e,blend};
     return {x:side*.55,y:-.79,z:-.29*e,bend:.38,blend};
   }
@@ -99,16 +124,24 @@ export function freeArmPose(pace:number,swing:number,air:number,side:number){
 }
 export function equipmentBackPose(role:string,side:number,female:boolean,trail=0){
   const s=side<0?-1:1;
-  const cloth=clamp(trail,0,.46);
-  if(role==='ninja')return {x:s*.07,y:1.10,z:-.31-(s>0?.055:0),pitch:0,yaw:0,roll:-s*.86};
-  if(role==='archer')return {x:s*.13,y:1.06,z:-.49-cloth*.38,pitch:.03,yaw:0,roll:-s*.94};
+  // Gear is supported by the torso harness, not displaced by the loose cloth.
+  // Place each grip inside the corresponding arm's reachable envelope.
+  if(role==='ninja')return {x:s*.155,y:1.20,z:-.292-(s>0?.055:0),pitch:0,yaw:0,roll:-s*.86};
+  if(role==='archer')return {x:s*.185,y:1.20,z:-.338,pitch:.03,yaw:0,roll:-s*.94};
   if(role==='prince'||role==='king'&&female)
-    return {x:s*.13,y:1.10,z:-.43-cloth*.35,pitch:.05,yaw:0,roll:-s*.45};
-  return {x:s*.11,y:1.07,z:-.48-cloth*.41,pitch:.04,yaw:0,roll:-s*1.0};
+    return {x:s*.17,y:1.21,z:-.32,pitch:.05,yaw:0,roll:-s*.45};
+  return {x:s*.17,y:1.20,z:-.333,pitch:.04,yaw:0,roll:-s*1.0};
 }
 export function equipmentDrawBlend(progress:number){
   const t=clamp(progress,0,1);
   return t*t*(3-2*t);
+}
+/** A draw has a completely attached reach phase, then a hand-carried phase.
+ * Reversing the same curve sheaths the item without crossing a free-floating gap. */
+export function equipmentTransfer(progress:number){
+  const p=clamp(progress,0,1), threshold=.30;
+  return {reach:equipmentDrawBlend(p/threshold),
+    carry:equipmentDrawBlend((p-threshold)/(1-threshold)),held:p>=threshold};
 }
 /** Grip location follows the rig; rotation remains limited to a plausible wrist
  * range. Long downward tips cant outwards when the hand approaches the floor. */

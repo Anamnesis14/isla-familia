@@ -1,0 +1,43 @@
+name: Isla Familia character motion
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/hero-motion.test.mjs'
+      - 'tests/locomotion.test.mjs'
+      - 'scripts/verify-character-motion.mjs'
+      - '.github/workflows/character-motion-browser.yml'
+  workflow_dispatch:
+jobs:
+  character-motion:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and run full game tests
+        run: npm ci && npm run build
+      - name: Install touch browser
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Verify actual character motion in touch browser
+        shell: bash
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4178 > /tmp/isla-motion-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; tail -30 /tmp/isla-motion-preview.log' EXIT
+          for attempt in {1..45}; do
+            if curl -fsS http://127.0.0.1:4178/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4178/ >/dev/null
+          timeout 300s node scripts/verify-character-motion.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: character-motion-evidence
+          path: artifacts/character-motion/
+          if-no-files-found: ignore
