@@ -16,6 +16,7 @@ export const ITEM_CATEGORIES: ItemCategory[] = [
 
 export const ITEMS: ItemDef[] = [
   { id: 'flower-seeds', name: 'Flower seeds', category: 'seed', description: 'Seeds for a colorful garden.', rarity: 'common', price: 12, sellPrice: 4, stackable: true, icon: 'seed' },
+  { id: 'garden-vegetable', name: 'Garden vegetable', category: 'material', description: 'Fresh crop from the Bayanihan garden.', rarity: 'common', price: 0, sellPrice: 0, stackable: true, icon: 'food' },
   { id: 'fishing-bait', name: 'Fishing bait', category: 'tool', description: 'Bait for your next fishing trip.', rarity: 'common', price: 15, sellPrice: 5, stackable: true, icon: 'bait' },
   { id: 'training-shield', name: 'Training shield', category: 'armor', description: 'A sturdy practice shield.', rarity: 'uncommon', price: 45, sellPrice: 15, stackable: false, icon: 'shield', equipSlot: 'armor' },
   { id: 'bamboo-lantern', name: 'Bamboo lantern', category: 'furniture', description: 'A cozy decoration for home.', rarity: 'common', price: 20, sellPrice: 7, stackable: true, icon: 'lantern' },

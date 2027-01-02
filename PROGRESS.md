@@ -2,7 +2,7 @@
 
 [Master index](MASTER_PLAN.md) · 2 January 2027 · [Source 62fc60e](https://github.com/Anamnesis14/isla-familia/tree/62fc60e)
 
-**464 passed, 0 failed, 0 skipped** across the 138 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
+**498 passed, 0 failed, 0 skipped** across the 144 files in the test:game script. [Individual results](docs/TEST-EVIDENCE.md). Node 24.24.0, pinned GitHub files and required fixtures retrieved individually, Babylon core version from package-lock. Ran `node --test tests/*` in the isolated game test subset. Includes static source assertions and logic tests. No completion percentage is inferred.
 
 ## Confirmed in source or automated checks
 
@@ -24,7 +24,7 @@ Ticks below cover only the stated scope. Full feature acceptance remains in the 
 ## Confirmed differences and remaining work
 
 - [x] §§19,41 Reset **both** confirmations on either offer change. Fixed in `3be7acf`: server and client now clear both sides' confirmations on any offer change; regression tests added for both directions (stage03). Atomic settlement now wrapped in transactionSync in `6c2cb83`, hardened in `8802f9c` (reverts in-memory state and resets both confirmations on save failure).
-- [x] §§21,46 Starter state now has five seeds (was four). [Garden gameplay](src/garden-gameplay.ts) uses localStorage and device time. Verify one-time server grant, timestamps, concurrent harvest and save migration (still open).
+- [x] §§21,46 **2 January 2027:** Server-owned farming replaces client localStorage and device time. [worker/farming.js](worker/farming.js) grants five starter seeds once in shared inventory, validates plant, water, growth and harvest with server timestamps, pays harvest coins to the wallet and seeds/produce to inventory, blocks duplicate harvests and duplicate request IDs, and saves on the player record across logout, reconnect and interrupted actions. `/api/farming` and `/api/farming/action` serve the existing garden interface; direct garden reward claims through `/api/economy/earn` are blocked. Tests: [farming.test.mjs](tests/farming.test.mjs). Device/browser touch check still needed.
 - [x] §§13,49 [Configuration](wrangler.jsonc) now sets 40 minutes, matching the proposed cycle. Phase lengths scale via solarTime. Scripted night access still needs verification.
 - [~] §§29,50 Server-owned progression started: [worker/progression.js](worker/progression.js) sets XP, level and daily rewards through `/api/progression`, `/api/progression/earn` and `/api/progression/daily`. `/api/me` POST no longer accepts level or xp. Quests, achievements, discovered, companions and rides are still client-owned. Duplicate sessions, replay protection, backups and recovery still to verify.
 - [~] §§03–05,25–26 Opening intro now names the balikbayan box, golden key, parol fragment and seven lights (79f11e2). Umbra campaign module added (src/umbra-campaign.ts) with 40-objective scaffold and Aling Tala messages. Progressive teaching module added (src/progressive-teaching.ts) and Book of Isla Familia module added (src/book-of-isla-familia.ts). Full campaign, catch-up, bilingual guidance and progressive book still open.

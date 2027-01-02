@@ -7,6 +7,7 @@ import { SharedFieldRoom } from "./shared-field-room.js";
 import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
 import { campaignView, syncCampaign, recordCampaignEvent, claimCampaignReward } from "./campaign.js";
+import { farmView, applyFarmAction } from "./farming.js";
 import { DurableObject } from "cloudflare:workers";
 import {
   ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, EARNINGS, ENABLED_CURRENCIES,
@@ -60,7 +61,8 @@ function defaultPlayer(id, name, character, look) {
     lastErrands: {}, lastHarvestAt: 0,
     dailyStreak: 0, lastDailyDay: -1, lastXp: {}, title: "",
     dailyQuests: { day: -1, counts: {}, claimed: [] },
-    campaign: { completed: [], claimed: [], counters: {}, startedAt: 0 }
+    campaign: { completed: [], claimed: [], counters: {}, startedAt: 0 },
+    farmingStarterGranted: false, garden: null
   };
 }
 
@@ -517,6 +519,38 @@ export class WorldRoom extends DurableObject {
     }
 
     // economy buy
+    // Server-owned family garden. Seeds and produce live in the shared inventory.
+    if (url.pathname === "/api/farming" && request.method === "GET") {
+      const at = now();
+      const before = JSON.stringify({ garden: player.garden ?? null, inventory: player.inventory ?? null, granted: player.farmingStarterGranted ?? false });
+      const view = farmView(player, at);
+      const after = JSON.stringify({ garden: player.garden ?? null, inventory: player.inventory ?? null, granted: player.farmingStarterGranted ?? false });
+      if (before !== after) this.savePlayer(player);
+      return json({ ok: true, ...view, player, wallet: { coins: player.coins, currencies: player.currencies }, inventory: player.inventory });
+    }
+    if (url.pathname === "/api/farming/action" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      // Re-read after the body await so two quick requests cannot spend the same seed or crop twice.
+      const record = this.getPlayer(player.id);
+      if (!record) return err("Profile missing.", 404);
+      const at = now();
+      const result = applyFarmAction(record, { plot: body?.plot, action: String(body?.action || "") }, String(body?.requestId || ""), at);
+      if (!result.ok) {
+        this.savePlayer(record);
+        return json({ error: result.error, code: result.code, event: result.event, retryIn: result.retryIn }, result.status || 409);
+      }
+      let progression = null;
+      if (result.event === "harvest" && !result.duplicate) {
+        const xp = awardXp(record, "garden-harvest", undefined, at);
+        recordCampaignEvent(record, "garden-harvest", 1, at);
+        progression = { ok: xp.ok, xp: xp.ok ? xp.xp : 0, leveledUp: !!xp.leveledUp, level: xp.level ?? record.level, unlocked: xp.unlocked || [], error: xp.ok ? undefined : xp.error };
+        if (xp.ok && result.reward) result.reward.xp = xp.xp;
+      }
+      this.ctx.storage.transactionSync(() => { this.savePlayer(record); });
+      const view = farmView(record, at);
+      return json({ ok: true, ...result, progression, ...view, player: record, wallet: { coins: record.coins, currencies: record.currencies }, inventory: record.inventory });
+    }
+
     // Main story campaign: server-owned progress, catch-up and one-time rewards.
     if (url.pathname === "/api/campaign" && request.method === "GET") {
       const at = now();
@@ -572,6 +606,7 @@ export class WorldRoom extends DurableObject {
     if (url.pathname === "/api/economy/earn" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const source = String(body?.source || "");
+      if (source === "garden-harvest" || source === "garden-first-harvest") return err("Garden rewards are paid by the server harvest.", 409);
       const rule = EARNINGS[source];
       if (!rule) return err("Unknown earning source.");
       const key = body?.key ? String(body.key) : "";

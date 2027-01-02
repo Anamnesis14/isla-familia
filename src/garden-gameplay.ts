@@ -2,21 +2,25 @@ import {
   AbstractMesh, Color3, MeshBuilder, Scene, StandardMaterial, TransformNode
 } from '@babylonjs/core';
 import {
-  actOnGarden, growGarden, loadGarden, newGarden,
-  type CropStage, type GardenAction, type GardenState
+  growGarden, newGarden, type CropStage, type GardenAction, type GardenState
 } from './garden-state';
+import { createFarmingClient, type FarmingSnapshot } from './farming';
 
-const STORAGE = 'isla-familia:garden-v1';
 const LOCATIONS: [number, number][] = [[-29, 11], [-23, 11], [-29, 17], [-23, 17]];
 
 export function createFamilyGarden(
   scene: Scene, player: AbstractMesh,
-  onHarvest?: (firstHarvest: boolean) => void
+  onHarvest?: (firstHarvest: boolean) => void,
+  economy?: any
 ): { update: (dt: number) => void } {
-  let state: GardenState = newGarden();
-  try {
-    state = loadGarden(JSON.parse(localStorage.getItem(STORAGE) || 'null'));
-  } catch { /* Private browsing may disable storage. */ }
+  const client = createFarmingClient(economy);
+  let state: GardenState = { ...newGarden(), seeds: 0 };
+  let loaded = false;
+  let loading = false;
+  let busy = false;
+  let clockOffset = 0;
+  let retryAt = 0;
+  let lastToken = economy?.state?.session?.token || '';
 
   const paint = (name: string, hex: string) => {
     const mat = new StandardMaterial(name, scene);
@@ -93,8 +97,13 @@ export function createFamilyGarden(
   document.body.appendChild(toast);
   let toastTimeout = 0;
 
-  const persist = () => {
-    try { localStorage.setItem(STORAGE, JSON.stringify(state)); } catch { /* nonpersistent mode */ }
+  const serverNow = () => Date.now() + clockOffset;
+  const applyData = (data: FarmingSnapshot | null): boolean => {
+    if (!data || !data.garden) return false;
+    state = data.garden;
+    if (Number.isFinite(data.serverNow)) clockOffset = Number(data.serverNow) - Date.now();
+    loaded = true;
+    return true;
   };
   const redraw = () => {
     state.plots.forEach((plot, index) => {
@@ -108,11 +117,27 @@ export function createFamilyGarden(
     });
     inventory.textContent =
       'Seeds ' + state.seeds + '  ·  Harvest ' + state.vegetables;
-    hint.textContent = state.harvests
+    hint.textContent = !loaded ? 'Connecting to garden...' : state.harvests
       ? 'Harvested ' + state.harvests + ' · Walk close to a bed'
       : 'Plant → Water → Harvest · Earn coins each harvest';
   };
   redraw();
+
+  async function load() {
+    if (loading) return;
+    if (!economy?.state?.session?.token) { redraw(); return; }
+    loading = true;
+    try {
+      const data = await client.load();
+      if (applyData(data)) {
+        redraw();
+      } else if (!loaded) {
+        hint.textContent = 'Garden unavailable · Retrying soon';
+      }
+    } finally {
+      loading = false;
+    }
+  }
 
   function nearest(): number {
     let best = -1;
@@ -128,33 +153,77 @@ export function createFamilyGarden(
     if (index < 0) { actionButton.hidden = true; return; }
     const p = state.plots[index];
     actionButton.hidden = false;
-    actionButton.disabled = p.stage === 'growing' || (p.stage === 'empty' && !state.seeds);
-    const caption = p.stage === 'empty'
+    actionButton.disabled = !loaded || busy || p.stage === 'growing' || (p.stage === 'empty' && !state.seeds);
+    const caption = !loaded ? 'CONNECTING'
+      : p.stage === 'empty'
       ? (state.seeds ? 'PLANT SEED' : 'NO SEEDS')
       : p.stage === 'seeded' ? 'WATER CROP'
       : p.stage === 'ready' ? 'HARVEST'
       : 'GROWING ' + Math.max(0, Math.ceil(((p.readyAt || now) - now) / 1000)) + 's';
     actionButton.textContent = '🌱 ' + caption;
   }
-  actionButton.addEventListener('click', () => {
+  actionButton.addEventListener('click', async () => {
+    if (busy || !loaded) return;
     const index = nearest(); // Recheck proximity; never act from a stale button.
     if (index < 0) return;
     const stage: CropStage = state.plots[index].stage;
     if (stage === 'growing') return;
     const action: GardenAction = stage === 'empty' ? 'plant' : stage === 'seeded' ? 'water' : 'harvest';
-    const result = actOnGarden(state, index, action, Date.now());
-    if (result.state === state || result.event === 'invalid') return;
-    state = result.state;
-    persist();
-    redraw();
-    if (result.event === 'harvest') onHarvest?.(state.harvests === 1);
-    refreshButton(index, Date.now());
-    toast.textContent = result.event === 'plant' ? 'Seed planted · Now water the crop!'
-      : result.event === 'water' ? 'Watered! Crops grow in 15 seconds.'
-      : 'Harvest complete! +1 crop, +2 seeds';
-    toast.hidden = false;
-    toastTimeout = Date.now() + 3500;
+    busy = true;
+    actionButton.disabled = true;
+    try {
+      const result = await client.act(index, action);
+      if (result?.ok) {
+        if (result.garden) {
+          applyData(result);
+        } else {
+          const fresh = await client.load();
+          applyData(fresh);
+        }
+        redraw();
+        if (result.event === 'harvest') onHarvest?.(state.harvests === 1);
+        const coins = Number(result.reward?.coins || 0);
+        toast.textContent = result.event === 'plant' ? 'Seed planted · Now water the crop!'
+          : result.event === 'water' ? 'Watered! Crops grow in 15 seconds.'
+          : 'Harvest complete! +1 crop, +2 seeds' + (coins ? ', +' + coins + ' coins' : '');
+        toast.hidden = false;
+        toastTimeout = Date.now() + 3500;
+      } else {
+        toast.textContent = result?.error || 'Garden action failed.';
+        toast.hidden = false;
+        toastTimeout = Date.now() + 3000;
+        const fresh = await client.load();
+        if (applyData(fresh)) redraw();
+      }
+    } finally {
+      busy = false;
+      const now = serverNow();
+      const next = growGarden(state, now);
+      if (next !== state) {
+        state = next;
+        redraw();
+      }
+      refreshButton(nearest(), now);
+    }
   });
+
+  economy?.onChange?.(() => {
+    const token = economy?.state?.session?.token || '';
+    if (token !== lastToken) {
+      lastToken = token;
+      loaded = false;
+      state = { ...newGarden(), seeds: 0 };
+      redraw();
+      void load();
+      return;
+    }
+    // A shop purchase can add seeds in the shared inventory; refresh the garden view.
+    const sharedSeeds = Number(economy?.state?.inventory?.['flower-seeds'] ?? state.seeds);
+    if (loaded && !busy && !loading && sharedSeeds !== state.seeds) void load();
+  });
+  window.addEventListener('online', () => void load());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) void load(); });
+  void load();
 
   let elapsed = 0;
   return {
@@ -162,15 +231,20 @@ export function createFamilyGarden(
       elapsed += dt;
       if (elapsed < .22) return;
       elapsed = 0;
-      const now = Date.now();
+      const localNow = Date.now();
+      if (!loaded && economy?.state?.session?.token && localNow >= retryAt) {
+        retryAt = localNow + 3000;
+        void load();
+      }
+      const now = serverNow();
+      // Server readyAt timestamps drive the display. A harvest is still checked by the server.
       const next = growGarden(state, now);
       if (next !== state) {
         state = next;
-        persist();
         redraw();
       }
       refreshButton(nearest(), now);
-      if (toastTimeout > 0 && now >= toastTimeout) {
+      if (toastTimeout > 0 && localNow >= toastTimeout) {
         toastTimeout = 0;
         toast.hidden = true;
       }

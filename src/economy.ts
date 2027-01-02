@@ -210,6 +210,13 @@ export function createEconomy() {
       state.session.player=result.player;
       persist();notify();
     },
+    applyFarmResult(result:{wallet?:Wallet;inventory?:Inventory;player?:PlayerProfile}) {
+      if(!state.session)return;
+      if(result.player&&result.player.id===state.session.player.id)state.session.player=result.player;
+      if(result.wallet)state.wallet=result.wallet;
+      if(result.inventory)state.inventory=result.inventory;
+      persist();notify();
+    },
     async pvpAction(body: { action: string; [key: string]: unknown }): Promise<{ ok: boolean; error?: string; [key: string]: unknown }> {
       if (!state.session) return { ok: false, error: 'Sign in required.' };
       try {
