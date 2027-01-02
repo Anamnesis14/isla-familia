@@ -27,6 +27,15 @@ const rects=()=>page.evaluate(()=>{
     if(r.width&&r.height&&cs.display!=='none'&&cs.visibility!=='hidden')
       boxes[name]={x:r.x,y:r.y,w:r.width,h:r.height};
   }
+  const online=document.querySelector('.online-hud'), onlineOverflow=[];
+  if(online && boxes.online){
+    const original=online.textContent;
+    for(const status of [original,'CONNECTING · Isla Familia','CONNECTED · Joining world','OFFLINE · Reconnecting','NETWORK ISSUE · Retry soon','OFFLINE · Return to reconnect','ONLINE 30/30']){
+      online.textContent=status;
+      if(online.scrollWidth>online.clientWidth+1)onlineOverflow.push(status);
+    }
+    online.textContent=original;
+  }
   const overlaps=[],outside=[];
   for(const [name,a] of Object.entries(boxes)){
     if(a.x<-.5||a.y<-.5||a.x+a.w>innerWidth+.5||a.y+a.h>innerHeight+.5)outside.push(name);
@@ -43,13 +52,14 @@ const rects=()=>page.evaluate(()=>{
   });
   const buttonOutside=buttons.filter(e=>{const r=e.getBoundingClientRect();return r.left<-.5||r.top<-.5||r.right>innerWidth+.5||r.bottom>innerHeight+.5}).map(e=>e.dataset.shortcut||e.textContent);
   return {width:innerWidth,height:innerHeight,side:document.documentElement.dataset.joystickSide,
-    boxes,overlaps,outside,buttonOutside,blur:getComputedStyle(document.querySelector('.isla-status')).backdropFilter};
+    boxes,overlaps,outside,buttonOutside,onlineOverflow,blur:getComputedStyle(document.querySelector('.isla-status')).backdropFilter};
 });
 const check=async label=>{
   const state=await rects();evidence.push({label,...state});
   assert.deepEqual(state.overlaps,[],label+' overlapping HUD zones: '+JSON.stringify(state.overlaps));
   assert.deepEqual(state.outside,[],label+' zones outside screen');
   assert.deepEqual(state.buttonOutside,[],label+' buttons outside screen');
+  assert.deepEqual(state.onlineOverflow,[],label+' clipped connection status');
   assert.equal(state.blur,'none',label+' touch glass should not reblur the live canvas');
   for(const name of ['home','wallet','dock','actions','joystick','map','ribbon','shortcuts'])assert.ok(state.boxes[name],label+' missing '+name);
   return state;

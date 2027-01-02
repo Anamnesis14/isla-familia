@@ -454,7 +454,8 @@ body:has(.isla-adventure-hud) .residential-navigation {
 .isla-adventure-hud .isla-camera.isla-hud-action-look {transform:translateX(calc(-100% - var(--hud-gap)))}
 body:has(.isla-adventure-hud) .online-hud {
   top:var(--hud-map-meta-top); right:var(--far); left:auto;
-  transform:none; max-width:var(--map); box-sizing:border-box;
+  transform:none; max-width:min(180px,30vw); box-sizing:border-box;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   padding:3px 6px; font-size:9px; text-align:center;
 }
 /* The garden is in Bayanihan, not a permanent panel in every island.
