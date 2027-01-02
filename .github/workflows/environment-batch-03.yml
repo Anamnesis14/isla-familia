@@ -1,0 +1,84 @@
+name: Environment Batch 03 comparison
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'src/village-craft.ts'
+      - 'src/coastal-foam.ts'
+      - 'src/island-surfaces.ts'
+      - 'src/organic-islands.ts'
+      - 'src/bayanihan-art.ts'
+      - 'src/village-art-direction.ts'
+      - 'src/graphics-pass.ts'
+      - 'scripts/verify-environment-batch.mjs'
+      - '.github/workflows/environment-batch-03.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: bff656484f7c65ad44fe911d4c2ec92241609e08
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build matched baseline and candidate
+        run: |
+          npm ci
+          npm run build
+          (cd baseline && npm ci && npx vite build)
+      - name: Install mobile browser runtime
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Render matched gameplay and validate gate approaches
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/isla-after.log 2>&1 &
+          (cd baseline && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort >/tmp/isla-before.log 2>&1) &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null && curl -fsS http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node --experimental-strip-types scripts/verify-environment-batch.mjs
+      - name: Upload matched screenshots and frame measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: environment-batch-03-comparison
+          path: artifacts/environment-batch-03/
+          if-no-files-found: error
+          retention-days: 14
+  fishing:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && npm run build
+      - run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Verify fishing access, dock, boat, swimming and lighthouse
+        run: |
+          npm run preview -- --host 127.0.0.1 >/tmp/isla-fishing.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          VILLAGES=fishing npm run test:expansion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: environment-batch-03-fishing
+          path: artifacts/expansion/
+          if-no-files-found: ignore

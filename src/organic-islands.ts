@@ -1,3 +1,5 @@
+import { paintShoreFoam, waterline } from './coastal-foam';
+import { SEA_LEVEL } from './fishing-harbor';
 import { Color3, Mesh, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
 
 /** Soft, asymmetrical shorelines; no extra textures, downloads, or physics meshes.
@@ -86,7 +88,9 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
       const variation=.96+.04*Math.sin(p.x*.23+opt.phase)*Math.cos(p.z*.19-opt.phase)
         +.02*Math.sin((p.x-p.z)*.41);
       const shade=Math.max(.87,Math.min(1.06,variation));
-      colors.push(shade,shade*(material===opt.sand?.98:1),shade,1);
+      // Golden dry sand fades into cooler saturated wet sand below the tide.
+      const wet=material===opt.sand?Math.max(0,Math.min(1,(-p.y-.12)/1.48)):0;
+      colors.push(shade*(1-.19*wet),shade*(1-.10*wet),shade*(1+.035*wet),1);
       return positions.length/3-1;
     };
     let first=0;
@@ -133,6 +137,9 @@ export function buildOrganicIsland(scene:Scene,opt:CoastOptions):void {
     z:opt.z+Math.cos(a)*(radii[i]+8.5)}));
   const submerged=shoal.map(p=>({...p,y:-10}));
   sculpt(opt.name+' sandy coast',[bank,surf,shoal,submerged],opt.sand);
+  if(opt.name==='Farm Island'||opt.name==='fishing painted'){
+    paintShoreFoam(scene,opt.name,waterline([bank,surf,shoal,submerged],SEA_LEVEL),opt.x,opt.z,SEA_LEVEL,opt.parent);
+  }
   // Sand and grass touch at their shared contour: no coplanar islands,
   // no circular cookie-cutter cylinders and no gaps at bridge landings.
   opt.grass.backFaceCulling=false;

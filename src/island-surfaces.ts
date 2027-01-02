@@ -1,3 +1,4 @@
+import { dressVillageCraft } from './village-craft';
 import { roundedPath } from './paint-path';
 import { AbstractMesh, Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture, Vector3, VertexBuffer } from '@babylonjs/core';
 import { BENCH_PLAN, GARDEN_PLAN, TREE_PLAN, landscapeRand } from './bayanihan-landscape-layout';
@@ -35,9 +36,9 @@ function tile(scene:Scene,kind:Surface) {
     }
   }
   if(kind==='meadow'){
-    fill('#83bf60');
+    fill('#93bc70');
     for(let i=0;i<118;i++)wash(rand()*512,rand()*512,12+rand()*87,
-      ['#31846670','#dae67365','#48985555','#b4d95975'][i%4]);
+      ['#397d5c66','#e0dc956b','#568b5d54','#c2d88a80'][i%4]);
     for(const color of ['#287c5d58','#c0e66b80','#feefa060','#3a946058']){
       c.strokeStyle=color;c.lineWidth=1.7;c.lineCap='round';c.beginPath();
       for(let j=0;j<840;j++){
@@ -53,7 +54,7 @@ function tile(scene:Scene,kind:Surface) {
       for(let layer=0;layer<3;layer++){
         c.strokeStyle=color;c.globalAlpha=.05+layer*.045;
         c.lineWidth=.58+layer*.09+shade*.04;c.beginPath();
-        for(let i=0;i<1600;i++){
+        for(let i=0;i<920;i++){
           const x=rand()*512,y=rand()*512;
           c.moveTo(x,y);
           c.quadraticCurveTo(x+.8,y-1.3,x+rand()*2-1,y-1-rand()*2.8);
@@ -62,6 +63,12 @@ function tile(scene:Scene,kind:Surface) {
       }
     }
     c.globalAlpha=1;
+    // Painted clusters of clover and pale wildflowers; no additional mesh or shader.
+    for(let i=0;i<560;i++){
+      const x=rand()*512,y=rand()*512,r=.7+rand()*1.4;
+      c.fillStyle=i%5===0?'#fff0bb9a':'#548f5984';
+      for(let k=0;k<3;k++){const a=k*tau/3;c.beginPath();c.arc(x+Math.cos(a)*r,y+Math.sin(a)*r,r*.72,0,tau);c.fill();}
+    }
   }else if(kind==='pavers'){
     fill('#b2947b');
     const colors=['#edcda2','#deb68b','#f0d6ac','#e6bf99','#e8c89b','#e7c29a'];
@@ -98,12 +105,12 @@ function tile(scene:Scene,kind:Surface) {
       }
     }
   }else{
-    fill('#209eb3');
-    for(let i=0;i<60;i++)wash(rand()*512,rand()*512,24+rand()*99,i%2?'#50e2c4ae':'#2063a360');
+    fill('#329fad');
+    for(let i=0;i<60;i++)wash(rand()*512,rand()*512,24+rand()*99,i%2?'#73dcca9e':'#16769b70');
     // Short, broken reflections with two ends tapering into the swell.
-    for(let i=0;i<215;i++){
-      const x=rand()*512,y=rand()*512,w=4+rand()**2*42;
-      c.fillStyle=i%5===0?'#fffde0b0':i%4?'#8af0dd75':'#177ca16a';
+    for(let i=0;i<285;i++){
+      const x=rand()*512,y=rand()*512,w=5+rand()**2*50;
+      c.fillStyle=i%5===0?'#fffde09a':i%4?'#a2f0dc75':'#167d9b58';
       for(const u of [x,x-512]){
         c.beginPath();c.moveTo(u,y);
         c.quadraticCurveTo(u+w*.57,y-3,u+w,y+1);
@@ -161,24 +168,28 @@ function groundShade(scene:Scene,id:string,x:number,z:number,span:number){
   c.fillStyle='#ffffff';c.fillRect(0,0,size,size);
   const random=landscapeRand(41);
   c.scale(size/span,size/span);c.translate(span/2-x,span/2-z);
+  // Reuse a single 64px feathered stamp for all dappled light. Avoid constructing
+  // a new radial gradient for every leaf shadow during island streaming.
+  const stamp=document.createElement('canvas');stamp.width=stamp.height=64;
+  const sc=stamp.getContext('2d')!;
+  const gradient=sc.createRadialGradient(32,32,0,32,32,32);
+  gradient.addColorStop(0,'#35435b');gradient.addColorStop(.46,'#465370b5');gradient.addColorStop(1,'#46537000');
+  sc.fillStyle=gradient;sc.fillRect(0,0,64,64);
   function shade(x:number,z:number,w:number,d:number,strength=.32,rot=0) {
     c.save();c.translate(x,z);c.rotate(rot);c.scale(w,d);
-    const g=c.createRadialGradient(0,0,0,0,0,1);
-    g.addColorStop(0,'#20345e');g.addColorStop(.46,'#283965b5');g.addColorStop(1,'#374b7600');
-    c.globalAlpha=strength;c.fillStyle=g;c.fillRect(-1,-1,2,2);c.restore();
+    c.globalAlpha=strength;c.drawImage(stamp,-1,-1,2,2);c.restore();
   }
   function cast(x:number,z:number,w:number,d:number,h:number,rot=0,level=.3) {
     shade(x,z,w*.88+.45,d*.88+.45,.53,-rot);
-    c.save();c.translate(x-h*.74,z+h*.43);c.rotate(-rot);
-    c.fillStyle='#283862';c.globalAlpha=level;
-    c.beginPath();roundedPath(c,-w*.52,-d*.52,w*1.04,d*1.04,.18);c.fill();c.restore();
+    shade(x-h*.74,z+h*.43,w*.85+.25,d*.85+.25,level*1.45,-rot);
+    shade(x-h*.37,z+h*.215,w*.67+.2,d*.67+.2,level*.75,-rot);
   }
   function tree(x:number,z:number,h:number,r:number) {
     const u=x-h*.74,v=z+h*.43;
     shade(x,z,r*.97,r*.8,.5);shade(u,v,r*1.55,r*1.25,.49);
     c.strokeStyle='#33427272';c.lineWidth=.32;
     c.beginPath();c.moveTo(x,z);c.lineTo(u,v);c.stroke();
-    for(let k=0;k<38;k++){
+    for(let k=0;k<18;k++){
       const a=random()*tau,l=Math.sqrt(random())*r;
       shade(u+l*Math.cos(a),v+l*Math.sin(a),r*(.18+.35*random()),r*.35,.18);
     }
@@ -245,6 +256,7 @@ export function dressHomeGround(scene:Scene){
   g.cast(13,67,11,7,3.75);g.cast(-12,67,11,8,4.3);g.cast(-21,68,4,3,2.7);
   g.cast(22,63.8,3.1,7,1.6);g.shade(0,0,7.9,7.9,.75);g.shade(-1.9,1.12,6.6,5.6,.34);
   g.finish();
+  dressVillageCraft(scene,'bayanihan',scene.meshes);
   for(const mesh of scene.meshes){
     if(!(mesh instanceof Mesh))continue;
     const n=mesh.name;
@@ -263,6 +275,7 @@ export function dressHomeGround(scene:Scene){
 // Each visit uses its district's existing geometry and coordinate frame. Capture
 // roofs, tree crowns and shop counters before the original material merge.
 export function dressVisit(scene:Scene,id:string,x:number,z:number,originals:readonly AbstractMesh[]){
+  dressVillageCraft(scene,id,originals);
   const span=id==='festival'?216:126,g=groundShade(scene,id,x,z,span);
   const palette=palettes[id];
   const grass=surface(scene,id+' grass wash','meadow',palette[0]);
@@ -271,21 +284,26 @@ export function dressVisit(scene:Scene,id:string,x:number,z:number,originals:rea
   const meadow=scene.getMeshByName((id==='farm'?'Farm Island':id+' painted')+' grass plateau');
   if(meadow instanceof Mesh){meadow.material=grass;planar(meadow,span,x,z,14);}
   for(const mesh of originals){
-    if(!(mesh instanceof Mesh)||mesh.checkCollisions||!mesh.isVisible||mesh.thinInstanceCount)continue;
+    if(!(mesh instanceof Mesh)||!mesh.isVisible||mesh.thinInstanceCount)continue;
     const n=mesh.name;
     if(/arrival boulevard|village crossing|bridge-to-|cobblestone walk|pedestrian circular walkway|bridge-to-plaza avenue|meeting plaza foundation|arrival path|bridge-to-plaza terracotta|village (main|cross) path|orchard sandstone flagstone|approach paving/i.test(n)){
       mesh.material=street;planar(mesh,span,x,z,6.65);continue;
     }
     mesh.computeWorldMatrix(true);
     const box=mesh.getBoundingInfo().boundingBox;
-    const h=box.centerWorld.y,w=box.extendSize.x*2,d=box.extendSize.z*2;
+    const h=box.centerWorld.y,w=box.extendSizeWorld.x*2,d=box.extendSizeWorld.z*2;
     const u=box.centerWorld.x,v=box.centerWorld.z;
     if(!Number.isFinite(h+w+d+u+v)||w<.25||d<.25||Math.max(w,d)>32)continue;
+    const target=id==='farm'||id==='fishing';
+    if(target&&/^(Farm red barn|Farm cottage|fishermen hut|fishing sea cottage pastel wall)$/.test(n)){
+      g.cast(u,v,w,d,box.maximumWorld.y,0,.34);continue;
+    }
+    if(mesh.checkCollisions)continue;
     if(/forest canopy|fruit tree crown|balete silver-mint/.test(n))g.tree(u,v,h,w*.58);
     else if(h<2.5&&h>.21&&w*d>.45&&/planter|shrub|mound|boulder|basin|post|trunk|counter|crate|platform|pedestal|barrel|rock|bench|wall|stand/.test(n)){
       g.shade(u,v,w*.84+.5,d*.84+.5,.45,-mesh.rotation.y);
     }else if(h>2.4&&w*d>4&&/roof|lintel|awning/.test(n)){
-      g.cast(u,v,w,d,h,mesh.rotation.y,.23);
+      g.cast(u,v,w,d,h,0,.18);
     }
   }
   g.finish();
