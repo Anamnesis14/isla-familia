@@ -152,6 +152,7 @@ import { createWorldPolish as createWorldPolish_world_polish } from './world-pol
 import { RECOVERY_COOLDOWN_MS as RECOVERY_COOLDOWN_MS_zero_coin_recovery, RECOVERY_GRANT_COINS as RECOVERY_GRANT_COINS_zero_coin_recovery, applyRecovery as applyRecovery_zero_coin_recovery, isEligibleForRecovery as isEligibleForRecovery_zero_coin_recovery, recoveryGrant as recoveryGrant_zero_coin_recovery } from './zero-coin-recovery';
 import { ALL_PETS, PET_WINS_KEY, type PetDef } from './pet-catalog';
 import { MAX_PET_LEVEL, LEVEL_GAIN } from './pet-progress';
+import { canSpawnAt } from './enemy-roster';
 import './adventure-hud.css';
 
 type Services = {
@@ -180,6 +181,10 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   const economy=services.economy;
   let pendingTrade:any=null;
   let activeTrade:any=null;
+  let pendingDuel:any=null;
+  let activeDuel:any=null;
+  let duelNote='';
+  let duelBusy=false;
   const wallet=()=> (economy ? economy.wallet() : (market?.wallet ?? {coins:0,items:{}}));
   const inventoryItems=()=> (economy ? economy.inventory() : (market?.wallet?.items ?? {}));
   const root=document.createElement('div');
@@ -432,14 +437,14 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     const portraitPhoto=badge.querySelector('img');
     if(page==='profile'&&portraitPhoto)select('.isla-journal-icon').replaceChildren(portraitPhoto.cloneNode());
     services.reset();
-    const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',help:'Island guide'};
+    const headings:Record<string,string>={activities:'Nearby activities',emote:'Actions and emotes',routes:'Exploration quests',bag:'My bag',eat:'Food & recovery',market:'Market directory',profile:'Explorer profile',account:'Account and family sync',trade:'Trade with players',duel:'Duel with players',help:'Island guide'};
     select('#isla-journal-title').textContent=headings[page]??(page==='pet'?(preview?'Companion preview':skills.pet&&!browsing?'Amikin · '+skills.pet.name:'Choose a companion'):'Menu');
     studio.stop();
     if(page!=='pet'){motionFilter='all';browsing=false;preview=null;confirmPet=null;studio.dispose();}
     dialog.classList.toggle('guardian-picker',page==='pet');
     content.replaceChildren();
     if(page==='menu'){
-      for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
+      for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Duel','duel'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities'],['Emotes','emote']])
         row(label,'›',()=>{dialog.close();shortcut(id);});
       text('Creator hides the interface for photos. Tap the scenery to restore it.');
       text('Open Amikin to choose or switch companions. Each keeps its own level. Each Amikin has its own ability, strength and weakness. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');
@@ -690,6 +695,19 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           add('Save to slot',slots.length>=3?'Full':'Slot '+(slots.length+1),slots.length>=3?undefined:()=>{ const slot=e.saveSlot('Slot '+(slots.length+1)); status2.textContent=slot?('Saved to '+slot.name+'.'):'Save failed.'; lastUpdate=-Infinity; show('account'); });
         };
         void e.progressionInfo?.()?.then(fillExtra);
+        const campaignBox=document.createElement('div');content.append(campaignBox);
+        const fillCampaign=(data:any)=>{
+          campaignBox.textContent=''; const c=data?.campaign; if(!c) return;
+          const add=(label:string,detail:string,action?:()=>void)=>{ const el=document.createElement(action?'button':'div'); el.className='isla-entry'; el.textContent=label; const right=document.createElement('b'); right.textContent=detail; el.append(right); if(action)el.onclick=action; campaignBox.append(el); };
+          const head=(copy:string)=>{ const h=document.createElement('p'); h.textContent=copy; campaignBox.append(h); };
+          head('Main story · '+c.chapters.length+' chapters');
+          add('Story progress',c.done+' / '+c.total+' objectives');
+          if(c.message){ const p=document.createElement('p'); p.textContent=c.message; campaignBox.append(p); }
+          if(c.current) add(c.current.chapterTitle+' · '+c.current.title,c.current.progress+' / '+c.current.target);
+          for(const o of (c.objectives||[]).filter((o:any)=>o.done&&!o.claimed)) add(o.title,'Claim +'+o.reward.coins+' coins +'+o.reward.xp+' XP',()=>{ void e.claimCampaign(o.id).then((r:any)=>{ status2.textContent=r.ok?('Story reward: +'+r.coins+' coins, +'+r.xp+' XP.'):(r.error||'Story reward not ready.'); lastUpdate=-Infinity; show('account'); }); });
+          for(const ch of c.chapters) if(ch.status==='complete') add(ch.title,'Complete');
+        };
+        void e.campaignInfo?.()?.then(fillCampaign);
         row('Sign out','End session',()=>{ e.logout(); show('account'); });
         const collectionEntries: Entry[] = [];
         row('Collections', groupProgress(collectionEntries, [], 'all') + '% complete · ' + foundInGroup(collectionEntries, [], 'all') + ' found');
@@ -766,6 +784,46 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         addFriends();
         addBoard();
         text('Account data is private. Other players see only your name, level and look.');
+      }
+    }else if(page==='duel'){
+      const mp=services.multiplayer;
+      const sendDuel=(body:Record<string,unknown>)=>{
+        if(duelBusy||!economy?.pvpAction)return Promise.resolve({ok:false,error:'Duel is not ready.'});
+        duelBusy=true;
+        duelNote='';
+        return Promise.resolve(economy.pvpAction(body) as Promise<any>).then((res:any)=>{
+          duelBusy=false;
+          if(!res?.ok){ duelNote=res?.error||'Duel failed.'; }
+          return res;
+        },()=>{ duelBusy=false; duelNote='Duel failed.'; return {ok:false}; });
+      };
+      const refresh=()=>{ lastUpdate=-Infinity; show('duel'); };
+      if(!mp||!economy?.isSignedIn()){ text('Sign in with an account to duel other players.'); }
+      else {
+        if(duelNote) text(duelNote);
+        if(pendingDuel){
+          row('Duel request from',pendingDuel.from?.name||'player');
+          row('Accept duel','Yes',()=>{ const d=pendingDuel; pendingDuel=null; void sendDuel({action:'accept',duelId:d.duelId}).then((res:any)=>{ if(res?.ok){ activeDuel={id:d.duelId,otherName:d.from?.name||'player',otherId:d.from?.id,accepted:true,myHp:100,theirHp:100,over:false}; } refresh(); }); });
+          row('Decline','No',()=>{ const d=pendingDuel; pendingDuel=null; void sendDuel({action:'end',duelId:d.duelId}); refresh(); });
+        }
+        if(activeDuel){
+          text('Duel with '+activeDuel.otherName+(activeDuel.accepted?' · in progress':' · waiting for accept'));
+          row('Your health',activeDuel.myHp+' / 100');
+          row('Their health',activeDuel.theirHp+' / 100');
+          if(activeDuel.over){ text(activeDuel.myHp>activeDuel.theirHp?'You won the duel.':activeDuel.myHp<activeDuel.theirHp?'You lost the duel.':'The duel ended.'); }
+          if(activeDuel.accepted&&!activeDuel.over){
+            row('Strike','Strike',()=>{ void sendDuel({action:'hit',duelId:activeDuel.id,targetId:activeDuel.otherId}).then((res:any)=>{ if(res?.ok){ activeDuel.theirHp=res.targetHp; activeDuel.over=!!res.over; } refresh(); }); });
+          }
+          row(activeDuel.over?'Close duel':'Leave duel','End',()=>{ const d=activeDuel; activeDuel=null; void sendDuel({action:'end',duelId:d.id}); refresh(); });
+        } else if(!pendingDuel){
+          text('Duel requests need two signed-in accounts. Safe areas block duels.');
+          text(canSpawnAt(player.x,player.z)?'You are in the open. Duels are on.':'You are in a safe area. Move out to duel.');
+          text('Online players:');
+          const players=mp.getOnlinePlayers();
+          if(players.length===0) text('No other signed-in players online right now.');
+          for(const p of players) row(p.name,'Duel',()=>{ void sendDuel({action:'request',targetId:p.id,safeZone:!canSpawnAt(player.x,player.z)}).then((res:any)=>{ if(res?.ok){ activeDuel={id:res.duelId,otherName:p.name,otherId:p.id,accepted:false,myHp:100,theirHp:100,over:false}; } refresh(); }); });
+        }
+        text('Each duel needs both players to accept. Hits are checked by the server.');
       }
     }else if(page==='trade'){
       const mp=services.multiplayer;
@@ -868,6 +926,25 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
   let lastUpdate=-Infinity;
   const mp=services.multiplayer;
   if(mp){
+    mp.onCombat=(packet:any)=>{
+      if(!packet||typeof packet!=='object')return;
+      const me=mp.getLocalId?.()||'';
+      if(packet.action==='request'){ pendingDuel=packet; show('duel'); }
+      else if(packet.action==='accepted'){
+        if(activeDuel&&packet.duelId===activeDuel.id){
+          activeDuel.accepted=true;
+          if(packet.hp){ activeDuel.myHp=Number(packet.hp[me]??100); activeDuel.theirHp=Number(packet.hp[activeDuel.otherId]??100); }
+        }
+        show('duel');
+      } else if(packet.action==='hit'){
+        if(activeDuel&&packet.duelId===activeDuel.id){
+          activeDuel.myHp=Number(packet.hp??activeDuel.myHp);
+          activeDuel.over=!!packet.over;
+          duelNote=(packet.from?.name||'Opponent')+' hit you for '+Number(packet.damage||0)+'.';
+          show('duel');
+        }
+      }
+    };
     mp.onTrade=(packet:any)=>{
       if(packet.action==='request'){ pendingTrade=packet; show('trade'); }
       else if(packet.action==='requested'){ activeTrade={id:packet.tradeId,side:'a',myOffer:null,theirOffer:null,myConfirmed:false,theirConfirmed:false,otherName:packet.to?.name}; show('trade'); }

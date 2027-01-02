@@ -290,3 +290,19 @@ test('full walk moves 25% faster and full sprint covers the same distance with f
     }
   }
 });
+
+test('longer running stride reduces cadence without changing controller cruise or contact support',()=>{
+  const run=gaitProfile(1);
+  assert.ok(run.step>=2&&RUN_SPEED/run.step<4.25);
+  const counts=[20,30,60,120].map(hz=>{
+    const gait=new GroundMotion();let z=0,contacts=0;
+    for(let i=0;i<6*hz;i++){
+      z+=RUN_SPEED/hz;
+      if(gait.advance(1/hz,0,0,z,0,true,0,0)&&i>=hz)contacts++;
+    }
+    assert.ok(contacts/5<4.8);
+    assert.ok(Math.abs(z-51)<1e-6);
+    return contacts;
+  });
+  assert.ok(Math.max(...counts)-Math.min(...counts)<=3);
+});

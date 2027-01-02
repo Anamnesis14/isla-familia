@@ -40,7 +40,7 @@ export function gaitProfile(pace:number) {
   const run=Math.max(0,(speed-WALK_SPEED)/(RUN_SPEED-WALK_SPEED));
   // Longer, less frantic steps for a fast run; keep contact excursion inside
   // the fixed-leg envelope instead of stretching limbs or shuffling.
-  const step=.46+.15*walk+1.21*run;
+  const step=.52+.09*walk+1.45*run;
   const stance=run===0?.55-.045*walk:Math.min(.505-.32*run,.335/step);
   const lift=.025+.01*walk+.075*run;
   return {step,stance,lift};

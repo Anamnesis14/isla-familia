@@ -523,7 +523,10 @@ export function createAnimatedAvatar(scene:Scene,player:AbstractMesh,leap:Leap):
       }
       // Lean into a walk/run and add a gentle body sway + footfall bounce so
       // movement reads clearly even when a clip is subtle on a small screen.
-      const free=pose==='land'&&!actionGroup&&!procAction;
+      const combatStance=strike>0||guarding||['attack','cast','defend'].includes(heroAction?.kind??'');
+      // Combat keeps the grounded feet on their actual support points.
+      // Only noncombat full-body emotes/airborne travel bypass the gait.
+      const free=pose==='land'&&(!actionGroup&&!procAction||combatStance);
       const at = player.position;
       const floor = pose==='land' ? gait.sample(at.x,at.z,at.y-1.01-leap.height) : at.y-1.01;
       const foot = gait.advance(dt,at.x,floor,at.z,player.rotation.y,

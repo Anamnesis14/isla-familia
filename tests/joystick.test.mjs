@@ -58,3 +58,45 @@ test('invalid coordinates do not move or run', () => {
   assert.equal(resolveStick(Infinity, 1, 150).running, false);
   assert.equal(resolveStick(20, 10, -100).x, 0);
 });
+
+test('pointer capture is released on cancel, modal reset and viewport resize without stuck movement', async () => {
+  // Exercise the real MobileControls event handlers, not a second input implementation.
+  const { MobileControls } = await import('../src/mobile-controls.ts');
+  const previousDocument = globalThis.document, previousWindow = globalThis.window;
+  const base = new EventTarget(), knob = {style:{}}, pointers = new Set(), classes = new Set();
+  base.getBoundingClientRect = () => ({left:0,top:0,width:100,height:100});
+  base.classList = { toggle(name,on) { if(on)classes.add(name);else classes.delete(name); }, remove(name) { classes.delete(name); } };
+  base.setPointerCapture = id => pointers.add(id);
+  base.hasPointerCapture = id => pointers.has(id);
+  base.releasePointerCapture = id => {
+    pointers.delete(id);
+    const event = new Event('lostpointercapture');Object.defineProperty(event,'pointerId',{value:id});base.dispatchEvent(event);
+  };
+  const root = {innerHTML:'',querySelector(sel){return sel==='.stick-base'?base:knob;}};
+  const doc = new EventTarget();doc.body={appendChild(){}};doc.createElement=()=>root;
+  const win = new EventTarget();globalThis.document=doc;globalThis.window=win;
+  const fire = (name,pointerId,x,y,button=0,pointerType='touch') => {
+    const event=new Event(name,{cancelable:true});
+    Object.assign(event,{pointerId,clientX:x,clientY:y,button,pointerType});
+    base.dispatchEvent(event);
+  };
+  try {
+    const controls = new MobileControls();
+    fire('pointerdown',1,50,50);
+    fire('pointermove',1,96,50);assert.equal(controls.isRunning(),false);
+    fire('pointermove',1,112,50);assert.equal(controls.isRunning(),true);assert.ok(pointers.has(1));
+    // UI modal calls reset while the pointer is still down.
+    controls.reset();assert.equal(pointers.size,0);assert.deepEqual(controls.getMovement(),{x:0,y:0});
+    assert.equal(controls.isRunning(),false);assert.equal(knob.style.transform,'translate(0px,0px)');
+    fire('pointermove',1,112,50);assert.equal(controls.isRunning(),false);
+    // The next touch can start immediately.
+    fire('pointerdown',2,50,50);fire('pointermove',2,112,50);assert.ok(classes.has('running'));
+    win.dispatchEvent(new Event('resize'));assert.equal(pointers.size,0);assert.equal(controls.getRunIntensity(),0);
+    fire('pointerdown',3,50,50);fire('pointermove',3,112,50);fire('pointercancel',3,112,50);
+    assert.equal(pointers.size,0);assert.equal(controls.isRunning(),false);
+    fire('pointerdown',4,50,50,2,'mouse');assert.equal(pointers.size,0);
+  } finally {
+    if(previousDocument===undefined)delete globalThis.document;else globalThis.document=previousDocument;
+    if(previousWindow===undefined)delete globalThis.window;else globalThis.window=previousWindow;
+  }
+});

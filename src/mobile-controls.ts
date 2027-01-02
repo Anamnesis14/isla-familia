@@ -1,4 +1,4 @@
-import { resolveStick } from './joystick-math';
+import { resolveStick } from './joystick-math.ts';
 
 /** One-pointer, two-ring mobile stick. Inside walks; beyond the outer rim runs. */
 export class MobileControls {
@@ -41,10 +41,13 @@ export class MobileControls {
       this.knob.style.transform = 'translate(' + state.knobX + 'px,' + state.knobY + 'px)';
     };
     base.addEventListener('pointerdown', event => {
-      if (this.activePointer !== null) return;
+      if (this.activePointer !== null || (event.pointerType === 'mouse' && event.button !== 0)) return;
       event.preventDefault();
       this.activePointer = event.pointerId;
-      base.setPointerCapture(event.pointerId);
+      // A canceled pointer can disappear before capture is established.
+      // Never leave a stale movement state if the browser rejects capture.
+      try { base.setPointerCapture(event.pointerId); }
+      catch { this.reset(); return; }
       move(event);
     });
     base.addEventListener('pointermove', event => {
@@ -59,6 +62,11 @@ export class MobileControls {
     base.addEventListener('pointercancel', release);
     base.addEventListener('lostpointercapture', release);
     window.addEventListener('blur', () => this.reset());
+    window.addEventListener('resize', () => {
+      // Releasing on a viewport change prevents a fixed thumb coordinate from
+      // becoming an unintended run after rotation or browser UI resizing.
+      if (this.activePointer !== null) this.reset();
+    });
     document.addEventListener('visibilitychange', () => { if (document.hidden) this.reset(); });
   }
 
@@ -67,11 +75,17 @@ export class MobileControls {
   getRunIntensity(): number { return this.runIntensity; }
 
   reset(): void {
+    const pointer = this.activePointer;
+    // Clear the owner before releasing: lostpointercapture may dispatch
+    // synchronously. Modal opens, backgrounding and rotation share this path.
+    this.activePointer = null;
+    if (pointer !== null && this.base.hasPointerCapture(pointer)) {
+      try { this.base.releasePointerCapture(pointer); } catch { /* canceled already */ }
+    }
     this.axisX = 0;
     this.axisY = 0;
     this.running = false;
     this.runIntensity = 0;
-    this.activePointer = null;
     this.knob.style.transform = 'translate(0px,0px)';
     this.base.classList.remove('running');
   }

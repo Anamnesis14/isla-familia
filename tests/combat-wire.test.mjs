@@ -49,6 +49,23 @@ test('server validates combat rewards and optional PvP', () => {
   assert.ok(combat.includes('pvpSafeZoneBlocked'));
   assert.ok(economy.includes('applyCombatResult'));
   assert.ok(worker.includes('Combat rewards require a verified live encounter'));
+  assert.ok(economy.includes('pvpAction'));
+});
+
+test('PvP duel screen is wired to the server route', () => {
+  const hud = read('src/adventure-hud.ts');
+  const mp = read('src/multiplayer.ts');
+  const economy = read('src/economy.ts');
+  assert.ok(mp.includes("case 'combat-pvp'"));
+  assert.ok(mp.includes('public onCombat'));
+  assert.ok(hud.includes("import { canSpawnAt } from './enemy-roster'"));
+  assert.ok(hud.includes("['Duel','duel']"));
+  assert.ok(hud.includes('mp.onCombat=(packet:any)=>'));
+  assert.ok(hud.includes("action:'request'"));
+  assert.ok(hud.includes("action:'accept'"));
+  assert.ok(hud.includes("action:'hit'"));
+  assert.ok(hud.includes('/api/combat/pvp') === false);
+  assert.ok(economy.includes('/api/combat/pvp'));
 });
 
 test('sword hip mount and smooth draw/stow stay intact', () => {

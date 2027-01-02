@@ -387,3 +387,130 @@ html.isla-reduced-motion .isla-adventure-hud *, html.isla-reduced-motion .isla-o
 .isla-field-status small {font-size:10px;color:var(--sea)}
 .isla-hud-menu button.isla-field-action {background:#a6634140;color:#fff2cf}
 .isla-hud-menu button.isla-field-action:disabled {opacity:.5}
+
+/* Mobile HUD zones. Keep every control in a reserved area instead of
+   positioning unrelated panels over one another. The safe-area values above
+   are shared with the independent residential, map and movement interfaces. */
+:root {
+  --hud-side:clamp(150px,22vw,204px);
+  --hud-profile-h:58px;
+  --hud-wallet-h:29px;
+  --hud-home-h:32px;
+  --hud-link-h:34px;
+  --hud-gap:5px;
+  --hud-camera:41px;
+  --hud-home-top:calc(var(--top) + var(--hud-profile-h) + var(--hud-wallet-h) + 2 * var(--hud-gap) + 2px);
+  --hud-links-top:calc(var(--hud-home-top) + var(--hud-home-h) + var(--hud-gap));
+  --hud-map-meta-top:calc(var(--top) + var(--map) + var(--hud-gap));
+}
+@media (max-height:390px), (max-width:740px) {
+  :root {
+    --hud-side:clamp(148px,22vw,176px);
+    --hud-profile-h:52px;
+    --hud-wallet-h:27px;
+    --hud-home-h:30px;
+    --hud-link-h:32px;
+    --hud-camera:38px;
+  }
+}
+@media (max-height:335px) {
+  :root { --hud-profile-h:48px; --hud-wallet-h:25px; --hud-home-h:28px; --hud-link-h:30px; --hud-gap:4px }
+}
+.isla-adventure-hud { --status:var(--hud-side) }
+.isla-status .isla-profile-badge { height:var(--hud-profile-h); box-sizing:border-box }
+.isla-status .isla-wallet {
+  top:calc(100% + var(--hud-gap)); left:-1px; height:var(--hud-wallet-h);
+  padding-inline:5px; font-size:10px; gap:4px;
+}
+.isla-wallet span { min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
+.isla-wallet span:first-of-type {padding-right:5px; margin-right:0}
+body:has(.isla-adventure-hud) .residential-open {
+  top:var(--hud-home-top); left:var(--edge); width:var(--hud-side);
+  height:var(--hud-home-h); box-sizing:border-box; padding:0 10px;
+  background:var(--glass);border:var(--line);box-shadow:var(--shine);border-radius:14px;
+  color:#fff; font:700 11px system-ui; text-align:center;
+}
+.isla-adventure-hud .isla-links {
+  top:var(--hud-links-top); width:var(--hud-side);
+  grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--hud-gap);
+  justify-items:stretch;
+}
+.isla-adventure-hud .isla-links button {
+  min-width:0; width:100%; height:var(--hud-link-h); padding:0 4px;
+  gap:4px; border-radius:13px; font-size:10px; white-space:nowrap;
+}
+.isla-links button svg {width:15px;height:15px}
+.isla-adventure-hud :is(.isla-location-ribbon,.at-gate .isla-location-ribbon),
+body:has(.isla-adventure-hud) .residential-navigation {
+  left:calc(var(--edge) + var(--hud-side) + 8px);
+  right:calc(var(--far) + var(--map) + 2 * var(--hud-camera) + 3 * var(--hud-gap) + 4px);
+  width:auto; max-width:286px; margin-inline:auto; transform:none; box-sizing:border-box;
+}
+.isla-adventure-hud.at-gate .isla-location-ribbon {top:var(--top)}
+.isla-adventure-hud .isla-camera {
+  width:var(--hud-camera);height:var(--hud-camera);
+  right:calc(var(--far) + var(--map) + var(--hud-gap))
+}
+.isla-adventure-hud .isla-camera.isla-hud-action-look {transform:translateX(calc(-100% - var(--hud-gap)))}
+body:has(.isla-adventure-hud) .online-hud {
+  top:var(--hud-map-meta-top); right:var(--far); left:auto;
+  transform:none; max-width:min(180px,30vw); box-sizing:border-box;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  padding:3px 6px; font-size:9px; text-align:center;
+}
+/* The garden is in Bayanihan, not a permanent panel in every island.
+   The existing proximity button already exposes when garden interaction is relevant. */
+body:has(.isla-adventure-hud) .garden-hud,
+html[data-joystick-side="right"] body:has(.isla-adventure-hud) .garden-hud {
+  display:none; left:auto; right:var(--far); bottom:auto;
+  top:calc(var(--hud-map-meta-top) + 24px); width:min(162px,24vw);
+  box-sizing:border-box; text-align:left; padding:7px 8px;
+  border:var(--stroke); border-radius:12px; background:var(--deep);
+}
+body:has(.isla-adventure-hud):has(.garden-action:not([hidden])) .garden-hud {display:block}
+body.isla-fighting:has(.isla-adventure-hud) .garden-hud {display:none}
+body:has(.isla-adventure-hud) .garden-hud strong,
+body:has(.isla-adventure-hud) .garden-hint {font-size:10px}
+.isla-adventure-hud .isla-hud-actions [data-shortcut=emote] {
+  /* Emotes are available in Menu instead of overflowing the two-row action pad. */
+  display:none;
+}
+.isla-adventure-hud .isla-hud-actions .isla-hud-interact small {
+  max-width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
+.isla-adventure-hud .isla-hud-actions .isla-hud-interact[data-caption]::after {
+  left:0;right:auto;bottom:calc(100% + 5px);box-sizing:border-box;
+  max-width:var(--pair); width:max-content;
+}
+html[data-joystick-side="left"] .isla-adventure-hud .isla-hud-actions .isla-hud-interact[data-caption]::after {
+  left:auto;right:calc(-100% - 4px);
+}
+.isla-adventure-hud .isla-hud-menu {box-sizing:border-box}
+.isla-adventure-hud .isla-hud-menu button {min-width:0}
+.isla-adventure-hud .isla-hud-menu small {white-space:nowrap}
+body:has(.isla-adventure-hud) .isla-controls-hint {display:none!important}
+/* Modal foreground belongs to the dialog; unrelated status panels stay out. */
+body:has(.settings-panel:not([hidden]),.jeepney-card:not([hidden]),.residential-shade:not([hidden]),
+         .guide-shade:not([hidden]),.basilica-shade:not([hidden]),dialog[open]) .residential-open,
+body:has(.settings-panel:not([hidden]),.jeepney-card:not([hidden]),.residential-shade:not([hidden]),
+         .guide-shade:not([hidden]),.basilica-shade:not([hidden]),dialog[open]) .garden-hud,
+body:has(.settings-panel:not([hidden]),.jeepney-card:not([hidden]),.residential-shade:not([hidden]),
+         .guide-shade:not([hidden]),.basilica-shade:not([hidden]),dialog[open]) .online-hud,
+body.isla-fighting .residential-open,
+body.isla-fighting .online-hud {visibility:hidden;pointer-events:none!important}
+/* The live 3D canvas is constantly changing. On touch devices the expensive
+   per-control backdrop blur is replaced by a tinted glass surface. Borders,
+   highlights, readability and the original color palette remain unchanged. */
+@media (pointer:coarse) {
+  :root {
+    --glass:linear-gradient(145deg,#ffffff19,transparent 56%,#82ecd614),rgba(17,39,51,.84);
+    --deep:linear-gradient(140deg,#ffffff0d,transparent 60%),rgba(12,31,43,.96);
+    --frost:none;
+    --shine:inset 0 1px 0 #ffffff29,0 2px 7px #081a302c;
+  }
+  .mobile-ui .stick-base { -webkit-backdrop-filter:none;backdrop-filter:none }
+}
+html.isla-reduced-effects {--frost:none}
+html.isla-reduced-effects .mobile-ui .stick-base,
+html.isla-high-contrast .mobile-ui .stick-base { -webkit-backdrop-filter:none;backdrop-filter:none }
+html.isla-high-contrast {--glass:#08141ff5;--deep:#06101afa;--frost:none}
