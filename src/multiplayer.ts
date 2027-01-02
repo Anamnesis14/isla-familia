@@ -19,7 +19,8 @@ type Packet =
   | { t: 'profile'; player: any }
   | { t: 'anim'; id: string; name: string }
   | { t: 'time'; now: number }
-  | { t: 'trade'; [key: string]: any };
+  | { t: 'trade'; [key: string]: any }
+  | { t: 'combat-pvp'; [key: string]: any };
 
 export type FieldHitIntent={enemyId:string;life?:number;action:'attack'|'skill'|'companion'|'companion-skill';x:number;z:number;petId?:string;petX?:number;petZ?:number};
 export type FieldHitResult={ok:boolean;error?:string;enemyId?:string;life?:number;hp?:number;maxHp?:number;damage?:number;respawnMs?:number;reward?:{xp:number;coins:number;reason?:string};wallet?:any;player?:any};
@@ -67,6 +68,7 @@ export class MultiplayerWorld {
   private retryMs = 1000;
   private retryTimer: number | undefined;
   public onTrade: ((packet: any) => void) | null = null;
+  public onCombat: ((packet: any) => void) | null = null;
 
   constructor(private readonly scene: Scene, private readonly player: AbstractMesh, economy: any = null) {
     this.economy = economy;
@@ -176,6 +178,9 @@ export class MultiplayerWorld {
           break;
         case 'trade':
           this.onTrade?.(packet);
+          break;
+        case 'combat-pvp':
+          this.onCombat?.(packet);
           break;
         case 'join':
           const old=this.others.get(packet.player.id);if(old){old.root.dispose();this.others.delete(packet.player.id);}

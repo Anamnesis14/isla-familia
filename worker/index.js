@@ -6,6 +6,7 @@ import { fieldHp } from "./field-combat.js";
 import { SharedFieldRoom } from "./shared-field-room.js";
 import { leaderboardEntries } from "./leaderboard.js";
 import { awardXp, claimDaily, progressionView, chooseTitle, earnedTitles, achievementsView, syncAchievements, dailyQuestsView, claimQuest } from "./progression.js";
+import { campaignView, syncCampaign, recordCampaignEvent, claimCampaignReward } from "./campaign.js";
 import { DurableObject } from "cloudflare:workers";
 import {
   ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, EARNINGS, ENABLED_CURRENCIES,
@@ -58,7 +59,8 @@ function defaultPlayer(id, name, character, look) {
     furniture: [], friends: [], invites: [], visitor: "public",
     lastErrands: {}, lastHarvestAt: 0,
     dailyStreak: 0, lastDailyDay: -1, lastXp: {}, title: "",
-    dailyQuests: { day: -1, counts: {}, claimed: [] }
+    dailyQuests: { day: -1, counts: {}, claimed: [] },
+    campaign: { completed: [], claimed: [], counters: {}, startedAt: 0 }
   };
 }
 
@@ -441,7 +443,11 @@ export class WorldRoom extends DurableObject {
         const otherId = duel.a === player.id ? duel.b : duel.a;
         const other = this.players.get(otherId);
         if (other) this.send(other.ws, { t: "combat-pvp", action: "hit", duelId: duel.id, from: { id: player.id, name: player.name }, damage: res.damage, hp: res.targetHp, over: res.over });
-        if (res.over) this.duels.delete(duel.id);
+        if (res.over) {
+          const at = now(), winner = this.getPlayer(player.id);
+          if (winner) { recordCampaignEvent(winner, 'duel-win', 1, at); syncCampaign(winner, at); this.savePlayer(winner); }
+          this.duels.delete(duel.id);
+        }
         return json({ ok: true, damage: res.damage, targetHp: res.targetHp, over: res.over });
       }
       if (action === "end") {
@@ -482,8 +488,10 @@ export class WorldRoom extends DurableObject {
     }
     if (url.pathname === "/api/progression/earn" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
-      const result = awardXp(player, String(body?.source || ""), body?.key, now());
+      const source = String(body?.source || "");
+      const result = awardXp(player, source, body?.key, now());
       if (!result.ok) return result.retry ? json({ error: result.error }, 429) : err(result.error, 409);
+      recordCampaignEvent(player, source, 1, now());
       this.savePlayer(player);
       return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, unlocked: result.unlocked || [], progression: progressionView(player), quests: dailyQuestsView(player, now()), achievements: achievementsView(player), player });
     }
@@ -506,6 +514,27 @@ export class WorldRoom extends DurableObject {
       if (!result.ok) return err(result.error, 409);
       this.savePlayer(player);
       return json({ ok: true, coins: result.coins, wallet: { coins: player.coins, currencies: player.currencies }, quests: dailyQuestsView(player, now()), progression: progressionView(player), player });
+    }
+
+    // economy buy
+    // Main story campaign: server-owned progress, catch-up and one-time rewards.
+    if (url.pathname === "/api/campaign" && request.method === "GET") {
+      const at = now();
+      const unlocked = syncAchievements(player);
+      const before = JSON.stringify(player.campaign ?? null);
+      const result = syncCampaign(player, at);
+      if (unlocked.length || JSON.stringify(player.campaign ?? null) !== before) this.savePlayer(player);
+      return json({ campaign: result.view, completed: result.completed, unlocked, player, achievements: achievementsView(player) });
+    }
+    if (url.pathname === "/api/campaign/claim" && request.method === "POST") {
+      let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const at = now();
+      const result = claimCampaignReward(player, String(body?.objectiveId || ""), at);
+      if (!result.ok) return err(result.error, 409);
+      const unlocked = syncAchievements(player);
+      syncCampaign(player, at);
+      this.savePlayer(player);
+      return json({ ok: true, coins: result.coins, xp: result.xp, leveledUp: result.leveledUp, unlocked, campaign: campaignView(player, at), progression: progressionView(player), wallet: { coins: player.coins, currencies: player.currencies }, player });
     }
 
     // economy buy
@@ -608,6 +637,7 @@ export class WorldRoom extends DurableObject {
       this.sql().exec("UPDATE lots SET owner_id=?, updated=? WHERE plot_id=?", player.id, now(), plotId);
       player.lot = plotId;
       if (!player.house) player.house = null;
+      syncCampaign(player, now());
       this.savePlayer(player);
       return json({ ok: true, plot: this.getLot(plotId) });
     }
@@ -621,6 +651,7 @@ export class WorldRoom extends DurableObject {
       if (!Array.isArray(player.ownedHouses)) player.ownedHouses = [];
       if (!player.ownedHouses.includes(houseId)) player.ownedHouses.push(houseId);
       player.house = houseId;
+      syncCampaign(player, now());
       this.savePlayer(player);
       return json({ ok: true, house: houseId, wallet: { coins: player.coins, currencies: player.currencies } });
     }
@@ -695,6 +726,7 @@ export class WorldRoom extends DurableObject {
       player.friends = allow
         ? [...new Set([...player.friends, targetId])].slice(0, 100)
         : player.friends.filter(id => id !== targetId);
+      syncCampaign(player, now());
       this.savePlayer(player);
       return json({ ok: true, friends: player.friends });
     }
@@ -857,8 +889,14 @@ export class WorldRoom extends DurableObject {
       if(!record){this.send(ws,{t:"combat-result",id,ok:false,error:"Sign in to earn combat rewards."});return;}
       const at=Date.now(),result=this.field.hit(record,player,data,at,this.dayMinutes);
       if(result.ok){
+        const enemy=this.field.enemies.get(data.enemyId);
+        if(result.hp===0){
+          recordCampaignEvent(record,'field-kill',1,at);
+          if(enemy?.ai?.def?.boss)recordCampaignEvent(record,'boss-kill',1,at);
+          syncCampaign(record,at);
+        }
         // Reward and shared life commit in the same durable transaction.
-        this.ctx.storage.transactionSync(()=>{this.savePlayer(record);this.persistField(this.field.enemies.get(data.enemyId));});
+        this.ctx.storage.transactionSync(()=>{this.savePlayer(record);if(enemy)this.persistField(enemy);});
       }
       this.send(ws,{t:"combat-result",id,...result,...(result.reward?{wallet:{coins:record.coins,currencies:record.currencies},player:record}: {})});
       this.advanceField(at);return;
@@ -957,6 +995,9 @@ export class WorldRoom extends DurableObject {
         const oldBCoins = pB.coins; const oldBInv = pB.inventory;
         pA.coins = result.nextA.coins; pA.currencies.coins = pA.coins; pA.inventory = result.nextA.inventory;
         pB.coins = result.nextB.coins; pB.currencies.coins = pB.coins; pB.inventory = result.nextB.inventory;
+        const tradeAt = Date.now();
+        recordCampaignEvent(pA, 'trade', 1, tradeAt);
+        recordCampaignEvent(pB, 'trade', 1, tradeAt);
         const histId = crypto.randomUUID();
         // Persist both sides and the history row as one atomic unit so an
         // interruption (crash/restart) cannot leave one player saved and the

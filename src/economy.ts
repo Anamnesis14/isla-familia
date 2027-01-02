@@ -210,6 +210,16 @@ export function createEconomy() {
       state.session.player=result.player;
       persist();notify();
     },
+    async pvpAction(body: { action: string; [key: string]: unknown }): Promise<{ ok: boolean; error?: string; [key: string]: unknown }> {
+      if (!state.session) return { ok: false, error: 'Sign in required.' };
+      try {
+        const data = await api<{ ok?: boolean; error?: string; [key: string]: unknown }>('/api/combat/pvp', 'POST', body, state.session.token);
+        return { ...data, ok: data.ok !== false };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, error: data?.error || (error instanceof Error ? error.message : 'Duel failed.') };
+      }
+    },
     async claimDaily(): Promise<{ ok: boolean; coins: number; streak: number; error?: string }> {
       if (!state.session) return { ok: false, coins: 0, streak: 0, error: 'Not signed in.' };
       try {
@@ -256,6 +266,28 @@ export function createEconomy() {
       } catch (error) {
         const data = (error as { data?: { error?: string } }).data;
         return { ok: false, coins: 0, error: data?.error || (error instanceof Error ? error.message : 'Quest reward not ready.') };
+      }
+    },
+    async campaignInfo(): Promise<{ campaign: any } | null> {
+      if (!state.session) return null;
+      try {
+        const data = await api<{ campaign: any; player?: PlayerProfile }>('/api/campaign', 'GET', undefined, state.session.token);
+        if (data.player) state.session.player = data.player;
+        persist(); notify();
+        return { campaign: data.campaign };
+      } catch { return null; }
+    },
+    async claimCampaign(objectiveId: string): Promise<{ ok: boolean; coins?: number; xp?: number; error?: string }> {
+      if (!state.session) return { ok: false, error: 'Not signed in.' };
+      try {
+        const data = await api<{ coins: number; xp: number; player?: PlayerProfile; wallet?: Wallet }>('/api/campaign/claim', 'POST', { objectiveId }, state.session.token);
+        if (data.player) state.session.player = data.player;
+        if (data.wallet) state.wallet = data.wallet;
+        persist(); notify();
+        return { ok: true, coins: data.coins || 0, xp: data.xp || 0 };
+      } catch (error) {
+        const data = (error as { data?: { error?: string } }).data;
+        return { ok: false, error: data?.error || (error instanceof Error ? error.message : 'Story reward not ready.') };
       }
     },
     // Device save slots: up to 3 local profile snapshots on this browser.

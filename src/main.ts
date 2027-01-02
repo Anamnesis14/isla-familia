@@ -718,6 +718,7 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
   ()=>health.strike(skills.guarding || marketVendors.wallet.items['Training shield']>0),
   (source) => {
     if (source === 'arnis-practice') void coinRewards.earn('arnis-practice', { label: 'Arnis practice' });
+    else if (source === 'reef-dive') void coinRewards.earn('reef-dive', { label: 'Reef dive' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
   offer => {const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);if(owner!=='field')petBattle?.offers(offer);trail?.offers(offer);if(owner!=='classic')enemyWorld?.offers(offer);},leap);

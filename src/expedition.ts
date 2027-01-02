@@ -54,7 +54,7 @@ export function createExpedition(
   reset: () => void,
   setInterior: (i: number) => void,
   practice: () => boolean,
-  onEarn?: (source: 'arnis-practice' | 'fishing-catch') => void,
+  onEarn?: (source: 'arnis-practice' | 'fishing-catch' | 'reef-dive') => void,
   extraOffer?: (offer: Offer) => void,
   jump = new Leap(),
 ) {
@@ -464,6 +464,7 @@ export function createExpedition(
             camera.beta = 1.48;
             p.y = -6.23;
             snap();
+            onEarn?.('reef-dive');
           });
       }
       rescue.hidden = !canAct;
