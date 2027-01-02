@@ -25,10 +25,13 @@ for(let i=1;i<=25;i++){
   socket.send(JSON.stringify({t:'move',x:-29*i/25,y:1.12,z:61-50*i/25,rot:0,mode:'land'}));
   await sleep(270);
 }
-await new Promise(resolve=>{socket.addEventListener('close',resolve,{once:true});socket.close();});
-await sleep(500);
+// Keep the first socket open until the browser reconnects, as in the online field test.
+await sleep(4300);
+socket.send(JSON.stringify({t:'move',x:-29,y:1.12,z:11,rot:0,mode:'land'}));
+await sleep(400);
 const positioned=(await api('/api/me')).data;
 console.log('Positioned authenticated garden identity',JSON.stringify({x:positioned.player?.x,z:positioned.player?.z}));
+assert.ok(Math.hypot(positioned.player.x+29,positioned.player.z-11)<1,'Accepted movement saved near garden');
 let browser;
 try{
   browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
@@ -79,4 +82,6 @@ try{
   await page.waitForFunction(()=>document.querySelector('.garden-inventory')?.textContent.includes('Seeds 6')&&document.querySelector('.garden-inventory')?.textContent.includes('Harvest 1'),undefined,{timeout:90000});
   await context.close();
   console.log('PASS authenticated touch plant, water, timed harvest, inventory, wallet, duplicate rejection and reload persistence');
-}finally{await browser?.close();}
+}finally{try{socket.close();}catch{}await browser?.close();}
+await Promise.all([new Promise(r=>process.stdout.write('',r)),new Promise(r=>process.stderr.write('',r))]);
+process.exit(0);
