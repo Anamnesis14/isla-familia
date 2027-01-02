@@ -38,12 +38,15 @@ export function improveWorldGraphics(scene: Scene): void {
         ctx.fillStyle=wash;ctx.fillRect(x-r,y-r,r*2,r*2);
       }
     }
-    for (let i = 0; i < 10500; i++) {
-      const x = random() * size, y = random() * size;
-      ctx.strokeStyle = ['#347e4d','#89bf60','#b6d579','#4d9b5a'][Math.floor(random()*4)];
-      ctx.globalAlpha = .18 + random() * .36;
-      ctx.lineWidth = .5 + random() * 1.3;
-      ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x + random()*3-1.5,y-2-random()*5);ctx.stroke();
+    // Batch the fallback meadow brush into eight strokes instead of 10,500
+    // independent Canvas draw calls during the game's first render.
+    for(const color of ['#347e4d','#89bf60','#b6d579','#4d9b5a'])for(const alpha of [.24,.43]){
+      ctx.strokeStyle=color;ctx.globalAlpha=alpha;ctx.lineWidth=alpha>.3?1.4:.8;ctx.beginPath();
+      for(let i=0;i<640;i++){
+        const x=random()*size,y=random()*size;
+        ctx.moveTo(x,y);ctx.lineTo(x+random()*3-1.5,y-2-random()*5);
+      }
+      ctx.stroke();
     }
     ctx.globalAlpha=1;
     // Tiny wildflowers and low clover clusters are painted into the shared

@@ -2,6 +2,7 @@ import { AbstractMesh, Color3, DynamicTexture, Mesh, MeshBuilder, PBRMaterial, Q
 import '@babylonjs/loaders/glTF';
 import { ISLANDS } from './outer-islands';
 import { bridgeShoreHeight } from './bridge-shore-clearance';
+import { paintShoreFoam, waterline } from './coastal-foam';
 import { SEA_LEVEL } from './fishing-harbor';
 
 /** Reusable, original landmark asset. Keep primitive colliders as an offline fallback. */
@@ -98,6 +99,10 @@ export function buildBayanihanCoast(scene: Scene): void {
   // the conspicuous beige patch and apparent missing paving in mobile views.
   const ocean=MeshBuilder.CreateGround('turquoise surrounding sea',{width:1000,height:1000},scene);ocean.position.y=SEA_LEVEL;
   const sea=new StandardMaterial('painted turquoise sea',scene);
+  const coastRings=Array.from({length:rings+1},(_,r)=>Array.from({length:steps},(_,i)=>{
+    const j=(r*steps+i)*3;return {x:points[j],y:points[j+1],z:points[j+2]};
+  }));
+  paintShoreFoam(scene,'Bayanihan',waterline(coastRings,SEA_LEVEL),0,0,SEA_LEVEL);
   const seaTexture=new DynamicTexture('ocean watercolor texture',{width:512,height:512},scene,true);
   const ctx=seaTexture.getContext() as CanvasRenderingContext2D;
   ctx.fillStyle='#69bdc9';ctx.fillRect(0,0,512,512);
@@ -119,6 +124,9 @@ export function buildBayanihanCoast(scene: Scene): void {
 
 /** One small alpha texture, reused as feathered contact shadows instead of expensive mobile shadow maps. */
 export function addLandmarkContactShadows(scene: Scene): void {
+  // Full graphics already bakes the same contacts into the ground lightmap.
+  // Do not stack a coplanar translucent decal over the new paved plaza.
+  if(scene.getMaterialByName('Bayanihan garden lawn'))return;
   const tex=new DynamicTexture('soft contact shadow',{width:128,height:128},scene,false);
   const ctx=tex.getContext() as CanvasRenderingContext2D;
   const grad=ctx.createRadialGradient(64,64,2,64,64,64);grad.addColorStop(0,'rgba(52,67,40,.48)');grad.addColorStop(.38,'rgba(52,67,40,.32)');grad.addColorStop(1,'rgba(52,67,40,0)');ctx.fillStyle=grad;ctx.fillRect(0,0,128,128);tex.hasAlpha=true;tex.update();

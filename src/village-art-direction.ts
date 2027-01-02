@@ -253,6 +253,36 @@ export function createVillageArtDirection(scene:Scene):{update:(x:number,z:numbe
         if(!road(x,z)&&z<13)plant(leaves,petals,x,z,.9,i+22,p);
       }
     }
+    // Hand-placed, low botanical accents in existing public verges. Keep
+    // the farm grid, all plot beds, bridge approaches and dock routes clear.
+    if(site.motifs==='farm'){
+      // Calamus-like reeds in a broken ring outside the freshwater pond.
+      // The known pond is centered at (33,176), 6.5m radius.
+      for(let i=0;i<17;i++){
+        const a=2.39996*i,x=33+Math.cos(a)*7.0,z=-29+Math.sin(a)*7.0;
+        if(road(x,z)||Math.hypot(x,z)>46)continue;
+        for(let j=0;j<4;j++){
+          const angle=a+j*1.57,dx=Math.cos(angle),dz=Math.sin(angle),h=.65+(i+j)%4*.17;
+          const tip=[x+dx*.4,h,z+dz*.4];
+          tri(leaves,[x-dz*.08,.12,z+dx*.08],[x+dz*.08,.12,z-dx*.08],tip,hex(j%2?p.leaf:p.light));
+          if(j===0)rounded(petals,tip[0],h+.03,tip[2],.07,.22,.07,accent);
+        }
+      }
+    }else if(site.motifs==='fishing'){
+      // Pandan and shell clusters along the existing ornamental coastal strip.
+      for(let i=0;i<12;i++){
+        const a=(i+1)*.41,x=39*Math.cos(a),z=39*Math.sin(a);
+        if(road(x,z)||Math.abs(x)<15||Math.abs(z-23)<4)continue;
+        for(let j=0;j<3;j++)plant(leaves,petals,x+(j-1)*.55,z+(j%2)*.42,.7+j*.13,i*3+j,p);
+        pebble(stone,x+.15,z+.85,a,.42,muted);
+      }
+    }else if(site.motifs==='home'){
+      // Fill in the already-landscaped avenue strips beside the plaza only.
+      for(const side of [-1,1])for(let i=0;i<7;i++){
+        const z=18+i*1.38,x=side*(11.8+.42*Math.sin(i*1.3));
+        plant(leaves,petals,x,z,.64+(i%3)*.12,i+9,p);
+      }
+    }
     // Two-sided material retains visibility when the camera rotates.
     for(const [kind,data] of [['leaf',leaves],['flower',petals],['stone',stone],['fabric',fabric]] as const){
       if(!data.indices.length)continue;
