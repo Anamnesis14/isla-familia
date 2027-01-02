@@ -14,6 +14,21 @@ const initial=(await api('/api/farming')).data;
 assert.equal(initial.garden.seeds,5);
 assert.equal((await api('/api/progression/earn',{source:'garden-harvest'})).status,409);
 assert.equal((await api('/api/economy/earn',{source:'garden-harvest'})).status,409);
+// Use accepted movement to position the session before the real browser connects.
+const socket=new WebSocket('ws://127.0.0.1:8787/api/world?token='+encodeURIComponent(session.token));
+await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(Error('Socket welcome timeout')),15000);
+  socket.addEventListener('message',e=>{const m=JSON.parse(e.data);if(m.t==='welcome'){clearTimeout(timer);resolve();}});
+  socket.addEventListener('error',reject,{once:true});
+});
+for(let i=1;i<=25;i++){
+  socket.send(JSON.stringify({t:'move',x:-29*i/25,y:1.12,z:61-50*i/25,rot:0,mode:'land'}));
+  await sleep(270);
+}
+await new Promise(resolve=>{socket.addEventListener('close',resolve,{once:true});socket.close();});
+await sleep(500);
+const positioned=(await api('/api/me')).data;
+console.log('Positioned authenticated garden identity',JSON.stringify({x:positioned.player?.x,z:positioned.player?.z}));
 let browser;
 try{
   browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage']});
@@ -29,16 +44,18 @@ try{
   await page.waitForFunction(()=>window.worldFixture||document.getElementById('isla-render-error'),undefined,{timeout:90000});
   assert.equal(await page.locator('#isla-render-error').count(),0);
   await page.waitForFunction(()=>document.querySelector('.garden-inventory')?.textContent.includes('Seeds 5'),undefined,{timeout:30000});
-  // The same QA fixture used by the mobile HUD regression places the camera at the first existing bed.
-  await page.evaluate(()=>{
-    const {player,expedition,cozyCamera}=window.worldFixture;
-    expedition.leave();player.position.set(-29,1.12,11);player.computeWorldMatrix(true);cozyCamera.snap();expedition.walk(-29,11);
-  });
+  await page.waitForFunction(()=>{
+    const p=window.worldFixture?.player.position;
+    return p&&Math.hypot(p.x+29,p.z-11)<3;
+  },undefined,{timeout:30000});
+  console.log('Browser arrived at the authoritative garden bed');
   async function tap(caption){
-    await page.waitForFunction(c=>{
+    try { await page.waitForFunction(c=>{
       const a=document.querySelector('.garden-action'),b=document.querySelector('.isla-hud-interact');
       return a&&!a.hidden&&!a.disabled&&a.textContent.includes(c)&&b&&!b.disabled&&b.textContent.includes('Garden');
-    },caption,{timeout:35000});
+    },caption,{timeout:35000}); } catch(e) {
+      console.log('Garden HUD state',await page.evaluate(()=>({position:window.worldFixture?.player.position.asArray(),action:document.querySelector('.garden-action')?.outerHTML,interact:document.querySelector('.isla-hud-interact')?.outerHTML,activity:window.worldFixture?.expedition.activity?.title})));throw e;
+    }
     await page.locator('.isla-hud-interact').tap();
   }
   async function stage(wanted){
