@@ -1,0 +1,107 @@
+name: Graphics Batch 04 verification
+on:
+  pull_request:
+    branches: [graphics/environment-exploration-batch-03, main]
+    paths:
+      - 'src/destination-materials.ts'
+      - 'src/outer-islands.ts'
+      - 'src/village-scenes.ts'
+      - 'src/island-gardens.ts'
+      - 'src/farm-island.ts'
+      - 'src/village-surface-finishes.ts'
+      - 'src/island-surfaces.ts'
+      - 'scripts/verify-advanced-villages.mjs'
+      - '.github/workflows/graphics-batch-04.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - run: node --experimental-strip-types --test tests/advanced-village-graphics.test.mjs tests/environment-graphics.test.mjs
+      - run: npm run build
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        village: [market, forest, festival, fighting, farm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 0a52caadde6d186f02f008f8ffbbddabf9406ab6
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: |
+          npm ci
+          npm run prebuild
+          npx vite build
+          (cd baseline && npm ci && npm run prebuild && npx vite build)
+      - run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Matched rendered gameplay, frame times and real collision capsule
+        env:
+          VILLAGE: ${{ matrix.village }}
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4173 --strictPort >/tmp/isla-after.log 2>&1 &
+          (cd baseline && npm run preview -- --host 127.0.0.1 --port 4174 --strictPort >/tmp/isla-before.log 2>&1) &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null && curl -fsS http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          node --experimental-strip-types scripts/verify-advanced-villages.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-batch-04-${{ matrix.village }}
+          path: artifacts/graphics-batch-04/${{ matrix.village }}/
+          if-no-files-found: error
+          retention-days: 14
+  exploration:
+    strategy:
+      fail-fast: false
+      matrix:
+        village: [market, forest, festival, fighting, farm]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci && npm run prebuild && npx vite build
+      - run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Existing touch exploration and interactions
+        env:
+          VILLAGES: ${{ matrix.village }}
+        run: |
+          npm run preview -- --host 127.0.0.1 >/tmp/isla-preview.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          npm run test:expansion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: graphics-batch-04-explore-${{ matrix.village }}
+          path: artifacts/expansion/
+          if-no-files-found: ignore
+          retention-days: 14

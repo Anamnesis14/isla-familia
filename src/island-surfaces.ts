@@ -1,3 +1,4 @@
+import { dressDestinationMaterials } from './destination-materials';
 import { dressVillageCraft } from './village-surface-finishes';
 import { roundedPath } from './paint-path';
 import { AbstractMesh, Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture, Vector3, VertexBuffer } from '@babylonjs/core';
@@ -274,9 +275,57 @@ export function dressHomeGround(scene:Scene){
 
 // Each visit uses its district's existing geometry and coordinate frame. Capture
 // roofs, tree crowns and shop counters before the original material merge.
+
+function districtInlay(g:Shade,id:string,x:number,z:number){
+  const c=g.c;
+  c.save();c.translate(x,z);
+  const ring=(r:number,color:string,w:number)=>{
+    c.beginPath();c.arc(0,0,r,0,tau);c.strokeStyle=color;c.lineWidth=w;c.stroke();
+  };
+  const petal=(u:number,v:number,a:number,r:number,color:string)=>{
+    c.save();c.translate(u,v);c.rotate(a);c.fillStyle=color;
+    c.beginPath();c.moveTo(0,-r);c.quadraticCurveTo(r*.75,0,0,r);
+    c.quadraticCurveTo(-r*.75,0,0,-r);c.fill();c.restore();
+  };
+  if(id==='market'){
+    // Color rings baked directly into existing stone promenade.
+    ring(5.15,'#b6a175',.34);ring(9.1,'#86ada4',.34);
+    ring(11.55,'#cf9e78',.36);ring(14.2,'#a68d67',.17);
+    for(let i=0;i<24;i++){
+      const a=i*tau/24;
+      petal(Math.sin(a)*10.3,Math.cos(a)*10.3,-a,.86,i%2?'#83aaa1':'#d39b70');
+    }
+  }else if(id==='forest'){
+    const len=Math.hypot(x,z),dx=x/len,dz=z/len,rx=dz,rz=-dx;
+    const hX=18*rx+17*dx,hZ=18*rz+17*dz;
+    c.translate(hX,hZ);
+    ring(7.0,'#92b7ba',.35);ring(9.65,'#c7b4d7',.27);
+    for(let i=0;i<16;i++){
+      const a=i*tau/16;
+      petal(Math.sin(a)*9,Math.cos(a)*9,-a,.7,i%2?'#a5cbc6':'#d6bde3');
+    }
+  }else if(id==='festival'){
+    // The village approach is an existing paved mesh: painted diamonds
+    // guide arrivals without additional coincident floor geometry.
+    const a=Math.atan2(x,z);c.rotate(-a);
+    for(const side of [-1,1])for(let d=-39;d<-6;d+=2.8){
+      petal(side*3.0,d,0,.78,(Math.round(d)%2?'#ebbd8f':'#b6b7a4'));
+    }
+  }else if(id==='fighting'){
+    c.translate(0,10);
+    // Arena edge design lives on terrain outside the existing sand court,
+    // while the new sand texture supplies the interior.
+    ring(22.2,'#9b724a',.57);ring(23.4,'#bd9560',.23);
+    for(let i=0;i<16;i++){const a=i*tau/16;petal(Math.sin(a)*24.2,Math.cos(a)*24.2,-a,1.05,'#b69265');}
+  }
+  c.restore();
+}
+
 export function dressVisit(scene:Scene,id:string,x:number,z:number,originals:readonly AbstractMesh[]){
   dressVillageCraft(scene,id,originals);
+  dressDestinationMaterials(scene,id,originals);
   const span=id==='festival'?216:126,g=groundShade(scene,id,x,z,span);
+  districtInlay(g,id,x,z);
   const palette=palettes[id];
   const grass=surface(scene,id+' grass wash','meadow',palette[0]);
   const street=surface(scene,id+' promenade','pavers',palette[1]);
@@ -286,7 +335,7 @@ export function dressVisit(scene:Scene,id:string,x:number,z:number,originals:rea
   for(const mesh of originals){
     if(!(mesh instanceof Mesh)||!mesh.isVisible||mesh.thinInstanceCount)continue;
     const n=mesh.name;
-    if(/arrival boulevard|village crossing|bridge-to-|cobblestone walk|pedestrian circular walkway|bridge-to-plaza avenue|meeting plaza foundation|arrival path|bridge-to-plaza terracotta|village (main|cross) path|orchard sandstone flagstone|approach paving/i.test(n)){
+    if(/arrival boulevard|village crossing|bridge-to-|cobblestone walk|pedestrian circular walkway|bridge-to-plaza avenue|meeting plaza foundation|arrival path|bridge-to-plaza terracotta|village (main|cross) path|orchard sandstone flagstone|approach paving|ride accessible paved connector/i.test(n)){
       mesh.material=street;planar(mesh,span,x,z,6.65);continue;
     }
     mesh.computeWorldMatrix(true);

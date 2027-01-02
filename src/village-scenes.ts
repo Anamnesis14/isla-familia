@@ -1,3 +1,4 @@
+import { enchantedLakeWater } from './destination-materials';
 import { dressGate } from './village-gates';
 import { Mesh, Scene, TransformNode } from '@babylonjs/core';
 import {
@@ -355,7 +356,7 @@ function forest(c: Craft, root: TransformNode) {
     });
   }
   c.round('#97ddd8', lake.x, 0.215, lake.z, 18.65, 0.21, 14.6);
-  c.round(lagoon, lake.x, 0.292, lake.z, 17.2, 0.2, 13.2);
+  enchantedLakeWater(root,lake.x,lake.z);
   for (let i = 0; i < 32; i++) {
     const a = (i * TAU) / 32;
     if (Math.abs(cos(a)) > 0.36 && cos(a) < 0.91)
@@ -370,6 +371,14 @@ function forest(c: Craft, root: TransformNode) {
       );
   }
   for (const p of stones) c.round('#c3b9a9', p.x, 0.45, p.z, 2.35, 0.23, 2.07);
+  // Floating lily clusters are deliberately off the stepping-stone line.
+  // Their geometry is part of the existing landscape bake (no extra draws).
+  for(const [ox,oz] of [[-4.6,-3.5],[-1.6,-4.6],[3.8,-3.8],[5.6,2.9],[1.4,4.4],[-4.1,3.8]]){
+    c.oval('#699e75',lake.x+ox,.43,lake.z+oz,1.35,.08,1.02);
+    c.oval('#8cc29a',lake.x+ox-.38,.45,lake.z+oz+.52,.82,.07,.68);
+    c.blossom(lake.x+ox-.12,.5,lake.z+oz,'#f6b4df',.56);
+  }
+
   cascade(c, 116, -170);
   cave(c, root, 136, -204, true);
   for (let i = 0; i < 36; i++) {

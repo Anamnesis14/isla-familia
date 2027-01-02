@@ -89,7 +89,7 @@ export function buildOuterIslands(scene:Scene) {
   // One shared, original 256px painterly colorwash supplies depth and grain
   // to large surfaces. Rich diffuse color comes from the actual material,
   // not additional heavyweight image files or costly realtime lighting.
-  const colorwash=new DynamicTexture('outer islands shared painterly material grain',{width:256,height:256},scene,false);
+  const colorwash=new DynamicTexture('outer islands shared painterly material grain',{width:256,height:256},scene,true,Texture.TRILINEAR_SAMPLINGMODE);
   const washCtx=colorwash.getContext() as CanvasRenderingContext2D;
   washCtx.fillStyle='#faf8f2';washCtx.fillRect(0,0,256,256);
   let seed=2027;
@@ -113,7 +113,7 @@ export function buildOuterIslands(scene:Scene) {
   // This improves roof and timber detail without changing any scene geometry,
   // adding models, or increasing mesh counts across the archipelago.
   const tileAtlas=new DynamicTexture('Isla villages hand-painted terracotta roof tiles',
-    {width:256,height:256},scene,false);
+    {width:256,height:256},scene,true,Texture.TRILINEAR_SAMPLINGMODE);
   const tileCtx=tileAtlas.getContext() as CanvasRenderingContext2D;
   tileCtx.fillStyle='#dddddd';tileCtx.fillRect(0,0,256,256);
   const tonalTiles=['#f3ded3','#e9c1ab','#ffd6b6','#dcb19f'];
@@ -143,7 +143,7 @@ export function buildOuterIslands(scene:Scene) {
   tileAtlas.anisotropicFilteringLevel=4;tileAtlas.update();
 
   const timberAtlas=new DynamicTexture('Isla villages weathered honey timber grain',
-    {width:256,height:256},scene,false);
+    {width:256,height:256},scene,true,Texture.TRILINEAR_SAMPLINGMODE);
   const timberCtx=timberAtlas.getContext() as CanvasRenderingContext2D;
   timberCtx.fillStyle='#f1dfc1';timberCtx.fillRect(0,0,256,256);
   for(let row=0;row<8;row++){
@@ -172,7 +172,7 @@ export function buildOuterIslands(scene:Scene) {
   // dappled crowns on Fishing palms, Market greenery, Forest balete, Festival
   // borders and Fighting village trees, without new draw calls or materials.
   const canopyAtlas=new DynamicTexture('Isla villages painterly foliage pigment',
-    {width:256,height:256},scene,false);
+    {width:256,height:256},scene,true,Texture.TRILINEAR_SAMPLINGMODE);
   const canopyCtx=canopyAtlas.getContext() as CanvasRenderingContext2D;
   canopyCtx.fillStyle='#f1f1ec';canopyCtx.fillRect(0,0,256,256);
   const pigments=['rgba(54,113,83,.34)','rgba(148,191,111,.36)',
@@ -683,6 +683,17 @@ export function buildOuterIslands(scene:Scene) {
         cyl('market fountain centerpiece',1.35,2.35,centerX,2.04,centerZ,stone,20);
         cyl('market fountain top bowl',3.2,.32,centerX,3.35,centerZ,stone,24);
         cyl('market fountain top water',2.7,.042,centerX,3.535,centerZ,teal,24);
+        // Six sculpted water streams make the two-tier fountain read as
+        // flowing water even without a real-time reflection or particle emitter.
+        for(let i=0;i<6;i++){
+          const a=i*Math.PI/3,stream=MeshBuilder.CreateTube('market fountain flowing water strand',{
+            path:Array.from({length:9},(_,j)=>{
+              const t=j/8,r=1.46+1.57*t;
+              return new Vector3(x+Math.cos(a)*r,3.48+.23*Math.sin(t*Math.PI)-2.50*t*t,z+Math.sin(a)*r);
+            }),radius:.085,tessellation:5
+          },scene);
+          stream.material=teal;stream.parent=group;stream.isPickable=false;stream.checkCollisions=false;
+        }
         // Preserve the fountain shape, add a carved floral rim and low
         // flowering planters beyond its basin (never in the walkable center).
         for(let i=0;i<12;i++){
@@ -1281,6 +1292,23 @@ export function buildOuterIslands(scene:Scene) {
           box('festival scalloped fascia painted trim',2.20,.27,.36,
             x+i*2.45,7.28,z+25, i%2===0?golden:cream);
         }
+        // A sun-shaped woven crest above the stage and pendant lanterns
+        // give the performance pavilion a distinct fiesta silhouette.
+        const crest=MeshBuilder.CreateTorus('festival golden stage sun crest',{
+          diameter:2.55,thickness:.19,tessellation:24
+        },scene);
+        crest.rotation.x=Math.PI/2;crest.position.set(x,7.33,z+25.0);
+        crest.material=golden;crest.parent=group;crest.isPickable=false;
+        for(let i=0;i<8;i++){
+          const a=i*Math.PI/4;
+          const ray=box('festival stage sun woven ray',.18,.62,.18,x+1.65*Math.sin(a),7.33+1.65*Math.cos(a),z+25.0,golden);
+          ray.rotation.z=-a;
+        }
+        for(const side of [-1,1]){
+          const lamp=sphere('festival suspended capiz stage lantern',1.12,x+side*8.7,6.10,z+25.8,cream);
+          lamp.scaling.y=1.34;
+          box('festival stage lantern suspension',.075,.86,.075,x+side*8.7,7.07,z+25.8,rails);
+        }
         // Four architectural fiesta stalls on the sides of the open court,
         // each displaying merchandise matching its store's purpose.
         const stallLabels=['KAKANIN','PALAMIG','PERYA GAMES','HANDICRAFT'] as const;
@@ -1493,15 +1521,15 @@ export function buildOuterIslands(scene:Scene) {
         // enough for mobile player navigation and queuing.
         for(const site of rideSites){
           const endX=x+site.u,endZ=z+site.v-site.r-3;
-          const startX=x,startZ=z+Math.sign(site.v||1)*20;
+          const startX=x,startZ=z+(site.v>=0?24:-20);
           const length=Math.hypot(endX-startX,endZ-startZ);
           const heading=Math.atan2(endX-startX,endZ-startZ);
           const tiles=Math.ceil(length/3);
           for(let step=0;step<tiles;step++){
             const t=(step+.5)/tiles;
             box('festival ride accessible paved connector',3.7,.09,length/tiles-.015,
-              startX+(endX-startX)*t,.16,startZ+(endZ-startZ)*t,
-              step%5===0?cream:stone,heading);
+              startX+(endX-startX)*t,.21,startZ+(endZ-startZ)*t,
+              stone,heading);
           }
         }
         const ridePalette=[skyBlue,flowers,golden,mint,lavender,roof,cream];
@@ -1723,6 +1751,17 @@ export function buildOuterIslands(scene:Scene) {
               .13,2.15,1.45,x+side*37,4.02,z+14+dz,side===-1?flowers:roof);
             banner.rotation.z=side*.08;
           }
+        }
+        // Shaded gallery eaves, clearly supported at their outside edge.
+        // The inner spectator aisle and training arena remain open.
+        for(const side of [-1,1]){
+          for(const offset of [-11,11]){
+            box('fighting gallery canopy bamboo support',.34,5.4,.34,x+side*37,2.7,z+14+offset,timber);
+          }
+          const awning=box('fighting gallery sloped tiled canopy',8.8,.25,24.8,
+            x+side*34.2,5.18,z+14,roof);
+          awning.rotation.z=side*.16;
+          box('fighting gallery canopy golden fascia',.22,.29,25.0,x+side*29.9,4.47,z+14,golden);
         }
         // Two storybook bamboo training pavilions with sloped layered rooflines.
         // Their fronts face the central ring and equipment matches the village.
