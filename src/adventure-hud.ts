@@ -662,7 +662,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
         row('Pearls',(e.wallet().currencies?.pearls??0)+' pearls');
         row('Items',Object.keys(e.inventory()||{}).length+' kinds');
         row('Restore from server','Sync',async()=>{ await e.restore(); show('account'); });
-        row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,health:p.health,energy:p.energy,companions:p.companions,rides:p.rides,quests:p.quests,achievements:p.achievements,discovered:p.discovered,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
+        row('Save now','Sync',async()=>{ const pos=services.position?.()??{x:player.x,z:player.z}; await e.sync({character:services.currentCharacter?.()||p.character,look:services.look?.()||p.look,health:p.health,energy:p.energy,preferences:p.preferences,x:pos.x,z:pos.z}); status2.textContent='Saved.'; });
         const status2=document.createElement('p');status2.style.cssText='min-height:18px;color:#ffe099';content.append(status2);
         row('Claim daily reward','Coins',async()=>{ const r=await e.claimDaily(); status2.textContent=r.ok?('Daily reward: +'+r.coins+' coins. Streak '+r.streak+' day'+(r.streak===1?'':'s')+'.'):(r.error||'Daily reward not ready.'); });
         const extra=document.createElement('div');content.append(extra);
@@ -688,6 +688,27 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
           if(data.achievements?.length){
             head('Achievements');
             for(const a of data.achievements) add(a.name,(a.unlocked?'✓ ':'')+a.description);
+          }
+          if(data.adventures?.companions?.companions){
+            head('Companions (server progression)');
+            const list=data.adventures.companions.companions;
+            const active=list.find((pet:any)=>pet.id===data.adventures.companions.active);
+            add('Active companion',active?active.name+' · Level '+active.level:'None');
+            add('Companion battle wins',String(data.adventures.companions.totalWins||0));
+          }
+          if(data.adventures?.rides){
+            head('Rides (server progression)');
+            add('Rides discovered',(data.adventures.rides.total||0)+' / '+(data.adventures.rides.rides?.length||0));
+          }
+          const cloudBox=document.createElement('div'); extra.append(cloudBox);
+          if(e.serverSlots){
+            void e.serverSlots().then((cloud:any[])=>{
+              cloudBox.textContent='';
+              const cloudHead=document.createElement('p'); cloudHead.textContent='Cloud save slots'; cloudBox.append(cloudHead);
+              const addCloud=(label:string,detail:string,action?:()=>void)=>{ const el=document.createElement(action?'button':'div'); el.className='isla-entry'; el.textContent=label; const right=document.createElement('b'); right.textContent=detail; el.append(right); if(action)el.onclick=action; cloudBox.append(el); };
+              for(const s of cloud) addCloud(s.name,new Date(s.createdAt).toLocaleDateString(),()=>{ void e.restoreServerSlot(s.id).then((r:any)=>{ status2.textContent=r?'Cloud profile restored.':'Restore failed.'; lastUpdate=-Infinity; show('account'); }); });
+              addCloud('Save cloud slot',cloud.length>=3?'Full':'Slot '+(cloud.length+1),cloud.length>=3?undefined:()=>{ void e.saveServerSlot('Cloud '+(cloud.length+1)).then((ok:any)=>{ status2.textContent=ok?'Cloud slot saved.':'Save failed.'; lastUpdate=-Infinity; show('account'); }); });
+            }).catch(()=>{ cloudBox.textContent=''; });
           }
           const slots=e.slots?e.slots():[];
           head('Device save slots (up to 3)');

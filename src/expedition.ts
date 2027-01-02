@@ -57,6 +57,7 @@ export function createExpedition(
   onEarn?: (source: 'arnis-practice' | 'fishing-catch' | 'reef-dive') => void,
   extraOffer?: (offer: Offer) => void,
   jump = new Leap(),
+  onRide?: (rideId: string) => void,
 ) {
   let night=false;
   const p = player.position,
@@ -210,6 +211,7 @@ export function createExpedition(
     ride = item;
     rideTime = 0;
     mode = 'ride';
+    onRide?.(item.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, ''));
     reset();
     camera.alpha = Math.PI * 1.5;
     camera.beta = 1.19;
@@ -233,6 +235,7 @@ export function createExpedition(
       const seat=farmHorse.board();
       if(!seat)return;
       mode='mount';
+      onRide?.('white-horse');
       // The rider is attached to the saddle; the separate horse capsule
       // handles obstacles. Otherwise it collides against its own rider.
       player.checkCollisions=false;
@@ -346,6 +349,7 @@ export function createExpedition(
                 () => {
                   remember();
                   mode = 'boat';
+                  onRide?.('banca');
                   camera.radius = 14;
                   camera.beta = 1.13;
                   reset();

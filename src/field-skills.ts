@@ -178,7 +178,13 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
   };
 }
 
-export function fieldSkills(scene: Scene, player: Mesh) {
+type AdventureClient = {
+  load(): Promise<any>;
+  selectCompanion(petId: string): Promise<any>;
+  companionWin(petId: string, wildId: string): Promise<any>;
+};
+
+export function fieldSkills(scene: Scene, player: Mesh, adventures?: AdventureClient) {
   let chosenId: string | null = null;
   let xp = 0;
   let snap = true;
@@ -242,7 +248,54 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       /* storage is optional */
     }
   }
+  function chooseCompanion(id: string, serverXp?: number) {
+    if (chosenId===id || !Object.hasOwn(PET_BY_ID,id)) return false;
+    endEncounter();
+    const next=buildPetModel(scene,PET_BY_ID[id]);
+    remember();
+    chosenId = id;
+    xp = restore(id);
+    if (serverXp !== undefined) xp = Math.max(0, Math.floor(serverXp));
+    pendingLevel=celebrateTime=stillTime=petSpeed=0;
+    burstRoot.setEnabled(false);
+    levelToast.hidden=true;
+    following = true;
+    try {
+      localStorage.setItem(PET_STORAGE_KEY, id);
+      if (id === 'alitaptap') localStorage.setItem(LEGACY_ALITAPTAP_KEY, 'caught');
+    } catch {
+      /* storage is optional */
+    }
+    model?.root.dispose();
+    model = next;
+    model.root.position.copyFrom(player.position);
+    snap = true;
+    model.root.setEnabled(land || !!PET_BY_ID[id].species);
+    return true;
+  }
   let model: PetModel | null = chosenId ? buildPetModel(scene, PET_BY_ID[chosenId]) : null;
+  if (adventures) {
+    void adventures.load().then((snapshot) => {
+      const state = snapshot?.companions;
+      if (!state) return;
+      for (const entry of state.companions || []) {
+        if (!entry || typeof entry.id !== 'string' || !Number.isFinite(entry.xp)) continue;
+        levels.set(entry.id, Math.max(0, Math.floor(entry.xp)));
+        try { localStorage.setItem(levelKey(entry.id), String(Math.max(0, Math.floor(entry.xp)))); } catch { /* storage is optional */ }
+      }
+      const active = typeof state.active === 'string' && Object.hasOwn(PET_BY_ID, state.active) ? state.active : '';
+      if (active) {
+        if (chosenId !== active) chooseCompanion(active, levels.get(active) ?? 0);
+        else {
+          xp = levels.get(active) ?? xp;
+          try { localStorage.setItem(PET_XP_KEY, JSON.stringify({ pet: chosenId, xp })); } catch { /* storage is optional */ }
+        }
+      } else if (chosenId) {
+        // Carry an older local choice into server-owned companion progress once.
+        void adventures.selectCompanion(chosenId).catch(() => {});
+      }
+    }).catch(() => { /* keep cached companion until the next load */ });
+  }
   // A short golden burst for a level up, shown beside the player.
   const LEVEL_MOMENT = 1.4;
   const burstRoot = new TransformNode('Amikin level burst', scene);
@@ -300,6 +353,7 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     /** Add XP from a battle win to the chosen Amikin. */
     gainWin(wild: WildDef) {
       if (!chosenId) return null;
+      const earnedFor = chosenId;
       const result = addPetXp(PET_BY_ID[chosenId], xp, xpForWild(wild));
       xp = result.xp;
       remember();
@@ -307,6 +361,22 @@ export function fieldSkills(scene: Scene, player: Mesh) {
         localStorage.setItem(PET_XP_KEY, JSON.stringify({ pet: chosenId, xp }));
       } catch {
         /* storage is optional */
+      }
+      // The server validates the win and is the source of truth when online.
+      if (adventures) {
+        void adventures.companionWin(earnedFor, wild.id).then((server) => {
+          if (!server?.ok || chosenId !== earnedFor) return;
+          const canonical = Number(server.companion?.xp ?? server.xp);
+          if (Number.isFinite(canonical)) {
+            xp = canonical;
+            remember();
+            try {
+              localStorage.setItem(PET_XP_KEY, JSON.stringify({ pet: chosenId, xp }));
+            } catch {
+              /* storage is optional */
+            }
+          }
+        }).catch(() => { /* keep the local estimate until the next server sync */ });
       }
       return result;
     },
@@ -316,28 +386,13 @@ export function fieldSkills(scene: Scene, player: Mesh) {
     },
     /** Keep one active model. Remember progress even when switching offline. */
     choose(id: string) {
-      if (chosenId===id || !Object.hasOwn(PET_BY_ID,id)) return false;
-      endEncounter();
-      const next=buildPetModel(scene,PET_BY_ID[id]);
-      remember();
-      chosenId = id;
-      xp = restore(id);
-      pendingLevel=celebrateTime=stillTime=petSpeed=0;
-      burstRoot.setEnabled(false);
-      levelToast.hidden=true;
-      following = true;
-      try {
-        localStorage.setItem(PET_STORAGE_KEY, id);
-        if (id === 'alitaptap') localStorage.setItem(LEGACY_ALITAPTAP_KEY, 'caught');
-      } catch {
-        /* storage is optional */
-      }
-      model?.root.dispose();
-      model = next;
-      model.root.position.copyFrom(player.position);
-      snap = true;
-      model.root.setEnabled(land || !!PET_BY_ID[id].species);
-      return true;
+      const chosen = chooseCompanion(id);
+      if (chosen) void adventures?.selectCompanion(id).then((server) => {
+        if (!server?.ok || chosenId !== id) return;
+        const canonical = Number(server.companion?.xp);
+        if (Number.isFinite(canonical)) { xp = canonical; remember(); }
+      }).catch(() => { /* offline choice stays cached */ });
+      return chosen;
     },
     beginEncounter(target:{x:number;z:number}){
       if(encounter)endEncounter();

@@ -1,6 +1,8 @@
 import { ITEMS, ITEM_BY_ID, HOUSE_DESIGNS, HOUSE_BY_ID, validateExplorerName, validatePassword, normalizeQuantity, nameKey, type ItemDef, type HouseDesign } from './item-catalog';
 import { addSlot, touchSlot, type Slot } from './save-slots';
 import type { ScoreEntry } from './leaderboard';
+import { createAdventuresClient } from './adventures';
+import { createRecoveryClient } from './recovery';
 
 export type Wallet = { coins: number; currencies: Record<string, number> };
 export type Equipment = { weapon?: string; armor?: string; tool?: string; accessory?: string };
@@ -62,6 +64,8 @@ export function createEconomy() {
     message: ''
   };
   const listeners: Array<() => void> = [];
+  let adventures!: ReturnType<typeof createAdventuresClient>;
+  let recovery!: ReturnType<typeof createRecoveryClient>;
   const notify = () => listeners.forEach(fn => fn());
   const persist = () => {
     writeJson(WALLET_KEY, state.wallet);
@@ -106,6 +110,8 @@ export function createEconomy() {
       return session;
     },
     logout() {
+      const oldToken = state.session?.token;
+      if (oldToken) void fetch('/api/account/logout', { method: 'POST', headers: { authorization: 'Bearer ' + oldToken, 'content-type': 'application/json' }, body: '{}' }).catch(() => {});
       state.session = null;
       state.wallet = { coins: 0, currencies: { coins: 0 } };
       state.inventory = {};
@@ -204,6 +210,19 @@ export function createEconomy() {
         return { ok: false, awarded: 0, level: state.session.player.level || 1, leveledUp: false, error: data?.error || (error instanceof Error ? error.message : 'XP not added.') };
       }
     },
+    applyServerState(result: { player?: PlayerProfile; wallet?: Wallet; inventory?: Inventory; equipment?: Equipment }) {
+      if (!state.session) return;
+      if (result.player && result.player.id === state.session.player.id) state.session.player = result.player;
+      if (result.wallet) state.wallet = result.wallet;
+      if (result.inventory) state.inventory = result.inventory;
+      if (result.equipment) state.equipment = result.equipment;
+      persist(); notify();
+    },
+    applyAdventureResult(result: { player?: PlayerProfile }) {
+      if (!state.session || !result.player || result.player.id !== state.session.player.id) return;
+      state.session.player = result.player;
+      persist(); notify();
+    },
     applyCombatResult(result:{wallet?:Wallet;player?:PlayerProfile}) {
       if(!state.session||!result.player||result.player.id!==state.session.player.id)return;
       if(result.wallet)state.wallet=result.wallet;
@@ -241,15 +260,22 @@ export function createEconomy() {
       }
     },
     // Server progression summary: chosen title, earned titles, achievements and daily quests.
-    async progressionInfo(): Promise<{ progression: { level: number; xp: number; title: string; titleId?: string; nextXp: number; streak: number }; titles: Array<{ id: string; label: string; needLevel: number }>; achievements: Array<{ id: string; name: string; description: string; rewardCoins: number; rewardXp: number; unlocked: boolean }>; quests: Array<{ id: string; name: string; progress: number; target: number; rewardCoins: number; complete: boolean; claimed: boolean }> } | null> {
+    async progressionInfo(): Promise<{ progression: { level: number; xp: number; title: string; titleId?: string; nextXp: number; streak: number }; titles: Array<{ id: string; label: string; needLevel: number }>; achievements: Array<{ id: string; name: string; description: string; rewardCoins: number; rewardXp: number; unlocked: boolean }>; quests: Array<{ id: string; name: string; progress: number; target: number; rewardCoins: number; complete: boolean; claimed: boolean }>; adventures?: any } | null> {
       if (!state.session) return null;
       try {
-        const data = await api<{ progression: any; player: PlayerProfile; titles?: any[]; achievements?: any[]; quests?: any[] }>('/api/progression', 'GET', undefined, state.session.token);
+        const data = await api<{ progression: any; player: PlayerProfile; titles?: any[]; achievements?: any[]; quests?: any[]; adventures?: any }>('/api/progression', 'GET', undefined, state.session.token);
         if (data.player) state.session.player = data.player;
         persist(); notify();
-        return { progression: data.progression, titles: data.titles || [], achievements: data.achievements || [], quests: data.quests || [] };
+        return { progression: data.progression, titles: data.titles || [], achievements: data.achievements || [], quests: data.quests || [], adventures: data.adventures };
       } catch { return null; }
     },
+    async adventureInfo() { return adventures.load(); },
+    async selectAdventureCompanion(petId: string) { return adventures.selectCompanion(petId); },
+    async recordCompanionWin(petId: string, wildId: string) { return adventures.companionWin(petId, wildId); },
+    async recordRide(rideId: string) { return adventures.recordRide(rideId); },
+    async serverSlots() { return recovery.list(); },
+    async saveServerSlot(name: string) { const result = await recovery.save(name); return result.ok ? (result.slot ?? true) : false; },
+    async restoreServerSlot(id: string) { const result = await recovery.restore(id); return result.ok ? result : false; },
     async setTitle(titleId: string): Promise<{ ok: boolean; title?: string; error?: string }> {
       if (!state.session) return { ok: false, error: 'Not signed in.' };
       try {
@@ -511,6 +537,8 @@ export function createEconomy() {
     },
     nameKey,
   };
+  adventures = createAdventuresClient(service);
+  recovery = createRecoveryClient(service);
   return service;
 }
 

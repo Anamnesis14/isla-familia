@@ -43,6 +43,7 @@ import { createCoinRewards } from './coin-rewards';
 import { MultiplayerWorld, getGuestName } from './multiplayer';
 import { worldPosition } from './world-protocol';
 import { createEconomy } from './economy';
+import { createAdventuresClient } from './adventures';
 import { createRoamingVillagers } from './roaming-villagers';
 import { polishRecoveredBayanihan } from './bayanihan-graphics-upgrade';
 import { createIslandAtmosphere } from './island-atmosphere';
@@ -434,6 +435,7 @@ if (matchMedia('(pointer: coarse)').matches) help.style.display = 'none';
 // Invisible collision capsule plus a simple original, animated family character.
 const player = MeshBuilder.CreateCapsule('player collider', { height: 2.15, radius: 0.46 }, scene);
 const economy = createEconomy();
+const adventures = createAdventuresClient(economy);
 const coinRewards = createCoinRewards(economy);
 const DELIVERY_KEY = 'isla-familia:delivery-v1';
 let delivery: 'none' | 'to-farm' | 'done' = 'none';
@@ -600,6 +602,7 @@ const jeepneyMap = createJeepneyMap(scene, player, (x, z) => {
   expedition?.leave();
   player.position.set(x, 1.12, z);
   const stop=STOPS.find(s=>Math.hypot(s.x-x,s.z-z)<1);if(stop)multiplayer?.travel(stop.id);
+  void adventures.recordRide('village-jeepney');
   cozyCamera.snap();
 }, (x, z) => {
   // The whole 3D village is staged while the map's jeepney animation runs.
@@ -632,7 +635,7 @@ try { savedHP=JSON.parse(localStorage.getItem(hpKey) || 'null'); } catch {}
 const health=practiceHealth(savedHP,hp=>{
   try { localStorage.setItem(hpKey,JSON.stringify(hp)); } catch {}
 });
-const skills=fieldSkills(scene,player);
+const skills=fieldSkills(scene,player,adventures);
 const trail=safeMode?null:createParolTrail(scene,player.position,
   message=>coinRewards.note(message),()=>{audio.chime();animatedAvatar.playAction('celebrate');});
 const petBattle=safeMode?null:createPetBattle(scene,player,skills,{
@@ -718,7 +721,8 @@ if(!safeMode&&marketVendors)expedition=createExpedition(scene,player,camera,dayl
     else if (source === 'reef-dive') void coinRewards.earn('reef-dive', { label: 'Reef dive' });
     else void coinRewards.earn('fishing-catch', { label: 'Fishing catch' });
   },
-  offer => {const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);if(owner!=='field')petBattle?.offers(offer);trail?.offers(offer);if(owner!=='classic')enemyWorld?.offers(offer);},leap);
+  offer => {const owner=encounterOwner(!!petBattle?.isOpen,!!enemyWorld?.cameraEngaged);if(owner!=='field')petBattle?.offers(offer);trail?.offers(offer);if(owner!=='classic')enemyWorld?.offers(offer);},leap,
+  (rideId)=>void adventures.recordRide(rideId));
 // Batch the established handmade avenue props after all material passes have
 // read their original names. Optional GLB landmarks and home plots are untouched.
 if(!safeMode)batchBayanihanStreet(scene,streetArt);

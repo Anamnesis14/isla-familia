@@ -8,7 +8,7 @@ import {
   campaignObjectiveById,
   nextCampaignObjective
 } from '../src/umbra-campaign.ts';
-import { MAX_LEVEL, levelForXp } from './progression.js';
+import { MAX_LEVEL, levelForXp, findRecentRequest, rememberRequest, validRequestId } from './progression.js';
 
 export const CAMPAIGN_EVENT_TYPES = new Set([
   'garden-harvest', 'fishing-catch', 'errand-vendor', 'jeepney-discovery',
@@ -80,10 +80,17 @@ export function recordCampaignEvent(player, type, amount = 1, at = 0) {
 }
 
 /** Claim one completed objective reward exactly once. Mutates the player. */
-export function claimCampaignReward(player, objectiveId, at = 0) {
+export function claimCampaignReward(player, objectiveId, at = 0, requestId) {
+  const scope = 'campaign-claim';
+  if (requestId !== undefined && !validRequestId(requestId)) return { ok: false, error: 'Missing or invalid request ID.' };
+  if (requestId) {
+    const previous = findRecentRequest(player, scope, requestId);
+    if (previous) return { ...previous, duplicate: true };
+  }
+  const safeAt = Number.isFinite(at) ? at : Date.now();
   const objective = campaignObjectiveById(String(objectiveId || ''));
   if (!objective) return { ok: false, error: 'Unknown campaign objective.' };
-  const state = campaignState(player, at);
+  const state = campaignState(player, safeAt);
   if (!state.completed.includes(objective.id)) return { ok: false, error: 'Objective is not complete yet.' };
   if (state.claimed.includes(objective.id)) return { ok: false, error: 'Reward already claimed.' };
   state.claimed.push(objective.id);
@@ -92,10 +99,12 @@ export function claimCampaignReward(player, objectiveId, at = 0) {
   const before = Math.max(1, Math.floor(Number(player.level) || 1));
   player.xp = Math.max(0, Math.floor(Number(player.xp) || 0)) + objective.reward.xp;
   player.level = Math.min(MAX_LEVEL, Math.max(before, levelForXp(player.xp)));
-  return {
+  const result = {
     ok: true, objectiveId: objective.id, coins: objective.reward.coins,
     xp: objective.reward.xp, leveledUp: player.level > before
   };
+  if (requestId) rememberRequest(player, scope, requestId, result, safeAt);
+  return result;
 }
 
 /** Public story view. Hides server validation details and exposes only safe fields. */
