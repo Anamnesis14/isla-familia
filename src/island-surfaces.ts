@@ -54,7 +54,7 @@ function tile(scene:Scene,kind:Surface) {
       for(let layer=0;layer<3;layer++){
         c.strokeStyle=color;c.globalAlpha=.05+layer*.045;
         c.lineWidth=.58+layer*.09+shade*.04;c.beginPath();
-        for(let i=0;i<920;i++){
+        for(let i=0;i<1600;i++){
           const x=rand()*512,y=rand()*512;
           c.moveTo(x,y);
           c.quadraticCurveTo(x+.8,y-1.3,x+rand()*2-1,y-1-rand()*2.8);

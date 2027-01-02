@@ -1,5 +1,5 @@
-import { paintShoreFoam, waterline } from './coastal-foam';
-import { SEA_LEVEL } from './fishing-harbor';
+import { paintShoreFoam, waterline } from './coastal-foam.ts';
+import { SEA_LEVEL } from './fishing-harbor.ts';
 import { Color3, Mesh, Scene, StandardMaterial, TransformNode, VertexData } from '@babylonjs/core';
 
 /** Soft, asymmetrical shorelines; no extra textures, downloads, or physics meshes.

@@ -47,7 +47,7 @@ export function paintShoreFoam(scene:Scene,name:string,line:readonly Point[],cx:
     }
   }
   if(!indices.length)return;
-  const normals:number[]=[];VertexData.ComputeNormals(positions,indices,normals);
+  const normals:number[]=[];for(let i=0;i<positions.length;i+=3)normals.push(0,1,0);
   const mesh=new Mesh(name+' broken shoreline foam',scene),data=new VertexData();
   data.positions=positions;data.indices=indices;data.normals=normals;data.colors=colors;
   data.applyToMesh(mesh);mesh.hasVertexAlpha=true;mesh.isPickable=false;mesh.checkCollisions=false;
