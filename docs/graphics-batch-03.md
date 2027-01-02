@@ -4,7 +4,7 @@ Baseline: `bff656484f7c65ad44fe911d4c2ec92241609e08`. Graphics-only branch; do n
 ## Scope and provenance
 Original procedural brushwork (Canvas and low-poly vertex colors), no third-party model or texture downloads in this batch. Preserve existing licensed GLB assets, the billboard/sign text, collisions, planned house lots, gameplay routes, character animation, equipment, HUD and mobile controls.
 
-- Banyan gardens: restrained meadow and soil textures, fuller avenue plantings, soft daylight lightmap contacts without redundant decal stacking.
+- Bayanihan gardens: restrained meadow and soil textures, fuller avenue plantings, soft daylight lightmap contacts without redundant decal stacking.
 - Farm: metrically tiled wood/limewash on existing barn/cottage, furrowed soil, reeds around the freshwater pond, orchard and building contact shadows.
 - Fishing: tinted painted timber and palm roofing, coastal pandan, the existing dock and sea cottage geometry retained.
 - Coast: wet-sand vertex gradient and broken surf ribbons derived from the rendered terrain/sea intersection. No change to terrain heights, physics, navigation or boat rules. One shared foam material and one small noninteractive mesh per target island.

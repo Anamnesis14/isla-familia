@@ -3,7 +3,7 @@ on:
   pull_request:
     branches: [main]
     paths:
-      - 'src/village-craft.ts'
+      - 'src/village-surface-finishes.ts'
       - 'src/coastal-foam.ts'
       - 'src/island-surfaces.ts'
       - 'src/organic-islands.ts'

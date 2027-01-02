@@ -1,4 +1,4 @@
-import { dressVillageCraft } from './village-craft';
+import { dressVillageCraft } from './village-surface-finishes';
 import { roundedPath } from './paint-path';
 import { AbstractMesh, Color3, DynamicTexture, Mesh, Scene, StandardMaterial, Texture, Vector3, VertexBuffer } from '@babylonjs/core';
 import { BENCH_PLAN, GARDEN_PLAN, TREE_PLAN, landscapeRand } from './bayanihan-landscape-layout';
