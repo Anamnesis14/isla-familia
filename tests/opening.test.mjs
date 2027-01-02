@@ -118,7 +118,9 @@ test('modular accessories exist for head, face, back and feet with light motion'
   for (const kind of ['crown', 'hat', 'wizard-hat', 'helmet', 'glasses', 'mask', 'cape-royal', 'cape-superhero', 'wings-fairy', 'wings-angel', 'wings-butterfly', 'boots'])
     assert.ok(look.includes("'" + kind + "'"), kind);
   assert.match(look, /export function buildAccessory/);
-  assert.match(look, /animate = \(time, moving\)/);
+  assert.match(look, /animate = \(time, moving, _emote, frame\)/);
+  assert.match(look, /frame\?\.trail/);
+  assert.match(look, /wingPhase=\(wingPhase\+dt\*/);
   assert.match(avatar, /buildAccessory\(look\.accessory,look,scene,root,bounds\)/);
   assert.match(avatar, /for\(const item of attachments\)item\.animate\(time,motion!=='idle'/);
 });
