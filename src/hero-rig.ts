@@ -51,6 +51,37 @@ export function bindLimb(mesh: Mesh, arm: boolean, rig: Skeleton) {
   const end = new Vector3(), knee = new Vector3(), axis = new Vector3();
   const a = new Quaternion(), b = new Quaternion(), local = new Quaternion(), delta = new Quaternion();
   const link = new Vector3(0,-half,0);
+  // The palm center is offset forward from the end of the forearm. Solve
+  // against that actual grip point, not an approximate wrist or mesh origin.
+  const palm = new Vector3(0,-.492+half,.041);
+  const palmLength = palm.length();
+  const palmDown=palm.normalizeToNew();
+  const targetAxis=new Vector3(), elbow=new Vector3(), forearm=new Vector3(), pole=new Vector3();
+  function aimGrip(target:Vector3,grip:Vector3){
+    if(!arm)return;
+    const requested=target.length();
+    if(requested<1e-6)targetAxis.copyFrom(down);
+    else target.scaleToRef(1/requested,targetAxis);
+    const distance=Math.max(.045,Math.min(half+palmLength-.0001,requested));
+    // Plane of flexion: keep the elbow on the anatomical outside, away
+    // from the body during reach and retraction.
+    pole.set(side*.85,-.15,.35);
+    targetAxis.scaleToRef(Vector3.Dot(pole,targetAxis),end);pole.subtractInPlace(end);
+    if(pole.lengthSquared()<1e-6)pole.set(0,0,1);
+    pole.normalize();
+    const forward=(distance*distance+half*half-palmLength*palmLength)/(2*distance);
+    targetAxis.scaleToRef(forward,elbow);
+    pole.scaleToRef(Math.sqrt(Math.max(0,half*half-forward*forward)),end);elbow.addInPlace(end);
+    targetAxis.scaleToRef(distance,grip);
+    grip.subtractToRef(elbow,forearm);
+    Quaternion.FromUnitVectorsToRef(down,elbow.normalize(),a);
+    Quaternion.FromUnitVectorsToRef(palmDown,forearm.normalize(),b);
+    upper.setRotationQuaternion(a);
+    a.conjugateToRef(delta);
+    delta.multiplyToRef(b,local);
+    lower.setRotationQuaternion(local);
+    lower.setPosition(link.set(0,-half,0));
+  }
   function aim(direction: Vector3, bend: number, grip?: Vector3) {
     Quaternion.FromUnitVectorsToRef(down,direction,a);
     Quaternion.RotationYawPitchRollToRef(0,bend*.5,0,b);
@@ -104,5 +135,5 @@ export function bindLimb(mesh: Mesh, arm: boolean, rig: Skeleton) {
     delta.multiplyToRef(local,a);
     foot.setRotationQuaternion(a);
   }
-  return {arm,side,aim,plant};
+  return {arm,side,aim,aimGrip,plant};
 }

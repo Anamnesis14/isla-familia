@@ -2,6 +2,7 @@ import { contactShadow } from './contact-shadow';
 import { buildGuardian } from './guardian';
 import { pulse, TURN_TIME } from './field-combat';
 import { CompanionPath } from './companion-path';
+import { CompanionVisualMotion,companionPaw } from './companion-visual-motion';
 import { walkingSurface } from './footsteps';
 import { RUN_SPEED } from './locomotion';
 import { Ray, Vector3, TransformNode, type Mesh, type Scene } from '@babylonjs/core';
@@ -161,15 +162,15 @@ export function buildPetModel(scene: Scene, pet: PetDef): PetModel {
   c.finish(root, pet.name + ' body', true);
   const feet=groundPet?legs.map((leg,i)=>leg.finish(root,pet.name+' stride '+i,true)):[];
   const sole=feet.length?Math.min(...feet.map(f=>f.getBoundingInfo().boundingBox.minimum.y)):0;
-  let cycle=0;
+  const gait=new CompanionVisualMotion();
   return {
     root, hover,groundPet,sole,
-    flap(t: number,travel=0,speed=0) {
-      cycle=(cycle+travel*6.5)%(2*Math.PI);
-      const pace=Math.min(1,speed/2);
+    flap(t: number,travel=0,speed=0,onLand=false) {
+      gait.update(t,travel,speed,onLand);
       feet.forEach((leg,i)=>{
-        leg.position.z=.124*pace*Math.sin(cycle+i*Math.PI);
-        leg.position.y=.09*pace*Math.max(0,Math.cos(cycle+i*Math.PI));
+        const paw=companionPaw(gait.phase+i*.5,gait.profile);
+        leg.position.z=onLand?paw.z:0;
+        leg.position.y=onLand?paw.y:0;
       });
       for (const wing of wings)
         wing.mesh.rotation.z = wing.base + wing.side * wing.amp * Math.sin(t * wing.speed);
@@ -428,7 +429,8 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const flying=!model.groundPet;
       const fieldPulse=(fieldMove==='strike'||fieldMove==='ability') ? .18*pulse(fieldTime,.62) : 0;
       const attackLift=flying ? (encounter&&(encounterMove==='strike'||encounterMove==='ability') ? .23*pulse(encounterTime,.9) : fieldPulse) : 0;
-      const lift=flying ? model.hover+.24*pace+.073*Math.sin(time*2.65)+attackLift : .12;
+      const visualPace=Math.min(1,petSpeed/RUN_SPEED);
+      const lift=flying ? model.hover+.24*visualPace+.073*Math.sin(time*2.65)+attackLift : .12;
       const targetY=groundY+(walking?-model.sole:lift);
       shadow.scaling.setAll(flying?.62-.09*pace:1);
       pos.y+=(targetY-pos.y)*(warp||walking?1:blend);
@@ -443,9 +445,9 @@ export function fieldSkills(scene: Scene, player: Mesh) {
       const turn=Math.atan2(Math.sin(delta),Math.cos(delta));
       model.root.rotation.y+=turn*(warp?1:1-Math.exp(-10*dt));
       if(flying){
-        const bank=warp?0:-Math.max(-.52,Math.min(.52,turn*.64))*pace;
+        const bank=warp?0:-Math.max(-.52,Math.min(.52,turn*.64))*visualPace;
         model.root.rotation.z+=(bank-model.root.rotation.z)*(warp?1:1-Math.exp(-7*dt));
-        model.root.rotation.x=.14*pace+.043*Math.sin(time*2.65);
+        model.root.rotation.x+=(.14*visualPace+.043*Math.sin(time*2.65)-model.root.rotation.x)*(warp?1:1-Math.exp(-9*dt));
       }
       model.flap(time,travel,petSpeed,ground);
       if(encounter && encounterMove==='hurt')model.root.rotation.x=-.12*pulse(encounterTime,.36);

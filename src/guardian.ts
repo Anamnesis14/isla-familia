@@ -1,5 +1,6 @@
 import {Color3, FresnelParameters, StandardMaterial, TransformNode, type Scene, type Mesh} from '@babylonjs/core';
 import { Part } from './sculpt';
+import { CompanionVisualMotion, companionPaw } from './companion-visual-motion';
 import type { PetDef } from './pet-catalog';
 
 const honey='#ffc257', light='#fff6cf', ink='#251936', white='#fffdf5';
@@ -45,7 +46,7 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     horse=species==='horse',goat=species==='kirin',dragon=species==='dragon',koi=species==='koi';
   const twin=fox||koi,water=goat||dragon||koi,shell=crab||scorpion;
   const groundPet=pet.movement==='walk';
-  const stride=fox?.59:shell?.47:.79;
+  const gait=new CompanionVisualMotion();
   let pace=0, cycle=0, grounded=false;
   const pigment=new StandardMaterial('Enamel · '+pet.name,scene);
   pigment.specularColor=new Color3(.085,.068,.101);
@@ -318,7 +319,6 @@ export function buildGuardian(scene:Scene,pet:PetDef){
       parts.push({mesh:piece,side:s,kind:shell?'claw':water?'fin':'wing'});
     }
     const scale=twin?.686:1;
-    const walkOrder=[0,.5,1,1.5];
     const legs=groundPet?paws.map((p,i)=>{
       const leg=p.bake(root,'Guardian paws '+i,pigment);
       leg.scaling.setAll(scale);
@@ -334,15 +334,12 @@ export function buildGuardian(scene:Scene,pet:PetDef){
     motions.push((t:number)=>{
       const phase=t*3.1+index*Math.PI/2,beat=Math.sin(phase);
       for(let i=0;i<legs.length;i++){
-        // Four-beat walk becomes a diagonal trot. Shells use alternating tripods.
+        // Paw order is LF, LR, RF, RR; retain alternating tripods for shells.
         const trot=Math.min(1,Math.max(0,(pace-.42)*3));
-        const phaseOffset=Math.PI*(shell?i%2:walkOrder[i]+(i%2)*.5*trot);
-        const swing=cycle+phaseOffset+index*.38;
-        const u=(swing/(Math.PI*2)+2)%1;
-        const recovery=Math.max(0,(u-.5)*2);
-        const reach=(shell?.068:.14)*pace*scale;
-        legs[i].position.z=reach*(u<.5?1-4*u:-Math.cos(recovery*Math.PI));
-        legs[i].position.y=scale*(shell?.061:.098)*Math.sin(recovery*Math.PI)*pace;
+        const phaseOffset=shell?i%2*.5:[0,.25,.75,.5][i]+([0,.25,-.25,0][i])*trot;
+        const paw=companionPaw(gait.phase+phaseOffset+index*.06,gait.profile);
+        legs[i].position.z=grounded?paw.z:0;
+        legs[i].position.y=grounded?paw.y:0;
       }
       body.rotation.z=beat*(water?.12:grounded?.021:.044);
       body.rotation.y=.071*Math.sin(t*1.75+index)-index*(grounded?.035:.21);
@@ -379,8 +376,9 @@ export function buildGuardian(scene:Scene,pet:PetDef){
   const stars=sparks.bake(root,pet.name+' motes',pigment);
   return {root,groundPet,sole:.052*(fox?.686:1),hover:koi?.79:water?.92:owl?1.08:.87,flap(t:number,travel=0,speed=0,onLand=false){
     grounded=onLand&&groundPet;
-    pace=Math.min(1,speed/2.8);
-    cycle=(cycle+travel*2*Math.PI/(stride+.083*Math.min(10,speed)))%(Math.PI*2);
+    gait.update(t,travel,speed,grounded,fox?.686:1,shell);
+    pace=groundPet?Math.min(1,gait.pace/2.8):Math.min(1,speed/2.8);
+    cycle=gait.phase*Math.PI*2;
     for(const step of motions)step(t);
     stars.position.y=.084*Math.cos(t*2.6);
     stars.rotation.y=t*.86;
