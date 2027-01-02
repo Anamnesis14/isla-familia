@@ -110,6 +110,21 @@ function identify(id:string,name:string):Finish|undefined{
 }
 export function dressVillageCraft(scene:Scene,id:string,meshes:readonly AbstractMesh[]){
   if(!['bayanihan','farm','fishing'].includes(id))return;
+  const farmWood=new Set<StandardMaterial>();
+  if(id==='farm'){
+    for(const mesh of meshes){
+      if(mesh instanceof Mesh && mesh.material instanceof StandardMaterial &&
+         !mesh.material.diffuseTexture && identify(id,mesh.name)==='wood')farmWood.add(mesh.material);
+    }
+    // Farm owns these source paints; assign grain once to the shared material
+    // instead of splitting doors, slats and deck trim into extra draw calls.
+    // The existing shared bridge deck has its own painted material.
+    for(const mesh of meshes){
+      if(mesh instanceof Mesh && mesh.material instanceof StandardMaterial &&
+         farmWood.has(mesh.material) && !mesh.thinInstanceCount)tileUV(mesh,'wood');
+    }
+    for(const paint of farmWood){paint.diffuseTexture=finish(scene,'wood');paint.specularColor.scaleInPlace(.35);}
+  }
   for(const mesh of meshes){
     if(!(mesh instanceof Mesh)||!mesh.isVisible||mesh.thinInstanceCount||
       !(mesh.material instanceof StandardMaterial)||mesh.material.diffuseTexture)continue;

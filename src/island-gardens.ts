@@ -92,13 +92,13 @@ function nursery(scene:Scene,id:string,salt=0){
     ['#208958','#369656','#81c642','#b9dc54'];
   function crown(x:number,y:number,z:number,r:number,h:number,pink:boolean,small=false){
     const palette=pink?['#b23265','#d8456e','#ff7190','#ff9f96']:leaves;
-    const n=small?33:176;
+    const n=small?33:id==='farm'?92:176;
     for(let j=0;j<n;j++){
       const a=j*2.39996,t=2*(j+.4)/n-1;
       const f=Math.sqrt(1-t*t)*(.89+random()*.18+.1*Math.sin(5*a+t));
       const dx=f*Math.cos(a),dz=f*Math.sin(a);
       const l=Math.max(0,Math.min(.999,.49+.35*t+.18*dx-.115*dz+.12*(random()-.5)));
-      const w=r*(.44+.33*random())*(small?1.5:1);
+      const w=r*(.44+.33*random())*(small?1.5:id==='farm'?1.08:1);
       const u=x+r*dx,v=z+r*dz,b=y+h*t;
       const tilt=w*(t>.3?.52:.24);
       spray(0,u,b-w*.26,v,w,w*.79,a+Math.PI*.5+random()-.5,tilt,palette[Math.floor(l*4)],.86+.41*l);

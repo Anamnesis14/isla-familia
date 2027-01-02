@@ -381,6 +381,7 @@ export function buildFarmIsland(scene: Scene) {
       // Some farm material names contain 'bridge', but their grouped crops,
       // cottages and trees are still scenery and must be culled together.
       merged.parent=decor;
+      merged.freezeWorldMatrix();
       yield; // merge at most one shared material in each rendering frame
     }
   }
