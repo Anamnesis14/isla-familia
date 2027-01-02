@@ -491,11 +491,15 @@ export class WorldRoom extends DurableObject {
     if (url.pathname === "/api/progression/earn" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
       const source = String(body?.source || "");
-      const result = awardXp(player, source, body?.key, now());
+      if (source === "garden-harvest") return err("Garden XP is awarded by the server harvest.", 409);
+      const record = this.getPlayer(player.id);
+      if (!record) return err("Profile missing.", 404);
+      const at = now();
+      const result = awardXp(record, source, body?.key, at);
       if (!result.ok) return result.retry ? json({ error: result.error }, 429) : err(result.error, 409);
-      recordCampaignEvent(player, source, 1, now());
-      this.savePlayer(player);
-      return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, unlocked: result.unlocked || [], progression: progressionView(player), quests: dailyQuestsView(player, now()), achievements: achievementsView(player), player });
+      recordCampaignEvent(record, source, 1, at);
+      this.savePlayer(record);
+      return json({ ok: true, awarded: result.xp, leveledUp: result.leveledUp, unlocked: result.unlocked || [], progression: progressionView(record), quests: dailyQuestsView(record, at), achievements: achievementsView(record), player: record });
     }
     if (url.pathname === "/api/progression/daily" && request.method === "POST") {
       const result = claimDaily(player, now());
@@ -562,13 +566,15 @@ export class WorldRoom extends DurableObject {
     }
     if (url.pathname === "/api/campaign/claim" && request.method === "POST") {
       let body; try { body = await request.json(); } catch { return err("Invalid JSON"); }
+      const record = this.getPlayer(player.id);
+      if (!record) return err("Profile missing.", 404);
       const at = now();
-      const result = claimCampaignReward(player, String(body?.objectiveId || ""), at);
+      const result = claimCampaignReward(record, String(body?.objectiveId || ""), at);
       if (!result.ok) return err(result.error, 409);
-      const unlocked = syncAchievements(player);
-      syncCampaign(player, at);
-      this.savePlayer(player);
-      return json({ ok: true, coins: result.coins, xp: result.xp, leveledUp: result.leveledUp, unlocked, campaign: campaignView(player, at), progression: progressionView(player), wallet: { coins: player.coins, currencies: player.currencies }, player });
+      const unlocked = syncAchievements(record);
+      syncCampaign(record, at);
+      this.savePlayer(record);
+      return json({ ok: true, coins: result.coins, xp: result.xp, leveledUp: result.leveledUp, unlocked, campaign: campaignView(record, at), progression: progressionView(record), wallet: { coins: record.coins, currencies: record.currencies }, player: record });
     }
 
     // economy buy

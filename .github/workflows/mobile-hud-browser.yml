@@ -1,0 +1,42 @@
+name: Isla Familia mobile HUD
+on:
+  pull_request:
+    paths:
+      - 'src/**'
+      - 'tests/joystick.test.mjs'
+      - 'scripts/verify-mobile-hud.mjs'
+      - '.github/workflows/mobile-hud-browser.yml'
+  workflow_dispatch:
+jobs:
+  mobile-hud:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build and run full game tests
+        run: npm ci && npm run build
+      - name: Install touch browser
+        run: |
+          npm install --no-save playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Verify landscape HUD and touch interaction
+        shell: bash
+        run: |
+          npm run preview -- --host 127.0.0.1 --port 4178 > /tmp/isla-hud-preview.log 2>&1 &
+          server=$!
+          trap 'kill "$server" || true; tail -30 /tmp/isla-hud-preview.log' EXIT
+          for attempt in {1..45}; do
+            if curl -fsS http://127.0.0.1:4178/ >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4178/ >/dev/null
+          timeout 210s node scripts/verify-mobile-hud.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-hud-evidence
+          path: artifacts/mobile-hud/
+          if-no-files-found: ignore

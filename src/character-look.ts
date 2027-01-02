@@ -1,4 +1,4 @@
-import type { HeroMotionFrame } from './hero-motion';
+import { MotionSpring, type HeroMotionFrame } from './hero-motion';
 import { heroStyles } from './hero-styles';
 import {
   Color3, Material, MeshBuilder, PBRMaterial, Scene, SceneLoader, StandardMaterial, Texture, TransformNode, Vector3,
@@ -481,7 +481,7 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
     const trimMat = solid(scene, 'look cape trim', '#f2c85a', 0.3, 0.96);
     trimMat.backFaceCulling = false;
     const rows = 3, segH = capeH / rows;
-    const cloth: { node: TransformNode; angle: number; vel: number; side: number; sideVel: number }[] = [];
+    const cloth: { node: TransformNode; pitch: MotionSpring; roll: MotionSpring }[] = [];
     let attachTo: TransformNode = capeRoot;
     for (let row = 0; row < rows; row++) {
       const seg = new TransformNode('look cape segment ' + row, scene);
@@ -494,33 +494,24 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
         const hem = MeshBuilder.CreatePlane('look cape hem ' + row, { width: w, height: segH * 0.2 }, scene);
         hem.parent = seg; hem.position.set(0, -segH * 0.9, -0.006); hem.material = trimMat;
       }
-      cloth.push({ node: seg, angle: row === 0 ? 0.08 : 0.05, vel: 0, side: 0, sideVel: 0 });
+      cloth.push({ node: seg, pitch:new MotionSpring(), roll:new MotionSpring() });
       attachTo = seg;
     }
     const collar = MeshBuilder.CreateTorus('look cape collar', { diameter: headR * 1.95, thickness: headR * 0.16, tessellation: 16 }, scene);
     collar.material = trimMat;
     collar.parent = capeRoot; collar.position.y = capeH * 0.02;
     let lastCape = 0;
-    animate = (time, moving) => {
-      const dt = Math.min(0.05, Math.max(0.008, time - lastCape)); lastCape = time;
-      const speed = motionDrive.speed, turn = motionDrive.turn;
-      for (let i = 0; i < cloth.length; i++) {
-        const c = cloth[i];
-        const wave = Math.sin(time * (1.7 + speed * 6.5) - i * 0.8);
-        // Higher rows are stiffer; the hem trails and flaps the most.
-        const target = 0.07 + speed * (0.17 + i * 0.07) +
-          wave * (0.015 + i * 0.012 + speed * (0.015 + i * 0.02));
-        c.vel += (target - c.angle) * (60 - i * 14) * dt;
-        c.vel *= Math.exp(-(8.5 - i * 0.8) * dt);
-        c.angle += c.vel * dt;
-        c.node.rotation.x = c.angle;
-        // Swing sideways when the body turns, and ripple a little in idle wind.
-        const swayTarget = Math.max(-0.35, Math.min(0.35,
-          -turn * (0.025 + i * 0.02) + Math.sin(time * 1.1 - i * 0.9) * 0.018 * (1 - speed * 0.5)));
-        c.sideVel += (swayTarget - c.side) * 34 * dt;
-        c.sideVel *= Math.exp(-5.5 * dt);
-        c.side += c.sideVel * dt;
-        c.node.rotation.z = c.side;
+    animate = (time, moving, _emote, frame) => {
+      const dt = Math.min(.1, Math.max(0,time-lastCape));lastCape=time;
+      const speed=frame?.pace??motionDrive.speed, turn=frame?.turn??motionDrive.turn;
+      const trail=frame?.trail??speed*.30, sway=frame?.sway??-turn*.045;
+      for(let i=0;i<cloth.length;i++){
+        const c=cloth[i];
+        const wave=Math.sin((frame?.phase??time*.3)*Math.PI*2-i*.75);
+        // Anchored shoulders, progressively more lag in the lower hem.
+        const target=(i===0?.06:.025)+trail*(.48+.23*i)+wave*(.008+.018*i)*speed;
+        c.node.rotation.x=c.pitch.advance(dt,target,78-i*14,15-i*2,0,.34);
+        c.node.rotation.z=c.roll.advance(dt,sway*(.34+.21*i),62-i*9,12-i, -.20,.20);
       }
     };
   } else if (kind === 'wings-fairy' || kind === 'wings-angel' || kind === 'wings-butterfly') {
@@ -591,26 +582,19 @@ export function buildAccessory(kind: Accessory, look: CharacterLook, scene: Scen
       for (const leaf of shapeMeshes) leaf.dispose();
       modelReady = true;
     }).catch((error) => console.warn('Wing model failed to load', error));
-    let wingSwing = 0, wingSwingVel = 0, wingTilt = 0.12, wingTiltVel = 0, wingLast = 0;
-    animate = (time, moving) => {
-      const dt = Math.min(0.05, Math.max(0.008, time - wingLast)); wingLast = time;
-      const drive = motionDrive.speed, turn = motionDrive.turn;
-      if (modelReady) {
-        // Springy wing beat: light in idle, louder at speed, and lagging on turns.
-        const targetSwing = Math.sin(time * (moving ? 8.5 : 2.6)) * (0.12 + drive * 0.24) - turn * 0.06;
-        wingSwingVel += (targetSwing - wingSwing) * 70 * dt;
-        wingSwingVel *= Math.exp(-7 * dt);
-        wingSwing += wingSwingVel * dt;
-        mount.rotation.y = wingSwing;
-        const targetTilt = 0.12 + drive * 0.12 + Math.sin(time * 2.2 + 0.6) * 0.03;
-        wingTiltVel += (targetTilt - wingTilt) * 55 * dt;
-        wingTiltVel *= Math.exp(-6 * dt);
-        wingTilt += wingTiltVel * dt;
-        tilt.rotation.x = wingTilt;
-        return;
-      }
-      const swing = Math.sin(time * (moving ? 9 : 3.2)) * (0.14 + drive * 0.32) - turn * 0.16;
-      for (const item of pairs) item.side.rotation.y = item.sideDir * (0.35 + swing);
+    const wingSwing=new MotionSpring(),wingTilt=new MotionSpring();
+    let wingLast=0,wingPhase=0;
+    animate=(time,moving,_emote,frame)=>{
+      const dt=Math.min(.1,Math.max(0,time-wingLast));wingLast=time;
+      const drive=frame?.pace??motionDrive.speed,turn=frame?.turn??motionDrive.turn;
+      // Integrate phase instead of multiplying wall time by a changing
+      // frequency (that caused a wing jump when starting/stopping).
+      wingPhase=(wingPhase+dt*(2.6+5.9*drive))%(Math.PI*2);
+      const targetSwing=Math.sin(wingPhase)*(.12+drive*.24)-turn*.045;
+      const swing=wingSwing.advance(dt,targetSwing,90,12,-.58,.58);
+      const angle=wingTilt.advance(dt,.12+drive*.12+Math.cos(wingPhase)*.035,68,13,.03,.32);
+      if(modelReady){mount.rotation.y=swing;tilt.rotation.x=angle;}
+      else for(const item of pairs)item.side.rotation.y=item.sideDir*(.35+swing);
     };
   } else if (kind === 'boots') {
     const group = new TransformNode('look boots', scene);

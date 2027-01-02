@@ -444,7 +444,7 @@ export function createAdventureHud(toggleCameraMode:()=>boolean,activity:()=>imp
     dialog.classList.toggle('guardian-picker',page==='pet');
     content.replaceChildren();
     if(page==='menu'){
-      for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Duel','duel'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities']])
+      for(const [label,id] of [['Homes','plots'],['Trade','trade'],['Duel','duel'],['Account','account'],['Help','help'],['Settings','settings'],['Actions','activities'],['Emotes','emote']])
         row(label,'›',()=>{dialog.close();shortcut(id);});
       text('Creator hides the interface for photos. Tap the scenery to restore it.');
       text('Open Amikin to choose or switch companions. Each keeps its own level. Each Amikin has its own ability, strength and weakness. Grinder tracks Arnis targets. Guard reduces practice damage for 3 seconds. Dash moves in your travel direction or straight ahead.');

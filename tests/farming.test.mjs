@@ -255,3 +255,11 @@ test('worker routes, client wiring, catalogs and checklist are present', () => {
   assert.ok(pkg.scripts['test:game'].includes('tests/farming.test.mjs'));
   assert.ok(progress.includes('Server-owned farming') || progress.includes('server-owned farming') || progress.includes('Server-owned family garden'));
 });
+
+
+test('garden XP cannot be claimed through the legacy progression endpoint', () => {
+  const worker = read('worker/index.js');
+  const earn = worker.slice(worker.indexOf('/api/progression/earn'), worker.indexOf('/api/progression/daily'));
+  assert.match(earn, /source === "garden-harvest".*409/);
+  assert.ok(earn.indexOf('source === "garden-harvest"') < earn.indexOf('awardXp('));
+});
